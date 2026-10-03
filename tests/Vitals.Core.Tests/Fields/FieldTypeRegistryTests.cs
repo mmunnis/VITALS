@@ -23,4 +23,15 @@ public class FieldTypeRegistryTests
         var registry = FieldTypeRegistry.CreateDefault();
         Assert.Throws<InvalidOperationException>(() => registry.Add(new TextFieldType()));
     }
+
+    [Fact]
+    public void Default_registry_has_all_seventeen_types()
+    {
+        string[] expected =
+        [
+            "text", "richText", "number", "date", "checkbox", "url", "ipAddress", "hostName", "contact", "server",
+            "secret", "certificate", "attachment", "list", "table", "recordLink", "externalReference",
+        ];
+        Assert.Equal(expected.Order(), FieldTypeRegistry.CreateDefault().All.Select(t => t.Key).Order());
+    }
 }

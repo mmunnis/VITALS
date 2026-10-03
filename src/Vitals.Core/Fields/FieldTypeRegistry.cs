@@ -27,6 +27,8 @@ public sealed class FieldTypeRegistry
         registry.Add(new AttachmentFieldType());
         registry.Add(new RecordLinkFieldType());
         registry.Add(new ExternalReferenceFieldType());
+        registry.Add(new ListFieldType(registry));
+        registry.Add(new TableFieldType(registry));
         return registry;
     }
 

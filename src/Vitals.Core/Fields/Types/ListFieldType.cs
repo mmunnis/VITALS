@@ -1,0 +1,131 @@
+using System.Text.Json.Nodes;
+
+namespace Vitals.Core.Fields.Types;
+
+public sealed class ListSettings
+{
+    public string? ItemType { get; init; }
+
+    public JsonObject? ItemSettings { get; init; }
+}
+
+/// <summary>A repeating list of one type. Lists cannot hold lists or tables (one level of repetition).</summary>
+public sealed class ListFieldType(FieldTypeRegistry registry) : FieldTypeBase<ListSettings>
+{
+    public override string Key => "list";
+
+    public override string DisplayName => "List";
+
+    public override string Description => "A repeating list of one kind of value, such as servers or contacts.";
+
+    public override bool IsScalar => false;
+
+    public override JsonNode? Normalize(JsonNode? value, FieldDefinition definition)
+    {
+        if (value is not JsonArray array || Item(definition) is not { } item)
+        {
+            return value?.DeepClone();
+        }
+
+        var result = new JsonArray();
+        foreach (var element in array)
+        {
+            if (item.Type.Normalize(element, item.Definition) is { } normalized)
+            {
+                result.Add(normalized);
+            }
+        }
+
+        return result.Count == 0 ? null : result;
+    }
+
+    public override IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition definition, FieldPath path, IFieldValidationContext context)
+    {
+        if (value is null)
+        {
+            yield break;
+        }
+
+        if (value is not JsonArray array)
+        {
+            yield return Error(path, "Expected a list.");
+            yield break;
+        }
+
+        if (Item(definition) is not { } item)
+        {
+            yield return Error(path, "This list's item type is not configured.");
+            yield break;
+        }
+
+        var seen = new HashSet<Guid>();
+        for (var i = 0; i < array.Count; i++)
+        {
+            var id = ObjectValue.IdOf(array[i]);
+            var itemPath = id is { } itemId ? path.Item(itemId) : path.Index(i);
+            if (id is { } duplicate && !seen.Add(duplicate))
+            {
+                yield return Error(itemPath, "Two items share the same id.");
+            }
+
+            foreach (var error in item.Type.Validate(array[i], item.Definition, itemPath, context))
+            {
+                yield return error;
+            }
+        }
+    }
+
+    public override bool HasValue(JsonNode? value, FieldDefinition definition) => value is JsonArray { Count: > 0 };
+
+    public override IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition) =>
+        Each(value, definition, (type, element, itemDefinition) => type.GetSearchText(element, itemDefinition));
+
+    public override IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition definition) =>
+        Each(value, definition, (type, element, itemDefinition) => type.GetWatchedDates(element, itemDefinition));
+
+    public override IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition definition) =>
+        Each(value, definition, (type, element, itemDefinition) => type.GetIndexTerms(element, itemDefinition));
+
+    protected override IEnumerable<FieldError> ValidateParsedSettings(ListSettings settings, FieldPath path)
+    {
+        var itemPath = path.Property("itemType");
+        if (string.IsNullOrWhiteSpace(settings.ItemType))
+        {
+            yield return Error(itemPath, "Choose the type of item this list holds.");
+            yield break;
+        }
+
+        if (!registry.TryGet(settings.ItemType, out var itemType))
+        {
+            yield return Error(itemPath, $"Unknown field type '{settings.ItemType}'.");
+            yield break;
+        }
+
+        if (itemType is ListFieldType or TableFieldType)
+        {
+            yield return Error(itemPath, "A list cannot hold lists or tables.");
+            yield break;
+        }
+
+        foreach (var error in itemType.ValidateSettings(settings.ItemSettings, path.Property("itemSettings")))
+        {
+            yield return error;
+        }
+    }
+
+    private (IFieldType Type, FieldDefinition Definition)? Item(FieldDefinition definition)
+    {
+        var settings = SettingsOf(definition);
+        if (settings.ItemType is null || !registry.TryGet(settings.ItemType, out var type) || type is ListFieldType or TableFieldType)
+        {
+            return null;
+        }
+
+        return (type, definition with { Type = settings.ItemType, Settings = settings.ItemSettings });
+    }
+
+    private IEnumerable<T> Each<T>(JsonNode? value, FieldDefinition definition, Func<IFieldType, JsonNode?, FieldDefinition, IEnumerable<T>> select) =>
+        value is JsonArray array && Item(definition) is { } item
+            ? array.SelectMany(element => select(item.Type, element, item.Definition))
+            : [];
+}

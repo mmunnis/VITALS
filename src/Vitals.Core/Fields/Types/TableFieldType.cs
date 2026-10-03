@@ -1,0 +1,199 @@
+using System.Text.Json.Nodes;
+
+namespace Vitals.Core.Fields.Types;
+
+public sealed class TableColumn
+{
+    public string Key { get; init; } = "";
+
+    public string Label { get; init; } = "";
+
+    public string Type { get; init; } = "";
+
+    public JsonObject? Settings { get; init; }
+
+    public bool Required { get; init; }
+}
+
+public sealed class TableSettings
+{
+    public List<TableColumn> Columns { get; init; } = [];
+}
+
+/// <summary>Rows of typed cells. Value: [{ id, &lt;columnKey&gt;: value… }]. Columns must be scalar types.</summary>
+public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<TableSettings>
+{
+    public override string Key => "table";
+
+    public override string DisplayName => "Table";
+
+    public override string Description => "Rows with typed columns, such as a table of ports.";
+
+    public override bool IsScalar => false;
+
+    public override JsonNode? Normalize(JsonNode? value, FieldDefinition definition)
+    {
+        if (value is not JsonArray array)
+        {
+            return value?.DeepClone();
+        }
+
+        var columns = Columns(definition);
+        var result = new JsonArray();
+        foreach (var element in array)
+        {
+            if (element is null)
+            {
+                continue;
+            }
+
+            if (element is not JsonObject row)
+            {
+                result.Add(element.DeepClone());
+                continue;
+            }
+
+            var normalized = new JsonObject();
+            foreach (var column in columns)
+            {
+                if (column.Type.Normalize(row[column.Column.Key], column.Definition) is { } cell)
+                {
+                    normalized[column.Column.Key] = cell;
+                }
+            }
+
+            if (normalized.Count > 0)
+            {
+                normalized[ObjectValue.IdProperty] = (JsonRead.Guid(row[ObjectValue.IdProperty]) ?? Guid.NewGuid()).ToString();
+                result.Add(normalized);
+            }
+        }
+
+        return result.Count == 0 ? null : result;
+    }
+
+    public override IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition definition, FieldPath path, IFieldValidationContext context)
+    {
+        if (value is null)
+        {
+            yield break;
+        }
+
+        if (value is not JsonArray array)
+        {
+            yield return Error(path, "Expected a table.");
+            yield break;
+        }
+
+        var columns = Columns(definition);
+        var seen = new HashSet<Guid>();
+        for (var i = 0; i < array.Count; i++)
+        {
+            if (array[i] is not JsonObject row)
+            {
+                yield return Error(path.Index(i), "Expected a row.");
+                continue;
+            }
+
+            var id = JsonRead.Guid(row[ObjectValue.IdProperty]);
+            var rowPath = id is { } rowId ? path.Item(rowId) : path.Index(i);
+            if (id is { } duplicate && !seen.Add(duplicate))
+            {
+                yield return Error(rowPath, "Two rows share the same id.");
+            }
+
+            foreach (var column in columns)
+            {
+                foreach (var error in column.Type.Validate(row[column.Column.Key], column.Definition, rowPath.Property(column.Column.Key), context))
+                {
+                    yield return error;
+                }
+            }
+        }
+    }
+
+    public override bool HasValue(JsonNode? value, FieldDefinition definition) => value is JsonArray { Count: > 0 };
+
+    public override IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition) =>
+        Cells(value, definition).SelectMany(c => c.Type.GetSearchText(c.Value, c.Definition));
+
+    public override IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition definition) =>
+        Cells(value, definition).SelectMany(c => c.Type.GetWatchedDates(c.Value, c.Definition).Select(w => w with { ValueId = c.RowId }));
+
+    public override IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition definition) =>
+        Cells(value, definition).SelectMany(c => c.Type.GetIndexTerms(c.Value, c.Definition));
+
+    protected override IEnumerable<FieldError> ValidateParsedSettings(TableSettings settings, FieldPath path)
+    {
+        var columnsPath = path.Property("columns");
+        if (settings.Columns.Count == 0)
+        {
+            yield return Error(columnsPath, "Add at least one column.");
+            yield break;
+        }
+
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < settings.Columns.Count; i++)
+        {
+            var column = settings.Columns[i];
+            var columnPath = columnsPath.Index(i);
+            if (!KeyRules.IsValid(column.Key))
+            {
+                yield return Error(columnPath.Property("key"), KeyRules.InvalidMessage);
+            }
+            else if (column.Key == ObjectValue.IdProperty)
+            {
+                yield return Error(columnPath.Property("key"), "\"id\" is reserved.");
+            }
+            else if (!keys.Add(column.Key))
+            {
+                yield return Error(columnPath.Property("key"), "Two columns share this key.");
+            }
+
+            if (string.IsNullOrWhiteSpace(column.Label))
+            {
+                yield return Error(columnPath.Property("label"), "Enter a column label.");
+            }
+
+            if (!registry.TryGet(column.Type, out var type))
+            {
+                yield return Error(columnPath.Property("type"), $"Unknown field type '{column.Type}'.");
+            }
+            else if (!type.IsScalar)
+            {
+                yield return Error(columnPath.Property("type"), $"{type.DisplayName} cannot be used as a table column.");
+            }
+            else
+            {
+                foreach (var error in type.ValidateSettings(column.Settings, columnPath.Property("settings")))
+                {
+                    yield return error;
+                }
+            }
+        }
+    }
+
+    private List<(TableColumn Column, IFieldType Type, FieldDefinition Definition)> Columns(FieldDefinition definition) =>
+        SettingsOf(definition).Columns
+            .Where(c => registry.TryGet(c.Type, out var t) && t.IsScalar)
+            .Select(c => (c, registry.Get(c.Type), definition with { Type = c.Type, Settings = c.Settings, Label = c.Label, Required = c.Required }))
+            .ToList();
+
+    private IEnumerable<(Guid? RowId, IFieldType Type, JsonNode? Value, FieldDefinition Definition)> Cells(JsonNode? value, FieldDefinition definition)
+    {
+        if (value is not JsonArray array)
+        {
+            yield break;
+        }
+
+        var columns = Columns(definition);
+        foreach (var row in array.OfType<JsonObject>())
+        {
+            var rowId = JsonRead.Guid(row[ObjectValue.IdProperty]);
+            foreach (var column in columns)
+            {
+                yield return (rowId, column.Type, row[column.Column.Key], column.Definition);
+            }
+        }
+    }
+}
