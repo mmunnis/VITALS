@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
+using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Ganss.Xss;
 
@@ -10,8 +11,20 @@ namespace Vitals.Core.RichText;
 /// Rich text is stored as a restricted HTML subset (spec 4.4). Everything else is removed on save.
 /// Images may only reference VITALS attachments ("attachment:{id}").
 /// </summary>
+public enum RichTextProblem
+{
+    None,
+    TooLong,
+    TooDeep,
+    TooComplex,
+}
+
+public sealed record RichTextResult(string Html, string PlainText, bool HasImage, RichTextProblem Problem);
+
 public static partial class RichTextSanitizer
 {
+    private static readonly AsyncLocal<TimeSpan?> BudgetOverride = new();
+
     public const string AttachmentScheme = "attachment";
 
     private static readonly string[] Tags =
@@ -31,6 +44,89 @@ public static partial class RichTextSanitizer
     private static readonly HtmlSanitizer Sanitizer = Create();
 
     public static IReadOnlyList<string> AllowedTags => Tags;
+
+    /// <summary>
+    /// Time allowed for parsing one piece of untrusted markup. Setting it applies to the current execution flow only
+    /// (so a test can shrink it without affecting tests that run in parallel).
+    /// </summary>
+    public static TimeSpan ParseBudget
+    {
+        get => BudgetOverride.Value ?? TimeSpan.FromSeconds(1);
+        set => BudgetOverride.Value = value;
+    }
+
+    /// <summary>
+    /// Sanitizes untrusted markup under limits: length, nesting depth (checked on the real parse tree) and a parse time budget.
+    /// </summary>
+    public static RichTextResult Process(string raw, int maxLength, int maxDepth)
+    {
+        if (raw.Length > maxLength)
+        {
+            return Rejected(RichTextProblem.TooLong);
+        }
+
+        if (EstimateDepth(raw) > maxDepth)
+        {
+            return Rejected(RichTextProblem.TooDeep);
+        }
+
+        IHtmlDocument document;
+        try
+        {
+            using var cancellation = new CancellationTokenSource(ParseBudget);
+            // AngleSharp only honours the token while it pulls more input, and never for a string source. Feeding the
+            // markup through a stream that checks the token on every read makes the budget bite mid-parse.
+            using var source = new CancellableStream(Encoding.UTF8.GetBytes(raw), cancellation.Token);
+            document = new HtmlParser().ParseDocumentAsync(source, cancellation.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            return Rejected(RichTextProblem.TooComplex);
+        }
+
+        if (AnalyzeBody(document.Body).Depth > maxDepth)
+        {
+            return Rejected(RichTextProblem.TooDeep);
+        }
+
+        if (document.Body is not { } body)
+        {
+            return new RichTextResult(string.Empty, string.Empty, false, RichTextProblem.None);
+        }
+
+        var sanitized = Sanitizer.SanitizeDom(document, body).Body;
+        var analysis = AnalyzeBody(sanitized);
+        return new RichTextResult(sanitized?.InnerHtml.Trim() ?? string.Empty, analysis.PlainText, analysis.HasImage, RichTextProblem.None);
+    }
+
+    private sealed class CancellableStream(byte[] bytes, CancellationToken token) : MemoryStream(bytes, writable: false)
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            token.ThrowIfCancellationRequested();
+            return base.Read(buffer, offset, count);
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            token.ThrowIfCancellationRequested();
+            return base.Read(buffer);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            token.ThrowIfCancellationRequested();
+            return base.ReadAsync(buffer, offset, count, cancellationToken);
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            token.ThrowIfCancellationRequested();
+            return base.ReadAsync(buffer, cancellationToken);
+        }
+    }
+
+    private static RichTextResult Rejected(RichTextProblem problem) => new(string.Empty, string.Empty, false, problem);
 
     public static string Sanitize(string html) => Sanitizer.Sanitize(html).Trim();
 
@@ -142,9 +238,10 @@ public static partial class RichTextSanitizer
         return html.Length;
     }
 
-    internal static Analysis Analyze(string html)
+    internal static Analysis Analyze(string html) => AnalyzeBody(new HtmlParser().ParseDocument(html).Body);
+
+    private static Analysis AnalyzeBody(IElement? body)
     {
-        var body = new HtmlParser().ParseDocument(html).Body;
         var builder = new StringBuilder();
         var hasImage = false;
         var maxDepth = 0;

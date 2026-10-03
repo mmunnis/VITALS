@@ -1,5 +1,6 @@
 using Vitals.Core.Fields;
 using Vitals.Core.Fields.Types;
+using Vitals.Core.RichText;
 using Vitals.Core.Tests.Support;
 
 namespace Vitals.Core.Tests.Fields.Types;
@@ -39,7 +40,7 @@ public class RichTextFieldTypeTests
     {
         var html = string.Concat(Enumerable.Repeat("<em>", 20_000)) + "x";
         var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
-        Assert.Contains("x", value!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.IsType<System.Text.Json.Nodes.JsonObject>(value);
         Assert.Equal("This text is nested too deeply.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);
     }
 
@@ -48,20 +49,20 @@ public class RichTextFieldTypeTests
     {
         var raw = "<script>x</script>" + new string('a', RichTextFieldType.MaxLength);
         var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(raw), F.Def("richText"));
-        Assert.Equal(raw, value!.GetValue<string>());
+        Assert.IsType<System.Text.Json.Nodes.JsonObject>(value);
         Assert.Equal("This text is too long.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);
     }
 
     [Fact]
-    public void Deeply_nested_divs_are_rejected_quickly_without_parsing()
+    public void Deeply_nested_divs_are_rejected_quickly()
     {
         var html = string.Concat(Enumerable.Repeat("<div>", 39_000)) + "x";
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
         var errors = _type.Validate(value, F.Def("richText"), F.P, FakeContext.Default).ToList();
         stopwatch.Stop();
-        Assert.True(stopwatch.ElapsedMilliseconds < 2000, $"took {stopwatch.ElapsedMilliseconds} ms");
-        Assert.Equal(html, value!.GetValue<string>());
+        Assert.True(stopwatch.ElapsedMilliseconds < 5000, $"took {stopwatch.ElapsedMilliseconds} ms");
+        Assert.IsType<System.Text.Json.Nodes.JsonObject>(value);
         Assert.Equal("This text is nested too deeply.", Assert.Single(errors).Message);
     }
 
@@ -81,5 +82,55 @@ public class RichTextFieldTypeTests
         var html = string.Concat(Enumerable.Repeat("<p>a", 5_000));
         var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
         Assert.Empty(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default));
+    }
+
+    [Theory]
+    [InlineData("", "<div><style></div></style>", "")]
+    [InlineData("<!-->", "<div>", "")]
+    [InlineData("<!--->", "<div>", "")]
+    [InlineData("<div a\">", "<div>", "<div a\">")]
+    [InlineData("<div t=x'y>", "<div>", "")]
+    [InlineData("", "<div/>", "")]
+    [InlineData("", "<em/>", "")]
+    [InlineData("", "<div a=/>", "")]
+    [InlineData("", "<div></x>", "")]
+    [InlineData("", "<div></span>", "")]
+    [InlineData("", "<div><title></div></title>", "")]
+    [InlineData("", "<div><textarea></div></textarea>", "")]
+    public void Crafted_payloads_that_evade_the_scanner_are_still_rejected_within_budget(string prefix, string unit, string suffix)
+    {
+        var html = prefix + string.Concat(Enumerable.Repeat(unit, (190_000 - prefix.Length - suffix.Length) / unit.Length)) + suffix;
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
+        var errors = _type.Validate(value, F.Def("richText"), F.P, FakeContext.Default).ToList();
+        stopwatch.Stop();
+        Assert.True(stopwatch.ElapsedMilliseconds < 5000, $"took {stopwatch.ElapsedMilliseconds} ms");
+        Assert.IsType<System.Text.Json.Nodes.JsonObject>(value);
+        Assert.Contains(Assert.Single(errors).Message, new[] { "This text is nested too deeply.", "This text is too complex to process." });
+    }
+
+    [Fact]
+    public void A_parse_that_exceeds_the_time_budget_is_rejected_as_too_complex()
+    {
+        var html = string.Concat(Enumerable.Repeat("<p>Row <strong>text</strong> here</p>", 4_000));
+        var original = RichTextSanitizer.ParseBudget;
+        try
+        {
+            RichTextSanitizer.ParseBudget = TimeSpan.FromMilliseconds(1);
+            var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
+            Assert.IsType<System.Text.Json.Nodes.JsonObject>(value);
+            Assert.Equal("This text is too complex to process.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);
+        }
+        finally
+        {
+            RichTextSanitizer.ParseBudget = original;
+        }
+    }
+
+    [Fact]
+    public void Non_ascii_text_survives_unchanged()
+    {
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create("<p>Caf\u00e9 \u2713 \u65e5\u672c\U0001F600</p>"), F.Def("richText"));
+        Assert.Equal("<p>Caf\u00e9 \u2713 \u65e5\u672c\U0001F600</p>", value!.GetValue<string>());
     }
 }

@@ -9,6 +9,8 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
 
     public const int MaxDepth = 100;
 
+    private const string RejectedKey = "rejected";
+
     public override string Key => "richText";
 
     public override string DisplayName => "Rich text";
@@ -24,23 +26,32 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
             return value?.DeepClone();
         }
 
-        var raw = JsonRead.String(value)!;
-        if (raw.Length > MaxLength || RichTextSanitizer.EstimateDepth(raw) > MaxDepth)
+        var result = RichTextSanitizer.Process(JsonRead.String(value)!, MaxLength, MaxDepth);
+        if (result.Problem != RichTextProblem.None)
         {
-            // Too long or too deeply nested: skip parsing; Validate rejects it so it is never stored.
-            return JsonValue.Create(raw);
+            // A non-string marker, so rejected markup can never be persisted by accident. Validate turns it into an error.
+            return new JsonObject { [RejectedKey] = result.Problem.ToString() };
         }
 
-        var html = RichTextSanitizer.Sanitize(raw);
-        var analysis = RichTextSanitizer.Analyze(html);
-        var empty = analysis.PlainText.Length == 0 && !analysis.HasImage;
-        return empty ? null : JsonValue.Create(html);
+        var empty = result.PlainText.Length == 0 && !result.HasImage;
+        return empty ? null : JsonValue.Create(result.Html);
     }
 
     public override IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition definition, FieldPath path, IFieldValidationContext context)
     {
         if (value is null)
         {
+            yield break;
+        }
+
+        if (value is JsonObject marker && JsonRead.String(marker[RejectedKey]) is { } problem)
+        {
+            yield return Error(path, problem switch
+            {
+                nameof(RichTextProblem.TooLong) => "This text is too long.",
+                nameof(RichTextProblem.TooDeep) => "This text is nested too deeply.",
+                _ => "This text is too complex to process.",
+            });
             yield break;
         }
 
@@ -52,10 +63,6 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
         else if (html.Length > MaxLength)
         {
             yield return Error(path, "This text is too long.");
-        }
-        else if (RichTextSanitizer.EstimateDepth(html) > MaxDepth)
-        {
-            yield return Error(path, "This text is nested too deeply.");
         }
     }
 
