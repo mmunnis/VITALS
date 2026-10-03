@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Vitals.Core/Vitals.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vitals.Core.Tests/Vitals.Core.Tests.csproj" />
+  </Folder>
+</Solution>
