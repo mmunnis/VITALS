@@ -5156,7 +5156,65 @@ Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
    - AES-GCM secret values with the reveal audit
    - attachment storage with signature checks
    - the audit interceptor and explicit audit events
-5. **Seeding and the Angular scaffold** (note: when a seeded template relabels a core field such as `environments`, it must restate `type: "list"` and the exact `itemType`; otherwise the validator rejects it):
+5. **Seeding and the Angular scaffold** (note: a seeded template may relabel a core field without restating its settings, but must keep the core type and section):
    - reference-data versioning, the admin account and sample data
    - the SpaProxy one-command start
    - an Angular standalone app with sign-in and an empty shell, using Direction A's tokens
+
+## Divergences from this plan (recorded after execution)
+
+Each batch was reviewed for code quality after implementation, and the reviews hardened the code beyond the samples above. The code in the repo is the source of truth. The main differences:
+
+**Validation and keys**
+- Key and host regexes end in `\z`, not `$`.
+- IPv6 with brackets, ports or zone ids is rejected, and hosts whose last label is all digits are rejected.
+- `Validators.CanonicalIp` is used for IP index terms.
+- `MakeUnique` validates its inputs.
+
+**Settings**
+- Settings errors name the setting (`Unknown setting 'x'.` at `settings.x`).
+- Options live in `FieldSettings.SerializerOptions`, with strict numbers and nullable annotations respected.
+- `FieldTypeBase.TryGetSettings` exists.
+
+**Rich text**
+- Rich text goes through `RichTextSanitizer.Process`. It parses UTF-8 with a 2-second budget, checks depth exactly, and sanitizes the parsed document.
+- Rejected input becomes a `{"rejected": ...}` marker, never raw HTML.
+- URLs must use an allowed scheme, and `attachment:` must hold a GUID.
+- The contents of script, style and similar elements are dropped.
+
+**Field types**
+- Object-shaped values have length limits (500, or 4,000 for notes).
+- Attachment and record ids are canonical GUIDs.
+- `TableColumn.Required` was removed.
+- Tables may add columns but not remove them (`FieldShape` is directional).
+- Unknown column or item types keep their data.
+
+**Records and the upgrader**
+- `RecordDocument` collections are null-safe, and `Clone` is a structural copy.
+- `schemaVersion` is set by the server.
+- Unknown-type values are read-only and carried forward.
+- Record-only fields may not change type.
+- The upgrader handles null entries, sections removed or added, and repeated upgrades.
+
+**API**
+- Contracts live in `Vitals.Api.Contracts`.
+- Field-type summaries are built once at startup.
+- `UseStatusCodePages` is on.
+- The exception handler runs outside Development only.
+- Production behaviour is tested.
+
+## Carry-forward notes for Phases 2–5
+
+- **Phase 2:** the `IFieldValidationContext` implementation is a preloaded snapshot. It covers environments, link types, the record's attachment ids, and the record ids the document references. Document whether code lookups ignore case.
+- **Phase 2:** `ExpiryWatches` must not have a unique key on (RecordId, FieldKey, ItemId).
+- **Phase 2/3:**
+  - Validate `ReviewCycleDays` (1–3650) and the default review cycle.
+  - `ReviewSchedule` expects UTC timestamps.
+- **Phase 3:**
+  - `upgrade-template` returns the upgraded record with its validation errors instead of refusing.
+  - On upgrade, carry forward values of unknown types that become record-only.
+  - Add a request body size limit and rate limiting on saves.
+  - `VitalsJson.Options` needs a string-enum converter for read models.
+  - Consider freezing `FieldTypeRegistry` after startup.
+  - Use the 2 s rich text budget per document, not per value, if lists of rich text appear.
+- **Phase 5:** a seeded template may relabel a core field without restating its settings, but must keep the core type and section.

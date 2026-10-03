@@ -344,3 +344,42 @@ After sample data is inserted, `Counters.KnowledgeEntry` is set to the highest s
 | Deleting a lookup code in use | 409; deactivate it instead |
 | Attachment too large or disallowed type | 400 with the limit or allowed types named |
 | Secret key missing outside Development | app fails at startup with a clear message |
+
+## 11. Clarifications made while building Phase 1
+
+Code review during Phase 1 settled the following points. They take precedence over earlier wording in this spec.
+
+**Templates and core fields (4.2)**
+- A template may change `pinned` on core fields as well as label, help, order and required.
+- Core fields keep their core section and settings. A template may re-declare a core field without settings; the core settings apply.
+
+**Template upgrade (4.3)**
+- A record-only section is dropped when the new version adds a template section with the same key. Its fields simply appear in the template section.
+- Record-only fields whose section disappears get the section copied in. If the section can't be found, its title is the key and its order is 1000.
+- Upgrades are idempotent.
+- Stored keys that are invalid are not renamed.
+- The upgrade endpoint must not refuse because carried values fail stricter settings. It returns the upgraded record with its errors.
+
+**Field types (4.4)**
+- **Limits:**
+  - text: `maxLength` defaults to 4,000 and cannot exceed it
+  - text parts of object-shaped values: 500 characters (`server.notes` and `certificate.renewalNotes`: 4,000)
+  - rich text: 200,000 characters and a nesting depth of 100
+- **Rich text parsing:** UTF-8 is pinned, so a declared charset in the markup is ignored. Parsing has a 2 s CPU budget. Rejected input is never stored.
+- **Link schemes:** only http, https, mailto and `attachment:{guid}`. Images may only use `attachment:`. Links containing a username or password are rejected.
+- **Accepted input shapes:**
+  - `url` also accepts a plain string
+  - `server.ips` also accepts a comma- or space-separated string
+  - attachment ids are de-duplicated as GUIDs
+  - `recordLink.linkType` is optional and is checked against the `LinkType` lookup when present
+- **IP addresses:** both index terms and the IPv4 validator use a canonical form. IPv4 is written as decimal octets and IPv6 is compressed. Hosts whose last label is all digits are rejected. IPv6 with brackets, ports or zone ids is rejected.
+- **Search weight:** text up to 200 characters counts as short.
+- **Tables:** columns have no `required` setting. A new template version may add table columns but never remove or retype them, whether in any earlier template version or in the record's own field.
+- **Unknown types:** values of unknown types are kept from the stored record and are read-only on the server, even if the client leaves them out. Lists or tables whose item or column type is unknown keep their data.
+
+**Saving records (4.3, 5)**
+- A value key that is not in the effective layout gives a 400. A `null` value for such a key is ignored.
+- `schemaVersion` is always set by the server.
+
+**Projections (4.6)**
+- `ExpiryWatches.ItemId` can be null. Duplicates of (field key, item id) can occur, for example two watched date columns in one table row, so there is no unique key on them.

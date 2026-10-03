@@ -45,3 +45,11 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Templates may add table columns but never remove them.** A new template version may add columns. It may not drop a column that existed in any earlier version, and it may not change a column's type. *Why:* records keep cell data only for known columns, so dropping a column would silently lose data on the next save. This is the same rule as "a field's type never changes".
 
 **Rich text is parsed under a time budget.** Rich text is parsed as UTF-8, with a fixed 2-second limit on parsing and an exact check of how deeply tags nest. Rejected input is never stored. *Why:* a malicious paste could otherwise tie up the server's CPU, and Word pastes declare windows-1252, which would garble the text. Phase 3 should still add request size and rate limits at the API.
+
+**Unknown field types are kept and read-only.** A value whose type the running build doesn't know is carried forward from the stored record, even when the client leaves it out. Lists and tables whose item or column type is unknown keep their data. *Why:* after a downgrade, no data may be lost or silently rewritten.
+
+**Length limits on text inside composite values.** Names, hosts, IDs and similar parts of contacts, servers, secrets, certificates, links and references are limited to 500 characters. Notes are limited to 4,000. *Why:* the values feed indexed tables (`FieldIndex`, `ExpiryWatches`), and SQL Server limits index keys to 1,700 bytes. Adding limits after data exists would make stored records impossible to save.
+
+**Table columns have no "required" setting.** *Why:* it was accepted but had no effect. Nothing had shipped, so removing it was free.
+
+**A null for an unknown value key is treated as absent.** *Why:* clients often null out fields that were removed.
