@@ -20,6 +20,8 @@ public sealed class FieldTypeRegistry
         registry.Add(new IpAddressFieldType());
         registry.Add(new HostNameFieldType());
         registry.Add(new RichTextFieldType());
+        registry.Add(new ContactFieldType());
+        registry.Add(new ServerFieldType());
         return registry;
     }
 
