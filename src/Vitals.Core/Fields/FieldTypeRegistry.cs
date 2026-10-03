@@ -24,6 +24,9 @@ public sealed class FieldTypeRegistry
         registry.Add(new ServerFieldType());
         registry.Add(new SecretFieldType());
         registry.Add(new CertificateFieldType());
+        registry.Add(new AttachmentFieldType());
+        registry.Add(new RecordLinkFieldType());
+        registry.Add(new ExternalReferenceFieldType());
         return registry;
     }
 
