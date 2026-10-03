@@ -32,7 +32,7 @@ public sealed class ExternalReferenceFieldType : FieldTypeBase<ExternalReference
             return null;
         }
 
-        if (reference["source"] is null && SettingsOf(definition).Source is { Length: > 0 } source)
+        if (reference["source"] is null && SettingsOf(definition).Source?.Trim() is { Length: > 0 } source)
         {
             reference["source"] = source;
         }
@@ -58,7 +58,7 @@ public sealed class ExternalReferenceFieldType : FieldTypeBase<ExternalReference
             yield return error;
         }
 
-        if (JsonRead.String(reference["externalId"]) is null)
+        if (reference["externalId"] is null)
         {
             yield return Error(path.Property("externalId"), "Enter the ID.");
         }

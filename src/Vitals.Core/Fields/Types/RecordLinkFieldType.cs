@@ -18,7 +18,16 @@ public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
 
     public override bool IsScalar => false;
 
-    public override JsonNode? Normalize(JsonNode? value, FieldDefinition definition) => ObjectValue.Normalize(value, Strings);
+    public override JsonNode? Normalize(JsonNode? value, FieldDefinition definition)
+    {
+        var normalized = ObjectValue.Normalize(value, Strings);
+        if (normalized is JsonObject link && JsonRead.Guid(link["recordId"]) is { } recordId)
+        {
+            link["recordId"] = recordId.ToString();
+        }
+
+        return normalized;
+    }
 
     public override IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition definition, FieldPath path, IFieldValidationContext context)
     {
@@ -31,6 +40,11 @@ public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
         {
             yield return Error(path, "Expected a link to a system.");
             yield break;
+        }
+
+        foreach (var error in ObjectValue.WrongTypeErrors(link, Strings, path))
+        {
+            yield return error;
         }
 
         if (JsonRead.Guid(link["recordId"]) is not { } recordId)

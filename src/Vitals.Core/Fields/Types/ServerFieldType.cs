@@ -74,11 +74,11 @@ public sealed class ServerFieldType : FieldTypeBase<NoSettings>
         }
 
         var host = JsonRead.String(server["host"]);
-        if (host is null)
+        if (server["host"] is null)
         {
             yield return Error(path.Property("host"), "Enter a host name.");
         }
-        else if (!Validators.IsHostName(host))
+        else if (host is not null && !Validators.IsHostName(host))
         {
             yield return Error(path.Property("host"), $"{host} is not a valid host name.");
         }
@@ -145,7 +145,7 @@ public sealed class ServerFieldType : FieldTypeBase<NoSettings>
             yield return IndexTerm.Of(IndexTermKind.Host, host);
         }
 
-        foreach (var ip in Ips(value))
+        foreach (var ip in Ips(value).Select(Validators.CanonicalIp).Distinct())
         {
             yield return IndexTerm.Of(IndexTermKind.Ip, ip);
         }

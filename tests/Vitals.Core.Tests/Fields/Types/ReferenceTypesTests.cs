@@ -26,6 +26,31 @@ public class AttachmentFieldTypeTests
     public void No_attachments_is_no_value()
     {
         Assert.Null(_type.Normalize(F.J("""{"attachmentIds":[]}"""), F.Def("attachment")));
+        Assert.Null(_type.Normalize(F.J("{}"), F.Def("attachment")));
+        Assert.Null(_type.Normalize(F.J("""{"attachmentIds":null}"""), F.Def("attachment")));
+    }
+
+    [Fact]
+    public void Different_spellings_of_the_same_id_collapse_to_one_canonical_id()
+    {
+        var id = Guid.NewGuid();
+        var json = $$"""{"attachmentIds":["{{id}}","{{{id}}}","{{id:N}}","{{id.ToString().ToUpperInvariant()}}"]}""";
+        var value = _type.Normalize(F.J(json), F.Def("attachment"));
+        var ids = value!["attachmentIds"]!.AsArray();
+        Assert.Equal(id.ToString(), Assert.Single(ids)!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Items_that_are_not_ids_are_kept_so_validation_can_report_them()
+    {
+        var mine = Guid.NewGuid();
+        var context = FakeContext.Default;
+        context.Attachments.Add(mine);
+        var value = _type.Normalize(F.J($$"""{"attachmentIds":["{{mine}}","not-an-id",5]}"""), F.Def("attachment"));
+        Assert.Equal(3, value!["attachmentIds"]!.AsArray().Count);
+        var errors = _type.Validate(value, F.Def("attachment"), F.P, context).ToList();
+        Assert.Equal(new[] { "values.f.attachmentIds[1]", "values.f.attachmentIds[2]" }, errors.Select(e => e.Path));
+        Assert.All(errors, e => Assert.Equal("Expected an attachment id.", e.Message));
     }
 }
 
@@ -40,6 +65,28 @@ public class RecordLinkFieldTypeTests
         var error = Assert.Single(_type.Validate(value, F.Def("recordLink"), F.P, FakeContext.Default));
         Assert.Equal("values.f.recordId", error.Path);
         Assert.Equal("The linked system or component no longer exists.", error.Message);
+    }
+
+    [Fact]
+    public void Record_id_is_stored_in_canonical_lowercase_form()
+    {
+        var id = Guid.NewGuid();
+        var value = _type.Normalize(F.J($$"""{"recordId":"{{{id.ToString().ToUpperInvariant()}}}"}"""), F.Def("recordLink"));
+        Assert.Equal(id.ToString(), value!["recordId"]!.GetValue<string>());
+        var other = _type.Normalize(F.J("""{"recordId":"not-a-guid"}"""), F.Def("recordLink"));
+        Assert.Equal("not-a-guid", other!["recordId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Wrong_typed_link_type_is_reported()
+    {
+        var target = Guid.NewGuid();
+        var context = FakeContext.Default;
+        context.Records.Add(target);
+        var value = _type.Normalize(F.J($$"""{"recordId":"{{target}}","linkType":5}"""), F.Def("recordLink"));
+        var error = Assert.Single(_type.Validate(value, F.Def("recordLink"), F.P, context));
+        Assert.Equal("values.f.linkType", error.Path);
+        Assert.Equal("Expected text.", error.Message);
     }
 
     [Fact]
@@ -73,6 +120,23 @@ public class ExternalReferenceFieldTypeTests
         var value = _type.Normalize(F.J("""{"name":"Harbor HR Production"}"""), _ci);
         var error = Assert.Single(_type.Validate(value, _ci, F.P, FakeContext.Default));
         Assert.Equal("values.f.externalId", error.Path);
+    }
+
+    [Fact]
+    public void A_wrong_typed_id_is_reported_once()
+    {
+        var value = _type.Normalize(F.J("""{"externalId":5}"""), _ci);
+        var error = Assert.Single(_type.Validate(value, _ci, F.P, FakeContext.Default));
+        Assert.Equal("values.f.externalId", error.Path);
+        Assert.Equal("Expected text.", error.Message);
+    }
+
+    [Fact]
+    public void Source_setting_is_trimmed_before_it_is_copied()
+    {
+        var padded = F.Def("externalReference", """{"source":"  ServiceNow CI  "}""");
+        var value = _type.Normalize(F.J("""{"externalId":"CI1"}"""), padded);
+        Assert.Equal("ServiceNow CI", value!["source"]!.GetValue<string>());
     }
 
     [Fact]

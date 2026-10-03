@@ -32,6 +32,14 @@ public class SecretFieldTypeTests
     }
 
     [Fact]
+    public void A_wrong_typed_name_is_reported_once()
+    {
+        var value = _type.Normalize(F.J("""{"name":5}"""), F.Def("secret"));
+        var error = Assert.Single(_type.Validate(value, F.Def("secret"), F.P, FakeContext.Default));
+        Assert.Equal("Expected text.", error.Message);
+    }
+
+    [Fact]
     public void Expiry_is_watched_with_the_value_id()
     {
         var id = Guid.NewGuid();
@@ -56,6 +64,14 @@ public class CertificateFieldTypeTests
     public void Subject_and_expiry_are_required_once_anything_is_filled()
     {
         var value = _type.Normalize(F.J("""{"issuer":"Sectigo RSA OV"}"""), F.Def("certificate"));
+        var paths = _type.Validate(value, F.Def("certificate"), F.P, FakeContext.Default).Select(e => e.Path).ToList();
+        Assert.Equal(new[] { "values.f.subject", "values.f.expiresOn" }, paths);
+    }
+
+    [Fact]
+    public void Wrong_typed_subject_and_expiry_are_each_reported_once()
+    {
+        var value = _type.Normalize(F.J("""{"subject":5,"expiresOn":7}"""), F.Def("certificate"));
         var paths = _type.Validate(value, F.Def("certificate"), F.P, FakeContext.Default).Select(e => e.Path).ToList();
         Assert.Equal(new[] { "values.f.subject", "values.f.expiresOn" }, paths);
     }

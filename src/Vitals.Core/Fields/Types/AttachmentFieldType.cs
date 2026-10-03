@@ -15,21 +15,41 @@ public sealed class AttachmentFieldType : FieldTypeBase<NoSettings>
 
     public override JsonNode? Normalize(JsonNode? value, FieldDefinition definition)
     {
-        if (value is not JsonObject source || source["attachmentIds"] is not JsonArray ids)
+        if (value is not JsonObject source)
         {
             return value?.DeepClone();
         }
 
-        var distinct = ids.Select(JsonRead.TrimmedString).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (distinct.Count == 0)
+        switch (source["attachmentIds"])
         {
-            return null;
-        }
+            case null:
+                return null;
+            case JsonArray ids:
+                var seen = new HashSet<Guid>();
+                var items = new List<JsonNode?>();
+                foreach (var item in ids)
+                {
+                    if (JsonRead.Guid(item) is { } id)
+                    {
+                        if (seen.Add(id))
+                        {
+                            items.Add(JsonValue.Create(id.ToString()));
+                        }
+                    }
+                    else if (JsonRead.IsString(item) && JsonRead.TrimmedString(item) is null)
+                    {
+                        // blank entries carry nothing
+                    }
+                    else if (item is not null)
+                    {
+                        items.Add(JsonRead.TrimmedString(item) is { } text ? JsonValue.Create(text) : item.DeepClone());
+                    }
+                }
 
-        return new JsonObject
-        {
-            ["attachmentIds"] = new JsonArray(distinct.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()),
-        };
+                return items.Count == 0 ? null : new JsonObject { ["attachmentIds"] = new JsonArray(items.ToArray()) };
+            default:
+                return value.DeepClone();
+        }
     }
 
     public override IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition definition, FieldPath path, IFieldValidationContext context)

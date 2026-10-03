@@ -44,7 +44,7 @@ public sealed class ContactFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
-        if (JsonRead.String(contact["name"]) is null)
+        if (contact["name"] is null)
         {
             yield return Error(path.Property("name"), "Enter a name for this contact.");
         }

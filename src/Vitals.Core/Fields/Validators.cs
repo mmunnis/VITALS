@@ -46,6 +46,23 @@ public static partial class Validators
 
     public static bool IsIpAddress(string value) => IsIPv4(value) || IsIPv6(value);
 
+    /// <summary>
+    /// The form used for index terms. IPv4 is normalised as decimal octets (IPAddress would read leading zeros as octal);
+    /// IPv6 uses the framework's canonical text; anything invalid is just trimmed and lower-cased.
+    /// </summary>
+    public static string CanonicalIp(string s)
+    {
+        var trimmed = s.Trim();
+        if (!IsIpAddress(trimmed))
+        {
+            return trimmed.ToLowerInvariant();
+        }
+
+        return trimmed.Contains(':', StringComparison.Ordinal)
+            ? IPAddress.Parse(trimmed).ToString()
+            : string.Join('.', trimmed.Split('.').Select(part => int.Parse(part, CultureInfo.InvariantCulture)));
+    }
+
     public static string IpAddressError(string value) =>
         value.All(c => char.IsAsciiDigit(c) || c == '.')
             ? $"{value} is not a valid IPv4 address."

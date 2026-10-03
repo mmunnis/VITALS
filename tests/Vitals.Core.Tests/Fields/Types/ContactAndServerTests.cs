@@ -42,6 +42,15 @@ public class ContactFieldTypeTests
     }
 
     [Fact]
+    public void A_wrong_typed_name_is_reported_once()
+    {
+        var value = _type.Normalize(F.J("""{"name":5}"""), F.Def("contact"));
+        var error = Assert.Single(_type.Validate(value, F.Def("contact"), F.P, FakeContext.Default));
+        Assert.Equal("values.f.name", error.Path);
+        Assert.Equal("Expected text.", error.Message);
+    }
+
+    [Fact]
     public void Search_covers_name_role_and_email()
     {
         var value = _type.Normalize(F.J("""{"name":"Dana Whitfield","role":"System owner","email":"dana.whitfield@riverton.gov","isInternal":true}"""), F.Def("contact"));
@@ -76,6 +85,31 @@ public class ServerFieldTypeTests
         var errors = _type.Validate(value, F.Def("server"), F.P, FakeContext.Default).ToList();
         Assert.Contains(errors, e => e.Path == "values.f.host" && e.Message == "Enter a host name.");
         Assert.Contains(errors, e => e.Path == "values.f.environment" && e.Message == "Staging is not a configured environment.");
+    }
+
+    [Fact]
+    public void A_wrong_typed_host_is_reported_once()
+    {
+        var value = _type.Normalize(F.J("""{"host":5}"""), F.Def("server"));
+        var error = Assert.Single(_type.Validate(value, F.Def("server"), F.P, FakeContext.Default));
+        Assert.Equal("values.f.host", error.Path);
+        Assert.Equal("Expected text.", error.Message);
+    }
+
+    [Fact]
+    public void Ip_terms_match_the_ip_address_type_and_are_distinct()
+    {
+        var ipType = new IpAddressFieldType();
+        foreach (var ip in new[] { "010.020.004.011", "2001:DB8:0:0::1" })
+        {
+            var server = _type.Normalize(F.J($$"""{"host":"h","ips":["{{ip}}"]}"""), F.Def("server"));
+            var fromServer = _type.GetIndexTerms(server, F.Def("server")).Where(t => t.Kind == IndexTermKind.Ip).ToList();
+            var fromIp = ipType.GetIndexTerms(JsonValue.Create(ip), F.Def("ipAddress")).ToList();
+            Assert.Equal(fromIp, fromServer);
+        }
+
+        var duplicated = _type.Normalize(F.J("""{"host":"h","ips":["10.0.0.1","010.000.000.001","10.0.0.1"]}"""), F.Def("server"));
+        Assert.Single(_type.GetIndexTerms(duplicated, F.Def("server")), t => t.Kind == IndexTermKind.Ip);
     }
 
     [Fact]

@@ -40,7 +40,7 @@ public sealed class SecretFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
-        if (JsonRead.String(secret["name"]) is null)
+        if (secret["name"] is null)
         {
             yield return Error(path.Property("name"), "Enter a name for this secret.");
         }

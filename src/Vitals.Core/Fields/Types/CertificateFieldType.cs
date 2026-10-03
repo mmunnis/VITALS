@@ -35,17 +35,17 @@ public sealed class CertificateFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
-        if (JsonRead.String(certificate["subject"]) is null)
+        if (certificate["subject"] is null)
         {
             yield return Error(path.Property("subject"), "Enter the certificate subject.");
         }
 
         var expires = JsonRead.String(certificate["expiresOn"]);
-        if (expires is null)
+        if (certificate["expiresOn"] is null)
         {
             yield return Error(path.Property("expiresOn"), "Enter the expiry date.");
         }
-        else if (!Validators.TryParseDate(expires, out _))
+        else if (expires is not null && !Validators.TryParseDate(expires, out _))
         {
             yield return Error(path.Property("expiresOn"), Validators.DateMessage);
         }
