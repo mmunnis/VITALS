@@ -131,4 +131,43 @@ public class RichTextSanitizerTests
     {
         Assert.Equal("<p>x</p>", RichTextSanitizer.Sanitize("<noembed>secret</noembed><noframes>secret</noframes><p>x</p>"));
     }
+
+    [Theory]
+    [InlineData("<p>{0}</p>")]
+    [InlineData("<meta charset=\"windows-1252\"><p>{0}</p>")]
+    [InlineData("<p>{0}</p><meta charset=\"windows-1252\">")]
+    [InlineData("<meta http-equiv=\"content-type\" content=\"text/html; charset=iso-8859-1\"><p>{0}</p>")]
+    [InlineData("<meta http-equiv=Content-Type content=\"text/html; charset=windows-1252\"><p>{0}</p>")]
+    [InlineData("<meta charset=\"shift_jis\"><p>{0}</p>")]
+    public void Text_is_always_read_as_utf8_whatever_the_markup_claims(string template)
+    {
+        const string text = "Z\u00fcrich \u2013 caf\u00e9 \u2713 \u6771\u4eac na\u00efve \u201cquotes\u201d \u20ac";
+        var result = RichTextSanitizer.Process(string.Format(System.Globalization.CultureInfo.InvariantCulture, template, text), int.MaxValue, 100);
+        Assert.Equal(RichTextProblem.None, result.Problem);
+        Assert.Equal(text, result.PlainText);
+    }
+
+    [Fact]
+    public void Sanitize_uses_the_same_path_as_the_field_type()
+    {
+        Assert.Equal("<code></code>", RichTextSanitizer.Sanitize("<code><script>alert(1)</script></code>"));
+    }
+
+    [Fact]
+    public void A_zero_budget_always_gives_up()
+    {
+        var original = RichTextSanitizer.ParseBudget;
+        try
+        {
+            RichTextSanitizer.ParseBudget = TimeSpan.Zero;
+            for (var i = 0; i < 20; i++)
+            {
+                Assert.Equal(RichTextProblem.TooComplex, RichTextSanitizer.Process("<p>a</p>", 1000, 100).Problem);
+            }
+        }
+        finally
+        {
+            RichTextSanitizer.ParseBudget = original;
+        }
+    }
 }

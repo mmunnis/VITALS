@@ -116,7 +116,7 @@ public class RichTextFieldTypeTests
         var original = RichTextSanitizer.ParseBudget;
         try
         {
-            RichTextSanitizer.ParseBudget = TimeSpan.FromMilliseconds(1);
+            RichTextSanitizer.ParseBudget = TimeSpan.Zero;
             var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
             Assert.IsType<System.Text.Json.Nodes.JsonObject>(value);
             Assert.Equal("This text is too complex to process.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);

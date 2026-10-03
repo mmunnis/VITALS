@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
+using AngleSharp;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
+using AngleSharp.Io;
 using Ganss.Xss;
 
 namespace Vitals.Core.RichText;
@@ -33,7 +36,7 @@ public static partial class RichTextSanitizer
     private static readonly HashSet<string> Schemes = ["http", "https", "mailto", AttachmentScheme];
 
     private static readonly HashSet<string> DropWithContent =
-        ["script", "style", "template", "noscript", "noembed", "noframes", "title", "textarea", "xmp", "iframe", "object", "embed", "svg", "math", "head"];
+        ["script", "style", "template", "noscript", "noembed", "noframes", "isindex", "title", "textarea", "xmp", "iframe", "object", "embed", "svg", "math", "head"];
 
     private static readonly HashSet<string> NoNesting = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -49,9 +52,9 @@ public static partial class RichTextSanitizer
     /// Time allowed for parsing one piece of untrusted markup. Setting it applies to the current execution flow only
     /// (so a test can shrink it without affecting tests that run in parallel).
     /// </summary>
-    public static TimeSpan ParseBudget
+    internal static TimeSpan ParseBudget
     {
-        get => BudgetOverride.Value ?? TimeSpan.FromSeconds(1);
+        get => BudgetOverride.Value ?? TimeSpan.FromSeconds(2);
         set => BudgetOverride.Value = value;
     }
 
@@ -73,11 +76,18 @@ public static partial class RichTextSanitizer
         IHtmlDocument document;
         try
         {
-            using var cancellation = new CancellationTokenSource(ParseBudget);
-            // AngleSharp only honours the token while it pulls more input, and never for a string source. Feeding the
-            // markup through a stream that checks the token on every read makes the budget bite mid-parse.
-            using var source = new CancellableStream(Encoding.UTF8.GetBytes(raw), cancellation.Token);
-            document = new HtmlParser().ParseDocumentAsync(source, cancellation.Token).GetAwaiter().GetResult();
+            using var cancellation = new CancellationTokenSource();
+            using var source = new DeadlineStream(Encoding.UTF8.GetBytes(raw), ParseBudget);
+
+            // AngleSharp never checks a token for string input, and it honours any <meta charset> in the markup (Word
+            // pastes always carry one), which would re-decode the UTF-8 text as something else. So the markup is opened
+            // as a UTF-8 response whose stream enforces the deadline on every read, aborting the parse mid-way.
+            // GetAwaiter().GetResult() is safe here: ASP.NET Core has no synchronization context and parsing is CPU-bound.
+            var context = BrowsingContext.New(Configuration.Default);
+            document = (IHtmlDocument)context
+                .OpenAsync(response => response.Content(source).Header(HeaderNames.ContentType, "text/html; charset=utf-8"), cancellation.Token)
+                .GetAwaiter()
+                .GetResult();
         }
         catch (OperationCanceledException)
         {
@@ -99,36 +109,56 @@ public static partial class RichTextSanitizer
         return new RichTextResult(sanitized?.InnerHtml.Trim() ?? string.Empty, analysis.PlainText, analysis.HasImage, RichTextProblem.None);
     }
 
-    private sealed class CancellableStream(byte[] bytes, CancellationToken token) : MemoryStream(bytes, writable: false)
+    /// <summary>Serves the markup in small pieces and throws once the deadline has passed, so the check is deterministic.</summary>
+    private sealed class DeadlineStream(byte[] bytes, TimeSpan budget) : MemoryStream(bytes, writable: false)
     {
+        private const int MaxRead = 2048;
+
+        private readonly long _deadline = Stopwatch.GetTimestamp() + (long)(budget.TotalSeconds * Stopwatch.Frequency);
+
         public override int Read(byte[] buffer, int offset, int count)
         {
-            token.ThrowIfCancellationRequested();
-            return base.Read(buffer, offset, count);
+            CheckDeadline();
+            return base.Read(buffer, offset, Math.Min(count, MaxRead));
         }
 
         public override int Read(Span<byte> buffer)
         {
-            token.ThrowIfCancellationRequested();
-            return base.Read(buffer);
+            CheckDeadline();
+            return base.Read(buffer[..Math.Min(buffer.Length, MaxRead)]);
         }
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
-            token.ThrowIfCancellationRequested();
-            return base.ReadAsync(buffer, offset, count, cancellationToken);
+            CheckDeadline();
+            return base.ReadAsync(buffer, offset, Math.Min(count, MaxRead), cancellationToken);
         }
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            token.ThrowIfCancellationRequested();
-            return base.ReadAsync(buffer, cancellationToken);
+            CheckDeadline();
+            return base.ReadAsync(buffer[..Math.Min(buffer.Length, MaxRead)], cancellationToken);
+        }
+
+        private void CheckDeadline()
+        {
+            if (Stopwatch.GetTimestamp() >= _deadline)
+            {
+                throw new OperationCanceledException("The parse time budget was exceeded.");
+            }
         }
     }
 
     private static RichTextResult Rejected(RichTextProblem problem) => new(string.Empty, string.Empty, false, problem);
 
-    public static string Sanitize(string html) => Sanitizer.Sanitize(html).Trim();
+    /// <summary>Sanitizes through the same path as <see cref="Process"/>, without limits other than the parse deadline.</summary>
+    public static string Sanitize(string html)
+    {
+        var result = Process(html, int.MaxValue, int.MaxValue);
+        return result.Problem == RichTextProblem.None
+            ? result.Html
+            : throw new InvalidOperationException($"The markup could not be sanitized: {result.Problem}.");
+    }
 
     public static string ToPlainText(string html) => Analyze(html).PlainText;
 
