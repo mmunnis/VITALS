@@ -51,4 +51,35 @@ public class RichTextFieldTypeTests
         Assert.Equal(raw, value!.GetValue<string>());
         Assert.Equal("This text is too long.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);
     }
+
+    [Fact]
+    public void Deeply_nested_divs_are_rejected_quickly_without_parsing()
+    {
+        var html = string.Concat(Enumerable.Repeat("<div>", 39_000)) + "x";
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
+        var errors = _type.Validate(value, F.Def("richText"), F.P, FakeContext.Default).ToList();
+        stopwatch.Stop();
+        Assert.True(stopwatch.ElapsedMilliseconds < 2000, $"took {stopwatch.ElapsedMilliseconds} ms");
+        Assert.Equal(html, value!.GetValue<string>());
+        Assert.Equal("This text is nested too deeply.", Assert.Single(errors).Message);
+    }
+
+    [Fact]
+    public void A_realistic_nested_document_is_accepted_unchanged()
+    {
+        var list = string.Concat(Enumerable.Repeat("<ul><li>item", 10)) + string.Concat(Enumerable.Repeat("</li></ul>", 10));
+        var html = $"<table><tbody><tr><td>{list}</td></tr></tbody></table>";
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
+        Assert.Equal(html, value!.GetValue<string>());
+        Assert.Empty(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default));
+    }
+
+    [Fact]
+    public void Unclosed_paragraphs_are_not_treated_as_nesting()
+    {
+        var html = string.Concat(Enumerable.Repeat("<p>a", 5_000));
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
+        Assert.Empty(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default));
+    }
 }

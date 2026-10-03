@@ -109,4 +109,26 @@ public class RichTextSanitizerTests
         Assert.Equal(0, RichTextSanitizer.MaxDepth("plain"));
         Assert.Equal(3, RichTextSanitizer.MaxDepth("<ul><li><strong>x</strong></li></ul><p>y</p>"));
     }
+
+    [Theory]
+    [InlineData("plain text", 0)]
+    [InlineData("<div><div><div>x</div></div></div>", 3)]
+    [InlineData("<p>a<p>b<br><img src=\"x\"><hr/>", 0)]
+    [InlineData("<ul><li>a<ul><li>b</li></ul></li></ul>", 2)]
+    [InlineData("<!-- <div><div> --><div>x</div>", 1)]
+    [InlineData("<a href=\"x>y\"><b>z</b></a>", 2)]
+    [InlineData("</div></div><div>x", 1)]
+    [InlineData("<div", 0)]
+    [InlineData("<div class=\"a", 0)]
+    [InlineData("<!-- unterminated <div>", 0)]
+    public void Depth_estimate_follows_real_nesting(string html, int expected)
+    {
+        Assert.Equal(expected, RichTextSanitizer.EstimateDepth(html));
+    }
+
+    [Fact]
+    public void Noembed_and_noframes_content_is_dropped()
+    {
+        Assert.Equal("<p>x</p>", RichTextSanitizer.Sanitize("<noembed>secret</noembed><noframes>secret</noframes><p>x</p>"));
+    }
 }

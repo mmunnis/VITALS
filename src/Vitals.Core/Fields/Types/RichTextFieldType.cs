@@ -25,9 +25,9 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
         }
 
         var raw = JsonRead.String(value)!;
-        if (raw.Length > MaxLength)
+        if (raw.Length > MaxLength || RichTextSanitizer.EstimateDepth(raw) > MaxDepth)
         {
-            // Too long: skip parsing; Validate rejects it so it is never stored.
+            // Too long or too deeply nested: skip parsing; Validate rejects it so it is never stored.
             return JsonValue.Create(raw);
         }
 
@@ -53,7 +53,7 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
         {
             yield return Error(path, "This text is too long.");
         }
-        else if (RichTextSanitizer.MaxDepth(html) > MaxDepth)
+        else if (RichTextSanitizer.EstimateDepth(html) > MaxDepth)
         {
             yield return Error(path, "This text is nested too deeply.");
         }

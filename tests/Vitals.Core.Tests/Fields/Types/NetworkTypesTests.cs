@@ -80,6 +80,16 @@ public class IpAddressIndexTests
     }
 }
 
+public class IpAddressDecimalIndexTests
+{
+    [Fact]
+    public void Leading_zero_octets_are_indexed_as_decimal()
+    {
+        var term = Assert.Single(new IpAddressFieldType().GetIndexTerms(F.J("\"10.20.4.011\""), F.Def("ipAddress")));
+        Assert.Equal(IndexTerm.Of(IndexTermKind.Ip, "10.20.4.11"), term);
+    }
+}
+
 public class HostNameFieldTypeTests
 {
     private readonly HostNameFieldType _type = new();

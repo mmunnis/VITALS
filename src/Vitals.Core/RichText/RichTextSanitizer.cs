@@ -20,7 +20,13 @@ public static partial class RichTextSanitizer
     private static readonly HashSet<string> Schemes = ["http", "https", "mailto", AttachmentScheme];
 
     private static readonly HashSet<string> DropWithContent =
-        ["script", "style", "template", "noscript", "title", "textarea", "xmp", "iframe", "object", "embed", "svg", "math", "head"];
+        ["script", "style", "template", "noscript", "noembed", "noframes", "title", "textarea", "xmp", "iframe", "object", "embed", "svg", "math", "head"];
+
+    private static readonly HashSet<string> NoNesting = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
+        "p", "li", "dt", "dd", "tr", "td", "th", "option",
+    };
 
     private static readonly HtmlSanitizer Sanitizer = Create();
 
@@ -34,6 +40,107 @@ public static partial class RichTextSanitizer
 
     /// <summary>Greatest element nesting depth below the body (plain text is 0).</summary>
     public static int MaxDepth(string html) => Analyze(html).Depth;
+
+    /// <summary>
+    /// Cheap linear estimate of element nesting that never parses the markup, so it is safe to run on hostile input.
+    /// Void, self-closing and auto-closing elements (p, li, td ...) do not count as nesting.
+    /// </summary>
+    public static int EstimateDepth(string html)
+    {
+        var depth = 0;
+        var max = 0;
+        var i = 0;
+        while (i < html.Length)
+        {
+            if (html[i] != '<' || i + 1 >= html.Length)
+            {
+                i++;
+                continue;
+            }
+
+            var next = html[i + 1];
+            if (html.AsSpan(i).StartsWith("<!--", StringComparison.Ordinal))
+            {
+                var end = html.IndexOf("-->", i + 4, StringComparison.Ordinal);
+                i = end < 0 ? html.Length : end + 3;
+            }
+            else if (next == '!' || next == '?')
+            {
+                var end = html.IndexOf('>', i + 2);
+                i = end < 0 ? html.Length : end + 1;
+            }
+            else if (next == '/' && i + 2 < html.Length && char.IsAsciiLetter(html[i + 2]))
+            {
+                var nameEnd = TagNameEnd(html, i + 2);
+                if (!NoNesting.Contains(html[(i + 2)..nameEnd]) && depth > 0)
+                {
+                    depth--;
+                }
+
+                var end = html.IndexOf('>', nameEnd);
+                i = end < 0 ? html.Length : end + 1;
+            }
+            else if (char.IsAsciiLetter(next))
+            {
+                var nameEnd = TagNameEnd(html, i + 1);
+                var name = html[(i + 1)..nameEnd];
+                var close = TagEnd(html, nameEnd);
+                var terminated = close < html.Length;
+                var selfClosing = terminated && html[close - 1] == '/';
+                if (terminated && !selfClosing && !NoNesting.Contains(name))
+                {
+                    depth++;
+                    max = Math.Max(max, depth);
+                }
+
+                i = terminated ? close + 1 : html.Length;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return max;
+    }
+
+    private static int TagNameEnd(string html, int start)
+    {
+        var i = start;
+        while (i < html.Length && !char.IsWhiteSpace(html[i]) && html[i] != '/' && html[i] != '>')
+        {
+            i++;
+        }
+
+        return i;
+    }
+
+    /// <summary>Index of the '>' closing a start tag (quoted attribute values may contain '>'), or the length if unterminated.</summary>
+    private static int TagEnd(string html, int start)
+    {
+        var quote = '\0';
+        for (var i = start; i < html.Length; i++)
+        {
+            var c = html[i];
+            if (quote != '\0')
+            {
+                if (c == quote)
+                {
+                    quote = '\0';
+                }
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == '>')
+            {
+                return i;
+            }
+        }
+
+        return html.Length;
+    }
 
     internal static Analysis Analyze(string html)
     {

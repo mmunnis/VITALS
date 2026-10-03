@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 
@@ -45,7 +46,20 @@ public sealed class IpAddressFieldType : FieldTypeBase<NoSettings>
     {
         if (JsonRead.String(value) is { Length: > 0 } s)
         {
-            yield return IndexTerm.Of(IndexTermKind.Ip, IPAddress.TryParse(s, out var address) ? address.ToString() : s);
+            yield return IndexTerm.Of(IndexTermKind.Ip, Canonical(s));
         }
+    }
+
+    private static string Canonical(string s)
+    {
+        if (!Validators.IsIpAddress(s))
+        {
+            return s;
+        }
+
+        // IPAddress reads leading-zero IPv4 octets as octal, so IPv4 is normalised as decimal by hand.
+        return s.Contains(':', StringComparison.Ordinal)
+            ? IPAddress.Parse(s).ToString()
+            : string.Join('.', s.Split('.').Select(part => int.Parse(part, CultureInfo.InvariantCulture)));
     }
 }
