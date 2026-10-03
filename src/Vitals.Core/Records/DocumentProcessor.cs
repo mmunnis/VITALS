@@ -137,7 +137,7 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
 
         var document = new RecordDocument
         {
-            SchemaVersion = incoming.SchemaVersion,
+            SchemaVersion = RecordDocument.CurrentSchemaVersion,
             Values = values,
             ExtraSections = incoming.ExtraSections.ToList(),
             ExtraFields = incoming.ExtraFields.ToList(),

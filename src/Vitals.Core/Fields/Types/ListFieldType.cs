@@ -22,6 +22,7 @@ public sealed class ListFieldType(FieldTypeRegistry registry) : FieldTypeBase<Li
 
     public override JsonNode? Normalize(JsonNode? value, FieldDefinition definition)
     {
+        // Without a usable item type (including one this build does not know) the value is kept as it is.
         if (value is not JsonArray array || Item(definition) is not { } item)
         {
             return value?.DeepClone();
@@ -54,7 +55,12 @@ public sealed class ListFieldType(FieldTypeRegistry registry) : FieldTypeBase<Li
 
         if (Item(definition) is not { } item)
         {
-            yield return Error(path, "This list's item type is not configured.");
+            // An item type this build does not know (for example after a downgrade) is read-only, not an error.
+            if (!HasUnknownItemType(definition))
+            {
+                yield return Error(path, "This list's item type is not configured.");
+            }
+
             yield break;
         }
 
@@ -123,6 +129,12 @@ public sealed class ListFieldType(FieldTypeRegistry registry) : FieldTypeBase<Li
 
         return (type, definition with { Type = settings.ItemType, Settings = settings.ItemSettings });
     }
+
+    /// <summary>True when an item type is named but not registered; list and table are registered, so they never count.</summary>
+    private bool HasUnknownItemType(FieldDefinition definition) =>
+        SettingsOf(definition).ItemType is { } itemType
+        && !string.IsNullOrWhiteSpace(itemType)
+        && !registry.TryGet(itemType, out _);
 
     private IEnumerable<T> Each<T>(JsonNode? value, FieldDefinition definition, Func<IFieldType, JsonNode?, FieldDefinition, IEnumerable<T>> select) =>
         value is JsonArray array && Item(definition) is { } item

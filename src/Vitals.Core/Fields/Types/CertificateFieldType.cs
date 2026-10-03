@@ -6,6 +6,8 @@ namespace Vitals.Core.Fields.Types;
 public sealed class CertificateFieldType : FieldTypeBase<NoSettings>
 {
     private static readonly string[] Strings = ["subject", "issuer", "thumbprint", "expiresOn", "installedOn", "renewalNotes"];
+    private static readonly string[] ShortStrings = ["subject", "issuer", "thumbprint", "expiresOn", "installedOn"];
+    private static readonly string[] LongStrings = ["renewalNotes"];
 
     public override string Key => "certificate";
 
@@ -31,6 +33,11 @@ public sealed class CertificateFieldType : FieldTypeBase<NoSettings>
         }
 
         foreach (var error in ObjectValue.WrongTypeErrors(certificate, Strings, path))
+        {
+            yield return error;
+        }
+
+        foreach (var error in ObjectValue.LengthErrors(certificate, ShortStrings, LongStrings, path))
         {
             yield return error;
         }

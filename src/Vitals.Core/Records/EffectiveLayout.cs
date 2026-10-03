@@ -32,10 +32,15 @@ public sealed class EffectiveLayout
     {
         var withCore = CoreFields.WithCore(template);
 
-        var sections = withCore.Sections.Where(s => s?.Key is not null).Select(s => (Definition: s, Source: FieldSource.Template)).ToList();
+        // First wins for repeated keys, as with fields; entries without a usable key are skipped.
+        var usedSectionKeys = new HashSet<string>(StringComparer.Ordinal);
+        var sections = withCore.Sections
+            .Where(s => !string.IsNullOrWhiteSpace(s?.Key) && usedSectionKeys.Add(s.Key))
+            .Select(s => (Definition: s, Source: FieldSource.Template))
+            .ToList();
         foreach (var section in document.ExtraSections)
         {
-            if (section?.Key is not null && !sections.Any(s => s.Definition.Key == section.Key))
+            if (!string.IsNullOrWhiteSpace(section?.Key) && usedSectionKeys.Add(section.Key))
             {
                 sections.Add((section, FieldSource.Record));
             }

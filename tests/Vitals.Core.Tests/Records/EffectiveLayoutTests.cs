@@ -84,4 +84,40 @@ public class EffectiveLayoutTests
         Assert.Equal("First", layout.Find("dup")!.Definition.Label);
         Assert.Single(layout.AllFields, f => f.Definition.Key == "environments");
     }
+
+    private static TemplateDefinition TemplateWithDuplicateSections() => new()
+    {
+        Sections =
+        [
+            new SectionDefinition { Key = "vendor", Title = "Vendor", Order = 40 },
+            new SectionDefinition { Key = "vendor", Title = "Vendor again", Order = 41 },
+            new SectionDefinition { Key = "overview", Title = "Custom overview", Order = 5 },
+            new SectionDefinition { Key = "overview", Title = "Overview again", Order = 6 },
+            new SectionDefinition { Key = "", Title = "Blank", Order = 7 },
+            new SectionDefinition { Key = "  ", Title = "Whitespace", Order = 8 },
+        ],
+        Fields = [new FieldDefinition { Key = "vendorName", Section = "vendor", Label = "Vendor name", Type = "text" }],
+    };
+
+    [Fact]
+    public void Duplicate_template_section_keys_keep_the_first_section_and_blank_keys_are_skipped()
+    {
+        var layout = EffectiveLayout.Build(TemplateWithDuplicateSections(), new RecordDocument());
+        Assert.Equal(new[] { "overview", "environments", "supportContacts", "vendor" }, layout.Sections.Select(s => s.Section.Key));
+        Assert.Equal("Vendor", layout.Sections.Single(s => s.Section.Key == "vendor").Section.Title);
+        Assert.Equal("Custom overview", layout.Sections.Single(s => s.Section.Key == "overview").Section.Title);
+    }
+
+    [Fact]
+    public void Processing_and_projecting_against_duplicate_section_keys_do_not_throw()
+    {
+        var template = TemplateWithDuplicateSections();
+        var document = new RecordDocument { Values = F.Obj("""{"vendorName":"Northwind"}""") };
+
+        var result = new DocumentProcessor(F.Registry).Process(document, template, FakeContext.Default);
+        var projection = new RecordProjector(F.Registry).Project(result.Document, template);
+
+        Assert.True(result.IsValid);
+        Assert.Contains(projection.SearchTexts, t => t.FieldKey == "vendorName");
+    }
 }

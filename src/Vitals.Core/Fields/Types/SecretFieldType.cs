@@ -40,6 +40,11 @@ public sealed class SecretFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
+        foreach (var error in ObjectValue.LengthErrors(secret, Strings, [], path))
+        {
+            yield return error;
+        }
+
         if (secret["name"] is null)
         {
             yield return Error(path.Property("name"), "Enter a name for this secret.");

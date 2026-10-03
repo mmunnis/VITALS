@@ -23,6 +23,21 @@ public class DocumentProcessorTests
         Assert.Equal("Northwind Cloud Systems", result.Document.Values["vendorName"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData(99)]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void Output_always_carries_the_current_schema_version(int incomingVersion)
+    {
+        var incoming = RecordDocument.FromJson($$$"""{"schemaVersion":{{{incomingVersion}}},"values":{}}""");
+        Assert.Equal(incomingVersion, incoming.SchemaVersion);
+
+        var result = _processor.Process(incoming, SampleTemplates.Vended(), FakeContext.Default);
+
+        Assert.Equal(1, result.Document.SchemaVersion);
+        Assert.Equal(RecordDocument.CurrentSchemaVersion, result.Document.SchemaVersion);
+    }
+
     [Fact]
     public void Unknown_value_keys_are_errors()
     {

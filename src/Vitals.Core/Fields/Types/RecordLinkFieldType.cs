@@ -47,6 +47,11 @@ public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
+        foreach (var error in ObjectValue.LengthErrors(link, Strings, [], path))
+        {
+            yield return error;
+        }
+
         if (JsonRead.Guid(link["recordId"]) is not { } recordId)
         {
             yield return Error(path.Property("recordId"), "Choose a system or component.");

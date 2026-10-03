@@ -46,6 +46,37 @@ public class ListFieldTypeTests
     }
 
     [Fact]
+    public void An_item_type_this_build_does_not_know_keeps_the_value_and_blocks_nothing()
+    {
+        var registry = new FieldTypeRegistry();
+        registry.Add(new TextFieldType());
+        var type = new ListFieldType(registry);
+        var definition = F.Def("list", """{"itemType":"hologram"}""", key: "holograms");
+        var input = F.J("""[{"id":"a1","anything":"kept"}]""");
+
+        var normalized = type.Normalize(input, definition);
+
+        Assert.Equal(input!.ToJsonString(), normalized!.ToJsonString());
+        Assert.NotSame(input, normalized);
+        Assert.Empty(type.Validate(normalized, definition, FieldPath.ForValue("holograms"), FakeContext.Default));
+        Assert.Empty(type.GetSearchText(normalized, definition));
+        Assert.Empty(type.GetWatchedDates(normalized, definition));
+        Assert.Empty(type.GetIndexTerms(normalized, definition));
+    }
+
+    [Theory]
+    [InlineData("""{}""")]
+    [InlineData("""{"itemType":"  "}""")]
+    [InlineData("""{"itemType":"list"}""")]
+    [InlineData("""{"itemType":"table"}""")]
+    public void A_missing_or_nested_item_type_is_still_an_error_on_validate(string settings)
+    {
+        var definition = F.Def("list", settings);
+        var error = Assert.Single(_type.Validate(F.J("""[{"host":"a"}]"""), definition, F.P, FakeContext.Default));
+        Assert.Equal("This list's item type is not configured.", error.Message);
+    }
+
+    [Fact]
     public void Watched_dates_come_from_every_item()
     {
         var certificates = F.Def("list", """{"itemType":"certificate"}""", key: "certificates");
@@ -212,6 +243,14 @@ public class TableWithUnreadableSettingsTests
         var error = Assert.Single(_type.Validate(value, definition, FieldPath.ForValue("ports"), FakeContext.Default));
         Assert.Equal("values.ports", error.Path);
         Assert.Equal("This table's columns are not configured.", error.Message);
+    }
+
+    [Fact]
+    public void A_column_required_flag_is_an_unknown_setting()
+    {
+        var errors = _type.ValidateSettings(F.Obj("""{"columns":[{"key":"port","label":"Port","type":"number","required":true}]}"""), FieldPath.Root("settings"));
+        var error = Assert.Single(errors);
+        Assert.Contains("required", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -7,7 +7,9 @@ namespace Vitals.Core.Records;
 /// <summary>The JSON stored in Records.Document (spec 4.3).</summary>
 public sealed class RecordDocument
 {
-    public int SchemaVersion { get; init; } = 1;
+    public const int CurrentSchemaVersion = 1;
+
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
 
     /// <summary>Null collections (from stored or submitted JSON) become empty ones.</summary>
     public JsonObject Values

@@ -41,6 +41,11 @@ public sealed class UrlFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
+        foreach (var error in ObjectValue.LengthErrors(link, Strings, [], path))
+        {
+            yield return error;
+        }
+
         var url = JsonRead.String(link["url"]);
         if (url is null && JsonRead.String(link["label"]) is not null)
         {

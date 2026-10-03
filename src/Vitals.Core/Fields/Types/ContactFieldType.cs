@@ -44,6 +44,11 @@ public sealed class ContactFieldType : FieldTypeBase<NoSettings>
             yield return error;
         }
 
+        foreach (var error in ObjectValue.LengthErrors(contact, Strings, [], path))
+        {
+            yield return error;
+        }
+
         if (contact["name"] is null)
         {
             yield return Error(path.Property("name"), "Enter a name for this contact.");

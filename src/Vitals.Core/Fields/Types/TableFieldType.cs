@@ -11,8 +11,6 @@ public sealed class TableColumn
     public string? Type { get; init; }
 
     public JsonObject? Settings { get; init; }
-
-    public bool Required { get; init; }
 }
 
 public sealed class TableSettings
@@ -231,7 +229,7 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
                 type = null;
             }
 
-            columns.Add((column, type, definition with { Type = column.Type, Settings = column.Settings, Label = column.Label, Required = column.Required }));
+            columns.Add((column, type, definition with { Type = column.Type, Settings = column.Settings, Label = column.Label }));
         }
 
         return columns.Count == 0 ? null : columns;

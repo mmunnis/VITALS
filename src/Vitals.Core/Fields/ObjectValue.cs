@@ -7,6 +7,12 @@ internal static class ObjectValue
 {
     public const string IdProperty = "id";
 
+    /// <summary>Longest allowed value for a short text property of an object value.</summary>
+    public const int ShortTextMax = 500;
+
+    /// <summary>Longest allowed value for a long text property (notes) of an object value.</summary>
+    public const int LongTextMax = 4000;
+
     /// <summary>
     /// Rebuilds an object keeping only known properties. Strings are trimmed (blank strings dropped).
     /// <paramref name="copyOther"/> copies non-string properties and returns true if it added content.
@@ -72,6 +78,36 @@ internal static class ObjectValue
             }
         }
     }
+
+    /// <summary>
+    /// Reports text longer than the limit: <see cref="ShortTextMax"/> for the short properties,
+    /// <see cref="LongTextMax"/> for the long ones. Non-string values are left to <see cref="WrongTypeErrors"/>.
+    /// </summary>
+    public static IEnumerable<FieldError> LengthErrors(
+        JsonObject value,
+        IEnumerable<string> shortProperties,
+        IEnumerable<string> longProperties,
+        FieldPath path)
+    {
+        foreach (var name in shortProperties)
+        {
+            if (TooLong(value, name, ShortTextMax))
+            {
+                yield return new FieldError(path.Property(name), $"Must be {ShortTextMax} characters or fewer.");
+            }
+        }
+
+        foreach (var name in longProperties)
+        {
+            if (TooLong(value, name, LongTextMax))
+            {
+                yield return new FieldError(path.Property(name), $"Must be {LongTextMax} characters or fewer.");
+            }
+        }
+    }
+
+    private static bool TooLong(JsonObject value, string name, int max) =>
+        JsonRead.String(value[name]) is { } text && text.Length > max;
 
     public static IEnumerable<SearchText> Short(JsonNode? value, params string[] properties)
     {

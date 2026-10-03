@@ -6,6 +6,8 @@ namespace Vitals.Core.Fields.Types;
 public sealed class ServerFieldType : FieldTypeBase<NoSettings>
 {
     private static readonly string[] Strings = ["host", "role", "environment", "url", "notes"];
+    private static readonly string[] ShortStrings = ["host", "role", "environment", "url"];
+    private static readonly string[] LongStrings = ["notes"];
     private static readonly char[] IpSeparators = [',', ' ', ';', '\n', '\r', '\t'];
 
     public override string Key => "server";
@@ -69,6 +71,11 @@ public sealed class ServerFieldType : FieldTypeBase<NoSettings>
         }
 
         foreach (var error in ObjectValue.WrongTypeErrors(server, Strings, path))
+        {
+            yield return error;
+        }
+
+        foreach (var error in ObjectValue.LengthErrors(server, ShortStrings, LongStrings, path))
         {
             yield return error;
         }

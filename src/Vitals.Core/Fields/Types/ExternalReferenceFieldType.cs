@@ -58,6 +58,11 @@ public sealed class ExternalReferenceFieldType : FieldTypeBase<ExternalReference
             yield return error;
         }
 
+        foreach (var error in ObjectValue.LengthErrors(reference, Strings, [], path))
+        {
+            yield return error;
+        }
+
         if (reference["externalId"] is null)
         {
             yield return Error(path.Property("externalId"), "Enter the ID.");
