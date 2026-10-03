@@ -190,7 +190,7 @@ Rendering to export formats is added to the same classes in sub-project 3. `GET 
 | `list` | array of items of one type (setting `itemType`) | each item by its type | from items | from items |
 | `table` | array of rows; columns are typed (setting `columns[]`, each a field definition of a scalar type) | each cell by its type | from cells | from cells |
 | `recordLink` | `{ recordId, linkType }` | record exists | | |
-| `externalReference` | `{ source, id, name, url }` | id required once name or url is filled; url absolute http/https. For the required flag, the value is non-empty only when `id` is set (`source` is prefilled from settings and does not count) | | external id |
+| `externalReference` | `{ id, source, externalId, name, url }` (`id` is the value's own identity, as for every object value; `externalId` is the ID in the other system, e.g. `CI0004127`) | externalId required once name or url is filled; url absolute http/https. For the required flag, the value is non-empty only when `externalId` is set (`source` is prefilled from settings and does not count) | | externalId |
 
 Notes:
 - `secret` values never contain the secret itself. The value, when stored, lives in `SecretValues` (4.7) keyed by record id, field key, and value id. `hasStoredValue` is **not stored** in the document; the read model computes it from `SecretValues`, and the server ignores it on write. Setting a secret value therefore never changes the record's `ConcurrencyStamp`.
