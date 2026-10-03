@@ -16,6 +16,9 @@ public sealed class FieldTypeRegistry
         registry.Add(new NumberFieldType());
         registry.Add(new DateFieldType());
         registry.Add(new CheckboxFieldType());
+        registry.Add(new UrlFieldType());
+        registry.Add(new IpAddressFieldType());
+        registry.Add(new HostNameFieldType());
         return registry;
     }
 
