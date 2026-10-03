@@ -66,4 +66,22 @@ public class EffectiveLayoutTests
         Assert.Equal(new[] { "overview", "environments", "supportContacts" }, layout.Sections.Select(s => s.Section.Key));
         Assert.DoesNotContain(layout.AllFields, f => f.Definition.Key is null);
     }
+
+    [Fact]
+    public void Duplicate_template_keys_keep_the_first_field()
+    {
+        var template = new TemplateDefinition
+        {
+            Fields =
+            [
+                new FieldDefinition { Key = "dup", Section = "overview", Label = "First", Type = "text" },
+                new FieldDefinition { Key = "dup", Section = "overview", Label = "Second", Type = "number" },
+                new FieldDefinition { Key = "environments", Section = "environments", Label = "Environments", Type = "list", Settings = new System.Text.Json.Nodes.JsonObject { ["itemType"] = "server" } },
+                new FieldDefinition { Key = "environments", Section = "environments", Label = "Environments again", Type = "list", Settings = new System.Text.Json.Nodes.JsonObject { ["itemType"] = "server" } },
+            ],
+        };
+        var layout = EffectiveLayout.Build(template, new RecordDocument());
+        Assert.Equal("First", layout.Find("dup")!.Definition.Label);
+        Assert.Single(layout.AllFields, f => f.Definition.Key == "environments");
+    }
 }

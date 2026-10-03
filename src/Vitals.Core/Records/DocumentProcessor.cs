@@ -108,12 +108,7 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
 
             if (!registry.TryGet(field.Definition.Type, out var type))
             {
-                // A field type this build does not know is read-only here: its stored value is kept, an incoming one is ignored.
-                if (previous?.Values[key] is { } kept)
-                {
-                    values[key] = kept.DeepClone();
-                }
-
+                // A field type this build does not know is read-only here; its stored value is carried forward below.
                 continue;
             }
 
@@ -124,6 +119,15 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
 
             errors.AddRange(type.Validate(normalized, field.Definition, path, context));
             values[key] = normalized;
+        }
+
+        // Values of field types this build does not know are kept whether or not the incoming document mentions them.
+        foreach (var field in layout.AllFields)
+        {
+            if (!registry.TryGet(field.Definition.Type, out _) && previous?.Values[field.Definition.Key] is { } kept)
+            {
+                values[field.Definition.Key] = kept.DeepClone();
+            }
         }
 
         var missingRequired = layout.AllFields

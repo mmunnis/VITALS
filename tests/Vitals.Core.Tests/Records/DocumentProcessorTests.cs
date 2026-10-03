@@ -212,4 +212,35 @@ public class DocumentProcessorTests
         Assert.True(result.IsValid);
         Assert.False(result.Document.Values.ContainsKey("bogus"));
     }
+
+    [Fact]
+    public void Omitted_unknown_type_value_is_carried_forward()
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "hologram" }];
+        var previous = Doc("""{"legacy":{"beam":1}}""", extra);
+        var result = _processor.Process(Doc("{}", extra), SampleTemplates.Vended(), FakeContext.Default, previous);
+        Assert.True(result.IsValid);
+        Assert.Equal(1, result.Document.Values["legacy"]!["beam"]!.GetValue<int>());
+        Assert.NotSame(previous.Values["legacy"], result.Document.Values["legacy"]);
+    }
+
+    [Fact]
+    public void Omitted_unknown_type_template_field_value_is_carried_forward()
+    {
+        var template = SampleTemplates.WithVendorSection(SampleTemplates.Field("legacy", "hologram"));
+        var previous = Doc("""{"legacy":{"beam":1}}""");
+        var result = _processor.Process(Doc("{}"), template, FakeContext.Default, previous);
+        Assert.True(result.IsValid);
+        Assert.Equal(1, result.Document.Values["legacy"]!["beam"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Removing_an_unknown_type_record_only_field_drops_its_value()
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "hologram" }];
+        var previous = Doc("""{"legacy":{"beam":1}}""", extra);
+        var result = _processor.Process(Doc("{}"), SampleTemplates.Vended(), FakeContext.Default, previous);
+        Assert.True(result.IsValid);
+        Assert.False(result.Document.Values.ContainsKey("legacy"));
+    }
 }

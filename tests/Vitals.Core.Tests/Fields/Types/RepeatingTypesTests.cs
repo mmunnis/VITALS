@@ -215,6 +215,13 @@ public class TableWithUnreadableSettingsTests
     }
 
     [Fact]
+    public void An_empty_array_normalizes_to_no_value_even_when_settings_are_unreadable()
+    {
+        var definition = F.Def("table", """{"columns":[],"futureSetting":true}""", key: "ports");
+        Assert.Null(_type.Normalize(F.J("[]"), definition));
+    }
+
+    [Fact]
     public void An_empty_table_with_unreadable_settings_is_not_an_error()
     {
         var definition = F.Def("table", """{"columns":[],"futureSetting":true}""", key: "ports");

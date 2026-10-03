@@ -40,7 +40,8 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
 
         if (Columns(definition) is not { } columns)
         {
-            return value.DeepClone();
+            // Unreadable settings: keep the rows as they are, but an empty table is simply no value.
+            return array.Count == 0 ? null : value.DeepClone();
         }
 
         var result = new JsonArray();

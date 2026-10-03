@@ -41,9 +41,11 @@ public sealed class EffectiveLayout
             }
         }
 
-        var templateFields = withCore.Fields.Where(f => f?.Key is not null).ToList();
-        var fields = templateFields.Select(f => new EffectiveField(f, FieldSource.Template)).ToList();
-        var usedKeys = templateFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        var usedKeys = new HashSet<string>(StringComparer.Ordinal);
+        var fields = withCore.Fields
+            .Where(f => f?.Key is not null && usedKeys.Add(f.Key))
+            .Select(f => new EffectiveField(f, FieldSource.Template))
+            .ToList();
         foreach (var field in document.ExtraFields)
         {
             if (field?.Key is not null && usedKeys.Add(field.Key))
