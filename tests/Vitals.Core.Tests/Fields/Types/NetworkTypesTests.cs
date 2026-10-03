@@ -70,6 +70,16 @@ public class IpAddressFieldTypeTests
     }
 }
 
+public class IpAddressIndexTests
+{
+    [Fact]
+    public void Index_terms_use_the_canonical_form()
+    {
+        var term = Assert.Single(new IpAddressFieldType().GetIndexTerms(F.J("\"FE80::0001\""), F.Def("ipAddress")));
+        Assert.Equal(IndexTerm.Of(IndexTermKind.Ip, "fe80::1"), term);
+    }
+}
+
 public class HostNameFieldTypeTests
 {
     private readonly HostNameFieldType _type = new();

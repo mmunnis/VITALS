@@ -7,6 +7,8 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
 {
     public const int MaxLength = 200_000;
 
+    public const int MaxDepth = 100;
+
     public override string Key => "richText";
 
     public override string DisplayName => "Rich text";
@@ -22,8 +24,16 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
             return value?.DeepClone();
         }
 
-        var html = RichTextSanitizer.Sanitize(JsonRead.String(value)!);
-        var empty = RichTextSanitizer.ToPlainText(html).Length == 0 && !RichTextSanitizer.HasImage(html);
+        var raw = JsonRead.String(value)!;
+        if (raw.Length > MaxLength)
+        {
+            // Too long: skip parsing; Validate rejects it so it is never stored.
+            return JsonValue.Create(raw);
+        }
+
+        var html = RichTextSanitizer.Sanitize(raw);
+        var analysis = RichTextSanitizer.Analyze(html);
+        var empty = analysis.PlainText.Length == 0 && !analysis.HasImage;
         return empty ? null : JsonValue.Create(html);
     }
 
@@ -42,6 +52,10 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
         else if (html.Length > MaxLength)
         {
             yield return Error(path, "This text is too long.");
+        }
+        else if (RichTextSanitizer.MaxDepth(html) > MaxDepth)
+        {
+            yield return Error(path, "This text is nested too deeply.");
         }
     }
 

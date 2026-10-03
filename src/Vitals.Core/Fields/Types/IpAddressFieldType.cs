@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 
 namespace Vitals.Core.Fields.Types;
@@ -44,7 +45,7 @@ public sealed class IpAddressFieldType : FieldTypeBase<NoSettings>
     {
         if (JsonRead.String(value) is { Length: > 0 } s)
         {
-            yield return IndexTerm.Of(IndexTermKind.Ip, s);
+            yield return IndexTerm.Of(IndexTermKind.Ip, IPAddress.TryParse(s, out var address) ? address.ToString() : s);
         }
     }
 }

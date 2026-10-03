@@ -8,8 +8,7 @@ public class RichTextSanitizerTests
     public void Removes_scripts()
     {
         var html = RichTextSanitizer.Sanitize("<p>Hi</p><script>alert(1)</script>");
-        Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("<p>Hi</p>", html, StringComparison.Ordinal);
+        Assert.Equal("<p>Hi</p>", html);
     }
 
     [Fact]
@@ -44,5 +43,70 @@ public class RichTextSanitizerTests
     {
         var text = RichTextSanitizer.ToPlainText("<p>Re-apply <strong>RIV-HR-SFTP</strong></p><p>then   test</p>");
         Assert.Equal("Re-apply RIV-HR-SFTP then test", text);
+    }
+
+    [Fact]
+    public void Style_content_is_dropped_with_the_element()
+    {
+        Assert.Equal("<p>Text</p>", RichTextSanitizer.Sanitize("<style>.MsoNormal{margin:0}</style><p>Text</p>"));
+    }
+
+    [Fact]
+    public void Svg_and_nested_script_content_is_dropped()
+    {
+        Assert.Equal("<p>x</p>", RichTextSanitizer.Sanitize("<svg><script>alert(1)</script></svg><p>x</p>"));
+    }
+
+    [Theory]
+    [InlineData("//evil.example/x")]
+    [InlineData("/x")]
+    [InlineData("evil.example")]
+    [InlineData("attachment:../x")]
+    [InlineData("attachment:../../etc/passwd")]
+    [InlineData("attachment:javascript:alert(1)")]
+    [InlineData("attachment:")]
+    [InlineData("http://user:pass@evil.example")]
+    public void Unsafe_link_targets_are_removed(string href)
+    {
+        var html = RichTextSanitizer.Sanitize($"<a href=\"{href}\">x</a>");
+        Assert.DoesNotContain("href", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Safe_link_targets_are_kept()
+    {
+        var id = Guid.NewGuid();
+        Assert.Contains("href=\"mailto:ops@example.org\"", RichTextSanitizer.Sanitize("<a href=\"mailto:ops@example.org\">x</a>"), StringComparison.Ordinal);
+        Assert.Contains($"href=\"attachment:{id}\"", RichTextSanitizer.Sanitize($"<a href=\"attachment:{id}\">x</a>"), StringComparison.Ordinal);
+        Assert.Contains("href=\"https://example.org\"", RichTextSanitizer.Sanitize("<a href=\"https://example.org\">x</a>"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Attachment_image_ids_are_canonicalised()
+    {
+        var id = Guid.NewGuid();
+        var html = RichTextSanitizer.Sanitize($"<img src=\"ATTACHMENT:{id.ToString().ToUpperInvariant()}\">");
+        Assert.Contains($"src=\"attachment:{id}\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Images_without_a_usable_source_are_removed()
+    {
+        Assert.Equal(string.Empty, RichTextSanitizer.Sanitize("<img src=\"https://evil.example/x.png\">"));
+    }
+
+    [Fact]
+    public void Very_deep_nesting_does_not_overflow_the_stack()
+    {
+        var html = string.Concat(Enumerable.Repeat("<em>", 20_000)) + "x";
+        Assert.Contains("x", RichTextSanitizer.ToPlainText(html), StringComparison.Ordinal);
+        Assert.True(RichTextSanitizer.MaxDepth(html) > 100);
+    }
+
+    [Fact]
+    public void Depth_counts_nested_elements()
+    {
+        Assert.Equal(0, RichTextSanitizer.MaxDepth("plain"));
+        Assert.Equal(3, RichTextSanitizer.MaxDepth("<ul><li><strong>x</strong></li></ul><p>y</p>"));
     }
 }

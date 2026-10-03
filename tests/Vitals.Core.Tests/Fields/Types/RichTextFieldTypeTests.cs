@@ -33,4 +33,22 @@ public class RichTextFieldTypeTests
     {
         Assert.Equal("Expected formatted text.", Assert.Single(_type.Validate(F.J("5"), F.Def("richText"), F.P, FakeContext.Default)).Message);
     }
+
+    [Fact]
+    public void Very_deep_nesting_normalizes_without_overflowing_and_is_rejected_as_too_deep()
+    {
+        var html = string.Concat(Enumerable.Repeat("<em>", 20_000)) + "x";
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));
+        Assert.Contains("x", value!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal("This text is nested too deeply.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);
+    }
+
+    [Fact]
+    public void Oversized_text_is_not_parsed_and_is_rejected()
+    {
+        var raw = "<script>x</script>" + new string('a', RichTextFieldType.MaxLength);
+        var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(raw), F.Def("richText"));
+        Assert.Equal(raw, value!.GetValue<string>());
+        Assert.Equal("This text is too long.", Assert.Single(_type.Validate(value, F.Def("richText"), F.P, FakeContext.Default)).Message);
+    }
 }
