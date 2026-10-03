@@ -1,0 +1,2598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · VITALS</title>
+<script>
+  try {
+    var m = localStorage.getItem('vitals-sample-a-theme');
+    if (m === 'light' || m === 'dark') document.documentElement.setAttribute('data-theme', m);
+  } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Martian+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   DESIGN TOKENS — Direction A, Nameplate
+   Every color, type size, space, radius and shadow used below lives here.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+
+  /* Color: light ("aluminum") */
+  --c-bg: #E6E9EC;
+  --c-panel: #F7F8F9;
+  --c-raised: #FFFFFF;
+  --c-ink: #111B27;
+  --c-steel: #5A6675;
+  --c-hairline: #C9CFD6;
+  --c-hairline-strong: #A9B2BC;
+  --c-plate-edge: #3B4756;
+  --c-amber: #F2A900;
+  --c-amber-line: #B88000;
+  --c-on-amber: #111B27;
+  --c-amber-soft: #FCF1D2;
+  --c-red: #C62D1F;
+  --c-on-red: #FFFFFF;
+  --c-red-soft: #FAE8E6;
+  --c-go: #1F7A5A;
+  --c-on-go: #FFFFFF;
+  --c-go-soft: #E1F1EA;
+  --c-link: #1D4E89;
+  --c-link-hover: #163C6B;
+  --c-on-link: #FFFFFF;
+  --c-link-soft: #E3EBF5;
+  --c-focus: #1D4E89;
+  --c-focus-soft: rgba(29, 78, 137, 0.22);
+  --c-block: #111B27;
+  --c-on-block: #F7F8F9;
+  --c-on-block-dim: #AEB8C4;
+  --c-rail: #111B27;
+  --c-rail-ink: #B4BDC8;
+  --c-rail-ink-strong: #FFFFFF;
+  --c-rail-active: #233041;
+  --c-rail-line: #26323F;
+  --c-rail-focus: #8AB4F0;
+  --c-row-hover: #F2F4F7;
+  --c-code-bg: #EEF1F4;
+  --c-mark-bg: #FFE7A0;
+  --c-mark-ink: #111B27;
+  --c-overlay: rgba(17, 27, 39, 0.48);
+
+  /* Type */
+  --f-label: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-3xs: 10.5px;
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 32px;
+  --fs-3xl: 46px;
+  --fs-plate: 112px;
+  --fs-plate-sm: 64px;
+  --fs-mono: 12px;
+  --fs-mono-sm: 11px;
+  --lh-tight: 1.15;
+  --lh-base: 1.5;
+  --tracking-label: 0.06em;
+  --tracking-wide: 0.12em;
+
+  /* Space */
+  --s-0: 2px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+
+  /* Lines, radii, shadows */
+  --line: 1px;
+  --line-2: 2px;
+  --line-3: 3px;
+  --r-1: 2px;
+  --r-2: 3px;
+  --r-3: 4px;
+  --sh-1: 0 1px 0 rgba(17, 27, 39, 0.05);
+  --sh-pop: 0 18px 40px rgba(17, 27, 39, 0.20), 0 2px 6px rgba(17, 27, 39, 0.10);
+  --ring: 0 0 0 3px var(--c-focus-soft);
+
+  /* Sizes */
+  --rail-w: 88px;
+  --topbar-h: 60px;
+  --rail-h-m: 58px;
+  --secnav-h: 46px;
+  --control-h: 36px;
+  --control-h-sm: 30px;
+  --control-h-lg: 48px;
+  --search-w: 560px;
+  --content-max: 1480px;
+  --dash-side: 384px;
+  --oncall-w: 324px;
+  --outline-w: 256px;
+  --filters-w: 248px;
+  --plate-block: 148px;
+  --dtag-w: 72px;
+  --cls-sm: 28px;
+  --cls-md: 40px;
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --logo: 38px;
+  --avatar: 32px;
+  --dialog-w: 660px;
+  --dialog-w-lg: 860px;
+  --drawer-w: 500px;
+  --toast-w: 420px;
+  --why-w: 220px;
+  --kb-label-w: 84px;
+  --stack-label-w: 96px;
+  --prose-w: 72ch;
+
+  /* Motion */
+  --dur: 140ms;
+  --dur-slow: 220ms;
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+/* Dark values, shared by System (when the OS is dark) and explicit Dark */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #14181D;
+    --c-panel: #1B2027;
+    --c-raised: #222831;
+    --c-ink: #E3E7EB;
+    --c-steel: #9AA5B1;
+    --c-hairline: #2E3640;
+    --c-hairline-strong: #46505C;
+    --c-plate-edge: #5E6B79;
+    --c-amber: #F2A900;
+    --c-amber-line: #F2A900;
+    --c-on-amber: #111B27;
+    --c-amber-soft: #2F2815;
+    --c-red: #FF6B5E;
+    --c-on-red: #1A0906;
+    --c-red-soft: #3A1F1D;
+    --c-go: #4CC79A;
+    --c-on-go: #0A1A13;
+    --c-go-soft: #16302A;
+    --c-link: #8AB4F0;
+    --c-link-hover: #A9C8F5;
+    --c-on-link: #0C1A2C;
+    --c-link-soft: #1F2C3D;
+    --c-focus: #8AB4F0;
+    --c-focus-soft: rgba(138, 180, 240, 0.25);
+    --c-block: #DDE2E7;
+    --c-on-block: #14181D;
+    --c-on-block-dim: #4A5562;
+    --c-rail: #0E1115;
+    --c-rail-ink: #9AA5B1;
+    --c-rail-ink-strong: #E3E7EB;
+    --c-rail-active: #1D232B;
+    --c-rail-line: #222932;
+    --c-rail-focus: #8AB4F0;
+    --c-row-hover: #262D36;
+    --c-code-bg: #1A1F26;
+    --c-mark-bg: #4D3B08;
+    --c-mark-ink: #FFE9A8;
+    --c-overlay: rgba(0, 0, 0, 0.62);
+    --sh-1: 0 1px 0 rgba(0, 0, 0, 0.3);
+    --sh-pop: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #14181D;
+  --c-panel: #1B2027;
+  --c-raised: #222831;
+  --c-ink: #E3E7EB;
+  --c-steel: #9AA5B1;
+  --c-hairline: #2E3640;
+  --c-hairline-strong: #46505C;
+  --c-plate-edge: #5E6B79;
+  --c-amber: #F2A900;
+  --c-amber-line: #F2A900;
+  --c-on-amber: #111B27;
+  --c-amber-soft: #2F2815;
+  --c-red: #FF6B5E;
+  --c-on-red: #1A0906;
+  --c-red-soft: #3A1F1D;
+  --c-go: #4CC79A;
+  --c-on-go: #0A1A13;
+  --c-go-soft: #16302A;
+  --c-link: #8AB4F0;
+  --c-link-hover: #A9C8F5;
+  --c-on-link: #0C1A2C;
+  --c-link-soft: #1F2C3D;
+  --c-focus: #8AB4F0;
+  --c-focus-soft: rgba(138, 180, 240, 0.25);
+  --c-block: #DDE2E7;
+  --c-on-block: #14181D;
+  --c-on-block-dim: #4A5562;
+  --c-rail: #0E1115;
+  --c-rail-ink: #9AA5B1;
+  --c-rail-ink-strong: #E3E7EB;
+  --c-rail-active: #1D232B;
+  --c-rail-line: #222932;
+  --c-rail-focus: #8AB4F0;
+  --c-row-hover: #262D36;
+  --c-code-bg: #1A1F26;
+  --c-mark-bg: #4D3B08;
+  --c-mark-ink: #FFE9A8;
+  --c-overlay: rgba(0, 0, 0, 0.62);
+  --sh-1: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --sh-pop: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* =====================================================================
+   BASE
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--f-body);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--c-link); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+a:hover { color: var(--c-link-hover); }
+h1, h2, h3, h4, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+svg { flex: none; }
+.ico { width: var(--icon-sm); height: var(--icon-sm); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ico--xs { width: var(--icon-xs); height: var(--icon-xs); }
+.ico--md { width: var(--icon-md); height: var(--icon-md); }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.mono { font-family: var(--f-mono); font-size: var(--fs-mono); letter-spacing: 0; }
+.muted { color: var(--c-steel); }
+.nowrap { white-space: nowrap; }
+.label {
+  font-family: var(--f-label); font-weight: 600; font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel);
+  line-height: var(--lh-tight);
+}
+.code {
+  font-family: var(--f-mono); font-size: var(--fs-mono-sm);
+  background: var(--c-code-bg); border: var(--line) solid var(--c-hairline);
+  border-radius: var(--r-1); padding: 0 var(--s-1); white-space: nowrap;
+}
+mark {
+  background: var(--c-mark-bg); color: var(--c-mark-ink);
+  box-shadow: inset 0 calc(-1 * var(--line-2)) 0 var(--c-amber);
+  padding: 0 var(--s-0); border-radius: var(--r-1);
+}
+
+/* =====================================================================
+   APP SHELL
+   ===================================================================== */
+.app { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; }
+
+.rail {
+  position: sticky; top: 0; height: 100vh; z-index: 30;
+  display: flex; flex-direction: column; gap: var(--s-2);
+  background: var(--c-rail); color: var(--c-rail-ink);
+  border-right: var(--line) solid var(--c-rail-line);
+  padding: var(--s-3) var(--s-2);
+}
+.rail :focus-visible { outline-color: var(--c-rail-focus); }
+.rail__logo {
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
+  padding: var(--s-1) 0 var(--s-3); color: var(--c-rail-ink-strong); text-decoration: none;
+  border-bottom: var(--line) solid var(--c-rail-line);
+}
+.rail__logo:hover { color: var(--c-rail-ink-strong); }
+.logo-mark {
+  width: var(--logo); height: var(--logo); display: grid; place-items: center;
+  border: var(--line-2) solid currentColor; border-radius: var(--r-1);
+  font: 700 var(--fs-xl)/1 var(--f-label);
+}
+.logo-word { font: 700 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); }
+.rail__nav { display: flex; flex-direction: column; gap: var(--s-1); padding-top: var(--s-2); }
+.rail__link {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
+  padding: var(--s-2) var(--s-1); border-radius: var(--r-1);
+  color: var(--c-rail-ink); text-decoration: none;
+  font: 600 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.rail__link .ico { width: var(--icon-md); height: var(--icon-md); }
+.rail__link:hover { color: var(--c-rail-ink-strong); background: var(--c-rail-active); }
+.rail__link[aria-current="page"] { color: var(--c-rail-ink-strong); background: var(--c-rail-active); }
+.rail__link[aria-current="page"]::before {
+  content: ""; position: absolute; left: calc(-1 * var(--s-2)); top: var(--s-2); bottom: var(--s-2);
+  width: var(--line-3); background: var(--c-rail-ink-strong);
+}
+.rail__foot { margin-top: auto; display: flex; justify-content: center; padding-top: var(--s-3); border-top: var(--line) solid var(--c-rail-line); }
+.rail__foot .rail__link { width: 100%; }
+
+.main { min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 25; height: var(--topbar-h);
+  display: flex; align-items: center; gap: var(--s-4);
+  padding: 0 var(--s-6);
+  background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline);
+}
+.gsearch { position: relative; flex: 1 1 auto; max-width: var(--search-w); min-width: 0; }
+.gsearch .ico { position: absolute; left: var(--s-3); top: 50%; transform: translateY(-50%); color: var(--c-steel); pointer-events: none; }
+.gsearch input {
+  width: 100%; height: var(--control-h);
+  padding: 0 var(--s-8) 0 var(--s-8);
+  background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  font-size: var(--fs-md);
+}
+.gsearch input::placeholder { color: var(--c-steel); }
+.gsearch input:focus { outline: none; border-color: var(--c-focus); box-shadow: var(--ring); }
+.gsearch .kbd { position: absolute; right: var(--s-2); top: 50%; transform: translateY(-50%); }
+.kbd {
+  display: inline-block; min-width: var(--s-6); text-align: center;
+  font: 500 var(--fs-mono-sm)/1 var(--f-mono); color: var(--c-steel);
+  padding: var(--s-1) var(--s-1); border: var(--line) solid var(--c-hairline-strong);
+  border-bottom-width: var(--line-2); border-radius: var(--r-1); background: var(--c-panel);
+}
+.topbar__spacer { flex: 1 1 0; }
+.sample-tag {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  font: 500 var(--fs-xs)/1.2 var(--f-body); color: var(--c-steel); text-decoration: none; white-space: nowrap;
+  border: var(--line) dashed var(--c-hairline-strong); border-radius: var(--r-1);
+  padding: var(--s-1) var(--s-2);
+}
+.sample-tag:hover { color: var(--c-ink); border-color: var(--c-steel); }
+
+.seg {
+  display: inline-flex; gap: var(--s-0); padding: var(--s-0);
+  background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-2);
+}
+.seg button {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  height: var(--control-h-sm); padding: 0 var(--s-2);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-steel);
+  font-size: var(--fs-sm); font-weight: 500;
+}
+.seg button:hover { color: var(--c-ink); }
+.seg button[aria-pressed="true"] { background: var(--c-block); color: var(--c-on-block); }
+.user { display: flex; align-items: center; gap: var(--s-2); padding-left: var(--s-4); border-left: var(--line) solid var(--c-hairline); }
+.avatar {
+  width: var(--avatar); height: var(--avatar); display: grid; place-items: center; flex: none;
+  background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1);
+  font: 700 var(--fs-md)/1 var(--f-label); letter-spacing: var(--tracking-label);
+}
+.user__name { font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); }
+.user__role { font-size: var(--fs-xs); color: var(--c-steel); line-height: var(--lh-tight); }
+
+.content { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--s-6) var(--s-6) var(--s-9); }
+.screen { display: flex; flex-direction: column; gap: var(--s-6); }
+.screen h1:focus { outline: none; }
+.foot { display: none; padding: 0 var(--s-4) var(--s-6); }
+
+/* =====================================================================
+   SHARED COMPONENTS
+   ===================================================================== */
+.page-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap;
+  padding-bottom: var(--s-4); border-bottom: var(--line) solid var(--c-hairline);
+}
+.eyebrow { font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.page-title { margin-top: var(--s-1); font: 700 var(--fs-2xl)/1.05 var(--f-label); letter-spacing: 0.005em; }
+.page-sub { margin-top: var(--s-1); color: var(--c-steel); font-size: var(--fs-md); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  height: var(--control-h); padding: 0 var(--s-3);
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  background: var(--c-raised); color: var(--c-ink);
+  font-size: var(--fs-md); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.btn:hover { border-color: var(--c-steel); color: var(--c-ink); }
+.btn--primary { background: var(--c-link); border-color: var(--c-link); color: var(--c-on-link); }
+.btn--primary:hover { background: var(--c-link-hover); border-color: var(--c-link-hover); color: var(--c-on-link); }
+.btn--quiet { background: transparent; border-color: transparent; color: var(--c-link); }
+.btn--quiet:hover { background: var(--c-link-soft); border-color: transparent; color: var(--c-link); }
+.btn--sm { height: var(--control-h-sm); padding: 0 var(--s-2); font-size: var(--fs-sm); gap: var(--s-1); }
+.btn--icon { width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; }
+.btn[disabled] { opacity: 0.6; cursor: default; }
+.linkbtn {
+  border: 0; background: none; padding: 0; color: var(--c-link); font-weight: 600; font-size: inherit;
+  text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px;
+}
+.linkbtn:hover { color: var(--c-link-hover); }
+
+.panel { background: var(--c-raised); border: var(--line) solid var(--c-hairline); border-radius: var(--r-2); box-shadow: var(--sh-1); min-width: 0; }
+.panel__head {
+  display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+  padding: var(--s-3) var(--s-4); background: var(--c-panel);
+  border-bottom: var(--line) solid var(--c-hairline); border-radius: var(--r-2) var(--r-2) 0 0;
+}
+.panel__title { font: 700 var(--fs-lg)/1.1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.panel__meta { color: var(--c-steel); font-size: var(--fs-sm); }
+.panel__end { margin-left: auto; display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; }
+.panel__foot {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-4); border-top: var(--line) solid var(--c-hairline);
+  background: var(--c-panel); color: var(--c-steel); font-size: var(--fs-sm);
+  border-radius: 0 0 var(--r-2) var(--r-2);
+}
+.count {
+  display: inline-block; font: 500 var(--fs-mono-sm)/1 var(--f-mono);
+  padding: var(--s-1) var(--s-1); min-width: var(--s-6); text-align: center;
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised);
+}
+
+/* Legend of severity */
+.legend { display: flex; gap: var(--s-3); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--c-steel); }
+.legend span { display: inline-flex; align-items: center; gap: var(--s-1); }
+.sw { width: var(--s-3); height: var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); }
+.sw--crit { background: var(--c-red); border-color: var(--c-red); }
+.sw--warn { background: var(--c-amber); border-color: var(--c-amber-line); }
+
+/* Rows per page */
+.rpp { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--c-steel); }
+
+/* Select wrapper (chevron drawn with SVG, not a data URL) */
+.select { position: relative; display: inline-flex; }
+.select select {
+  appearance: none; -webkit-appearance: none;
+  height: var(--control-h); padding: 0 var(--s-7) 0 var(--s-3); width: 100%;
+  background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  font-size: var(--fs-md); color: var(--c-ink);
+}
+.select--sm select { height: var(--control-h-sm); font-size: var(--fs-sm); padding-right: var(--s-6); }
+.select .ico { position: absolute; right: var(--s-2); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--c-steel); }
+.select select:focus { outline: none; border-color: var(--c-focus); box-shadow: var(--ring); }
+.select--block { display: flex; }
+
+/* Tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+.tbl th {
+  text-align: left; white-space: nowrap; padding: var(--s-2) var(--s-3);
+  font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--c-steel); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline);
+}
+.tbl td { padding: var(--s-3); border-bottom: var(--line) solid var(--c-hairline); vertical-align: middle; }
+.tbl th:first-child, .tbl td:first-child { padding-left: var(--s-4); }
+.tbl th:last-child, .tbl td:last-child { padding-right: var(--s-4); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover td { background: var(--c-row-hover); }
+.tbl .grp th {
+  background: var(--c-raised); color: var(--c-ink); padding-top: var(--s-3);
+  border-bottom: var(--line) solid var(--c-hairline); font-size: var(--fs-sm);
+}
+.tbl .grp th span { color: var(--c-steel); font-weight: 500; margin-left: var(--s-2); }
+.tbl .grp:hover th { background: var(--c-raised); }
+.cell-sub { display: block; font-size: var(--fs-sm); color: var(--c-steel); }
+.t-right { text-align: right; }
+.tbl-wrap { overflow-x: auto; }
+
+/* Mini plates ------------------------------------------------------- */
+/* Days tag: stamped rating with label above value */
+.dtag {
+  display: inline-grid; min-width: var(--dtag-w); vertical-align: middle; text-align: left;
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  background: var(--c-raised); color: var(--c-ink); overflow: hidden;
+}
+.dtag__k {
+  padding: var(--s-1) var(--s-2) 0;
+  font: 700 var(--fs-3xs)/1.1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+  color: var(--c-steel);
+}
+.dtag__v { padding: 0 var(--s-2) var(--s-1); font: 700 var(--fs-xl)/1.05 var(--f-label); font-variant-numeric: tabular-nums; }
+.dtag__v small { font-size: var(--fs-sm); font-weight: 600; margin-left: var(--s-0); }
+.dtag--crit { background: var(--c-red); border-color: var(--c-red); color: var(--c-on-red); }
+.dtag--crit .dtag__k { color: var(--c-on-red); }
+.dtag--warn { background: var(--c-amber); border-color: var(--c-amber-line); color: var(--c-on-amber); }
+.dtag--warn .dtag__k { color: var(--c-on-amber); }
+
+/* Inline status tag: [LABEL | value] */
+.stag {
+  display: inline-flex; align-items: stretch; vertical-align: middle; white-space: nowrap;
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); overflow: hidden;
+  font: 700 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  background: var(--c-raised); color: var(--c-ink);
+}
+.stag > span { display: inline-flex; align-items: center; padding: var(--s-1) var(--s-2); }
+.stag > span + span { border-left: var(--line) solid currentColor; font: 500 var(--fs-mono-sm)/1 var(--f-mono); text-transform: none; letter-spacing: 0; }
+.stag--crit { background: var(--c-red); border-color: var(--c-red); color: var(--c-on-red); }
+.stag--warn { background: var(--c-amber); border-color: var(--c-amber-line); color: var(--c-on-amber); }
+.stag--go { background: var(--c-go-soft); border-color: var(--c-go); color: var(--c-ink); }
+.stag--go > span:first-child { color: var(--c-go); }
+.stag--outline-crit { color: var(--c-red); border-color: var(--c-red); background: var(--c-red-soft); }
+.stag--outline-warn { color: var(--c-ink); border-color: var(--c-amber-line); background: var(--c-amber-soft); }
+.stag--quiet { color: var(--c-steel); background: var(--c-panel); }
+
+/* Asset tag: hostname rack label */
+.atag {
+  display: inline-flex; align-items: stretch; max-width: 100%; vertical-align: middle;
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  background: var(--c-raised); overflow: hidden;
+}
+.atag__k {
+  display: flex; align-items: center; padding: 0 var(--s-2); flex: none;
+  background: var(--c-block); color: var(--c-on-block);
+  font: 700 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide);
+}
+.atag__v { padding: var(--s-1) var(--s-2); font: 400 var(--fs-mono)/1.5 var(--f-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Knowledge entry plate */
+.kbplate {
+  display: inline-grid; justify-items: center; align-self: start; align-content: start; min-width: var(--dtag-w);
+  border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-1); background: var(--c-raised);
+}
+.kbplate__k {
+  width: 100%; text-align: center; padding: var(--s-0) 0;
+  background: var(--c-block); color: var(--c-on-block);
+  font: 700 var(--fs-3xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide);
+}
+.kbplate__v { font: 500 var(--fs-md)/1 var(--f-mono); padding: var(--s-2) var(--s-2); }
+.kbtag { display: inline-flex; align-items: stretch; border: var(--line) solid var(--c-plate-edge); border-radius: var(--r-1); overflow: hidden; vertical-align: middle; }
+.kbtag > span:first-child { background: var(--c-block); color: var(--c-on-block); font: 700 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); padding: 0 var(--s-1); display: flex; align-items: center; }
+.kbtag > span + span { font: 500 var(--fs-mono-sm)/1 var(--f-mono); padding: var(--s-1) var(--s-1); background: var(--c-raised); color: var(--c-ink); }
+
+/* Class letter block */
+.cls {
+  display: inline-grid; place-items: center; flex: none; vertical-align: middle;
+  width: var(--cls-sm); height: var(--cls-sm);
+  background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1);
+  font: 700 var(--fs-lg)/1 var(--f-label);
+}
+.cls--md { width: var(--cls-md); height: var(--cls-md); font-size: var(--fs-xl); }
+
+/* Kind label */
+.kind { display: inline-flex; align-items: center; gap: var(--s-1); font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel); white-space: nowrap; }
+
+/* Local-field mark */
+.local {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  font: 600 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--c-link); border: var(--line) dashed var(--c-link); border-radius: var(--r-1);
+  padding: var(--s-0) var(--s-1); background: var(--c-link-soft);
+}
+.edited {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  font: 600 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-ink);
+}
+.edited::before { content: ""; width: var(--s-2); height: var(--s-2); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); }
+
+/* Callouts */
+.callout {
+  display: flex; gap: var(--s-3); align-items: flex-start;
+  padding: var(--s-3) var(--s-4); border: var(--line) solid var(--c-hairline-strong);
+  border-left-width: var(--s-1); border-radius: var(--r-1); background: var(--c-panel); font-size: var(--fs-sm);
+}
+.callout--warn { border-color: var(--c-amber-line); border-left-color: var(--c-amber); background: var(--c-amber-soft); }
+.callout--crit { border-color: var(--c-red); background: var(--c-red-soft); }
+.callout strong { display: block; font-size: var(--fs-md); }
+
+/* Toasts */
+.toasts { position: fixed; top: calc(var(--topbar-h) + var(--s-3)); right: var(--s-5); z-index: 200; display: flex; flex-direction: column; gap: var(--s-2); pointer-events: none; }
+.toast {
+  display: flex; align-items: center; gap: var(--s-2); max-width: var(--toast-w);
+  padding: var(--s-3) var(--s-4); border-radius: var(--r-1);
+  background: var(--c-block); color: var(--c-on-block); box-shadow: var(--sh-pop);
+  font-size: var(--fs-md); font-weight: 500;
+  animation: toast-in var(--dur-slow) var(--ease);
+}
+.toast.is-leaving { opacity: 0; transition: opacity var(--dur-slow) var(--ease); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(calc(-1 * var(--s-2))); } to { opacity: 1; transform: none; } }
+.flash { animation: flash 1.4s var(--ease); }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 var(--line-3) var(--c-amber); } 100% { box-shadow: 0 0 0 var(--line-3) transparent; } }
+
+/* =====================================================================
+   SCREEN 1: DASHBOARD
+   ===================================================================== */
+.dash { display: grid; grid-template-columns: minmax(0, 1fr) var(--dash-side); gap: var(--s-6); align-items: start; }
+.dash__col { display: flex; flex-direction: column; gap: var(--s-6); min-width: 0; }
+.q-name { font-family: var(--f-mono); font-size: var(--fs-mono); font-weight: 500; word-break: break-all; }
+.q-where { display: block; font-size: var(--fs-sm); color: var(--c-steel); margin-top: var(--s-0); }
+.q-where a { color: var(--c-steel); }
+.q-where a:hover { color: var(--c-link); }
+.sys { display: flex; align-items: center; gap: var(--s-3); }
+.sys a { font-weight: 600; color: var(--c-ink); text-decoration: none; }
+.sys a:hover { color: var(--c-link); text-decoration: underline; }
+.date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.ilist > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--line) solid var(--c-hairline); }
+.ilist > li:last-child { border-bottom: 0; }
+.ilist__sys { font-weight: 600; }
+.ilist__sys a { color: var(--c-ink); text-decoration: none; }
+.ilist__sys a:hover { color: var(--c-link); text-decoration: underline; }
+.ilist__txt { font-size: var(--fs-sm); color: var(--c-steel); margin-top: var(--s-0); }
+.ilist__act { margin-top: var(--s-2); font-size: var(--fs-sm); }
+.ilist__tag { padding-top: var(--s-0); }
+
+.recent > li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--line) solid var(--c-hairline); }
+.recent > li:last-child { border-bottom: 0; }
+.recent a { font-weight: 600; color: var(--c-ink); text-decoration: none; }
+.recent a:hover { color: var(--c-link); text-decoration: underline; }
+.recent .when { margin-left: auto; font-size: var(--fs-sm); color: var(--c-steel); white-space: nowrap; }
+
+/* =====================================================================
+   SCREEN 2: RECORD
+   ===================================================================== */
+.crumbs { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; font-size: var(--fs-sm); color: var(--c-steel); }
+.crumbs a { color: var(--c-steel); }
+.crumbs a:hover { color: var(--c-link); }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+
+/* The data plate */
+.plate {
+  background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge);
+  border-radius: var(--r-2); box-shadow: var(--sh-1); overflow: hidden;
+}
+.plate__strip {
+  display: flex; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap;
+  padding: var(--s-1) var(--s-4); background: var(--c-panel);
+  border-bottom: var(--line) solid var(--c-hairline);
+  font: 600 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel);
+}
+.plate__body { display: grid; grid-template-columns: var(--plate-block) minmax(0, 1fr); }
+.plate__class {
+  display: flex; flex-direction: column; justify-content: space-between; align-items: stretch;
+  padding: var(--s-3); background: var(--c-block); color: var(--c-on-block);
+  border-right: var(--line-2) solid var(--c-plate-edge);
+}
+.plate__class-k, .plate__class-f { font: 700 var(--fs-3xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-on-block-dim); }
+.plate__class-f { text-align: center; }
+.plate__class-v { font: 700 var(--fs-plate)/0.82 var(--f-label); text-align: center; padding: var(--s-2) 0 var(--s-1); }
+.plate__main { min-width: 0; display: flex; flex-direction: column; }
+.plate__title { padding: var(--s-4) var(--s-5); border-bottom: var(--line) solid var(--c-hairline); display: flex; flex-direction: column; gap: var(--s-2); }
+.plate__title h1 { font: 700 var(--fs-3xl)/0.95 var(--f-label); letter-spacing: 0.005em; }
+.aliases { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; font-size: var(--fs-sm); color: var(--c-steel); }
+.alias { padding: 0 var(--s-1); border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); color: var(--c-ink); background: var(--c-panel); }
+.plate__desc { font-size: var(--fs-base); max-width: var(--prose-w); }
+.plate__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--line); background: var(--c-hairline); margin: 0; flex: 1; }
+.cell { background: var(--c-raised); padding: var(--s-3) var(--s-5); min-width: 0; }
+.cell dt { margin-bottom: var(--s-1); }
+.cell dd { margin: 0; font-weight: 600; }
+.cell .cell-sub { font-weight: 400; }
+.plate__foot {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-4); border-top: var(--line-2) solid var(--c-plate-edge);
+  background: var(--c-panel); font-size: var(--fs-sm); color: var(--c-steel);
+}
+.plate__foot .meta { display: inline-flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+
+.record { display: grid; grid-template-columns: minmax(0, 1fr) var(--oncall-w); gap: var(--s-6); align-items: start; }
+.record__main { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+
+.secnav {
+  position: sticky; top: var(--topbar-h); z-index: 15;
+  display: flex; gap: 0; overflow-x: auto; scrollbar-width: none;
+  min-height: var(--secnav-h); align-items: center;
+  background: var(--c-bg); border-bottom: var(--line) solid var(--c-hairline);
+  margin-bottom: calc(-1 * var(--s-1));
+}
+.secnav a {
+  display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap;
+  padding: var(--s-2) var(--s-2); color: var(--c-steel); text-decoration: none;
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.secnav a:hover { color: var(--c-ink); }
+.secnav a[aria-current="true"] { color: var(--c-ink); box-shadow: inset 0 calc(-1 * var(--line-2)) 0 var(--c-ink); }
+.secnav::-webkit-scrollbar { display: none; }
+.secnav .count { font-size: var(--fs-3xs); padding: var(--s-0) var(--s-1); min-width: 0; }
+
+.rsec { background: var(--c-raised); border: var(--line) solid var(--c-hairline); border-radius: var(--r-2); box-shadow: var(--sh-1); scroll-margin-top: calc(var(--topbar-h) + var(--secnav-h) + var(--s-3)); }
+.rsec__head { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) var(--s-5); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); border-radius: var(--r-2) var(--r-2) 0 0; }
+.rsec__no { font: 500 var(--fs-mono-sm)/1 var(--f-mono); color: var(--c-steel); }
+.rsec__title { font: 700 var(--fs-lg)/1.1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.rsec__end { margin-left: auto; display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--c-steel); }
+.rsec__body { padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-4); }
+.rsec__body--flush { padding: 0; gap: 0; }
+
+.prose { display: flex; flex-direction: column; gap: var(--s-3); max-width: var(--prose-w); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-6); margin: 0; }
+.fields > div { min-width: 0; }
+.fields dt { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-1); }
+.fields dd { margin: 0; }
+.fields .span-2 { grid-column: 1 / -1; }
+.field--local { border-left: var(--line-2) dashed var(--c-link); padding-left: var(--s-3); }
+.empty-line {
+  display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
+  padding-top: var(--s-3); border-top: var(--line) dashed var(--c-hairline); font-size: var(--fs-sm); color: var(--c-steel);
+}
+.subhead { font: 700 var(--fs-md)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-ink); padding-top: var(--s-4); border-top: var(--line) solid var(--c-hairline); display: flex; gap: var(--s-2); align-items: center; }
+
+.hostcell { display: inline-flex; align-items: center; gap: var(--s-1); min-width: 0; max-width: 100%; }
+.hostcell .atag { min-width: 0; }
+.copy { border: 0; background: none; color: var(--c-steel); padding: var(--s-1); border-radius: var(--r-1); display: inline-flex; vertical-align: middle; }
+.copy:hover { color: var(--c-ink); background: var(--c-row-hover); }
+
+/* Certificates and secrets */
+.cs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-4); padding: var(--s-4) var(--s-5); border-bottom: var(--line) solid var(--c-hairline); }
+.cs:last-child { border-bottom: 0; }
+.cs__icon { width: var(--cls-md); height: var(--cls-md); display: grid; place-items: center; border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); color: var(--c-ink); background: var(--c-panel); }
+.cs__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.cs__name { font: 500 var(--fs-mono)/1.4 var(--f-mono); word-break: break-all; }
+.cs__meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3) var(--s-5); margin: var(--s-3) 0 0; font-size: var(--fs-sm); }
+.cs__meta dt { margin-bottom: var(--s-0); }
+.cs__meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cs__meta .span-3 { grid-column: 1 / -1; }
+.secret { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.secret__val { font: 500 var(--fs-mono)/1 var(--f-mono); padding: var(--s-2) var(--s-2); background: var(--c-code-bg); border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); letter-spacing: 0.08em; }
+.logged { display: flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); color: var(--c-steel); margin-top: var(--s-1); }
+
+/* Components, links */
+.rel > li { display: grid; grid-template-columns: var(--outline-w) minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-5); border-bottom: var(--line) solid var(--c-hairline); }
+.rel > li:last-child { border-bottom: 0; }
+.rel a { font-weight: 600; }
+
+/* Attachment */
+.figure { margin: 0; border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); background: var(--c-panel); overflow: hidden; }
+.figure > svg { display: block; width: 100%; height: auto; }
+.figure figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-top: var(--line) solid var(--c-hairline); background: var(--c-raised); font-size: var(--fs-sm); color: var(--c-steel); }
+.figure figcaption .mono { color: var(--c-ink); }
+.dg-zone { fill: none; stroke: var(--c-hairline-strong); stroke-dasharray: 5 4; }
+.dg-cloud { fill: var(--c-raised); stroke: var(--c-plate-edge); stroke-width: 1.5; }
+.dg-box { fill: var(--c-raised); stroke: var(--c-hairline-strong); }
+.dg-app { fill: var(--c-block); }
+.dg-line { fill: none; stroke: var(--c-steel); stroke-width: 1.5; }
+.dg-head { fill: var(--c-steel); }
+.dg-t { fill: var(--c-ink); font-family: var(--f-body); font-size: var(--fs-sm); font-weight: 600; }
+.dg-m { fill: var(--c-steel); font-family: var(--f-mono); font-size: var(--fs-mono-sm); }
+.dg-k { fill: var(--c-steel); font-family: var(--f-label); font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--tracking-wide); }
+.dg-t-inv { fill: var(--c-on-block); font-family: var(--f-body); font-size: var(--fs-md); font-weight: 600; }
+.dg-m-inv { fill: var(--c-on-block-dim); font-family: var(--f-mono); font-size: var(--fs-mono-sm); }
+
+/* Knowledge entries */
+.kb { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); padding: var(--s-4) var(--s-5); border-bottom: var(--line) solid var(--c-hairline); scroll-margin-top: calc(var(--topbar-h) + var(--secnav-h) + var(--s-3)); }
+.kb:last-child { border-bottom: 0; }
+.kb__title { font-size: var(--fs-base); font-weight: 600; line-height: 1.35; }
+.kb__meta { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; margin-top: var(--s-1); font-size: var(--fs-sm); color: var(--c-steel); }
+.kb__comp { display: inline-flex; align-items: center; gap: var(--s-1); padding: 0 var(--s-1); border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); color: var(--c-ink); background: var(--c-panel); font-size: var(--fs-xs); }
+.kb__body { display: grid; grid-template-columns: var(--kb-label-w) minmax(0, 1fr); gap: var(--s-2) var(--s-3); margin: var(--s-3) 0 0; font-size: var(--fs-md); }
+.kb__body dt { padding-top: var(--s-0); }
+.kb__body dd { margin: 0; max-width: var(--prose-w); }
+
+/* On-call plate */
+.oncall { position: sticky; top: calc(var(--topbar-h) + var(--s-4)); max-height: calc(100vh - var(--topbar-h) - var(--s-7)); overflow-y: auto; background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); box-shadow: var(--sh-1); overflow: hidden; }
+.oncall__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-4); background: var(--c-block); color: var(--c-on-block); }
+.oncall__head h2 { font: 700 var(--fs-lg)/1.1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.oncall__head span { font: 600 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-on-block-dim); }
+.oncall__sec { padding: var(--s-3) var(--s-4); border-bottom: var(--line) solid var(--c-hairline); display: flex; flex-direction: column; gap: var(--s-2); }
+.oncall__sec:last-child { border-bottom: 0; }
+.oncall__url { display: flex; align-items: center; gap: var(--s-1); font: 500 var(--fs-mono)/1.3 var(--f-mono); word-break: break-all; }
+.who > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-0) var(--s-2); padding: var(--s-2) 0; border-top: var(--line) solid var(--c-hairline); }
+.who > li:first-child { border-top: 0; padding-top: 0; }
+.who__name { font-weight: 600; font-size: var(--fs-md); }
+.who__role { grid-column: 1; font-size: var(--fs-xs); color: var(--c-steel); }
+.who__tel { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 500 var(--fs-mono)/1 var(--f-mono); white-space: nowrap; }
+.who__order { font: 700 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); color: var(--c-steel); margin-right: var(--s-1); }
+.topkb > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2); align-items: start; padding: var(--s-1) 0; }
+.topkb a { font-size: var(--fs-sm); font-weight: 600; line-height: 1.35; }
+.oncall__note { font-size: var(--fs-sm); }
+
+/* =====================================================================
+   SCREEN 3: EDIT
+   ===================================================================== */
+.edit { display: grid; grid-template-columns: minmax(0, 1fr) var(--outline-w); gap: var(--s-6); align-items: start; }
+.edit__form { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.edit-head { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) var(--s-4); background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); flex-wrap: wrap; }
+.edit-head h1 { font: 700 var(--fs-2xl)/1 var(--f-label); }
+.edit-head__meta { font-size: var(--fs-sm); color: var(--c-steel); }
+.edit-head .actions { margin-left: auto; }
+
+.fset { background: var(--c-raised); border: var(--line) solid var(--c-hairline); border-radius: var(--r-2); box-shadow: var(--sh-1); scroll-margin-top: calc(var(--topbar-h) + var(--s-4)); }
+.fset--local { border: var(--line-2) dashed var(--c-link); }
+.fset__head { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) var(--s-5); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); border-radius: var(--r-2) var(--r-2) 0 0; }
+.fset__desc { font-size: var(--fs-sm); color: var(--c-steel); width: 100%; }
+.fset__body { padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-5); }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-5); }
+.fgrid .span-2 { grid-column: 1 / -1; }
+.fgrid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; border: 0; padding: 0; margin: 0; }
+.flabel { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; font: 600 var(--fs-sm)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-ink); padding: 0; }
+.req { color: var(--c-red); font-family: var(--f-body); font-weight: 700; }
+.help { font-size: var(--fs-sm); color: var(--c-steel); }
+.input, .textarea {
+  width: 100%; min-height: var(--control-h); padding: var(--s-2) var(--s-3);
+  background: var(--c-raised); color: var(--c-ink);
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  font-size: var(--fs-md); line-height: 1.4;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.input.mono { font-family: var(--f-mono); font-size: var(--fs-mono); }
+.textarea { min-height: calc(var(--control-h) * 2.4); resize: vertical; }
+.input:hover, .textarea:hover { border-color: var(--c-steel); }
+.input:focus, .textarea:focus { outline: none; border-color: var(--c-focus); box-shadow: var(--ring); }
+.input[readonly] { background: var(--c-panel); color: var(--c-steel); }
+.input[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--c-red); box-shadow: inset var(--line-3) 0 0 var(--c-red); }
+.input[aria-invalid="true"]:focus { box-shadow: inset var(--line-3) 0 0 var(--c-red), var(--ring); }
+.ferror { display: flex; align-items: flex-start; gap: var(--s-1); color: var(--c-red); font-size: var(--fs-sm); font-weight: 600; }
+.ferror .ico { margin-top: var(--s-0); }
+.counter { margin-left: auto; font: 400 var(--fs-mono-sm)/1 var(--f-mono); color: var(--c-steel); text-transform: none; letter-spacing: 0; }
+.affix { display: flex; }
+.affix .input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.affix__end { display: flex; align-items: center; padding: 0 var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-left: 0; border-radius: 0 var(--r-1) var(--r-1) 0; background: var(--c-panel); color: var(--c-steel); font-size: var(--fs-sm); white-space: nowrap; }
+.affix .btn { border-radius: 0 var(--r-1) var(--r-1) 0; border-left: 0; height: auto; }
+.check { display: flex; align-items: flex-start; gap: var(--s-2); font-size: var(--fs-md); }
+.check input { width: var(--icon-sm); height: var(--icon-sm); margin: var(--s-0) 0 0; accent-color: var(--c-link); flex: none; }
+.check small { display: block; color: var(--c-steel); font-size: var(--fs-sm); }
+.radios { display: flex; gap: var(--s-4); flex-wrap: wrap; }
+
+/* Class picker */
+.classpick { display: flex; gap: var(--s-2); }
+.classpick label { position: relative; }
+.classpick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.classpick span {
+  display: grid; place-items: center; width: var(--cls-md); height: var(--cls-md);
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
+  font: 700 var(--fs-xl)/1 var(--f-label); color: var(--c-steel); background: var(--c-raised);
+}
+.classpick input:checked + span { background: var(--c-block); color: var(--c-on-block); border-color: var(--c-block); }
+.classpick input:focus-visible + span { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+
+/* Rich text */
+.rte { border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); }
+.rte:focus-within { border-color: var(--c-focus); box-shadow: var(--ring); }
+.rte__bar { display: flex; gap: var(--s-0); padding: var(--s-1); border-bottom: var(--line) solid var(--c-hairline); background: var(--c-panel); flex-wrap: wrap; }
+.rte__btn { display: grid; place-items: center; width: var(--control-h-sm); height: var(--control-h-sm); border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-ink); }
+.rte__btn:hover { background: var(--c-row-hover); }
+.rte__btn[aria-pressed="true"] { background: var(--c-hairline); }
+.rte__sep { width: var(--line); background: var(--c-hairline); margin: var(--s-1) var(--s-1); }
+.rte__area { padding: var(--s-3); min-height: calc(var(--control-h) * 3); display: flex; flex-direction: column; gap: var(--s-2); font-size: var(--fs-md); }
+.rte__area:focus { outline: none; }
+
+/* Contact field */
+.contacts { display: flex; flex-direction: column; gap: var(--s-2); }
+.contact { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; padding: var(--s-2) var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-panel); }
+.contact__name { font-weight: 600; font-size: var(--fs-md); }
+.contact__meta { font-size: var(--fs-sm); color: var(--c-steel); }
+.contact .avatar { width: var(--cls-md); height: var(--cls-md); }
+
+/* Editable server table */
+.etable { width: 100%; border-collapse: collapse; }
+.etable th { text-align: left; padding: 0 var(--s-2) var(--s-2) 0; font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel); white-space: nowrap; }
+.etable td { padding: 0 var(--s-2) var(--s-2) 0; vertical-align: top; }
+.etable td:last-child, .etable th:last-child { padding-right: 0; }
+.etable .input { min-height: var(--control-h-sm); padding: var(--s-1) var(--s-2); }
+.etable .input.mono { font-size: var(--fs-mono-sm); }
+.etable .select select { height: var(--control-h-sm); font-size: var(--fs-sm); }
+.etable .ferror { margin-top: var(--s-1); font-size: var(--fs-xs); }
+.etable .col-env { width: 14%; }
+.etable .col-host { width: 27%; }
+.etable .col-ip { width: 15%; }
+.etable .col-act { width: var(--control-h-sm); }
+
+.cardfield { border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); }
+.cardfield__head { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-2) var(--s-3); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); }
+.cardfield__body { padding: var(--s-4); }
+.cardfield__end { margin-left: auto; }
+
+.addfield {
+  display: flex; align-items: center; justify-content: center; gap: var(--s-2); width: 100%;
+  padding: var(--s-3); border: var(--line) dashed var(--c-hairline-strong); border-radius: var(--r-2);
+  background: transparent; color: var(--c-link); font-weight: 600; font-size: var(--fs-md);
+}
+.addfield:hover { border-color: var(--c-link); background: var(--c-link-soft); }
+
+.savebar {
+  position: sticky; bottom: var(--s-3); z-index: 12;
+  display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+  padding: var(--s-3) var(--s-4); background: var(--c-raised);
+  border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); box-shadow: var(--sh-pop);
+}
+.savebar__status { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; font-size: var(--fs-md); }
+.dirty { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 600; }
+.dirty::before { content: ""; width: var(--s-3); height: var(--s-3); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); }
+.errcount { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--c-red); font-weight: 600; font-size: var(--fs-sm); }
+.savebar .actions { margin-left: auto; }
+
+.outline { position: sticky; top: calc(var(--topbar-h) + var(--s-4)); }
+.outline ol > li > a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; padding: var(--s-2) var(--s-4); color: var(--c-ink); text-decoration: none; font-size: var(--fs-sm); border-bottom: var(--line) solid var(--c-hairline); }
+.outline ol > li:last-child > a { border-bottom: 0; }
+.outline ol > li > a:hover { background: var(--c-row-hover); }
+.outline .rsec__no { width: var(--s-5); }
+.st { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.st--ok { color: var(--c-go); }
+.st--err { color: var(--c-red); }
+.st--edit { color: var(--c-ink); }
+.st--edit::before { content: ""; width: var(--s-2); height: var(--s-2); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); }
+
+/* =====================================================================
+   SCREEN 4: SEARCH
+   ===================================================================== */
+.qbar { display: flex; flex-direction: column; gap: var(--s-3); }
+.qbar__input { position: relative; max-width: 100%; }
+.qbar__input .ico { position: absolute; left: var(--s-4); top: 50%; transform: translateY(-50%); color: var(--c-steel); width: var(--icon-md); height: var(--icon-md); }
+.qbar__input input { width: 100%; height: var(--control-h-lg); padding: 0 var(--s-4) 0 calc(var(--s-8) + var(--s-2)); font-size: var(--fs-lg); background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); }
+.qbar__input input:focus { outline: none; border-color: var(--c-focus); box-shadow: var(--ring); }
+.qbar__meta { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: center; font-size: var(--fs-md); }
+.qbar__meta .end { margin-left: auto; display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; }
+
+.search-layout { display: grid; grid-template-columns: var(--filters-w) minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+.filters { background: var(--c-raised); border: var(--line) solid var(--c-hairline); border-radius: var(--r-2); }
+.filters > summary { display: none; }
+.filters__head { display: flex; align-items: center; justify-content: space-between; padding: var(--s-3) var(--s-4); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); }
+.fgroup { padding: var(--s-3) var(--s-4) var(--s-4); border: 0; border-bottom: var(--line) solid var(--c-hairline); margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.fgroup:last-child { border-bottom: 0; }
+.fgroup legend { float: left; width: 100%; padding: 0; margin-bottom: var(--s-2); }
+.fopt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; font-size: var(--fs-md); cursor: pointer; }
+.fopt input { width: var(--icon-sm); height: var(--icon-sm); margin: 0; accent-color: var(--c-link); }
+.fopt .n { font: 400 var(--fs-mono-sm)/1 var(--f-mono); color: var(--c-steel); }
+.fopt--zero { color: var(--c-steel); }
+.clsfilter { display: flex; gap: var(--s-2); }
+.clsfilter button { display: grid; justify-items: center; gap: var(--s-0); width: var(--cls-md); padding: var(--s-1) 0; border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); color: var(--c-ink); font: 700 var(--fs-lg)/1 var(--f-label); }
+.clsfilter button small { font: 400 var(--fs-3xs)/1 var(--f-mono); color: var(--c-steel); }
+.clsfilter button[aria-pressed="true"] { background: var(--c-block); color: var(--c-on-block); border-color: var(--c-block); }
+.clsfilter button[aria-pressed="true"] small { color: var(--c-on-block-dim); }
+.clsfilter button:disabled { opacity: 0.5; cursor: default; }
+
+.results > li { padding: var(--s-4) var(--s-5); border-bottom: var(--line) solid var(--c-hairline); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-4); }
+.results > li:last-child { border-bottom: 0; }
+.result__kind { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.ktag { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-0) var(--s-2); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-panel); font: 700 var(--fs-2xs)/1.3 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-ink); }
+.result__title { grid-column: 1; font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; margin-top: var(--s-1); }
+.result__title a { color: var(--c-link); text-decoration: none; }
+.result__title a:hover { text-decoration: underline; }
+.result__title .mono { font-size: var(--fs-md); }
+.result__loc { grid-column: 1; font-size: var(--fs-sm); color: var(--c-steel); display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; }
+.result__snip { grid-column: 1; font-size: var(--fs-md); max-width: var(--prose-w); margin-top: var(--s-1); }
+.result__why { grid-column: 2; grid-row: 1 / span 4; align-self: start; text-align: right; display: flex; flex-direction: column; gap: var(--s-1); align-items: flex-end; font-size: var(--fs-xs); color: var(--c-steel); max-width: var(--why-w); }
+.rank { display: flex; gap: var(--s-0); }
+.rank i { width: var(--s-2); height: var(--s-3); background: var(--c-hairline); }
+.rank i.on { background: var(--c-ink); }
+
+/* =====================================================================
+   DIALOGS
+   ===================================================================== */
+dialog { color: var(--c-ink); }
+dialog::backdrop { background: var(--c-overlay); }
+.modal {
+  width: min(var(--dialog-w), calc(100vw - var(--s-6))); max-height: calc(100vh - var(--s-8)); padding: 0;
+  background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); box-shadow: var(--sh-pop);
+}
+.modal--lg { width: min(var(--dialog-w-lg), calc(100vw - var(--s-6))); }
+.modal form { display: flex; flex-direction: column; max-height: calc(100vh - var(--s-8)); }
+.modal__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-5); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); }
+.modal__head h2 { font: 700 var(--fs-xl)/1.1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.modal__body { padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-5); overflow-y: auto; }
+.modal__foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-3) var(--s-5); background: var(--c-panel); border-top: var(--line) solid var(--c-hairline); }
+.modal__foot .help { margin-right: auto; }
+.modal[open] { animation: pop var(--dur-slow) var(--ease); }
+@keyframes pop { from { opacity: 0; transform: translateY(var(--s-2)); } to { opacity: 1; transform: none; } }
+
+.drawer {
+  margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(var(--drawer-w), 100vw); padding: 0;
+  background: var(--c-raised); border: 0; border-left: var(--line-2) solid var(--c-plate-edge); box-shadow: var(--sh-pop);
+}
+.drawer form { display: flex; flex-direction: column; height: 100%; }
+.drawer .modal__body { flex: 1; }
+.drawer[open] { animation: slide var(--dur-slow) var(--ease); }
+@keyframes slide { from { transform: translateX(var(--s-8)); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); border: 0; padding: 0; margin: 0; }
+.formats legend, .includes legend { padding: 0; margin-bottom: var(--s-2); }
+.fmt { position: relative; display: flex; flex-direction: column; gap: var(--s-0); padding: var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); cursor: pointer; background: var(--c-raised); }
+.fmt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.fmt__name { font-weight: 600; font-size: var(--fs-md); }
+.fmt__hint { font-size: var(--fs-xs); color: var(--c-steel); }
+.fmt:has(input:checked) { border-color: var(--c-link); box-shadow: inset 0 0 0 var(--line) var(--c-link); background: var(--c-link-soft); }
+.fmt:has(input:focus-visible) { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+.includes { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+
+.types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.type { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: start; padding: var(--s-3); text-align: left; border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); background: var(--c-raised); color: var(--c-ink); }
+.type:hover { border-color: var(--c-link); background: var(--c-link-soft); }
+.type__code { display: grid; place-items: center; width: calc(var(--cls-md) + var(--s-2)); height: var(--cls-md); background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1); font: 700 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-label); }
+.type__name { display: block; font-weight: 600; font-size: var(--fs-md); }
+.type__desc { display: block; font-size: var(--fs-xs); color: var(--c-steel); line-height: 1.4; margin-top: var(--s-0); }
+
+/* =====================================================================
+   RESPONSIVE
+   ===================================================================== */
+@media (max-width: 1280px) {
+  :root { --dash-side: 340px; --oncall-w: 296px; }
+  .cs__meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topbar .sample-tag { display: none; }
+  .foot { display: block; }
+}
+@media (max-width: 1100px) {
+  .dash { grid-template-columns: minmax(0, 1fr); }
+  .dash__col--side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6); align-items: start; }
+  .record { grid-template-columns: minmax(0, 1fr); }
+  .oncall { position: static; order: -1; max-height: none; overflow: visible; }
+  .oncall__body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oncall__sec { border-right: var(--line) solid var(--c-hairline); }
+  .edit { grid-template-columns: minmax(0, 1fr); }
+  .outline { display: none; }
+  .types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  :root { --fs-3xl: 38px; --fs-plate: 88px; --plate-block: 120px; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .rail {
+    height: var(--rail-h-m); flex-direction: row; align-items: center; gap: var(--s-2);
+    padding: 0 var(--s-2); border-right: 0; border-bottom: var(--line) solid var(--c-rail-line);
+  }
+  .rail__logo { flex-direction: row; padding: 0 var(--s-2) 0 0; border-bottom: 0; border-right: var(--line) solid var(--c-rail-line); gap: var(--s-2); }
+  .logo-mark { width: var(--avatar); height: var(--avatar); font-size: var(--fs-lg); }
+  .rail__nav { flex-direction: row; padding: 0; flex: 1; justify-content: space-around; gap: 0; }
+  .rail__link { padding: var(--s-1) var(--s-1); font-size: var(--fs-2xs); }
+  .rail__link .ico { width: var(--icon-sm); height: var(--icon-sm); }
+  .rail__link[aria-current="page"]::before { left: var(--s-2); right: var(--s-2); top: auto; bottom: calc(-1 * var(--s-1)); width: auto; height: var(--line-3); }
+  .rail__foot { display: none; }
+  .topbar { position: static; padding: 0 var(--s-4); gap: var(--s-2); }
+  .secnav { top: var(--rail-h-m); }
+  .rsec, .kb { scroll-margin-top: calc(var(--rail-h-m) + var(--secnav-h) + var(--s-3)); }
+  .fset { scroll-margin-top: calc(var(--rail-h-m) + var(--s-4)); }
+  .toasts { top: calc(var(--rail-h-m) + var(--s-3)); right: var(--s-3); left: var(--s-3); align-items: flex-end; }
+  .seg .seg__txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .user__txt { display: none; }
+  .user { padding-left: var(--s-2); }
+  .content { padding: var(--s-4) var(--s-4) var(--s-8); }
+  .screen { gap: var(--s-5); }
+  .search-layout { grid-template-columns: minmax(0, 1fr); }
+  .filters > summary { display: flex; align-items: center; justify-content: space-between; padding: var(--s-3) var(--s-4); cursor: pointer; font-weight: 600; list-style: none; }
+  .filters > summary::-webkit-details-marker { display: none; }
+  .filters[open] > summary { border-bottom: var(--line) solid var(--c-hairline); }
+  .filters__head { display: none; }
+}
+@media (max-width: 700px) {
+  .gsearch .kbd { display: none; }
+  .code { white-space: normal; overflow-wrap: anywhere; }
+  .gsearch input { padding-right: var(--s-3); }
+  .dash__col--side { grid-template-columns: minmax(0, 1fr); }
+  .plate__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cell { padding: var(--s-2) var(--s-3); }
+  .plate__title { padding: var(--s-3) var(--s-4); }
+  .oncall__body { grid-template-columns: minmax(0, 1fr); }
+  .oncall__sec { border-right: 0; }
+  .fields, .fgrid, .fgrid--3, .cs__meta { grid-template-columns: minmax(0, 1fr); }
+  .rsec__body, .fset__body { padding: var(--s-4); }
+  .rsec__head, .fset__head { padding: var(--s-3) var(--s-4); }
+  .cs { grid-template-columns: auto minmax(0, 1fr); padding: var(--s-4); }
+  .cs > .cs__tag { grid-column: 2; }
+  .kb { grid-template-columns: minmax(0, 1fr); padding: var(--s-4); gap: var(--s-2); }
+  .kbplate { justify-self: start; grid-auto-flow: column; }
+  .kbplate__k { padding: 0 var(--s-2); display: flex; align-items: center; }
+  .kb__body { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+  .kb__body dd { margin-bottom: var(--s-2); }
+  .rel > li { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); padding: var(--s-3) var(--s-4); }
+  .results > li { grid-template-columns: minmax(0, 1fr); padding: var(--s-4); }
+  .result__why { grid-column: 1; grid-row: auto; text-align: left; align-items: flex-start; flex-direction: row; max-width: none; flex-wrap: wrap; }
+  .formats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .types { grid-template-columns: minmax(0, 1fr); }
+  .savebar { bottom: 0; border-radius: 0; margin: 0 calc(-1 * var(--s-4)); }
+  .savebar .actions { margin-left: 0; width: 100%; }
+  .savebar .actions .btn { flex: 1; }
+  .edit-head .actions { margin-left: 0; }
+
+  /* Stacked tables */
+  .tbl--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tbl--stack, .tbl--stack tbody, .tbl--stack tr, .tbl--stack td, .tbl--stack .grp th { display: block; width: 100%; }
+  .tbl--stack tr { padding: var(--s-3) var(--s-4); border-bottom: var(--line) solid var(--c-hairline); }
+  .tbl--stack tbody tr:last-child { border-bottom: 0; }
+  .tbl--stack .grp { padding: 0; }
+  .tbl--stack td, .tbl--stack td:first-child, .tbl--stack td:last-child { border: 0; padding: var(--s-1) 0; }
+  .tbl--stack td[data-label] { display: grid; grid-template-columns: var(--stack-label-w) minmax(0, 1fr); gap: var(--s-3); align-items: center; }
+  .tbl--stack td[data-label]::before {
+    content: attr(data-label);
+    font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel);
+  }
+  .tbl--stack tbody tr:hover td { background: transparent; }
+  .tbl--stack td > * { min-width: 0; }
+  .tbl--stack a { overflow-wrap: anywhere; }
+  :root { --stack-label-w: 76px; }
+  .tbl--stack .t-right { text-align: left; }
+  .etable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .etable, .etable tbody, .etable tr, .etable td { display: block; width: 100%; }
+  .etable tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-2); padding: var(--s-3) 0; border-bottom: var(--line) solid var(--c-hairline); }
+  .etable td { padding: 0; }
+  .etable td.col-host, .etable td.col-role, .etable td.col-url { grid-column: 1 / -1; width: auto; }
+  .etable td::before { content: attr(data-label); display: block; margin-bottom: var(--s-1); font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel); }
+}
+@media (max-width: 520px) {
+  :root { --fs-2xl: 28px; }
+  .plate__body { grid-template-columns: minmax(0, 1fr); }
+  .plate__class { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s-3); border-right: 0; border-bottom: var(--line-2) solid var(--c-plate-edge); padding: var(--s-2) var(--s-4); }
+  .plate__class-v { font-size: var(--fs-plate-sm); padding: 0; order: -1; }
+  .plate__class-f { text-align: left; }
+  .plate__strip span:nth-child(2) { display: none; }
+  .toolbar .actions { width: 100%; }
+  .toolbar .actions .btn { flex: 1 1 auto; }
+  .rail__logo .logo-word { display: none; }
+  .seg button { padding: 0 var(--s-1); }
+  .formats { grid-template-columns: minmax(0, 1fr); }
+  .page-head .actions { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1"/><rect x="13.5" y="3" width="7.5" height="5" rx="1"/><rect x="13.5" y="11" width="7.5" height="10" rx="1"/><rect x="3" y="15" width="7.5" height="6" rx="1"/></symbol>
+  <symbol id="i-systems" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+  <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M9 9v12"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 14v6h14v-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-cert" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M7 8h10M7 11.5h5"/><circle cx="16" cy="14" r="2.5"/><path d="M14.5 16l-.5 4.5 2-1 2 1-.5-4.5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-bold" viewBox="0 0 24 24"><path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z"/></symbol>
+  <symbol id="i-italic" viewBox="0 0 24 24"><path d="M11 4h8M5 20h8M15 4L9 20"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-olist" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 14h2.5L4 18h2.5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-paper" viewBox="0 0 24 24"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/></symbol>
+</svg>
+
+<div class="app">
+
+  <!-- ============ LEFT RAIL ============ -->
+  <nav class="rail" aria-label="Main">
+    <a class="rail__logo" href="#dashboard" aria-label="VITALS home">
+      <span class="logo-mark" aria-hidden="true">V</span>
+      <span class="logo-word">VITALS</span>
+    </a>
+    <div class="rail__nav">
+      <a class="rail__link" href="#dashboard" data-nav="dashboard"><svg class="ico"><use href="#i-dash"/></svg>Dashboard</a>
+      <a class="rail__link" href="#record" data-nav="systems"><svg class="ico"><use href="#i-systems"/></svg>Systems</a>
+      <a class="rail__link" href="#search" data-nav="search"><svg class="ico"><use href="#i-search"/></svg>Search</a>
+      <a class="rail__link" href="#templates" data-unavailable="Templates"><svg class="ico"><use href="#i-template"/></svg>Templates</a>
+      <a class="rail__link" href="#settings" data-unavailable="Settings"><svg class="ico"><use href="#i-settings"/></svg>Settings</a>
+    </div>
+    <div class="rail__foot">
+      <a class="rail__link" href="#help" data-unavailable="Help"><svg class="ico"><use href="#i-book"/></svg>Help</a>
+    </div>
+  </nav>
+
+  <div class="main">
+    <!-- ============ TOP BAR ============ -->
+    <header class="topbar">
+      <form class="gsearch" role="search" id="gsearch-form">
+        <label class="sr-only" for="gsearch">Search all systems</label>
+        <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="gsearch" type="search" placeholder="Search systems, hosts, problems…" autocomplete="off" aria-describedby="gsearch-hint">
+        <span class="kbd" id="gsearch-hint" aria-label="Press slash or Control K to search">/</span>
+      </form>
+      <div class="topbar__spacer"></div>
+      <a class="sample-tag" href="index.html">Design sample · Direction A — Nameplate</a>
+      <div class="seg" role="group" aria-label="Theme">
+        <button type="button" data-theme-set="system" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg><span class="seg__txt">System</span></button>
+        <button type="button" data-theme-set="light" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg><span class="seg__txt">Light</span></button>
+        <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg><span class="seg__txt">Dark</span></button>
+      </div>
+      <div class="user">
+        <span class="avatar" aria-hidden="true">ML</span>
+        <span class="user__txt"><span class="user__name">Marcus Lee</span><br><span class="user__role">Editor</span></span>
+        <span class="sr-only">Signed in as Marcus Lee, Editor</span>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+<!-- =====================================================================
+     SCREEN 1: DASHBOARD
+     ===================================================================== -->
+<section class="screen" id="screen-dashboard" aria-labelledby="dash-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Saturday, October 3, 2026 · Riverton County IT</p>
+      <h1 class="page-title" id="dash-title" tabindex="-1" data-focus>Work queue</h1>
+      <p class="page-sub">What needs attention across 9 systems, most urgent first.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="#search"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>Find a system</a>
+      <button class="btn btn--primary" type="button" data-toast="New system: choose a template to start. (Not part of this sample.)"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New system</button>
+    </div>
+  </div>
+
+  <div class="dash">
+    <div class="dash__col">
+
+      <!-- Expiring soon -->
+      <section class="panel" aria-labelledby="q-expiring">
+        <div class="panel__head">
+          <h2 class="panel__title" id="q-expiring">Expiring soon</h2>
+          <span class="count">5</span>
+          <span class="panel__meta">Certificates and secrets, next 90 days</span>
+          <div class="panel__end legend" aria-label="Severity key">
+            <span><i class="sw sw--crit"></i>Critical ≤ 7 days</span>
+            <span><i class="sw sw--warn"></i>Warning ≤ 30</span>
+            <span><i class="sw"></i>Upcoming ≤ 90</span>
+          </div>
+        </div>
+        <table class="tbl tbl--stack">
+          <thead>
+            <tr><th scope="col">Days left</th><th scope="col">Kind</th><th scope="col">Name and location</th><th scope="col">Expires</th><th scope="col">Contact</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="dtag dtag--crit"><span class="dtag__k">Critical</span><span class="dtag__v">6<small>d</small></span></span><span class="sr-only">, 6 days left</span></td>
+              <td data-label="Kind"><span class="kind"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-cert"/></svg>Certificate</span></td>
+              <td data-label="Name"><div><span class="q-name">keystone-mgmt.corp.riverton.gov</span><span class="q-where"><a href="#record">Keystone Access</a> › Management console</span></div></td>
+              <td data-label="Expires"><span class="date">Oct 9, 2026</span></td>
+              <td data-label="Contact">Ana Okafor</td>
+            </tr>
+            <tr>
+              <td><span class="dtag dtag--warn"><span class="dtag__k">Warning</span><span class="dtag__v">12<small>d</small></span></span><span class="sr-only">, 12 days left</span></td>
+              <td data-label="Kind"><span class="kind"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-cert"/></svg>Certificate</span></td>
+              <td data-label="Name"><div><span class="q-name">harbor.riverton.gov (TLS)</span><span class="q-where"><a href="#record/secrets">Harbor HR</a></span></div></td>
+              <td data-label="Expires"><span class="date">Oct 15, 2026</span></td>
+              <td data-label="Contact">Dana Whitfield</td>
+            </tr>
+            <tr>
+              <td><span class="dtag dtag--warn"><span class="dtag__k">Warning</span><span class="dtag__v">28<small>d</small></span></span><span class="sr-only">, 28 days left</span></td>
+              <td data-label="Kind"><span class="kind"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-key"/></svg>Secret</span></td>
+              <td data-label="Name"><div><span class="q-name">svc_harbor_sftp</span><span class="q-where"><a href="#record/secrets">Harbor HR</a> › Payroll export feed</span></div></td>
+              <td data-label="Expires"><span class="date">Oct 31, 2026</span></td>
+              <td data-label="Contact">Dana Whitfield</td>
+            </tr>
+            <tr>
+              <td><span class="dtag"><span class="dtag__k">Upcoming</span><span class="dtag__v">54<small>d</small></span></span><span class="sr-only">, 54 days left</span></td>
+              <td data-label="Kind"><span class="kind"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-key"/></svg>Secret</span></td>
+              <td data-label="Name"><div><span class="q-name">svc_filestream_ocr</span><span class="q-where"><a href="#record">Filestream Imaging</a> › OCR service</span></div></td>
+              <td data-label="Expires"><span class="date">Nov 26, 2026</span></td>
+              <td data-label="Contact">Lena Brooks</td>
+            </tr>
+            <tr>
+              <td><span class="dtag"><span class="dtag__k">Upcoming</span><span class="dtag__v">85<small>d</small></span></span><span class="sr-only">, 85 days left</span></td>
+              <td data-label="Kind"><span class="kind"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-cert"/></svg>Certificate</span></td>
+              <td data-label="Name"><div><span class="q-name">api.311.riverton.gov</span><span class="q-where"><a href="#record">311 Request Hub</a></span></div></td>
+              <td data-label="Expires"><span class="date">Dec 27, 2026</span></td>
+              <td data-label="Contact">Sam Whitaker</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="panel__foot">
+          <span>Showing 5 of 5 · sorted by expiry date</span>
+          <label class="rpp">Rows per page
+            <span class="select select--sm"><select data-rows aria-label="Rows per page">
+              <option>10</option><option selected>25</option><option>50</option><option>100</option>
+            </select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Needs review -->
+      <section class="panel" aria-labelledby="q-review">
+        <div class="panel__head">
+          <h2 class="panel__title" id="q-review">Needs review</h2>
+          <span class="count">3</span>
+          <span class="panel__meta">Review cycle by class: A 90 days · B 180 · C and D 365</span>
+        </div>
+        <table class="tbl tbl--stack">
+          <thead>
+            <tr><th scope="col">Status</th><th scope="col">System</th><th scope="col">Owner</th><th scope="col">Last reviewed</th><th scope="col"><span class="sr-only">Action</span></th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="dtag dtag--crit"><span class="dtag__k">Overdue</span><span class="dtag__v">122<small>d</small></span></span><span class="sr-only">, 122 days overdue</span></td>
+              <td data-label="System"><span class="sys"><span class="cls" aria-label="Class A">A</span><span><a href="#record">Permit Portal</a><span class="cell-sub">122 days overdue</span></span></span></td>
+              <td data-label="Owner">Jordan Castillo</td>
+              <td data-label="Reviewed"><span class="date">Mar 5, 2026</span><span class="cell-sub">212 days ago</span></td>
+              <td class="t-right"><a class="btn btn--sm" href="#record">Open record</a></td>
+            </tr>
+            <tr>
+              <td><span class="dtag dtag--crit"><span class="dtag__k">Overdue</span><span class="dtag__v">15<small>d</small></span></span><span class="sr-only">, 15 days overdue</span></td>
+              <td data-label="System"><span class="sys"><span class="cls" aria-label="Class C">C</span><span><a href="#record">Fleetwise Maintenance</a><span class="cell-sub">15 days overdue</span></span></span></td>
+              <td data-label="Owner">Rob Tanaka</td>
+              <td data-label="Reviewed"><span class="date">Sep 18, 2025</span><span class="cell-sub">380 days ago</span></td>
+              <td class="t-right"><a class="btn btn--sm" href="#record">Open record</a></td>
+            </tr>
+            <tr>
+              <td><span class="dtag dtag--warn"><span class="dtag__k">Due soon</span><span class="dtag__v">5<small>d</small></span></span><span class="sr-only">, due in 5 days</span></td>
+              <td data-label="System"><span class="sys"><span class="cls" aria-label="Class A">A</span><span><a href="#record">Courtroom Recording</a><span class="cell-sub">Due in 5 days</span></span></span></td>
+              <td data-label="Owner">Ana Okafor</td>
+              <td data-label="Reviewed"><span class="date">Jul 10, 2026</span><span class="cell-sub">85 days ago</span></td>
+              <td class="t-right"><a class="btn btn--sm" href="#record">Open record</a></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="panel__foot"><span>Sorted by most overdue</span><a href="#search">All systems by review date</a></div>
+      </section>
+    </div>
+
+    <div class="dash__col dash__col--side">
+      <!-- Incomplete -->
+      <section class="panel" aria-labelledby="q-incomplete">
+        <div class="panel__head">
+          <h2 class="panel__title" id="q-incomplete">Incomplete</h2>
+          <span class="count">3</span>
+        </div>
+        <ul class="ilist">
+          <li>
+            <span class="ilist__tag"><span class="stag stag--outline-crit"><span>Required</span></span></span>
+            <div>
+              <p class="ilist__sys"><a href="#edit">Grants Tracker</a></p>
+              <p class="ilist__txt">Required field “Support contacts” is empty.</p>
+              <p class="ilist__act"><a href="#edit">Add support contacts</a></p>
+            </div>
+          </li>
+          <li>
+            <span class="ilist__tag"><span class="stag stag--outline-crit"><span>Required</span></span></span>
+            <div>
+              <p class="ilist__sys"><a href="#edit">GIS Map Services</a></p>
+              <p class="ilist__txt">Required field “Production environment” has no servers.</p>
+              <p class="ilist__act"><a href="#edit">Add production servers</a></p>
+            </div>
+          </li>
+          <li>
+            <span class="ilist__tag"><span class="stag stag--outline-warn"><span>Gap</span></span></span>
+            <div>
+              <p class="ilist__sys"><a href="#record">Fleetwise Maintenance</a></p>
+              <p class="ilist__txt">No knowledge entries.</p>
+              <p class="ilist__act"><a href="#record">Add the first knowledge entry</a></p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Recently updated -->
+      <section class="panel" aria-labelledby="q-recent">
+        <div class="panel__head">
+          <h2 class="panel__title" id="q-recent">Recently updated by you</h2>
+        </div>
+        <ul class="recent">
+          <li><span class="cls" aria-label="Class A">A</span><a href="#record">Harbor HR</a><span class="when">3 days ago</span></li>
+          <li><span class="cls" aria-label="Class B">B</span><a href="#record">311 Request Hub</a><span class="when">9 days ago</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     SCREEN 2: RECORD (READING VIEW)
+     ===================================================================== -->
+<section class="screen" id="screen-record" aria-labelledby="rec-title" hidden>
+  <div class="toolbar">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="#dashboard">Systems</a><svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg><span aria-current="page">Harbor HR</span></nav>
+    <div class="actions">
+      <button class="btn" type="button" id="mark-reviewed"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Mark as reviewed</span></button>
+      <button class="btn" type="button" data-open="export-dialog"><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
+      <button class="btn" type="button" data-open="kb-drawer"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add knowledge entry</button>
+      <a class="btn btn--primary" href="#edit"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg>Edit</a>
+    </div>
+  </div>
+
+  <!-- The data plate -->
+  <header class="plate">
+    <div class="plate__strip" aria-hidden="true"><span>VITALS · System record</span><span>Riverton County IT</span><span>Vended System v3</span></div>
+    <div class="plate__body">
+      <div class="plate__class" role="img" aria-label="Class A, reviewed every 90 days">
+        <span class="plate__class-k">Class</span>
+        <span class="plate__class-v">A</span>
+        <span class="plate__class-f">90-day review</span>
+      </div>
+      <div class="plate__main">
+        <div class="plate__title">
+          <h1 id="rec-title" tabindex="-1" data-focus>Harbor HR</h1>
+          <p class="aliases"><span>Also known as</span><span class="alias">HRIS</span><span class="alias">Harbor</span><span class="alias">the HR system</span></p>
+          <p class="plate__desc">Cloud HR and payroll platform used by all 1,900 county employees for time entry, pay, and benefits.</p>
+        </div>
+        <dl class="plate__grid">
+          <div class="cell"><dt class="label">ServiceNow CI</dt><dd><span class="mono">CI0004127</span><span class="cell-sub">Harbor HR Production</span></dd></div>
+          <div class="cell"><dt class="label">Type</dt><dd>Vended<span class="cell-sub">Hosted by Northwind</span></dd></div>
+          <div class="cell"><dt class="label">Template</dt><dd>Vended System (v3)</dd></div>
+          <div class="cell"><dt class="label">Owner</dt><dd>Dana Whitfield<span class="cell-sub">x4412</span></dd></div>
+          <div class="cell"><dt class="label">Last reviewed</dt><dd id="rev-cell">Aug 23, 2026<span class="cell-sub">41 days ago by Dana Whitfield · next due Nov 21, 2026</span></dd></div>
+          <div class="cell"><dt class="label">Vendor</dt><dd>Northwind Cloud Systems<span class="cell-sub">Contract <span class="mono">NW-22-0193</span></span></dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="plate__foot">
+      <span class="meta"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-history"/></svg>Last changed 3 days ago by Marcus Lee · <button class="linkbtn" type="button" data-toast="History is not part of this sample.">View history</button></span>
+      <span class="meta" id="rev-status"><span class="stag stag--go"><span>In cycle</span><span>49 days to review</span></span></span>
+    </div>
+  </header>
+
+  <div class="record">
+    <div class="record__main">
+      <nav class="secnav" aria-label="Sections in this record">
+        <a href="#record/overview" data-sec="overview">Overview</a>
+        <a href="#record/environments" data-sec="environments">Environments <span class="count">5</span></a>
+        <a href="#record/contacts" data-sec="contacts">Contacts <span class="count">4</span></a>
+        <a href="#record/vendor" data-sec="vendor">Vendor</a>
+        <a href="#record/secrets" data-sec="secrets">Certificates <span class="count">3</span></a>
+        <a href="#record/components" data-sec="components">Components <span class="count">3</span></a>
+        <a href="#record/links" data-sec="links">Links</a>
+        <a href="#record/attachments" data-sec="attachments">Attachments</a>
+        <a href="#record/knowledge" data-sec="knowledge">Problems <span class="count">6</span></a>
+      </nav>
+
+      <!-- 01 Overview -->
+      <section class="rsec" id="sec-overview" aria-labelledby="h-overview">
+        <div class="rsec__head"><span class="rsec__no">01</span><h2 class="rsec__title" id="h-overview">Overview</h2></div>
+        <div class="rsec__body">
+          <div class="prose">
+            <p>Northwind hosts the application. Riverton runs the SAML sign-in connector, the nightly roster sync from the ERP, and the payroll export feed to the bank.</p>
+            <p>Most outages that are “ours” involve one of these three components. Vendor-side outages are posted at <a href="#record/overview">status.northwind.example</a>.</p>
+          </div>
+          <dl class="fields">
+            <div class="field--local span-2">
+              <dt><span class="label">Maintenance window</span><span class="local" title="This field was added to this record only. It is not part of the Vended System template."><svg class="ico ico--xs" aria-hidden="true"><use href="#i-plus"/></svg>This record only</span></dt>
+              <dd>Sundays 02:00–04:00 Central (vendor-managed)</dd>
+            </div>
+          </dl>
+          <dl class="fields" id="empty-fields" hidden>
+            <div><dt class="label">Data classification</dt><dd class="muted">Empty</dd></div>
+            <div><dt class="label">Disaster recovery tier</dt><dd class="muted">Empty</dd></div>
+            <div><dt class="label">Decommission date</dt><dd class="muted">Empty</dd></div>
+          </dl>
+          <p class="empty-line"><span id="empty-text">3 empty fields hidden</span> · <button class="linkbtn" type="button" id="empty-toggle" aria-expanded="false" aria-controls="empty-fields">Show</button></p>
+        </div>
+      </section>
+
+      <!-- 02 Environments -->
+      <section class="rsec" id="sec-environments" aria-labelledby="h-env">
+        <div class="rsec__head"><span class="rsec__no">02</span><h2 class="rsec__title" id="h-env">Environments</h2><span class="rsec__end">5 servers in 3 environments</span></div>
+        <div class="rsec__body rsec__body--flush">
+          <table class="tbl tbl--stack">
+            <thead><tr><th scope="col">Host</th><th scope="col">IP</th><th scope="col">Role</th><th scope="col">URL</th></tr></thead>
+            <tbody>
+              <tr class="grp"><th colspan="4" scope="colgroup">Production<span>3 servers</span></th></tr>
+              <tr>
+                <td data-label="Host"><span class="hostcell"><span class="atag"><span class="atag__k">PRD</span><span class="atag__v">hrapp-p01.corp.riverton.gov</span></span><button class="copy" type="button" data-copy="hrapp-p01.corp.riverton.gov" aria-label="Copy hrapp-p01.corp.riverton.gov"><svg class="ico ico--xs"><use href="#i-copy"/></svg></button></span></td>
+                <td data-label="IP"><span class="mono">10.20.4.11</span></td>
+                <td data-label="Role">App / SAML connector</td>
+                <td data-label="URL"><a class="mono" href="#record/environments">https://harbor.riverton.gov</a></td>
+              </tr>
+              <tr>
+                <td data-label="Host"><span class="hostcell"><span class="atag"><span class="atag__k">PRD</span><span class="atag__v">hrapp-p02.corp.riverton.gov</span></span><button class="copy" type="button" data-copy="hrapp-p02.corp.riverton.gov" aria-label="Copy hrapp-p02.corp.riverton.gov"><svg class="ico ico--xs"><use href="#i-copy"/></svg></button></span></td>
+                <td data-label="IP"><span class="mono">10.20.4.12</span></td>
+                <td data-label="Role">App / roster sync</td>
+                <td data-label="URL"><span class="muted">—</span></td>
+              </tr>
+              <tr>
+                <td data-label="Host"><span class="hostcell"><span class="atag"><span class="atag__k">PRD</span><span class="atag__v">hrsql-p01.corp.riverton.gov</span></span><button class="copy" type="button" data-copy="hrsql-p01.corp.riverton.gov" aria-label="Copy hrsql-p01.corp.riverton.gov"><svg class="ico ico--xs"><use href="#i-copy"/></svg></button></span></td>
+                <td data-label="IP"><span class="mono">10.20.6.30</span></td>
+                <td data-label="Role">Database (export staging)</td>
+                <td data-label="URL"><span class="muted">—</span></td>
+              </tr>
+              <tr class="grp"><th colspan="4" scope="colgroup">Integration<span>1 server</span></th></tr>
+              <tr>
+                <td data-label="Host"><span class="hostcell"><span class="atag"><span class="atag__k">INT</span><span class="atag__v">hrapp-i01.corp.riverton.gov</span></span><button class="copy" type="button" data-copy="hrapp-i01.corp.riverton.gov" aria-label="Copy hrapp-i01.corp.riverton.gov"><svg class="ico ico--xs"><use href="#i-copy"/></svg></button></span></td>
+                <td data-label="IP"><span class="mono">10.30.4.11</span></td>
+                <td data-label="Role">All roles</td>
+                <td data-label="URL"><a class="mono" href="#record/environments">https://harbor-int.riverton.gov</a></td>
+              </tr>
+              <tr class="grp"><th colspan="4" scope="colgroup">Development<span>1 server</span></th></tr>
+              <tr>
+                <td data-label="Host"><span class="hostcell"><span class="atag"><span class="atag__k">DEV</span><span class="atag__v">hrapp-d01.corp.riverton.gov</span></span><button class="copy" type="button" data-copy="hrapp-d01.corp.riverton.gov" aria-label="Copy hrapp-d01.corp.riverton.gov"><svg class="ico ico--xs"><use href="#i-copy"/></svg></button></span></td>
+                <td data-label="IP"><span class="mono">10.40.4.11</span></td>
+                <td data-label="Role">All roles</td>
+                <td data-label="URL"><span class="muted">—</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 03 Contacts -->
+      <section class="rsec" id="sec-contacts" aria-labelledby="h-contacts">
+        <div class="rsec__head"><span class="rsec__no">03</span><h2 class="rsec__title" id="h-contacts">Support contacts</h2></div>
+        <div class="rsec__body rsec__body--flush">
+          <table class="tbl tbl--stack">
+            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Internal or external</th></tr></thead>
+            <tbody>
+              <tr><td data-label="Name"><strong>Dana Whitfield</strong></td><td data-label="Role">System owner</td><td data-label="Phone"><a class="mono" href="tel:x4412">x4412</a></td><td data-label="Email"><a href="mailto:dana.whitfield@riverton.gov">dana.whitfield@riverton.gov</a></td><td data-label="Type"><span class="stag stag--quiet"><span>Internal</span></span></td></tr>
+              <tr><td data-label="Name"><strong>HRIS Team</strong></td><td data-label="Role">Primary support (team)</td><td data-label="Phone"><a class="mono" href="tel:x4400">x4400</a></td><td data-label="Email"><a href="mailto:hris@riverton.gov">hris@riverton.gov</a></td><td data-label="Type"><span class="stag stag--quiet"><span>Internal</span></span></td></tr>
+              <tr><td data-label="Name"><strong>Priya Raman</strong></td><td data-label="Role">Payroll lead (business)</td><td data-label="Phone"><a class="mono" href="tel:x4471">x4471</a></td><td data-label="Email"><a href="mailto:priya.raman@riverton.gov">priya.raman@riverton.gov</a></td><td data-label="Type"><span class="stag stag--quiet"><span>Internal</span></span></td></tr>
+              <tr><td data-label="Name"><strong>Northwind Support Desk</strong></td><td data-label="Role">Vendor support</td><td data-label="Phone"><a class="mono" href="tel:18005550142">1-800-555-0142</a></td><td data-label="Email"><a href="#record/vendor">Support portal <svg class="ico ico--xs" aria-hidden="true"><use href="#i-ext"/></svg></a></td><td data-label="Type"><span class="stag"><span>External</span></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 04 Vendor -->
+      <section class="rsec" id="sec-vendor" aria-labelledby="h-vendor">
+        <div class="rsec__head"><span class="rsec__no">04</span><h2 class="rsec__title" id="h-vendor">Vendor and contract</h2></div>
+        <div class="rsec__body">
+          <dl class="fields">
+            <div><dt class="label">Vendor</dt><dd>Northwind Cloud Systems</dd></div>
+            <div><dt class="label">Support portal</dt><dd><a class="mono" href="#record/vendor">support.northwind.example</a></dd></div>
+            <div><dt class="label">Contract</dt><dd><span class="mono">NW-22-0193</span> · renews Jun 30, 2027</dd></div>
+            <div><dt class="label">Escalation</dt><dd>Tier 2 through the portal, then account manager Chris Delgado.</dd></div>
+          </dl>
+          <h3 class="subhead">License and contract</h3>
+          <dl class="fields">
+            <div><dt class="label">Named users</dt><dd>2,100</dd></div>
+            <div><dt class="label">Subscription</dt><dd>Annual subscription</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- 05 Certificates and secrets -->
+      <section class="rsec" id="sec-secrets" aria-labelledby="h-secrets">
+        <div class="rsec__head"><span class="rsec__no">05</span><h2 class="rsec__title" id="h-secrets">Certificates and secrets</h2><span class="rsec__end"><span class="stag stag--warn"><span>2 expire within 30 days</span></span></span></div>
+        <div class="rsec__body rsec__body--flush">
+          <article class="cs">
+            <span class="cs__icon" aria-hidden="true"><svg class="ico ico--md"><use href="#i-cert"/></svg></span>
+            <div>
+              <div class="cs__top"><span class="kind">Certificate</span><span class="cs__name">harbor.riverton.gov (TLS)</span></div>
+              <dl class="cs__meta">
+                <div><dt class="label">Issuer</dt><dd>Sectigo RSA OV</dd></div>
+                <div><dt class="label">Thumbprint</dt><dd class="mono">9F:3A:…:C1</dd></div>
+                <div><dt class="label">Installed on</dt><dd>F5 virtual server <span class="mono">vip-harbor-443</span></dd></div>
+                <div><dt class="label">Expires</dt><dd>Oct 15, 2026 (12 days)</dd></div>
+                <div class="span-3"><dt class="label">Renewal</dt><dd>Request through the PKI form, the F5 team installs.</dd></div>
+              </dl>
+            </div>
+            <span class="cs__tag"><span class="dtag dtag--warn"><span class="dtag__k">Warning</span><span class="dtag__v">12<small>d</small></span></span></span>
+          </article>
+          <article class="cs">
+            <span class="cs__icon" aria-hidden="true"><svg class="ico ico--md"><use href="#i-key"/></svg></span>
+            <div>
+              <div class="cs__top"><span class="kind">Secret</span><span class="cs__name">svc_harbor_sftp</span></div>
+              <dl class="cs__meta">
+                <div><dt class="label">Used by</dt><dd><a href="#record/components">Payroll export feed</a></dd></div>
+                <div><dt class="label">Location</dt><dd class="mono">kv/apps/harbor/sftp</dd></div>
+                <div><dt class="label">Expires</dt><dd>Oct 31, 2026 (28 days)</dd></div>
+                <div class="span-3"><dt class="label">Value</dt>
+                  <dd>
+                    <div class="secret">
+                      <span class="secret__val" id="secret-val" aria-live="polite">••••••••••••••••</span>
+                      <button class="btn btn--sm" type="button" id="reveal-btn" aria-controls="secret-val"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-eye"/></svg><span>Reveal value</span></button>
+                    </div>
+                    <p class="logged" id="secret-note"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-lock"/></svg>Stored encrypted. Viewing is logged.</p>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <span class="cs__tag"><span class="dtag dtag--warn"><span class="dtag__k">Warning</span><span class="dtag__v">28<small>d</small></span></span></span>
+          </article>
+          <article class="cs">
+            <span class="cs__icon" aria-hidden="true"><svg class="ico ico--md"><use href="#i-key"/></svg></span>
+            <div>
+              <div class="cs__top"><span class="kind">Secret</span><span class="cs__name">Northwind API client secret</span></div>
+              <dl class="cs__meta">
+                <div><dt class="label">Used by</dt><dd><a href="#record/components">Nightly roster sync</a></dd></div>
+                <div><dt class="label">Location</dt><dd class="mono">kv/apps/harbor/northwind-api</dd></div>
+                <div><dt class="label">Expires</dt><dd>Feb 14, 2027</dd></div>
+                <div class="span-3"><dt class="label">Value</dt><dd class="muted">No value stored in VITALS. Retrieve it from the vault location.</dd></div>
+              </dl>
+            </div>
+            <span class="cs__tag"><span class="dtag"><span class="dtag__k">OK</span><span class="dtag__v">134<small>d</small></span></span></span>
+          </article>
+        </div>
+      </section>
+
+      <!-- 06 Components -->
+      <section class="rsec" id="sec-components" aria-labelledby="h-components">
+        <div class="rsec__head"><span class="rsec__no">06</span><h2 class="rsec__title" id="h-components">Components</h2><span class="rsec__end">Each component has its own record</span></div>
+        <div class="rsec__body rsec__body--flush">
+          <table class="tbl tbl--stack">
+            <thead><tr><th scope="col">Component</th><th scope="col">Kind</th><th scope="col">Type</th><th scope="col" class="t-right">Knowledge entries</th></tr></thead>
+            <tbody>
+              <tr><td data-label="Component"><a href="#record/components"><strong>Payroll export feed</strong></a></td><td data-label="Kind">Interface</td><td data-label="Type">Developed</td><td data-label="Entries" class="t-right"><span class="mono">3</span></td></tr>
+              <tr><td data-label="Component"><a href="#record/components"><strong>Nightly roster sync</strong></a></td><td data-label="Kind">Scheduled job</td><td data-label="Type">Developed</td><td data-label="Entries" class="t-right"><span class="mono">1</span></td></tr>
+              <tr><td data-label="Component"><a href="#record/components"><strong>SAML sign-in connector</strong></a></td><td data-label="Kind">Integration</td><td data-label="Type">Vended</td><td data-label="Entries" class="t-right"><span class="mono">2</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 07 Links -->
+      <section class="rsec" id="sec-links" aria-labelledby="h-links">
+        <div class="rsec__head"><span class="rsec__no">07</span><h2 class="rsec__title" id="h-links">Links</h2></div>
+        <div class="rsec__body rsec__body--flush">
+          <ul class="rel">
+            <li><span class="label">Depends on</span><span><a href="#record/links">Riverton ERP</a></span></li>
+            <li><span class="label">Integrates with</span><span><a href="#record/links">Active Directory</a></span></li>
+            <li><span class="label">Replaced</span><span>PeopleTrack <span class="stag stag--quiet"><span>Retired 2022</span></span></span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 08 Attachments -->
+      <section class="rsec" id="sec-attachments" aria-labelledby="h-attach">
+        <div class="rsec__head"><span class="rsec__no">08</span><h2 class="rsec__title" id="h-attach">Attachments</h2></div>
+        <div class="rsec__body">
+          <figure class="figure">
+            <svg viewBox="0 0 760 320" role="img" aria-labelledby="dg-title dg-desc">
+              <title id="dg-title">Harbor HR architecture</title>
+              <desc id="dg-desc">Employee browser connects through the F5 load balancer to the Harbor HR application in Northwind cloud. Riverton ERP feeds the nightly roster sync into Northwind. Northwind sends the payroll export feed to the bank SFTP server.</desc>
+              <defs>
+                <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0 0L10 5L0 10z"/></marker>
+              </defs>
+              <rect class="dg-zone" x="196" y="8" width="214" height="300" rx="3"/>
+              <text class="dg-k" x="208" y="27">RIVERTON DATA CENTER</text>
+              <rect class="dg-cloud" x="470" y="8" width="276" height="300" rx="3"/>
+              <text class="dg-k" x="484" y="27">NORTHWIND CLOUD</text>
+
+              <rect class="dg-box" x="16" y="40" width="152" height="56" rx="2"/>
+              <text class="dg-t" x="30" y="64">Employee browser</text><text class="dg-m" x="30" y="82">1,900 users</text>
+              <rect class="dg-box" x="16" y="132" width="152" height="56" rx="2"/>
+              <text class="dg-t" x="30" y="156">Riverton ERP</text><text class="dg-m" x="30" y="174">roster source</text>
+              <rect class="dg-box" x="16" y="224" width="152" height="56" rx="2"/>
+              <text class="dg-t" x="30" y="248">Bank SFTP</text><text class="dg-m" x="30" y="266">payroll files</text>
+
+              <rect class="dg-box" x="214" y="40" width="178" height="56" rx="2"/>
+              <text class="dg-t" x="228" y="64">F5 load balancer</text><text class="dg-m" x="228" y="82">vip-harbor-443</text>
+              <rect class="dg-box" x="214" y="132" width="178" height="56" rx="2"/>
+              <text class="dg-t" x="228" y="156">Nightly roster sync</text><text class="dg-m" x="228" y="174">hrapp-p02</text>
+              <rect class="dg-box" x="214" y="224" width="178" height="56" rx="2"/>
+              <text class="dg-t" x="228" y="248">Payroll export feed</text><text class="dg-m" x="228" y="266">hrsql-p01</text>
+
+              <rect class="dg-app" x="490" y="104" width="236" height="110" rx="2"/>
+              <text class="dg-t-inv" x="506" y="140">Harbor HR application</text>
+              <text class="dg-m-inv" x="506" y="162">harbor.riverton.gov</text>
+              <text class="dg-m-inv" x="506" y="182">status.northwind.example</text>
+
+              <path class="dg-line" d="M168 68H210" marker-end="url(#arw)"/>
+              <path class="dg-line" d="M392 68H440V128H486" marker-end="url(#arw)"/>
+              <path class="dg-line" d="M168 160H210" marker-end="url(#arw)"/>
+              <path class="dg-line" d="M392 160H486" marker-end="url(#arw)"/>
+              <path class="dg-line" d="M490 196H440V252H396" marker-end="url(#arw)"/>
+              <path class="dg-line" d="M214 252H172" marker-end="url(#arw)"/>
+            </svg>
+            <figcaption><svg class="ico ico--xs" aria-hidden="true"><use href="#i-file"/></svg><span class="mono">harbor-architecture.png</span><span>PNG · 184 KB</span><button class="linkbtn" type="button" data-toast="Opening harbor-architecture.png at full size.">Open full size</button></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 09 Knowledge -->
+      <section class="rsec" id="sec-knowledge" aria-labelledby="h-kb">
+        <div class="rsec__head"><span class="rsec__no">09</span><h2 class="rsec__title" id="h-kb">Common problems and solutions</h2><span class="rsec__end">Newest first <button class="btn btn--sm" type="button" data-open="kb-drawer"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-plus"/></svg>Add knowledge entry</button></span></div>
+        <div class="rsec__body rsec__body--flush">
+          <article class="kb" id="kb-0031">
+            <span class="kbplate" aria-hidden="true"><span class="kbplate__k">KB</span><span class="kbplate__v">0031</span></span>
+            <div>
+              <h3 class="kb__title"><span class="sr-only">KB-0031 </span>Payroll export fails with SFTP timeout</h3>
+              <p class="kb__meta"><span class="kb__comp"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-layers"/></svg>Payroll export feed</span><span>Sep 12, 2026 · Marcus Lee</span></p>
+              <dl class="kb__body">
+                <dt class="label">Symptoms</dt><dd>The nightly export job logs “Connection timed out (port 22)” and the bank reports a missing file.</dd>
+                <dt class="label">Cause</dt><dd>A firmware update on <span class="code">fw-edge-02</span> reset the outbound rule <span class="code">RIV-HR-SFTP</span>.</dd>
+                <dt class="label">Solution</dt><dd>Re-apply rule <span class="code">RIV-HR-SFTP</span>, then run <span class="code">Test-NetConnection sftp.northwind.example -Port 22</span> and re-run the export from the job console.</dd>
+              </dl>
+            </div>
+          </article>
+          <article class="kb" id="kb-0027">
+            <span class="kbplate" aria-hidden="true"><span class="kbplate__k">KB</span><span class="kbplate__v">0027</span></span>
+            <div>
+              <h3 class="kb__title"><span class="sr-only">KB-0027 </span>Users stuck in a “Session expired” loop after sign-in</h3>
+              <p class="kb__meta"><span class="kb__comp"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-layers"/></svg>SAML sign-in connector</span><span>Aug 2, 2026 · Dana Whitfield</span></p>
+              <dl class="kb__body">
+                <dt class="label">Cause</dt><dd>Clock drift on <span class="code">hrapp-p01</span>.</dd>
+                <dt class="label">Solution</dt><dd>Run <span class="code">w32tm /resync</span> and confirm the offset is under 2 seconds.</dd>
+              </dl>
+            </div>
+          </article>
+          <article class="kb" id="kb-0024">
+            <span class="kbplate" aria-hidden="true"><span class="kbplate__k">KB</span><span class="kbplate__v">0024</span></span>
+            <div>
+              <h3 class="kb__title"><span class="sr-only">KB-0024 </span>Timecards missing for new hires</h3>
+              <p class="kb__meta"><span class="kb__comp"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-layers"/></svg>Nightly roster sync</span><span>Jun 20, 2026</span></p>
+              <dl class="kb__body">
+                <dt class="label">Cause</dt><dd>The ERP record has a blank cost center, so the sync skips it.</dd>
+                <dt class="label">Solution</dt><dd>Ask Payroll to fill the cost center; the next sync picks it up.</dd>
+              </dl>
+            </div>
+          </article>
+          <article class="kb" id="kb-0019">
+            <span class="kbplate" aria-hidden="true"><span class="kbplate__k">KB</span><span class="kbplate__v">0019</span></span>
+            <div>
+              <h3 class="kb__title"><span class="sr-only">KB-0019 </span>Benefits page loads blank in Edge</h3>
+              <p class="kb__meta"><span>Apr 8, 2026</span></p>
+              <dl class="kb__body">
+                <dt class="label">Cause</dt><dd>Stale site data after a vendor release.</dd>
+                <dt class="label">Solution</dt><dd>Clear site data for <span class="code">harbor.riverton.gov</span>.</dd>
+              </dl>
+            </div>
+          </article>
+          <article class="kb" id="kb-0012">
+            <span class="kbplate" aria-hidden="true"><span class="kbplate__k">KB</span><span class="kbplate__v">0012</span></span>
+            <div>
+              <h3 class="kb__title"><span class="sr-only">KB-0012 </span>Pay stubs show the prior period</h3>
+              <p class="kb__meta"><span>Jan 15, 2026</span></p>
+              <dl class="kb__body">
+                <dt class="label">Solution</dt><dd>Vendor cache; open a Northwind ticket and reference “cache flush”.</dd>
+              </dl>
+            </div>
+          </article>
+          <article class="kb" id="kb-0008">
+            <span class="kbplate" aria-hidden="true"><span class="kbplate__k">KB</span><span class="kbplate__v">0008</span></span>
+            <div>
+              <h3 class="kb__title"><span class="sr-only">KB-0008 </span>Open enrollment cutover checklist</h3>
+              <p class="kb__meta"><span>Nov 3, 2025</span></p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- On-call plate -->
+    <aside class="oncall" aria-labelledby="oncall-title">
+      <div class="oncall__head"><h2 id="oncall-title">On call</h2><span>Harbor HR · Class A</span></div>
+      <div class="oncall__body">
+        <div class="oncall__sec">
+          <span class="label">Production URL</span>
+          <span class="oncall__url"><a href="#record/environments">https://harbor.riverton.gov</a><button class="copy" type="button" data-copy="https://harbor.riverton.gov" aria-label="Copy production URL"><svg class="ico ico--xs"><use href="#i-copy"/></svg></button></span>
+          <span class="help">Vendor status: <a href="#record/overview">status.northwind.example</a></span>
+        </div>
+        <div class="oncall__sec">
+          <span class="label">Who to call</span>
+          <ol class="who">
+            <li><span class="who__name"><span class="who__order">1</span>HRIS Team</span><span class="who__role">Primary support (team)</span><a class="who__tel" href="tel:x4400">x4400</a></li>
+            <li><span class="who__name"><span class="who__order">2</span>Dana Whitfield</span><span class="who__role">System owner</span><a class="who__tel" href="tel:x4412">x4412</a></li>
+            <li><span class="who__name"><span class="who__order">3</span>Northwind Support Desk</span><span class="who__role">Vendor · Tier 2 via portal, then Chris Delgado</span><a class="who__tel" href="tel:18005550142">1-800-555-0142</a></li>
+          </ol>
+        </div>
+        <div class="oncall__sec">
+          <span class="label">Top problems</span>
+          <ul class="topkb">
+            <li><span class="kbtag" aria-hidden="true"><span>KB</span><span>0031</span></span><a href="#record/kb-0031">Payroll export fails with SFTP timeout</a></li>
+            <li><span class="kbtag" aria-hidden="true"><span>KB</span><span>0027</span></span><a href="#record/kb-0027">Users stuck in a “Session expired” loop</a></li>
+            <li><span class="kbtag" aria-hidden="true"><span>KB</span><span>0024</span></span><a href="#record/kb-0024">Timecards missing for new hires</a></li>
+          </ul>
+        </div>
+        <div class="oncall__sec">
+          <span class="label">Watch</span>
+          <p class="oncall__note"><span class="stag stag--warn"><span>Cert</span><span>12 d</span></span> TLS certificate for harbor.riverton.gov expires Oct 15.</p>
+          <p class="oncall__note muted">Maintenance window: Sundays 02:00–04:00 Central (vendor-managed).</p>
+          <button class="btn btn--sm" type="button" data-open="export-dialog" data-format="oncall"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-export"/></svg>Export on-call summary</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- =====================================================================
+     SCREEN 3: EDIT
+     ===================================================================== -->
+<section class="screen" id="screen-edit" aria-labelledby="edit-title" hidden>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="#dashboard">Systems</a><svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg><a href="#record">Harbor HR</a><svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg><span aria-current="page">Edit</span></nav>
+
+  <div class="edit">
+    <form class="edit__form" id="edit-form" novalidate>
+      <div class="edit-head">
+        <span class="cls cls--md" aria-hidden="true">A</span>
+        <div>
+          <p class="eyebrow">Editing</p>
+          <h1 id="edit-title" tabindex="-1" data-focus>Harbor HR</h1>
+        </div>
+        <p class="edit-head__meta">Template: <strong>Vended System (v3)</strong> · 7 template sections · 1 field added to this record</p>
+        <div class="actions"><a class="btn btn--sm" href="#record">View record</a></div>
+      </div>
+
+      <!-- 01 Identity -->
+      <section class="fset" id="sec-e-identity" aria-labelledby="eh-identity">
+        <div class="fset__head"><span class="rsec__no">01</span><h2 class="rsec__title" id="eh-identity">Identity</h2></div>
+        <div class="fset__body">
+          <div class="fgrid">
+            <div class="field">
+              <label class="flabel" for="f-name">Name <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+              <input class="input" id="f-name" value="Harbor HR" required>
+            </div>
+            <div class="field">
+              <label class="flabel" for="f-aliases">Aliases</label>
+              <input class="input" id="f-aliases" value="HRIS, Harbor, the HR system" aria-describedby="h-aliases">
+              <p class="help" id="h-aliases">Separate with commas. Aliases are searchable.</p>
+            </div>
+            <fieldset class="field">
+              <legend class="flabel">Class <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></legend>
+              <div class="classpick">
+                <label><input type="radio" name="cls" value="A" checked aria-label="Class A"><span aria-hidden="true">A</span></label>
+                <label><input type="radio" name="cls" value="B" aria-label="Class B"><span aria-hidden="true">B</span></label>
+                <label><input type="radio" name="cls" value="C" aria-label="Class C"><span aria-hidden="true">C</span></label>
+                <label><input type="radio" name="cls" value="D" aria-label="Class D"><span aria-hidden="true">D</span></label>
+              </div>
+              <p class="help">Sets the review cycle: A every 90 days, B 180, C and D 365.</p>
+            </fieldset>
+            <fieldset class="field">
+              <legend class="flabel">Type <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></legend>
+              <div class="radios">
+                <label class="check"><input type="radio" name="type" checked>Vended</label>
+                <label class="check"><input type="radio" name="type">Developed</label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label class="flabel" for="f-ci">ServiceNow CI</label>
+              <input class="input mono" id="f-ci" value="CI0004127" aria-describedby="h-ci">
+              <p class="help" id="h-ci">Harbor HR Production. Must match the CI number in ServiceNow.</p>
+            </div>
+            <div class="field">
+              <span class="flabel" id="l-owner">Owner <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></span>
+              <div class="contact" role="group" aria-labelledby="l-owner">
+                <span class="avatar" aria-hidden="true">DW</span>
+                <div><p class="contact__name">Dana Whitfield</p><p class="contact__meta">System owner · x4412</p></div>
+                <button class="btn btn--sm" type="button">Change</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 Description -->
+      <section class="fset" id="sec-e-description" aria-labelledby="eh-desc">
+        <div class="fset__head"><span class="rsec__no">02</span><h2 class="rsec__title" id="eh-desc">Description</h2></div>
+        <div class="fset__body">
+          <div class="field">
+            <label class="flabel" for="f-short">Short description <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span><span class="counter" id="c-short">103 / 160</span></label>
+            <input class="input" id="f-short" maxlength="160" value="Cloud HR and payroll platform used by all 1,900 county employees for time entry, pay, and benefits." aria-describedby="h-short c-short">
+            <p class="help" id="h-short">One sentence. Shown in search results and on the dashboard.</p>
+          </div>
+          <div class="field">
+            <span class="flabel" id="l-long">Long description <span class="edited">Edited</span></span>
+            <div class="rte">
+              <div class="rte__bar" role="toolbar" aria-label="Formatting" aria-controls="f-long">
+                <button class="rte__btn" type="button" data-cmd="bold" aria-label="Bold" aria-pressed="false"><svg class="ico"><use href="#i-bold"/></svg></button>
+                <button class="rte__btn" type="button" data-cmd="italic" aria-label="Italic" aria-pressed="false"><svg class="ico"><use href="#i-italic"/></svg></button>
+                <span class="rte__sep" aria-hidden="true"></span>
+                <button class="rte__btn" type="button" data-cmd="insertUnorderedList" aria-label="Bulleted list" aria-pressed="false"><svg class="ico"><use href="#i-list"/></svg></button>
+                <button class="rte__btn" type="button" data-cmd="insertOrderedList" aria-label="Numbered list" aria-pressed="false"><svg class="ico"><use href="#i-olist"/></svg></button>
+                <span class="rte__sep" aria-hidden="true"></span>
+                <button class="rte__btn" type="button" data-cmd="link" aria-label="Add link"><svg class="ico"><use href="#i-link"/></svg></button>
+                <button class="rte__btn" type="button" data-cmd="code" aria-label="Code" aria-pressed="false"><svg class="ico"><use href="#i-code"/></svg></button>
+              </div>
+              <div class="rte__area" id="f-long" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="l-long">
+                <p>Northwind hosts the application. Riverton runs the SAML sign-in connector, the nightly roster sync from the ERP, and the payroll export feed to the bank.</p>
+                <p>Most outages that are “ours” involve one of these three components. Vendor-side outages are posted at <a href="#edit">status.northwind.example</a>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 Review -->
+      <section class="fset" id="sec-e-review" aria-labelledby="eh-review">
+        <div class="fset__head"><span class="rsec__no">03</span><h2 class="rsec__title" id="eh-review">Review</h2></div>
+        <div class="fset__body">
+          <div class="fgrid fgrid--3">
+            <div class="field">
+              <label class="flabel" for="f-reviewed">Last reviewed</label>
+              <input class="input" type="date" id="f-reviewed" value="2026-08-23">
+            </div>
+            <div class="field">
+              <label class="flabel" for="f-reviewer">Reviewed by</label>
+              <input class="input" id="f-reviewer" value="Dana Whitfield" readonly>
+            </div>
+            <div class="field">
+              <label class="flabel" for="f-next">Next review due</label>
+              <input class="input" id="f-next" value="Nov 21, 2026" readonly aria-describedby="h-next">
+              <p class="help" id="h-next">Calculated from class A (90 days).</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 Environments -->
+      <section class="fset" id="sec-e-environments" aria-labelledby="eh-env">
+        <div class="fset__head"><span class="rsec__no">04</span><h2 class="rsec__title" id="eh-env">Environments</h2><span class="st st--err"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-alert"/></svg>1 error</span>
+          <p class="fset__desc">Production environment is required and needs at least one server.</p></div>
+        <div class="fset__body">
+          <table class="etable">
+            <thead><tr><th class="col-env" scope="col">Environment</th><th class="col-host" scope="col">Host name <span class="req" aria-hidden="true">*</span></th><th class="col-ip" scope="col">IP address</th><th scope="col">Role</th><th scope="col">URL</th><th class="col-act" scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+            <tbody>
+              <tr>
+                <td data-label="Environment"><span class="select select--block"><select aria-label="Environment, row 1"><option selected>Production</option><option>Integration</option><option>Development</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span></td>
+                <td class="col-host" data-label="Host name"><input class="input mono" aria-label="Host name, row 1" value="hrapp-p01.corp.riverton.gov"></td>
+                <td data-label="IP address"><input class="input mono" id="ip-1" aria-label="IP address, row 1" value="10.20.4.311" aria-invalid="true" aria-describedby="ip-1-err"><p class="ferror" id="ip-1-err"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-alert"/></svg><span>10.20.4.311 is not a valid IPv4 address.</span></p></td>
+                <td class="col-role" data-label="Role"><input class="input" aria-label="Role, row 1" value="App / SAML connector"></td>
+                <td class="col-url" data-label="URL"><input class="input mono" aria-label="URL, row 1" value="https://harbor.riverton.gov"></td>
+                <td><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove row 1"><svg class="ico"><use href="#i-trash"/></svg></button></td>
+              </tr>
+              <tr>
+                <td data-label="Environment"><span class="select select--block"><select aria-label="Environment, row 2"><option selected>Production</option><option>Integration</option><option>Development</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span></td>
+                <td class="col-host" data-label="Host name"><input class="input mono" aria-label="Host name, row 2" value="hrapp-p02.corp.riverton.gov"></td>
+                <td data-label="IP address"><input class="input mono" aria-label="IP address, row 2" value="10.20.4.12"></td>
+                <td class="col-role" data-label="Role"><input class="input" aria-label="Role, row 2" value="App / roster sync"></td>
+                <td class="col-url" data-label="URL"><input class="input mono" aria-label="URL, row 2" value=""></td>
+                <td><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove row 2"><svg class="ico"><use href="#i-trash"/></svg></button></td>
+              </tr>
+              <tr>
+                <td data-label="Environment"><span class="select select--block"><select aria-label="Environment, row 3"><option selected>Production</option><option>Integration</option><option>Development</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span></td>
+                <td class="col-host" data-label="Host name"><input class="input mono" aria-label="Host name, row 3" value="hrsql-p01.corp.riverton.gov"></td>
+                <td data-label="IP address"><input class="input mono" aria-label="IP address, row 3" value="10.20.6.30"></td>
+                <td class="col-role" data-label="Role"><input class="input" aria-label="Role, row 3" value="Database (export staging)"></td>
+                <td class="col-url" data-label="URL"><input class="input mono" aria-label="URL, row 3" value=""></td>
+                <td><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove row 3"><svg class="ico"><use href="#i-trash"/></svg></button></td>
+              </tr>
+              <tr>
+                <td data-label="Environment"><span class="select select--block"><select aria-label="Environment, row 4"><option>Production</option><option selected>Integration</option><option>Development</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span></td>
+                <td class="col-host" data-label="Host name"><input class="input mono" aria-label="Host name, row 4" value="hrapp-i01.corp.riverton.gov"></td>
+                <td data-label="IP address"><input class="input mono" aria-label="IP address, row 4" value="10.30.4.11"></td>
+                <td class="col-role" data-label="Role"><input class="input" aria-label="Role, row 4" value="All roles"></td>
+                <td class="col-url" data-label="URL"><input class="input mono" aria-label="URL, row 4" value="https://harbor-int.riverton.gov"></td>
+                <td><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove row 4"><svg class="ico"><use href="#i-trash"/></svg></button></td>
+              </tr>
+              <tr>
+                <td data-label="Environment"><span class="select select--block"><select aria-label="Environment, row 5"><option>Production</option><option>Integration</option><option selected>Development</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span></td>
+                <td class="col-host" data-label="Host name"><input class="input mono" aria-label="Host name, row 5" value="hrapp-d01.corp.riverton.gov"></td>
+                <td data-label="IP address"><input class="input mono" aria-label="IP address, row 5" value="10.40.4.11"></td>
+                <td class="col-role" data-label="Role"><input class="input" aria-label="Role, row 5" value="All roles"></td>
+                <td class="col-url" data-label="URL"><input class="input mono" aria-label="URL, row 5" value=""></td>
+                <td><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove row 5"><svg class="ico"><use href="#i-trash"/></svg></button></td>
+              </tr>
+            </tbody>
+          </table>
+          <div><button class="btn btn--sm" type="button"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-plus"/></svg>Add server</button></div>
+        </div>
+      </section>
+
+      <!-- 05 Contacts -->
+      <section class="fset" id="sec-e-contacts" aria-labelledby="eh-contacts">
+        <div class="fset__head"><span class="rsec__no">05</span><h2 class="rsec__title" id="eh-contacts">Support contacts</h2><span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></div>
+        <div class="fset__body">
+          <div class="contacts">
+            <div class="contact"><span class="avatar" aria-hidden="true">DW</span><div><p class="contact__name">Dana Whitfield</p><p class="contact__meta">System owner · x4412 · dana.whitfield@riverton.gov · Internal</p></div><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove Dana Whitfield"><svg class="ico"><use href="#i-x"/></svg></button></div>
+            <div class="contact"><span class="avatar" aria-hidden="true">HT</span><div><p class="contact__name">HRIS Team</p><p class="contact__meta">Primary support (team) · x4400 · hris@riverton.gov · Internal</p></div><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove HRIS Team"><svg class="ico"><use href="#i-x"/></svg></button></div>
+            <div class="contact"><span class="avatar" aria-hidden="true">PR</span><div><p class="contact__name">Priya Raman</p><p class="contact__meta">Payroll lead (business) · x4471 · priya.raman@riverton.gov · Internal</p></div><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove Priya Raman"><svg class="ico"><use href="#i-x"/></svg></button></div>
+            <div class="contact"><span class="avatar" aria-hidden="true">NW</span><div><p class="contact__name">Northwind Support Desk</p><p class="contact__meta">Vendor support · 1-800-555-0142 · support portal · External</p></div><button class="btn btn--icon btn--quiet" type="button" aria-label="Remove Northwind Support Desk"><svg class="ico"><use href="#i-x"/></svg></button></div>
+          </div>
+          <div><button class="btn btn--sm" type="button"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-plus"/></svg>Add contact</button></div>
+        </div>
+      </section>
+
+      <!-- 06 Vendor and contract -->
+      <section class="fset" id="sec-e-vendor" aria-labelledby="eh-vendor">
+        <div class="fset__head"><span class="rsec__no">06</span><h2 class="rsec__title" id="eh-vendor">Vendor and contract</h2></div>
+        <div class="fset__body">
+          <div class="fgrid">
+            <div class="field">
+              <label class="flabel" for="f-vendor">Vendor <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+              <input class="input" id="f-vendor" value="Northwind Cloud Systems">
+            </div>
+            <div class="field">
+              <label class="flabel" for="f-contract">Contract number</label>
+              <input class="input mono" id="f-contract" value="NW-22-0193">
+            </div>
+            <fieldset class="field span-2">
+              <legend class="flabel">Support portal</legend>
+              <div class="fgrid">
+                <div class="field"><label class="help" for="f-url-label">Link text</label><input class="input" id="f-url-label" value="Northwind support portal"></div>
+                <div class="field"><label class="help" for="f-url">URL</label><input class="input mono" type="url" id="f-url" value="https://support.northwind.example"></div>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label class="flabel" for="f-renew">Renewal date</label>
+              <input class="input" type="date" id="f-renew" value="2027-06-30">
+            </div>
+            <div class="field">
+              <label class="flabel" for="f-users">Named users</label>
+              <div class="affix"><input class="input" type="number" id="f-users" value="2100" min="0" step="1"><span class="affix__end">users</span></div>
+            </div>
+            <div class="field">
+              <label class="flabel" for="f-sub">Subscription</label>
+              <span class="select select--block"><select id="f-sub"><option selected>Annual subscription</option><option>Multi-year subscription</option><option>Perpetual license</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+            </div>
+            <div class="field">
+              <span class="flabel">Hosting</span>
+              <label class="check"><input type="checkbox" checked><span>Vendor hosted<small>Northwind runs the servers; Riverton runs the connectors.</small></span></label>
+            </div>
+            <div class="field span-2">
+              <label class="flabel" for="f-esc">Escalation</label>
+              <input class="input" id="f-esc" value="Tier 2 through the portal, then account manager Chris Delgado.">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 Certificates and secrets -->
+      <section class="fset" id="sec-e-secrets" aria-labelledby="eh-secrets">
+        <div class="fset__head"><span class="rsec__no">07</span><h2 class="rsec__title" id="eh-secrets">Certificates and secrets</h2></div>
+        <div class="fset__body">
+          <div class="cardfield">
+            <div class="cardfield__head"><svg class="ico" aria-hidden="true"><use href="#i-cert"/></svg><span class="kind">Certificate</span><span class="cs__name">harbor.riverton.gov (TLS)</span><span class="stag stag--warn cardfield__end"><span>Expires</span><span>12 d</span></span></div>
+            <div class="cardfield__body fgrid">
+              <div class="field"><label class="flabel" for="c-cn">Common name</label><input class="input mono" id="c-cn" value="harbor.riverton.gov"></div>
+              <div class="field"><label class="flabel" for="c-iss">Issuer</label><input class="input" id="c-iss" value="Sectigo RSA OV"></div>
+              <div class="field"><label class="flabel" for="c-thumb">Thumbprint</label><input class="input mono" id="c-thumb" value="9F:3A:…:C1"></div>
+              <div class="field"><label class="flabel" for="c-exp">Expires</label><input class="input" type="date" id="c-exp" value="2026-10-15"></div>
+              <div class="field span-2"><label class="flabel" for="c-inst">Installed on</label><input class="input" id="c-inst" value="F5 virtual server vip-harbor-443"></div>
+              <div class="field span-2"><label class="flabel" for="c-renew">Renewal procedure</label><textarea class="textarea" id="c-renew" rows="2">Request through the PKI form, the F5 team installs.</textarea></div>
+            </div>
+          </div>
+          <div class="cardfield">
+            <div class="cardfield__head"><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg><span class="kind">Secret</span><span class="cs__name">svc_harbor_sftp</span></div>
+            <div class="cardfield__body fgrid">
+              <div class="field"><label class="flabel" for="s-name">Name <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label><input class="input mono" id="s-name" value="svc_harbor_sftp"></div>
+              <div class="field"><label class="flabel" for="s-used">Used by</label><span class="select select--block"><select id="s-used"><option selected>Payroll export feed</option><option>Nightly roster sync</option><option>SAML sign-in connector</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span></div>
+              <div class="field"><label class="flabel" for="s-vault">Vault location</label><input class="input mono" id="s-vault" value="kv/apps/harbor/sftp" aria-describedby="h-vault"><p class="help" id="h-vault">Where the authoritative copy lives.</p></div>
+              <div class="field"><label class="flabel" for="s-exp">Expires</label><input class="input" type="date" id="s-exp" value="2026-10-31"></div>
+              <div class="field span-2">
+                <span class="flabel">Value</span>
+                <label class="check"><input type="checkbox" id="s-store" checked><span>Store value in VITALS<small>Encrypted at rest. Every view is logged with the viewer’s name and time.</small></span></label>
+                <div class="affix" id="s-value-wrap">
+                  <input class="input mono" type="password" id="s-value" value="Kp4-rT9w-Hx2m-sftp" aria-label="Secret value" autocomplete="off">
+                  <button class="btn" type="button" id="s-show" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Show</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 08 Added to this record -->
+      <section class="fset fset--local" id="sec-e-local" aria-labelledby="eh-local">
+        <div class="fset__head"><span class="rsec__no">08</span><h2 class="rsec__title" id="eh-local">Added to this record</h2><span class="local">This record only</span>
+          <p class="fset__desc">Fields here are not part of the Vended System template. Other systems will not get them.</p></div>
+        <div class="fset__body" id="local-fields">
+          <div class="field">
+            <label class="flabel" for="f-maint">Maintenance window <span class="edited">Edited</span></label>
+            <div class="affix"><input class="input" id="f-maint" value="Sundays 02:00–04:00 Central (vendor-managed)"><button class="btn" type="button" aria-label="Remove maintenance window field"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button></div>
+            <p class="help">Text field · added by Marcus Lee on Sep 30, 2026</p>
+          </div>
+          <button class="addfield" type="button" data-open="type-dialog"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add field</button>
+        </div>
+      </section>
+
+      <!-- Save bar -->
+      <div class="savebar" role="region" aria-label="Save changes">
+        <div class="savebar__status">
+          <span class="dirty" id="dirty-text">Unsaved changes</span>
+          <span class="muted" id="dirty-count">3 fields changed</span>
+          <a class="errcount" id="err-count" href="#edit/e-environments"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-alert"/></svg>1 error to fix</a>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="discard-btn">Discard</button>
+          <button class="btn btn--primary" type="submit">Save changes</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Outline -->
+    <aside class="outline panel" aria-labelledby="outline-title">
+      <div class="panel__head"><h2 class="panel__title" id="outline-title">Sections</h2></div>
+      <ol>
+        <li><a href="#edit/e-identity"><span class="rsec__no">01</span>Identity<span class="st st--ok"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-check"/></svg>OK</span></a></li>
+        <li><a href="#edit/e-description"><span class="rsec__no">02</span>Description<span class="st st--edit">Edited</span></a></li>
+        <li><a href="#edit/e-review"><span class="rsec__no">03</span>Review<span class="st st--ok"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-check"/></svg>OK</span></a></li>
+        <li><a href="#edit/e-environments"><span class="rsec__no">04</span>Environments<span class="st st--err" id="outline-env"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-alert"/></svg>1 error</span></a></li>
+        <li><a href="#edit/e-contacts"><span class="rsec__no">05</span>Support contacts<span class="st st--ok"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-check"/></svg>OK</span></a></li>
+        <li><a href="#edit/e-vendor"><span class="rsec__no">06</span>Vendor and contract<span class="st st--ok"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-check"/></svg>OK</span></a></li>
+        <li><a href="#edit/e-secrets"><span class="rsec__no">07</span>Certificates and secrets<span class="st st--ok"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-check"/></svg>OK</span></a></li>
+        <li><a href="#edit/e-local"><span class="rsec__no">08</span>Added to this record<span class="st st--edit">Edited</span></a></li>
+      </ol>
+      <div class="panel__foot"><span>Required fields: 9 of 9 filled</span></div>
+    </aside>
+  </div>
+</section>
+
+<!-- =====================================================================
+     SCREEN 4: SEARCH
+     ===================================================================== -->
+<section class="screen" id="screen-search" aria-labelledby="search-title" hidden>
+  <h1 class="sr-only" id="search-title" tabindex="-1" data-focus>Search results</h1>
+  <form class="qbar" role="search" onsubmit="return false">
+    <div class="qbar__input">
+      <label class="sr-only" for="q">Search query</label>
+      <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="q" type="search" value="sftp timout">
+    </div>
+    <div class="qbar__meta">
+      <span>Showing results for <strong>sftp timeout</strong>. <span class="muted">Search instead for</span> <a href="#search">sftp timout</a></span>
+      <span class="end">
+        <span class="mono muted">5 results · 38 ms</span>
+        <label class="rpp">Sort
+          <span class="select select--sm"><select aria-label="Sort results"><option selected>Best match</option><option>Newest</option><option>System name</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+        </label>
+        <label class="rpp">Show
+          <span class="select select--sm"><select data-rows aria-label="Results per page"><option>10</option><option selected>25</option><option>50</option><option>100</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+        </label>
+      </span>
+    </div>
+  </form>
+
+  <div class="search-layout">
+    <details class="filters" id="filters" open>
+      <summary><span><svg class="ico ico--xs" aria-hidden="true"><use href="#i-filter"/></svg> Filters <span class="muted" data-fcount>· none applied</span></span><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></summary>
+      <div class="filters__head"><span class="panel__title">Filters</span><button class="linkbtn" type="button" id="clear-filters">Clear all</button></div>
+      <fieldset class="fgroup">
+        <legend class="label">Kind</legend>
+        <label class="fopt fopt--zero"><input type="checkbox" data-f>System<span class="n">0</span></label>
+        <label class="fopt fopt--zero"><input type="checkbox" data-f>Component<span class="n">0</span></label>
+        <label class="fopt"><input type="checkbox" data-f>Field<span class="n">3</span></label>
+        <label class="fopt"><input type="checkbox" data-f>Knowledge entry<span class="n">2</span></label>
+        <label class="fopt fopt--zero"><input type="checkbox" data-f>Attachment<span class="n">0</span></label>
+      </fieldset>
+      <fieldset class="fgroup">
+        <legend class="label">System type</legend>
+        <label class="fopt"><input type="checkbox" data-f>Vended<span class="n">4</span></label>
+        <label class="fopt"><input type="checkbox" data-f>Developed<span class="n">1</span></label>
+      </fieldset>
+      <fieldset class="fgroup">
+        <legend class="label">Class</legend>
+        <div class="clsfilter">
+          <button type="button" aria-pressed="false" data-fb aria-label="Class A, 4 results">A<small>4</small></button>
+          <button type="button" aria-pressed="false" data-fb aria-label="Class B, 1 result">B<small>1</small></button>
+          <button type="button" aria-pressed="false" disabled aria-label="Class C, no results">C<small>0</small></button>
+          <button type="button" aria-pressed="false" disabled aria-label="Class D, no results">D<small>0</small></button>
+        </div>
+      </fieldset>
+      <fieldset class="fgroup">
+        <legend class="label">Template</legend>
+        <span class="select select--block select--sm"><select aria-label="Template" data-fs><option selected>Any template</option><option>Vended System (v3)</option><option>Developed Application (v2)</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+      </fieldset>
+      <fieldset class="fgroup">
+        <legend class="label">Owner</legend>
+        <span class="select select--block select--sm"><select aria-label="Owner" data-fs><option selected>Any owner</option><option>Dana Whitfield</option><option>Lena Brooks</option><option>Jordan Castillo</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+      </fieldset>
+      <fieldset class="fgroup">
+        <legend class="label">Environment</legend>
+        <label class="fopt"><input type="checkbox" data-f>Production<span class="n">4</span></label>
+        <label class="fopt fopt--zero"><input type="checkbox" data-f>Integration<span class="n">0</span></label>
+        <label class="fopt fopt--zero"><input type="checkbox" data-f>Development<span class="n">0</span></label>
+      </fieldset>
+    </details>
+
+    <section class="panel" aria-label="Results">
+      <ol class="results">
+        <li>
+          <div class="result__kind"><span class="ktag"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-book"/></svg>Knowledge entry</span><span class="kbtag"><span>KB</span><span>0031</span></span></div>
+          <h2 class="result__title"><a href="#record/kb-0031">Payroll export fails with <mark>SFTP timeout</mark></a></h2>
+          <p class="result__loc">Harbor HR <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Payroll export feed <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Knowledge entry</p>
+          <p class="result__snip">The nightly export job logs “Connection <mark>timed out</mark> (port 22)” and the bank reports a missing file. Cause: a firmware update on fw-edge-02 reset the outbound rule RIV-HR-<mark>SFTP</mark>.</p>
+          <div class="result__why"><span class="rank" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span>Title match · both terms</span></div>
+        </li>
+        <li>
+          <div class="result__kind"><span class="ktag"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-file"/></svg>Field</span></div>
+          <h2 class="result__title"><a href="#record/components">Transfer method</a></h2>
+          <p class="result__loc">Harbor HR <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Payroll export feed <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Transfer settings</p>
+          <p class="result__snip">Transfer method: <mark>SFTP</mark> to sftp.northwind.example, 30 s <mark>timeout</mark></p>
+          <div class="result__why"><span class="rank" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span>Field value · both terms</span></div>
+        </li>
+        <li>
+          <div class="result__kind"><span class="ktag"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-key"/></svg>Secret</span></div>
+          <h2 class="result__title"><a href="#record/secrets"><span class="mono">svc_harbor_<mark>sftp</mark></span></a></h2>
+          <p class="result__loc">Harbor HR <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Payroll export feed</p>
+          <p class="result__snip">Used by the Payroll export feed. Location kv/apps/harbor/<mark>sftp</mark>. Expires Oct 31, 2026. Value hidden.</p>
+          <div class="result__why"><span class="rank" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></span><span>Name match · 1 of 2 terms</span></div>
+        </li>
+        <li>
+          <div class="result__kind"><span class="ktag"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-book"/></svg>Knowledge entry</span><span class="kbtag"><span>KB</span><span>0044</span></span></div>
+          <h2 class="result__title"><a href="#search">Scanned batches <mark>time out</mark> on upload</a></h2>
+          <p class="result__loc">Filestream Imaging <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> OCR service <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Knowledge entry</p>
+          <p class="result__snip">Scanned batches <mark>time out</mark> on upload to the OCR service.</p>
+          <div class="result__why"><span class="rank" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span><span>Partial match · “time out” for timeout</span></div>
+        </li>
+        <li>
+          <div class="result__kind"><span class="ktag"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-file"/></svg>Field</span></div>
+          <h2 class="result__title"><a href="#search">Long description</a></h2>
+          <p class="result__loc">Permit Portal <svg class="ico ico--xs" aria-hidden="true"><use href="#i-chev"/></svg> Long description</p>
+          <p class="result__snip">…the <mark>SFTP</mark> drop for permit attachments…</p>
+          <div class="result__why"><span class="rank" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span><span>Partial match · 1 of 2 terms</span></div>
+        </li>
+      </ol>
+      <div class="panel__foot"><span>Showing 1–5 of 5</span><span>Spelling corrected automatically</span></div>
+    </section>
+  </div>
+</section>
+
+    </main>
+    <footer class="foot"><a class="sample-tag" href="index.html">Design sample · Direction A — Nameplate</a></footer>
+  </div>
+</div>
+
+<!-- =====================================================================
+     DIALOGS
+     ===================================================================== -->
+<dialog class="modal" id="export-dialog" aria-labelledby="export-title">
+  <form method="dialog" id="export-form">
+    <div class="modal__head"><h2 id="export-title">Export Harbor HR</h2><button class="btn btn--icon btn--quiet" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="modal__body">
+      <fieldset class="formats">
+        <legend class="label">Format</legend>
+        <label class="fmt"><input type="radio" name="fmt" value="HTML" checked><span class="fmt__name">HTML</span><span class="fmt__hint">Single file, any browser</span></label>
+        <label class="fmt"><input type="radio" name="fmt" value="Markdown"><span class="fmt__name">Markdown</span><span class="fmt__hint">.md for wikis and repos</span></label>
+        <label class="fmt"><input type="radio" name="fmt" value="Word"><span class="fmt__name">Word</span><span class="fmt__hint">.docx, editable</span></label>
+        <label class="fmt"><input type="radio" name="fmt" value="PDF"><span class="fmt__name">PDF</span><span class="fmt__hint">For printing and audits</span></label>
+        <label class="fmt"><input type="radio" name="fmt" value="JSON"><span class="fmt__name">JSON</span><span class="fmt__hint">Every field, machine-readable</span></label>
+        <label class="fmt"><input type="radio" name="fmt" value="On-call summary" id="fmt-oncall"><span class="fmt__name">On-call summary</span><span class="fmt__hint">One page: contacts, URL, top problems</span></label>
+      </fieldset>
+      <fieldset class="includes">
+        <legend class="label">Include</legend>
+        <label class="check"><input type="checkbox" checked><span>Components<small>3 component records</small></span></label>
+        <label class="check"><input type="checkbox" checked><span>Knowledge entries<small>6 entries, newest first</small></span></label>
+        <label class="check"><input type="checkbox"><span>Attachments<small>harbor-architecture.png</small></span></label>
+        <label class="check"><input type="checkbox" id="exp-sensitive" aria-describedby="sensitive-warn"><span>Sensitive fields<small>Stored secret values and vault locations</small></span></label>
+      </fieldset>
+      <div class="callout callout--warn" id="sensitive-warn" role="alert" hidden>
+        <svg class="ico ico--md" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div><strong>This export will contain sensitive data.</strong>The value of svc_harbor_sftp will be written in plain text, along with vault locations. The export is logged. Store and share the file accordingly.</div>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <span class="help">Exports are logged with your name.</span>
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn--primary" type="submit" value="export">Export</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="drawer" id="kb-drawer" aria-labelledby="kb-title">
+  <form method="dialog" id="kb-form" novalidate>
+    <div class="modal__head"><h2 id="kb-title">Add knowledge entry</h2><button class="btn btn--icon btn--quiet" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="modal__body">
+      <p class="help">Harbor HR · Only Title and Solution are required. You can fill in the rest later.</p>
+      <div class="field">
+        <label class="flabel" for="kb-t">Title <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+        <input class="input" id="kb-t" required aria-describedby="kb-t-err" placeholder="What goes wrong, in a few words">
+        <p class="ferror" id="kb-t-err" hidden><svg class="ico ico--xs" aria-hidden="true"><use href="#i-alert"/></svg>Enter a title.</p>
+      </div>
+      <div class="field">
+        <label class="flabel" for="kb-c">Component</label>
+        <span class="select select--block"><select id="kb-c"><option>Whole system</option><option>Payroll export feed</option><option>Nightly roster sync</option><option>SAML sign-in connector</option></select><svg class="ico ico--xs" aria-hidden="true"><use href="#i-down"/></svg></span>
+      </div>
+      <div class="field">
+        <label class="flabel" for="kb-s">Symptoms</label>
+        <textarea class="textarea" id="kb-s" rows="3" placeholder="What people see or what the logs say"></textarea>
+      </div>
+      <div class="field">
+        <label class="flabel" for="kb-ca">Cause</label>
+        <textarea class="textarea" id="kb-ca" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <label class="flabel" for="kb-so">Solution <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+        <textarea class="textarea" id="kb-so" rows="4" required aria-describedby="kb-so-help kb-so-err" placeholder="Steps someone can follow during an outage"></textarea>
+        <p class="help" id="kb-so-help">Put commands in backticks to format them as code.</p>
+        <p class="ferror" id="kb-so-err" hidden><svg class="ico ico--xs" aria-hidden="true"><use href="#i-alert"/></svg>Enter a solution.</p>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn--primary" type="submit">Add knowledge entry</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal--lg" id="type-dialog" aria-labelledby="type-title">
+  <form method="dialog">
+    <div class="modal__head"><h2 id="type-title">Add field to this record</h2><button class="btn btn--icon btn--quiet" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="modal__body">
+      <p class="help">The field is added to Harbor HR only. To add it to every Vended System, edit the template instead.</p>
+      <div class="types">
+        <button class="type" type="button" data-type="Text"><span class="type__code" aria-hidden="true">TXT</span><span><span class="type__name">Text</span><span class="type__desc">One line of plain text.</span></span></button>
+        <button class="type" type="button" data-type="Rich text"><span class="type__code" aria-hidden="true">RTF</span><span><span class="type__name">Rich text</span><span class="type__desc">Paragraphs, lists, links and code.</span></span></button>
+        <button class="type" type="button" data-type="Number"><span class="type__code" aria-hidden="true">NUM</span><span><span class="type__name">Number</span><span class="type__desc">Counts, sizes, limits, with an optional unit.</span></span></button>
+        <button class="type" type="button" data-type="Date"><span class="type__code" aria-hidden="true">DATE</span><span><span class="type__name">Date</span><span class="type__desc">A calendar date, such as a renewal.</span></span></button>
+        <button class="type" type="button" data-type="Checkbox"><span class="type__code" aria-hidden="true">Y/N</span><span><span class="type__name">Checkbox</span><span class="type__desc">Yes or no.</span></span></button>
+        <button class="type" type="button" data-type="URL"><span class="type__code" aria-hidden="true">URL</span><span><span class="type__name">URL</span><span class="type__desc">A link with a readable label.</span></span></button>
+        <button class="type" type="button" data-type="IP address"><span class="type__code" aria-hidden="true">IP</span><span><span class="type__name">IP address</span><span class="type__desc">IPv4 or IPv6, checked as you type.</span></span></button>
+        <button class="type" type="button" data-type="Host name"><span class="type__code" aria-hidden="true">HOST</span><span><span class="type__name">Host name</span><span class="type__desc">A server name, searchable and copyable.</span></span></button>
+        <button class="type" type="button" data-type="Contact"><span class="type__code" aria-hidden="true">CON</span><span><span class="type__name">Contact</span><span class="type__desc">A person or team from the directory.</span></span></button>
+        <button class="type" type="button" data-type="Server"><span class="type__code" aria-hidden="true">SRV</span><span><span class="type__name">Server</span><span class="type__desc">Host, IP, role and environment together.</span></span></button>
+        <button class="type" type="button" data-type="Secret"><span class="type__code" aria-hidden="true">SEC</span><span><span class="type__name">Secret</span><span class="type__desc">Vault location, expiry, optional stored value.</span></span></button>
+        <button class="type" type="button" data-type="Certificate"><span class="type__code" aria-hidden="true">CERT</span><span><span class="type__name">Certificate</span><span class="type__desc">Issuer, thumbprint, expiry, where installed.</span></span></button>
+        <button class="type" type="button" data-type="Attachment"><span class="type__code" aria-hidden="true">FILE</span><span><span class="type__name">Attachment</span><span class="type__desc">A file such as a diagram or runbook.</span></span></button>
+        <button class="type" type="button" data-type="List or table"><span class="type__code" aria-hidden="true">LIST</span><span><span class="type__name">List or table</span><span class="type__desc">Repeating rows with columns you define.</span></span></button>
+        <button class="type" type="button" data-type="Link to system"><span class="type__code" aria-hidden="true">LINK</span><span><span class="type__name">Link to system</span><span class="type__desc">Depends on, integrates with, replaces.</span></span></button>
+      </div>
+    </div>
+    <div class="modal__foot"><button class="btn" type="button" data-close>Cancel</button></div>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var THEME_KEY = 'vitals-sample-a-theme';
+  var ROWS_KEY = 'vitals-sample-a-rows';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function $(s, c) { return (c || document).querySelector(s); }
+  function $$(s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); }
+
+  /* Toasts */
+  var region = $('#toasts');
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    region.appendChild(t);
+    setTimeout(function () { t.classList.add('is-leaving'); setTimeout(function () { t.remove(); }, 260); }, 3400);
+  }
+
+  /* Theme */
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function applyTheme(mode) {
+    if (mode === 'light' || mode === 'dark') root.setAttribute('data-theme', mode);
+    else root.removeAttribute('data-theme');
+    $$('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeSet === mode)); });
+  }
+  var mode = read(THEME_KEY) || 'system';
+  applyTheme(mode);
+  $$('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { mode = b.dataset.themeSet; store(THEME_KEY, mode); applyTheme(mode); });
+  });
+
+  /* Router */
+  var TITLES = { dashboard: 'Dashboard', record: 'Harbor HR', edit: 'Editing Harbor HR', search: 'sftp timeout · Search' };
+  var NAV = { dashboard: 'dashboard', record: 'systems', edit: 'systems', search: 'search' };
+  var current = null;
+  function flash(el) { if (reduce.matches) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  function route(initial) {
+    var raw = decodeURIComponent(location.hash.slice(1));
+    var parts = raw.split('/');
+    var name = TITLES[parts[0]] ? parts[0] : 'dashboard';
+    var sub = parts[1];
+    var changed = name !== current;
+    if (changed) {
+      $$('.screen').forEach(function (s) { s.hidden = s.id !== 'screen-' + name; });
+      $$('[data-nav]').forEach(function (a) {
+        if (a.dataset.nav === NAV[name]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      document.title = TITLES[name] + ' · VITALS';
+      current = name;
+    }
+    if (sub) {
+      var t = document.getElementById('sec-' + sub) || document.getElementById(sub);
+      if (t) {
+        requestAnimationFrame(function () {
+          t.scrollIntoView({ behavior: (reduce.matches || changed) ? 'auto' : 'smooth', block: 'start' });
+          if (t.classList.contains('kb')) flash(t);
+        });
+        return;
+      }
+    }
+    if (changed) {
+      window.scrollTo(0, 0);
+      if (!initial) { var h = $('#screen-' + name + ' [data-focus]'); if (h) h.focus({ preventScroll: true }); }
+    }
+  }
+  window.addEventListener('hashchange', function () { route(false); });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(false); }
+  });
+  route(true);
+
+  /* Unavailable nav + generic toast buttons */
+  $$('[data-unavailable]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); toast(a.dataset.unavailable + ' is not part of this design sample.'); });
+  });
+  $$('[data-toast]').forEach(function (b) { b.addEventListener('click', function () { toast(b.dataset.toast); }); });
+
+  /* Global search shortcuts */
+  var gs = $('#gsearch');
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+    if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); gs.focus(); gs.select(); }
+    else if (e.key === '/' && !typing && !document.querySelector('dialog[open]')) { e.preventDefault(); gs.focus(); }
+  });
+  $('#gsearch-form').addEventListener('submit', function (e) { e.preventDefault(); location.hash = '#search'; gs.blur(); });
+
+  /* Rows per page preference */
+  var savedRows = read(ROWS_KEY);
+  $$('[data-rows]').forEach(function (s) {
+    if (savedRows) s.value = savedRows;
+    s.addEventListener('change', function () {
+      store(ROWS_KEY, s.value);
+      $$('[data-rows]').forEach(function (o) { o.value = s.value; });
+      toast('Showing up to ' + s.value + ' rows. Saved as your preference.');
+    });
+  });
+
+  /* Copy */
+  $$('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.copy;
+      var done = function () { toast('Copied ' + v); };
+      if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, done); else done();
+    });
+  });
+
+  /* Dialogs */
+  $$('[data-open]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = document.getElementById(b.dataset.open);
+      if (b.dataset.format === 'oncall') $('#fmt-oncall').checked = true;
+      d.showModal();
+    });
+  });
+  $$('dialog').forEach(function (d) {
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+  });
+  $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
+
+  /* Export */
+  var sens = $('#exp-sensitive'), warn = $('#sensitive-warn');
+  sens.addEventListener('change', function () { warn.hidden = !sens.checked; });
+  $('#export-form').addEventListener('submit', function () {
+    var f = $('#export-form input[name="fmt"]:checked').value;
+    toast('Exporting Harbor HR as ' + f + (sens.checked ? ', including sensitive fields' : '') + '.');
+  });
+  $('#export-dialog').addEventListener('close', function () { sens.checked = false; warn.hidden = true; });
+
+  /* Quick-add knowledge entry */
+  var kbForm = $('#kb-form');
+  kbForm.addEventListener('submit', function (e) {
+    var title = $('#kb-t'), sol = $('#kb-so'), ok = true;
+    [[title, '#kb-t-err'], [sol, '#kb-so-err']].forEach(function (pair) {
+      var bad = !pair[0].value.trim();
+      pair[0].setAttribute('aria-invalid', String(bad));
+      $(pair[1]).hidden = !bad;
+      if (bad && ok) { pair[0].focus(); ok = false; }
+    });
+    if (!ok) { e.preventDefault(); return; }
+    toast('Knowledge entry KB-0045 added to Harbor HR.');
+    kbForm.reset();
+  });
+
+  /* Reveal secret */
+  var revealed = false;
+  $('#reveal-btn').addEventListener('click', function () {
+    revealed = !revealed;
+    $('#secret-val').textContent = revealed ? 'Kp4-rT9w-Hx2m-sftp' : '••••••••••••••••';
+    this.querySelector('span').textContent = revealed ? 'Hide value' : 'Reveal value';
+    this.querySelector('use').setAttribute('href', revealed ? '#i-eyeoff' : '#i-eye');
+    $('#secret-note').lastChild.textContent = revealed
+      ? 'Viewing is logged. This view was recorded for Marcus Lee at 2:14 PM.'
+      : 'Stored encrypted. Viewing is logged.';
+  });
+
+  /* Empty fields */
+  $('#empty-toggle').addEventListener('click', function () {
+    var list = $('#empty-fields'), open = list.hidden;
+    list.hidden = !open;
+    this.setAttribute('aria-expanded', String(open));
+    this.textContent = open ? 'Hide' : 'Show';
+    $('#empty-text').textContent = open ? '3 empty fields shown' : '3 empty fields hidden';
+  });
+
+  /* Mark as reviewed */
+  $('#mark-reviewed').addEventListener('click', function () {
+    $('#rev-cell').innerHTML = 'Oct 3, 2026<span class="cell-sub">Today by Marcus Lee · next due Jan 1, 2027</span>';
+    $('#rev-status').innerHTML = '<span class="stag stag--go"><span>Reviewed</span><span>today</span></span>';
+    this.disabled = true;
+    this.querySelector('span').textContent = 'Reviewed today';
+    toast('Marked as reviewed. Next review due Jan 1, 2027.');
+  });
+
+  /* Section nav highlight */
+  var secLinks = $$('.secnav a');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var id = en.target.id.replace('sec-', '');
+        secLinks.forEach(function (l) { if (l.dataset.sec === id) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); });
+      });
+    }, { rootMargin: '-160px 0px -65% 0px' });
+    $$('#screen-record .rsec').forEach(function (s) { io.observe(s); });
+  }
+
+  /* Edit: rich text */
+  $$('.rte__btn').forEach(function (b) {
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function () {
+      var cmd = b.dataset.cmd;
+      $('#f-long').focus();
+      if (cmd === 'bold' || cmd === 'italic' || cmd === 'insertUnorderedList' || cmd === 'insertOrderedList') {
+        document.execCommand(cmd);
+        b.setAttribute('aria-pressed', String(document.queryCommandState(cmd)));
+      } else if (cmd === 'link') { toast('Select text, then paste a URL to link it.'); }
+      else { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); }
+    });
+  });
+
+  /* Edit: IP validation + dirty tracking */
+  var ipRe = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+  var ip = $('#ip-1'), ipErr = $('#ip-1-err');
+  var changed = 3;
+  function errors() { return ip.getAttribute('aria-invalid') === 'true' ? 1 : 0; }
+  function updateBar() {
+    var n = errors();
+    $('#err-count').hidden = n === 0;
+    $('#outline-env').hidden = n === 0;
+    $('#dirty-count').textContent = changed + ' fields changed';
+    var envHeadErr = $('#sec-e-environments .fset__head .st--err');
+    if (envHeadErr) envHeadErr.hidden = n === 0;
+  }
+  ip.addEventListener('input', function () {
+    var v = ip.value.trim(), bad = !ipRe.test(v);
+    ip.setAttribute('aria-invalid', String(bad));
+    ipErr.hidden = !bad;
+    ipErr.querySelector('span').textContent = (v || 'This') + ' is not a valid IPv4 address.';
+    updateBar();
+  });
+  var touched = new WeakSet();
+  $('#edit-form').addEventListener('input', function (e) {
+    var el = e.target;
+    if (el.id === 'ip-1' || el.id === 'f-long' || el.id === 'f-maint' || touched.has(el)) return;
+    touched.add(el); changed++; updateBar();
+  });
+  $('#f-short').addEventListener('input', function () { $('#c-short').textContent = this.value.length + ' / 160'; });
+  $('#s-show').addEventListener('click', function () {
+    var inp = $('#s-value'), show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    this.setAttribute('aria-pressed', String(show));
+    this.lastChild.textContent = show ? 'Hide' : 'Show';
+    if (show) toast('Viewing is logged. This view was recorded for Marcus Lee.');
+  });
+  $('#s-store').addEventListener('change', function () { $('#s-value-wrap').hidden = !this.checked; });
+  $('#edit-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (errors()) { toast('Fix 1 error before saving.'); ip.focus(); return; }
+    toast('Changes saved to Harbor HR.');
+    location.hash = '#record';
+  });
+  $('#discard-btn').addEventListener('click', function () { toast('Changes discarded.'); location.hash = '#record'; });
+
+  /* Add field type picker */
+  $$('.type').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = b.dataset.type;
+      $('#type-dialog').close();
+      var id = 'nf-' + Date.now();
+      var wrap = document.createElement('div');
+      wrap.className = 'field';
+      wrap.innerHTML = '<label class="flabel" for="' + id + '">New ' + t.toLowerCase() + ' field <span class="edited">New</span></label>' +
+        '<input class="input" id="' + id + '" placeholder="Name this field, then add a value">' +
+        '<p class="help">' + t + ' field · added to this record only</p>';
+      var add = $('#local-fields .addfield');
+      add.parentNode.insertBefore(wrap, add);
+      changed++; updateBar();
+      $('#' + id).focus();
+      toast(t + ' field added to this record.');
+    });
+  });
+
+  /* Search filters (visual only) */
+  function updateFilters() {
+    var n = $$('[data-f]:checked').length + $$('[data-fb][aria-pressed="true"]').length + $$('[data-fs]').filter(function (s) { return s.selectedIndex > 0; }).length;
+    $$('[data-fcount]').forEach(function (el) { el.textContent = n ? '· ' + n + ' applied' : '· none applied'; });
+  }
+  $$('[data-f], [data-fs]').forEach(function (i) { i.addEventListener('change', updateFilters); });
+  $$('[data-fb]').forEach(function (b) {
+    b.addEventListener('click', function () { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); updateFilters(); });
+  });
+  $('#clear-filters').addEventListener('click', function () {
+    $$('[data-f]').forEach(function (i) { i.checked = false; });
+    $$('[data-fb]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+    $$('[data-fs]').forEach(function (s) { s.selectedIndex = 0; });
+    updateFilters();
+  });
+  if (window.matchMedia('(max-width: 900px)').matches) $('#filters').removeAttribute('open');
+})();
+</script>
+</body>
+</html>

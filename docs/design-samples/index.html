@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Design samples</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>VITALS design samples</h1>
+  <p class="lede">Three visual directions for the same product. Each one shows the same four screens with the same content, so you can compare the look rather than the data. Every sample has a System / Light / Dark switch in its header. Pick one direction, or tell me what to combine.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Direction A</span>
+      <h2><a href="direction-a-nameplate.html">Nameplate</a></h2>
+      <p>Built on the equipment data plate and rack label. Each record header is a labelled grid of fields, with the system class shown as a large stencil letter. Engineered, exact and calm.</p>
+      <div class="screens">
+        <a href="direction-a-nameplate.html#dashboard">Dashboard</a>
+        <a href="direction-a-nameplate.html#record">Record</a>
+        <a href="direction-a-nameplate.html#edit">Edit</a>
+        <a href="direction-a-nameplate.html#search">Search</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Direction B</span>
+      <h2><a href="direction-b-vital-signs.html">Vital signs</a></h2>
+      <p>Takes the name literally. Every system has a strip of four readings: review age, next expiry, completeness and known issues. You can see a record's health at a glance. The dashboard lists every system with its strip.</p>
+      <div class="screens">
+        <a href="direction-b-vital-signs.html#dashboard">Dashboard</a>
+        <a href="direction-b-vital-signs.html#record">Record</a>
+        <a href="direction-b-vital-signs.html#edit">Edit</a>
+        <a href="direction-b-vital-signs.html#search">Search</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Direction C</span>
+      <h2><a href="direction-c-catalog.html">Catalog</a></h2>
+      <p>Takes cues from a reference library, the "L" in VITALS. Systems carry call numbers, expiry dates appear as date stamps, and knowledge entries are laid out as catalog cards. Restrained and easy to read.</p>
+      <div class="screens">
+        <a href="direction-c-catalog.html#dashboard">Dashboard</a>
+        <a href="direction-c-catalog.html#record">Record</a>
+        <a href="direction-c-catalog.html#edit">Edit</a>
+        <a href="direction-c-catalog.html#search">Search</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Dashboard:</strong> can you tell at a glance what is expiring, what is stale and what is incomplete?</li>
+      <li><strong>Record:</strong> during an outage, how quickly do you find who to call and the fix for a known problem?</li>
+      <li><strong>Edit:</strong> do the typed fields (servers, certificates, secrets, contacts) and the "Add field" picker feel quick to use?</li>
+      <li><strong>Search:</strong> is it clear where each hit came from and why it ranked where it did?</li>
+      <li>Try light and dark in each. The colors, type and spacing are tokens, so any of them can be adjusted later in one place.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Sample content is fictional ("Riverton County IT"). The files load fonts from Google Fonts. The real app will host its own fonts. Content source: <a href="content-brief.md" style="color:var(--link)">content-brief.md</a>.</p>
+  </section>
+</main>
+</body>
+</html>

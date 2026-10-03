@@ -1,0 +1,43 @@
+# VITALS design log
+
+Short entries, newest last. Each says what was decided and why. Full detail lives in the specs under `docs/superpowers/specs/`.
+
+## 2026-10-03
+
+**Split the build into sub-projects.** Visual samples, Foundation, Editor/Viewer, Exports, Search, Dashboard and reminders, SSO and audit. Each one gets its own spec, plan and build cycle. *Why:* the guide describes six independent subsystems, and specs that are each small enough to review produce better results.
+
+**UI styling is approved before it is built.** Three visual directions are prototyped as stand-alone HTML in `docs/design-samples/`. No styled Angular UI is built until one is chosen. *Why:* requested by Michael.
+
+**Flexible fields: JSON document plus derived index tables.** A record has a few real columns plus a versioned JSON document of field values. On every save, small plain tables (`ExpiryWatches`, `FieldIndex`) are rebuilt for automation and filters. *Why:* row-per-value (EAV) makes composite and repeating types painful. Querying inside JSON is not portable between SQLite and SQL Server. Derived tables give portable queries without constraining the document.
+
+**Field types are classes in a registry.** Each type validates, extracts search text and expiry dates, and (later) renders itself. *Why:* adding a type is then one class plus one editor, with no schema change.
+
+**Systems and components share one `Records` table.** *Why:* knowledge entries, links, reviews, attachments, expiry and audit can all refer to "a record" without duplicating code. Components nest at most two levels.
+
+**External system IDs (such as the ServiceNow CI) are a field type, not a column.** The new `externalReference` type can be required and pinned to the record header by a template. *Why:* VITALS is a generic tool. A record must not depend on ServiceNow. This departs from the guide's baseline table on purpose.
+
+**Templates are versioned. Records upgrade only when an editor accepts.** Fields removed by a new template version keep their data as "added to this record only". *Why:* "a record keeps working if its template changes later" with no silent data loss.
+
+**Three locked core fields in every template:** long description, environments (servers) and support contacts. *Why:* they are baseline in the guide, and reminders depend on support contacts.
+
+**Owner is free text (name and email), not a user account.** *Why:* owners may never sign in to VITALS, but they still need reminders.
+
+**SQLite for development and tests, SQL Server by configuration.** Each provider gets its own migrations assembly. *Why:* zero setup on any developer machine, with SQL Server still the production target.
+
+**Search: Lucene.NET in process.** *Why:* field boosting, typo tolerance and snippets with no extra server to run. SQL full-text search is not portable and has no typo tolerance.
+
+**PDF: PDFsharp/MigraDoc (MIT).** *Why:* no license conditions. QuestPDF's Community license depends on organization type and revenue.
+
+**API docs: OpenAPI + Scalar** at `/scalar`. *Why:* requested by Michael.
+
+**Secrets: AES-256-GCM with key IDs, values in their own table.** *Why:* keys can be rotated. Values can't leak through record reads, search or exports. Every reveal is audited.
+
+**Concurrency: whole-record saves with a stamp. Knowledge entries and reviews save on their own.** *Why:* edits never overwrite each other silently, and quick notes never conflict with an open edit.
+
+**"Required" is a completeness rule, not a save blocker.** A save with required fields empty still succeeds. The record reports `missingRequired` and shows up as incomplete on the dashboard. Malformed values still block the save. *Why:* records must be quick to start, and the guide asks for a dashboard of records with required fields empty, which only makes sense if such records can exist.
+
+**A new template version cannot change the type of an existing field.** Authors add a new field instead. *Why:* changing the type would leave existing values invalid and the records impossible to save.
+
+**Reference data is seeded once per reference-data version, and seeded templates have fixed IDs.** *Why:* items an administrator deletes or renames must not reappear when the app restarts.
+
+**Visual design: Direction A, Nameplate.** Approved by Michael on 2026-10-03. The reference is `docs/design-samples/direction-a-nameplate.html`. Its token block (colors, type and spacing) is the starting point for the Angular theme in sub-project 2. *Why:* chosen by the product owner from three directions.
