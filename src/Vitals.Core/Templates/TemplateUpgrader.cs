@@ -54,7 +54,7 @@ public static class TemplateUpgrader
             var hasValue = result.Values[old.Key] is not null;
             if (!toFields.TryGetValue(old.Key, out var target))
             {
-                if (hasValue)
+                if (hasValue && !result.ExtraFields.Any(f => f?.Key == old.Key))
                 {
                     result.ExtraFields.Add(old);
                     EnsureSection(old.Section);
@@ -66,6 +66,19 @@ public static class TemplateUpgrader
             if (hasValue && !FieldShape.SameShape(old, target) && CanRename(old))
             {
                 Rename(old);
+            }
+        }
+
+        // A section the new version adds as a template section replaces the record's own section of that key
+        // (sections hold no values; their fields simply land in the template section).
+        result.ExtraSections.RemoveAll(s => s?.Key is not null && toSectionKeys.Contains(s.Key));
+
+        // Every record-only field must point at a section that exists, including after the new version removes its section.
+        foreach (var extra in result.ExtraFields.ToList())
+        {
+            if (extra is not null)
+            {
+                EnsureSection(extra.Section);
             }
         }
 
