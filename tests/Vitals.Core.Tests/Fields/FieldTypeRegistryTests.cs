@@ -34,4 +34,10 @@ public class FieldTypeRegistryTests
         ];
         Assert.Equal(expected.Order(), FieldTypeRegistry.CreateDefault().All.Select(t => t.Key).Order());
     }
+
+    [Fact]
+    public void Looking_up_a_null_key_finds_nothing()
+    {
+        Assert.False(FieldTypeRegistry.CreateDefault().TryGet(null, out _));
+    }
 }

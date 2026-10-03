@@ -40,7 +40,16 @@ public sealed class FieldTypeRegistry
         }
     }
 
-    public bool TryGet(string key, [NotNullWhen(true)] out IFieldType? type) => _types.TryGetValue(key, out type);
+    public bool TryGet(string? key, [NotNullWhen(true)] out IFieldType? type)
+    {
+        if (key is null)
+        {
+            type = null;
+            return false;
+        }
+
+        return _types.TryGetValue(key, out type);
+    }
 
     public IFieldType Get(string key) =>
         TryGet(key, out var type) ? type : throw new KeyNotFoundException($"Unknown field type '{key}'.");

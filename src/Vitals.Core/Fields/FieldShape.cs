@@ -2,7 +2,13 @@ using System.Text.Json.Nodes;
 
 namespace Vitals.Core.Fields;
 
-/// <summary>Whether two definitions store values of the same shape (same type, list item type, shared table column types).</summary>
+/// <summary>
+/// Whether definition <c>b</c> can hold the values stored under the earlier definition <c>a</c>:
+/// same type, same list item type, and for tables every column of <c>a</c> still exists in <c>b</c> with the same type.
+/// Decision: a new template version may ADD table columns but may NOT REMOVE a column that existed in any earlier
+/// version, because removing it would silently drop that data on the next save.
+/// Callers pass the earlier (or "from") definition as <c>a</c> and the new (or "to") definition as <c>b</c>.
+/// </summary>
 public static class FieldShape
 {
     public static bool SameShape(FieldDefinition a, FieldDefinition b)
@@ -15,15 +21,15 @@ public static class FieldShape
         return a.Type switch
         {
             "list" => string.Equals(ItemType(a), ItemType(b), StringComparison.Ordinal),
-            "table" => SharedColumnsMatch(Columns(a), Columns(b)),
+            "table" => EveryColumnKept(Columns(a), Columns(b)),
             _ => true,
         };
     }
 
     private static string? ItemType(FieldDefinition definition) => JsonRead.String(definition.Settings?["itemType"]);
 
-    private static bool SharedColumnsMatch(Dictionary<string, string> a, Dictionary<string, string> b) =>
-        a.Keys.Intersect(b.Keys, StringComparer.Ordinal).All(key => a[key] == b[key]);
+    private static bool EveryColumnKept(Dictionary<string, string> earlier, Dictionary<string, string> later) =>
+        earlier.All(column => later.TryGetValue(column.Key, out var type) && type == column.Value);
 
     private static Dictionary<string, string> Columns(FieldDefinition definition)
     {

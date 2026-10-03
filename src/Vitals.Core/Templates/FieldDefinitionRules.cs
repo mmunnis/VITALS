@@ -27,7 +27,11 @@ public static class FieldDefinitionRules
             yield return new FieldError(path.Property("section"), "Choose an existing section.");
         }
 
-        if (registry.TryGet(field.Type, out var type))
+        if (string.IsNullOrWhiteSpace(field.Type))
+        {
+            yield return new FieldError(path.Property("type"), "Choose a field type.");
+        }
+        else if (registry.TryGet(field.Type, out var type))
         {
             foreach (var error in type.ValidateSettings(field.Settings, path.Property("settings")))
             {

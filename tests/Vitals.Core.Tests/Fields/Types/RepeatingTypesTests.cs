@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Vitals.Core.Fields;
+using Vitals.Core.Fields.Types;
 using Vitals.Core.Tests.Support;
 
 namespace Vitals.Core.Tests.Fields.Types;
@@ -98,5 +99,95 @@ public class TableFieldTypeTests
     public void Invalid_columns_are_rejected(string settings)
     {
         Assert.NotEmpty(_type.ValidateSettings(F.Obj(settings), FieldPath.Root("settings")));
+    }
+
+    [Fact]
+    public void A_null_columns_setting_is_a_settings_error_not_an_exception()
+    {
+        var error = Assert.Single(_type.ValidateSettings(F.Obj("""{"columns":null}"""), FieldPath.Root("settings")));
+        Assert.Equal("settings.columns", error.Path);
+        Assert.Equal("This setting has the wrong type.", error.Message);
+    }
+
+    [Fact]
+    public void A_null_column_is_reported()
+    {
+        var error = Assert.Single(_type.ValidateSettings(F.Obj("""{"columns":[null]}"""), FieldPath.Root("settings")));
+        Assert.Equal("settings.columns[0]", error.Path);
+        Assert.Equal("Expected a column.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"columns":[{"key":"a","label":"A"}]}""")]
+    [InlineData("""{"columns":[{"key":"a","label":"A","type":null}]}""")]
+    [InlineData("""{"columns":[{"key":"a","label":"A","type":"  "}]}""")]
+    public void A_column_without_a_type_is_reported(string settings)
+    {
+        var error = Assert.Single(_type.ValidateSettings(F.Obj(settings), FieldPath.Root("settings")));
+        Assert.Equal("settings.columns[0].type", error.Path);
+        Assert.Equal("Choose a column type.", error.Message);
+    }
+
+    [Fact]
+    public void Columns_with_missing_types_or_null_entries_do_not_break_values()
+    {
+        var broken = F.Def("table", """{"columns":[null,{"key":"a","label":"A"},{"key":"port","label":"Port","type":"number"}]}""");
+        var value = _type.Normalize(F.J("""[{"port":443}]"""), broken);
+        Assert.Empty(_type.Validate(value, broken, F.P, FakeContext.Default));
+        Assert.True(_type.HasValue(value, broken));
+    }
+
+    [Fact]
+    public void Cells_of_column_types_this_build_does_not_know_pass_through()
+    {
+        var registry = new FieldTypeRegistry();
+        registry.Add(new TableFieldType(registry));
+        registry.Add(new TextFieldType());
+        var type = registry.Get("table");
+        var definition = F.Def(
+            "table",
+            """{"columns":[{"key":"port","label":"Port","type":"number"},{"key":"note","label":"Note","type":"text"},{"key":"x","label":"X","type":"hologram"}]}""");
+
+        var id = Guid.NewGuid();
+        var value = Assert.IsType<JsonArray>(type.Normalize(F.J($$"""[{"id":"{{id}}","port":443,"note":" hi ","x":{"a":1} },{"port":80}]"""), definition));
+        Assert.Equal(2, value.Count);
+        var first = Assert.IsType<JsonObject>(value[0]);
+        Assert.Equal(443, first["port"]!.GetValue<int>());
+        Assert.Equal("hi", first["note"]!.GetValue<string>());
+        Assert.Equal(1, first["x"]!["a"]!.GetValue<int>());
+        Assert.Equal(80, value[1]!["port"]!.GetValue<int>());
+
+        Assert.Empty(type.Validate(value, definition, F.P, FakeContext.Default));
+        Assert.Equal("hi", Assert.Single(type.GetSearchText(value, definition)).Text);
+        Assert.Empty(type.GetWatchedDates(value, definition));
+    }
+
+    [Fact]
+    public void Null_rows_are_dropped_and_non_object_rows_are_reported()
+    {
+        var value = Assert.IsType<JsonArray>(_type.Normalize(F.J("""[null,{"port":1},"oops"]"""), _ports));
+        Assert.Equal(2, value.Count);
+        var error = Assert.Single(_type.Validate(value, _ports, F.P, FakeContext.Default));
+        Assert.Equal("values.f[1]", error.Path);
+        Assert.Equal("Expected a row.", error.Message);
+    }
+
+    [Fact]
+    public void Duplicate_row_ids_are_reported()
+    {
+        var id = Guid.NewGuid();
+        var value = _type.Normalize(F.J($$"""[{"id":"{{id}}","port":1},{"id":"{{id}}","port":2}]"""), _ports);
+        Assert.Contains(_type.Validate(value, _ports, F.P, FakeContext.Default), e => e.Message == "Two rows share the same id.");
+    }
+
+    [Fact]
+    public void Search_text_and_index_terms_come_from_every_cell()
+    {
+        var definition = F.Def(
+            "table",
+            """{"columns":[{"key":"name","label":"Name","type":"text"},{"key":"address","label":"Address","type":"ipAddress"}]}""");
+        var value = _type.Normalize(F.J("""[{"name":"web","address":"10.0.0.1"},{"name":"db","address":"10.0.0.2"}]"""), definition);
+        Assert.Equal(["web", "10.0.0.1", "db", "10.0.0.2"], _type.GetSearchText(value, definition).Select(t => t.Text));
+        Assert.Equal(["10.0.0.1", "10.0.0.2"], _type.GetIndexTerms(value, definition).Select(t => t.Value));
     }
 }

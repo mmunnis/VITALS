@@ -11,10 +11,18 @@ public sealed class TemplateDefinitionValidator(FieldTypeRegistry registry)
     {
         var errors = new List<FieldError>();
         var sectionKeys = new HashSet<string>(StringComparer.Ordinal);
-        for (var i = 0; i < definition.Sections.Count; i++)
+        var sections = definition.Sections ?? [];
+        var fields = definition.Fields ?? [];
+        for (var i = 0; i < sections.Count; i++)
         {
-            var section = definition.Sections[i];
+            var section = sections[i];
             var path = FieldPath.Root("sections").Index(i);
+            if (section is null)
+            {
+                errors.Add(new FieldError(path, "Expected a section."));
+                continue;
+            }
+
             if (!KeyRules.IsValid(section.Key))
             {
                 errors.Add(new FieldError(path.Property("key"), KeyRules.InvalidMessage));
@@ -41,10 +49,26 @@ public sealed class TemplateDefinitionValidator(FieldTypeRegistry registry)
             .ToLookup(f => f.Key, StringComparer.Ordinal);
         var fieldKeys = new HashSet<string>(StringComparer.Ordinal);
 
-        for (var i = 0; i < definition.Fields.Count; i++)
+        for (var i = 0; i < fields.Count; i++)
         {
-            var field = definition.Fields[i];
+            var declared = fields[i];
             var path = FieldPath.Root("fields").Index(i);
+            if (declared is null)
+            {
+                errors.Add(new FieldError(path, "Expected a field."));
+                continue;
+            }
+
+            // A template may re-declare a core field (to relabel it) without restating its settings.
+            FieldDefinition? coreField = null;
+            if (declared.Key is { } declaredKey && coreFields.TryGetValue(declaredKey, out var found))
+            {
+                coreField = found;
+            }
+
+            var field = coreField is not null && declared.Settings is null && string.Equals(declared.Type, coreField.Type, StringComparison.Ordinal)
+                ? declared with { Settings = coreField.Settings }
+                : declared;
             errors.AddRange(FieldDefinitionRules.Validate(field, path, sectionKeys, registry));
 
             if (KeyRules.IsValid(field.Key) && !fieldKeys.Add(field.Key))
@@ -52,9 +76,17 @@ public sealed class TemplateDefinitionValidator(FieldTypeRegistry registry)
                 errors.Add(new FieldError(path.Property("key"), "Two fields share this key."));
             }
 
-            if (coreFields.TryGetValue(field.Key, out var core) && !FieldShape.SameShape(core, field))
+            if (coreField is not null)
             {
-                errors.Add(new FieldError(path.Property("type"), "The type of a core field cannot change."));
+                if (!string.Equals(field.Section, coreField.Section, StringComparison.Ordinal))
+                {
+                    errors.Add(new FieldError(path.Property("section"), "Core fields stay in their section."));
+                }
+
+                if (!FieldShape.SameShape(coreField, field))
+                {
+                    errors.Add(new FieldError(path.Property("type"), "The type of a core field cannot change."));
+                }
             }
             else if (earlierFields[field.Key].Any(earlier => !FieldShape.SameShape(earlier, field)))
             {

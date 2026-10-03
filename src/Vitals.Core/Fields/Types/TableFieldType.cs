@@ -8,7 +8,7 @@ public sealed class TableColumn
 
     public string Label { get; init; } = "";
 
-    public string Type { get; init; } = "";
+    public string? Type { get; init; }
 
     public JsonObject? Settings { get; init; }
 
@@ -17,7 +17,7 @@ public sealed class TableColumn
 
 public sealed class TableSettings
 {
-    public List<TableColumn> Columns { get; init; } = [];
+    public List<TableColumn?> Columns { get; init; } = [];
 }
 
 /// <summary>Rows of typed cells. Value: [{ id, &lt;columnKey&gt;: value… }]. Columns must be scalar types.</summary>
@@ -56,7 +56,9 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
             var normalized = new JsonObject();
             foreach (var column in columns)
             {
-                if (column.Type.Normalize(row[column.Column.Key], column.Definition) is { } cell)
+                // A column type this build does not know keeps its raw cell, so saving never deletes data.
+                var cell = column.Type is { } type ? type.Normalize(row[column.Column.Key], column.Definition) : row[column.Column.Key]?.DeepClone();
+                if (cell is not null)
                 {
                     normalized[column.Column.Key] = cell;
                 }
@@ -104,7 +106,12 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
 
             foreach (var column in columns)
             {
-                foreach (var error in column.Type.Validate(row[column.Column.Key], column.Definition, rowPath.Property(column.Column.Key), context))
+                if (column.Type is not { } type)
+                {
+                    continue;
+                }
+
+                foreach (var error in type.Validate(row[column.Column.Key], column.Definition, rowPath.Property(column.Column.Key), context))
                 {
                     yield return error;
                 }
@@ -137,6 +144,12 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
         {
             var column = settings.Columns[i];
             var columnPath = columnsPath.Index(i);
+            if (column is null)
+            {
+                yield return Error(columnPath, "Expected a column.");
+                continue;
+            }
+
             if (!KeyRules.IsValid(column.Key))
             {
                 yield return Error(columnPath.Property("key"), KeyRules.InvalidMessage);
@@ -155,7 +168,11 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
                 yield return Error(columnPath.Property("label"), "Enter a column label.");
             }
 
-            if (!registry.TryGet(column.Type, out var type))
+            if (string.IsNullOrWhiteSpace(column.Type))
+            {
+                yield return Error(columnPath.Property("type"), "Choose a column type.");
+            }
+            else if (!registry.TryGet(column.Type, out var type))
             {
                 yield return Error(columnPath.Property("type"), $"Unknown field type '{column.Type}'.");
             }
@@ -173,11 +190,34 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
         }
     }
 
-    private List<(TableColumn Column, IFieldType Type, FieldDefinition Definition)> Columns(FieldDefinition definition) =>
-        SettingsOf(definition).Columns
-            .Where(c => registry.TryGet(c.Type, out var t) && t.IsScalar)
-            .Select(c => (c, registry.Get(c.Type), definition with { Type = c.Type, Settings = c.Settings, Label = c.Label, Required = c.Required }))
-            .ToList();
+    /// <summary>Usable columns; Type is null when this build does not know the column type (its cells pass through untouched).</summary>
+    private List<(TableColumn Column, IFieldType? Type, FieldDefinition Definition)> Columns(FieldDefinition definition)
+    {
+        var columns = new List<(TableColumn, IFieldType?, FieldDefinition)>();
+        foreach (var column in SettingsOf(definition).Columns)
+        {
+            if (column is null || string.IsNullOrWhiteSpace(column.Type) || string.IsNullOrEmpty(column.Key))
+            {
+                continue;
+            }
+
+            if (registry.TryGet(column.Type, out var type))
+            {
+                if (!type.IsScalar)
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                type = null;
+            }
+
+            columns.Add((column, type, definition with { Type = column.Type, Settings = column.Settings, Label = column.Label, Required = column.Required }));
+        }
+
+        return columns;
+    }
 
     private IEnumerable<(Guid? RowId, IFieldType Type, JsonNode? Value, FieldDefinition Definition)> Cells(JsonNode? value, FieldDefinition definition)
     {
@@ -192,7 +232,10 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
             var rowId = JsonRead.Guid(row[ObjectValue.IdProperty]);
             foreach (var column in columns)
             {
-                yield return (rowId, column.Type, row[column.Column.Key], column.Definition);
+                if (column.Type is { } type)
+                {
+                    yield return (rowId, type, row[column.Column.Key], column.Definition);
+                }
             }
         }
     }

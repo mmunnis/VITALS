@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Vitals.Core.Fields;
 using Vitals.Core.Templates;
 using Vitals.Core.Tests.Support;
@@ -76,5 +77,77 @@ public class TemplateDefinitionValidatorTests
         var v1 = SampleTemplates.WithVendorSection(SampleTemplates.Field("ports", "table", settingsJson: v1Columns));
         Assert.Empty(_validator.Validate(SampleTemplates.WithVendorSection(SampleTemplates.Field("ports", "table", settingsJson: added)), [v1]));
         Assert.Single(_validator.Validate(SampleTemplates.WithVendorSection(SampleTemplates.Field("ports", "table", settingsJson: retyped)), [v1]));
+    }
+
+    [Fact]
+    public void Tables_may_not_remove_columns()
+    {
+        const string v1Columns = """{"columns":[{"key":"port","label":"Port","type":"number"},{"key":"protocol","label":"Protocol","type":"text"}]}""";
+        const string removed = """{"columns":[{"key":"port","label":"Port","type":"number"}]}""";
+        var v1 = SampleTemplates.WithVendorSection(SampleTemplates.Field("ports", "table", settingsJson: v1Columns));
+        var error = Assert.Single(_validator.Validate(SampleTemplates.WithVendorSection(SampleTemplates.Field("ports", "table", settingsJson: removed)), [v1]));
+        Assert.Equal("fields[0].type", error.Path);
+        Assert.Equal(TemplateDefinitionValidator.TypeChangeMessage, error.Message);
+    }
+
+    [Fact]
+    public void Null_sections_fields_and_entries_are_reported_not_thrown()
+    {
+        Assert.Empty(_validator.Validate(new TemplateDefinition { Sections = null!, Fields = null! }));
+
+        var template = new TemplateDefinition { Sections = [null!], Fields = [null!] };
+        var errors = _validator.Validate(template);
+        Assert.Contains(errors, e => e.Path == "sections[0]" && e.Message == "Expected a section.");
+        Assert.Contains(errors, e => e.Path == "fields[0]" && e.Message == "Expected a field.");
+    }
+
+    [Fact]
+    public void Earlier_versions_with_nulls_do_not_throw()
+    {
+        var earlier = new TemplateDefinition { Sections = [null!], Fields = [null!] };
+        Assert.Empty(_validator.Validate(SampleTemplates.WithVendorSection(SampleTemplates.Field("a", "text")), [earlier, new TemplateDefinition { Sections = null!, Fields = null! }]));
+    }
+
+    [Fact]
+    public void A_null_or_blank_type_is_reported_not_thrown()
+    {
+        var template = JsonSerializer.Deserialize<TemplateDefinition>(
+            """{"sections":[{"key":"vendor","title":"Vendor"}],"fields":[{"key":"a","section":"vendor","label":"A","type":null},{"key":"b","section":"vendor","label":"B","type":" "}]}""",
+            VitalsJson.Options)!;
+        var errors = _validator.Validate(template);
+        Assert.Equal(new[] { "fields[0].type", "fields[1].type" }, errors.Select(e => e.Path));
+        Assert.All(errors, e => Assert.Equal("Choose a field type.", e.Message));
+    }
+
+    [Fact]
+    public void Core_fields_must_stay_in_their_section()
+    {
+        var template = new TemplateDefinition
+        {
+            Sections = [new SectionDefinition { Key = "vendor", Title = "Vendor" }],
+            Fields = [SampleTemplates.Field("environments", "list", section: "vendor", settingsJson: """{"itemType":"server"}""")],
+        };
+        var error = Assert.Single(_validator.Validate(template));
+        Assert.Equal("fields[0].section", error.Path);
+        Assert.Equal("Core fields stay in their section.", error.Message);
+    }
+
+    [Fact]
+    public void Core_fields_can_be_relabelled_without_restating_settings()
+    {
+        var template = new TemplateDefinition { Fields = [SampleTemplates.Field("environments", "list", section: "environments")] };
+        Assert.Empty(_validator.Validate(template));
+    }
+
+    [Fact]
+    public void Core_fields_cannot_change_item_type_even_when_restated()
+    {
+        var template = new TemplateDefinition
+        {
+            Fields = [SampleTemplates.Field("environments", "list", section: "environments", settingsJson: """{"itemType":"text"}""")],
+        };
+        var error = Assert.Single(_validator.Validate(template));
+        Assert.Equal("fields[0].type", error.Path);
+        Assert.Equal("The type of a core field cannot change.", error.Message);
     }
 }

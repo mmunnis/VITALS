@@ -35,7 +35,7 @@ public static class CoreFields
 
     public static TemplateDefinition WithCore(TemplateDefinition template)
     {
-        var sections = template.Sections.ToList();
+        var sections = (template.Sections ?? []).Where(s => s is not null).ToList();
         foreach (var core in CreateSections())
         {
             if (!sections.Any(s => s.Key == core.Key))
@@ -46,8 +46,13 @@ public static class CoreFields
 
         var coreFields = CreateFields().ToDictionary(f => f.Key, StringComparer.Ordinal);
         var fields = new List<FieldDefinition>();
-        foreach (var field in template.Fields)
+        foreach (var field in template.Fields ?? [])
         {
+            if (field is null)
+            {
+                continue;
+            }
+
             fields.Add(coreFields.Remove(field.Key, out var core)
                 ? core with { Label = field.Label, Help = field.Help, Order = field.Order, Required = field.Required, Pinned = field.Pinned }
                 : field);
