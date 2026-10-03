@@ -46,6 +46,8 @@ public abstract partial class FieldTypeBase<TSettings> : IFieldType
 
     public abstract bool HasValue(JsonNode? value, FieldDefinition definition);
 
+    public virtual bool Understands(FieldDefinition definition) => true;
+
     public virtual IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition) => [];
 
     public virtual IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition definition) => [];

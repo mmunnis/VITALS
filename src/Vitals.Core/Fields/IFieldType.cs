@@ -33,6 +33,12 @@ public interface IFieldType
     /// <summary>Used for the required flag (a completeness rule, never a save blocker).</summary>
     bool HasValue(JsonNode? value, FieldDefinition definition);
 
+    /// <summary>
+    /// False when this build cannot fully interpret values of this definition (for example a list whose item type is not registered).
+    /// Such values are read-only and carried forward from the stored record.
+    /// </summary>
+    bool Understands(FieldDefinition definition);
+
     IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition);
 
     IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition definition);

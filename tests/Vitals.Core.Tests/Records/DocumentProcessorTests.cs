@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Vitals.Core.Fields;
+using Vitals.Core.Fields.Types;
 using Vitals.Core.Records;
+using Vitals.Core.Templates;
 using Vitals.Core.Tests.Support;
 
 namespace Vitals.Core.Tests.Records;
@@ -257,5 +259,90 @@ public class DocumentProcessorTests
         var result = _processor.Process(Doc("{}"), SampleTemplates.Vended(), FakeContext.Default, previous);
         Assert.True(result.IsValid);
         Assert.False(result.Document.Values.ContainsKey("legacy"));
+    }
+
+    private const string HologramList = """{"itemType":"hologram"}""";
+    private const string HologramTable = """{"columns":[{"key":"port","label":"Port","type":"number"},{"key":"shape","label":"Shape","type":"hologram"}]}""";
+
+    /// <summary>A build that has list, table, text and number, but not the "hologram" type that stored templates mention.</summary>
+    private static DocumentProcessor ProcessorWithoutHolograms()
+    {
+        var registry = new FieldTypeRegistry();
+        registry.Add(new TextFieldType());
+        registry.Add(new NumberFieldType());
+        registry.Add(new ListFieldType(registry));
+        registry.Add(new TableFieldType(registry));
+        return new DocumentProcessor(registry);
+    }
+
+    private static TemplateDefinition TemplateWith(string type, string settingsJson) => new()
+    {
+        Fields =
+        [
+            new FieldDefinition { Key = "things", Section = "overview", Label = "Things", Type = type, Settings = F.Obj(settingsJson) },
+            new FieldDefinition { Key = "name", Section = "overview", Label = "Name", Type = "text" },
+        ],
+    };
+
+    private const string StoredList = """[{"id":"6f1c7a52-0c2a-4f55-9f43-0b9d6f0d2a11","shape":"cube"}]""";
+    private const string StoredTable = """[{"id":"6f1c7a52-0c2a-4f55-9f43-0b9d6f0d2a11","port":443,"shape":"cube"}]""";
+
+    public static TheoryData<string, string, string> PartlyUnknownFields() => new()
+    {
+        { "list", HologramList, StoredList },
+        { "table", HologramTable, StoredTable },
+    };
+
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_value_this_build_cannot_fully_understand_is_kept_when_the_client_omits_it(string type, string settings, string stored)
+    {
+        var template = TemplateWith(type, settings);
+        var previous = Doc($$"""{"things":{{stored}}}""");
+
+        var result = ProcessorWithoutHolograms().Process(Doc("""{"name":"  Harbor  "}"""), template, FakeContext.Default, previous);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(stored, result.Document.Values["things"]!.ToJsonString());
+        Assert.Equal("Harbor", result.Document.Values["name"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_value_this_build_cannot_fully_understand_ignores_what_the_client_sends(string type, string settings, string stored)
+    {
+        var template = TemplateWith(type, settings);
+        var previous = Doc($$"""{"things":{{stored}}}""");
+        var incoming = Doc("""{"things":[{"port":1,"shape":"sphere","junk":"x"}]}""");
+
+        var result = ProcessorWithoutHolograms().Process(incoming, template, FakeContext.Default, previous);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(stored, result.Document.Values["things"]!.ToJsonString());
+    }
+
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_value_this_build_cannot_fully_understand_is_dropped_when_nothing_is_stored(string type, string settings, string stored)
+    {
+        _ = stored;
+        var template = TemplateWith(type, settings);
+        var incoming = Doc("""{"things":[{"port":1,"shape":"sphere"}]}""");
+
+        var result = ProcessorWithoutHolograms().Process(incoming, template, FakeContext.Default);
+
+        Assert.True(result.IsValid);
+        Assert.False(result.Document.Values.ContainsKey("things"));
+    }
+
+    [Fact]
+    public void A_list_with_a_known_item_type_still_takes_the_client_value()
+    {
+        var template = TemplateWith("list", """{"itemType":"text"}""");
+        var previous = Doc("""{"things":["old"]}""");
+
+        var result = ProcessorWithoutHolograms().Process(Doc("""{"things":["new"]}"""), template, FakeContext.Default, previous);
+
+        Assert.Equal("""["new"]""", result.Document.Values["things"]!.ToJsonString());
     }
 }

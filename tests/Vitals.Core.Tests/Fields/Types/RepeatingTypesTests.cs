@@ -76,6 +76,19 @@ public class ListFieldTypeTests
         Assert.Equal("This list's item type is not configured.", error.Message);
     }
 
+    [Theory]
+    [InlineData("""{"itemType":"server"}""", true)]
+    [InlineData("""{"itemType":"hologram"}""", false)]
+    [InlineData("""{}""", true)]
+    [InlineData("""{"itemType":"  "}""", true)]
+    [InlineData("""{"itemType":"list"}""", true)]
+    [InlineData("""{"itemType":"table"}""", true)]
+    [InlineData("""{"itemType":5}""", true)]
+    public void A_list_understands_its_definition_unless_the_item_type_is_unregistered(string settings, bool expected)
+    {
+        Assert.Equal(expected, _type.Understands(F.Def("list", settings)));
+    }
+
     [Fact]
     public void Watched_dates_come_from_every_item()
     {
@@ -243,6 +256,19 @@ public class TableWithUnreadableSettingsTests
         var error = Assert.Single(_type.Validate(value, definition, FieldPath.ForValue("ports"), FakeContext.Default));
         Assert.Equal("values.ports", error.Path);
         Assert.Equal("This table's columns are not configured.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"columns":[{"key":"port","label":"Port","type":"number"}]}""", true)]
+    [InlineData("""{"columns":[{"key":"port","label":"Port","type":"number"},{"key":"x","label":"X","type":"hologram"}]}""", false)]
+    [InlineData("""{"columns":[null,{"key":"port","label":"Port","type":"number"}]}""", true)]
+    [InlineData("""{"columns":[{"key":"port","label":"Port","type":"  "}]}""", true)]
+    [InlineData("""{"columns":[{"key":"port","label":"Port"}]}""", true)]
+    [InlineData("""{"columns":[]}""", true)]
+    [InlineData("""{"columns":[{"key":"port","label":"Port","type":"number"}],"futureSetting":true}""", true)]
+    public void A_table_understands_its_definition_unless_a_column_type_is_unregistered(string settings, bool expected)
+    {
+        Assert.Equal(expected, _type.Understands(F.Def("table", settings)));
     }
 
     [Fact]

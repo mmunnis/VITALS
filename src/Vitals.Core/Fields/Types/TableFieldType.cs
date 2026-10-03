@@ -129,6 +129,11 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
 
     public override bool HasValue(JsonNode? value, FieldDefinition definition) => value is JsonArray { Count: > 0 };
 
+    /// <summary>A column of a type this build does not know makes the whole table read-only.</summary>
+    public override bool Understands(FieldDefinition definition) =>
+        !TryGetSettings(definition, out var settings)
+        || !settings.Columns.Any(c => c is { Type: { } type } && !string.IsNullOrWhiteSpace(type) && !registry.TryGet(type, out _));
+
     public override IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition) =>
         Cells(value, definition).SelectMany(c => c.Type.GetSearchText(c.Value, c.Definition));
 

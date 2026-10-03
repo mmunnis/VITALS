@@ -106,9 +106,9 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
                 continue;
             }
 
-            if (!registry.TryGet(field.Definition.Type, out var type))
+            if (!registry.TryGet(field.Definition.Type, out var type) || !type.Understands(field.Definition))
             {
-                // A field type this build does not know is read-only here; its stored value is carried forward below.
+                // A field this build cannot fully understand is read-only here; its stored value is carried forward below.
                 continue;
             }
 
@@ -121,10 +121,10 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
             values[key] = normalized;
         }
 
-        // Values of field types this build does not know are kept whether or not the incoming document mentions them.
+        // Values this build cannot fully understand are kept whether or not the incoming document mentions them.
         foreach (var field in layout.AllFields)
         {
-            if (!registry.TryGet(field.Definition.Type, out _) && previous?.Values[field.Definition.Key] is { } kept)
+            if (IsReadOnly(field.Definition) && previous?.Values[field.Definition.Key] is { } kept)
             {
                 values[field.Definition.Key] = kept.DeepClone();
             }
@@ -145,6 +145,9 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
 
         return new DocumentResult(document, errors, missingRequired);
     }
+
+    private bool IsReadOnly(FieldDefinition definition) =>
+        !registry.TryGet(definition.Type, out var type) || !type.Understands(definition);
 
     private bool HasValue(FieldDefinition definition, JsonNode? value) =>
         registry.TryGet(definition.Type, out var type) ? type.HasValue(value, definition) : value is not null;
