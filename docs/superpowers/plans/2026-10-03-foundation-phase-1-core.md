@@ -5220,4 +5220,5 @@ Each batch was reviewed for code quality after implementation, and the reviews h
 - **Phase 2:**
   - Cap labels, help text and section titles, or truncate `ExpiryWatches.Name`. A watched date's name can fall back to the field label.
   - Consider raising the 500-character limit for `url` and `contact.directoryUrl`; SharePoint and Teams links can be longer. Raising it later is safe.
+- **Phase 2/3:** after a downgrade, a record-only list or table whose item or column type is unknown blocks saving that record with a 400. The stored values are still carried forward correctly. Fix: in `DocumentProcessor`, skip the settings check for a record-only field the stored record already had with the same type when `Understands` is false.
 - **Phase 5:** a seeded template may relabel a core field without restating its settings, but must keep the core type and section.
