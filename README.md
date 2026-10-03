@@ -19,6 +19,14 @@ The API reference (Scalar) opens at https://localhost:7180/scalar. The first tim
 dotnet dev-certs https --trust
 ```
 
+To run over plain HTTP instead (no certificate needed), use the `http` launch profile. The API reference opens at http://localhost:5180/scalar:
+
+```bash
+dotnet run --project src/Vitals.Api --launch-profile http
+```
+
+The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.json`) are available in the Development environment only.
+
 ## Test
 
 ```bash

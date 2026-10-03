@@ -1,7 +1,11 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Scalar.AspNetCore;
+using Vitals.Api.Contracts;
 using Vitals.Core.Fields;
+
+// Settings are never null in a field definition's schema, so the root is a plain "object".
+var schemaOptions = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true };
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,11 +15,14 @@ builder.Services.AddSingleton(FieldTypeRegistry.CreateDefault());
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+// Development gets the developer exception page; everywhere else unhandled errors become ProblemDetails without details.
 if (!app.Environment.IsDevelopment())
 {
+    app.UseExceptionHandler();
     app.UseHsts();
 }
+
+app.UseStatusCodePages();
 
 app.UseHttpsRedirection();
 
@@ -30,27 +37,26 @@ var api = app.MapGroup("/api/v1");
 
 api.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
     .WithName("GetHealth")
+    .WithTags("System")
     .WithSummary("Reports that the API is running.");
 
-api.MapGet("/field-types", (FieldTypeRegistry registry) => TypedResults.Ok(
-        registry.All
-            .OrderBy(t => t.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .Select(t => new FieldTypeSummary(
-                t.Key,
-                t.DisplayName,
-                t.Description,
-                t.IsSensitive,
-                t.IsScalar,
-                JsonSchemaExporter.GetJsonSchemaAsNode(FieldSettings.SerializerOptions, t.SettingsType)))
-            .ToList()))
+// The registry never changes after startup, so the summaries (and their schemas) are built once.
+var fieldTypes = app.Services.GetRequiredService<FieldTypeRegistry>().All
+    .OrderBy(t => t.DisplayName, StringComparer.OrdinalIgnoreCase)
+    .Select(t => new FieldTypeSummary(
+        t.Key,
+        t.DisplayName,
+        t.Description,
+        t.IsSensitive,
+        t.IsScalar,
+        JsonSchemaExporter.GetJsonSchemaAsNode(FieldSettings.SerializerOptions, t.SettingsType, schemaOptions)))
+    .ToList();
+
+api.MapGet("/field-types", () => TypedResults.Ok(fieldTypes))
     .WithName("ListFieldTypes")
+    .WithTags("Fields")
     .WithSummary("Lists the field types available to templates and records.");
 
 app.Run();
-
-public sealed record HealthResponse(string Status);
-
-/// <param name="SettingsSchema">JSON Schema of the type's per-field settings (spec 4.4), for the template editor.</param>
-public sealed record FieldTypeSummary(string Key, string DisplayName, string Description, bool IsSensitive, bool IsScalar, JsonNode SettingsSchema);
 
 public partial class Program;
