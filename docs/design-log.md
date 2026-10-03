@@ -41,3 +41,7 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Reference data is seeded once per reference-data version, and seeded templates have fixed IDs.** *Why:* items an administrator deletes or renames must not reappear when the app restarts.
 
 **Visual design: Direction A, Nameplate.** Approved by Michael on 2026-10-03. The reference is `docs/design-samples/direction-a-nameplate.html`. Its token block (colors, type and spacing) is the starting point for the Angular theme in sub-project 2. *Why:* chosen by the product owner from three directions.
+
+**Templates may add table columns but never remove them.** A new template version may add columns. It may not drop a column that existed in any earlier version, and it may not change a column's type. *Why:* records keep cell data only for known columns, so dropping a column would silently lose data on the next save. This is the same rule as "a field's type never changes".
+
+**Rich text is parsed under a time budget.** Rich text is parsed as UTF-8, with a fixed 2-second limit on parsing and an exact check of how deeply tags nest. Rejected input is never stored. *Why:* a malicious paste could otherwise tie up the server's CPU, and Word pastes declare windows-1252, which would garble the text. Phase 3 should still add request size and rate limits at the API.
