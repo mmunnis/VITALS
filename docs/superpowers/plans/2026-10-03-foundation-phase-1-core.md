@@ -4980,10 +4980,8 @@ Expected: build FAILS (`HealthResponse`, `FieldTypeSummary` not found).
 - [ ] **Step 7: Replace `src/Vitals.Api/Program.cs`**
 
 ```csharp
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
-using System.Text.Json.Serialization.Metadata;
 using Scalar.AspNetCore;
 using Vitals.Core.Fields;
 
@@ -5016,8 +5014,6 @@ api.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
     .WithName("GetHealth")
     .WithSummary("Reports that the API is running.");
 
-var schemaOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
-
 api.MapGet("/field-types", (FieldTypeRegistry registry) => TypedResults.Ok(
         registry.All
             .OrderBy(t => t.DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -5027,7 +5023,7 @@ api.MapGet("/field-types", (FieldTypeRegistry registry) => TypedResults.Ok(
                 t.Description,
                 t.IsSensitive,
                 t.IsScalar,
-                JsonSchemaExporter.GetJsonSchemaAsNode(schemaOptions, t.SettingsType)))
+                JsonSchemaExporter.GetJsonSchemaAsNode(FieldSettings.SerializerOptions, t.SettingsType)))
             .ToList()))
     .WithName("ListFieldTypes")
     .WithSummary("Lists the field types available to templates and records.");
