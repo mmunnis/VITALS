@@ -6,6 +6,7 @@ public sealed class TextSettings
 {
     public int? MaxLength { get; init; }
 
+    /// <summary>Editor hint only; not enforced on the server.</summary>
     public bool Multiline { get; init; }
 }
 
@@ -58,6 +59,10 @@ public sealed class TextFieldType : FieldTypeBase<TextSettings>
         if (settings.MaxLength is < 1)
         {
             yield return Error(path.Property("maxLength"), "Must be at least 1.");
+        }
+        else if (settings.MaxLength > TextFieldType.DefaultMaxLength)
+        {
+            yield return Error(path.Property("maxLength"), $"Must be at most {TextFieldType.DefaultMaxLength}.");
         }
     }
 }

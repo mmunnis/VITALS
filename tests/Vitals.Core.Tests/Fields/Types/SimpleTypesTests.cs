@@ -52,8 +52,35 @@ public class TextFieldTypeTests
     {
         var path = FieldPath.Root("settings");
         Assert.Single(_type.ValidateSettings(F.Obj("""{"maxLength":0}"""), path));
-        Assert.Contains("Invalid settings", Assert.Single(_type.ValidateSettings(F.Obj("""{"bogus":1}"""), path)).Message);
         Assert.Empty(_type.ValidateSettings(F.Obj("""{"maxLength":10,"multiline":true}"""), path));
+    }
+
+    [Fact]
+    public void Unknown_settings_are_reported_by_name()
+    {
+        var error = Assert.Single(_type.ValidateSettings(F.Obj("""{"bogus":1}"""), FieldPath.Root("settings")));
+        Assert.Equal("settings.bogus", error.Path);
+        Assert.Equal("Unknown setting 'bogus'.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"maxLength":true}""")]
+    [InlineData("""{"maxLength":"nope"}""")]
+    [InlineData("""{"maxLength":"5"}""")]
+    public void Wrongly_typed_settings_are_reported_by_name(string json)
+    {
+        var error = Assert.Single(_type.ValidateSettings(F.Obj(json), FieldPath.Root("settings")));
+        Assert.Equal("settings.maxLength", error.Path);
+        Assert.Equal("This setting has the wrong type.", error.Message);
+    }
+
+    [Fact]
+    public void Max_length_is_capped()
+    {
+        var error = Assert.Single(_type.ValidateSettings(F.Obj("""{"maxLength":4001}"""), FieldPath.Root("settings")));
+        Assert.Equal("settings.maxLength", error.Path);
+        Assert.Equal("Must be at most 4000.", error.Message);
+        Assert.Empty(_type.ValidateSettings(F.Obj("""{"maxLength":4000}"""), FieldPath.Root("settings")));
     }
 }
 

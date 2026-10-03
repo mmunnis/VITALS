@@ -1,17 +1,17 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Vitals.Core.Fields;
 
-/// <summary>Base for field types with strongly typed settings.</summary>
-public abstract class FieldTypeBase<TSettings> : IFieldType
+/// <summary>
+/// Base for field types with strongly typed settings.
+/// Unknown settings are rejected, so a settings property must never be removed once shipped:
+/// templates that still carry it would stop validating. Mark it obsolete instead.
+/// </summary>
+public abstract partial class FieldTypeBase<TSettings> : IFieldType
     where TSettings : class, new()
 {
-    private static readonly JsonSerializerOptions SettingsOptions = new(JsonSerializerDefaults.Web)
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    };
 
     public abstract string Key { get; }
 
@@ -34,7 +34,7 @@ public abstract class FieldTypeBase<TSettings> : IFieldType
         }
         catch (JsonException ex)
         {
-            return [new FieldError(path, $"Invalid settings: {ex.Message}")];
+            return [DescribeSettingsError(ex, path)];
         }
 
         return ValidateParsedSettings(parsed, path);
@@ -81,8 +81,30 @@ public abstract class FieldTypeBase<TSettings> : IFieldType
 
     protected static FieldError Error(FieldPath path, string message) => new(path, message);
 
+    private static FieldError DescribeSettingsError(JsonException ex, FieldPath path)
+    {
+        // A wrong-typed value reports "$.name"; an unknown property is named in the message.
+        var unknown = UnmappedPropertyPattern().Match(ex.Message);
+        if (unknown.Success)
+        {
+            var name = unknown.Groups[1].Value;
+            return new FieldError(path.Property(name), $"Unknown setting '{name}'.");
+        }
+
+        var segment = ex.Path?.TrimStart('$', '.');
+        if (!string.IsNullOrEmpty(segment) && !segment.Contains('.') && !segment.Contains('['))
+        {
+            return new FieldError(path.Property(segment), "This setting has the wrong type.");
+        }
+
+        return new FieldError(path, "These settings are not valid.");
+    }
+
+    [GeneratedRegex("^The JSON property '([^']+)' could not be mapped")]
+    private static partial Regex UnmappedPropertyPattern();
+
     private static TSettings Parse(JsonObject? settings) =>
-        settings is null ? new TSettings() : settings.Deserialize<TSettings>(SettingsOptions) ?? new TSettings();
+        settings is null ? new TSettings() : settings.Deserialize<TSettings>(FieldSettings.SerializerOptions) ?? new TSettings();
 }
 
 public sealed class NoSettings
