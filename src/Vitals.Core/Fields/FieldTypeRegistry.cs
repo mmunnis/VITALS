@@ -1,0 +1,34 @@
+using System.Diagnostics.CodeAnalysis;
+using Vitals.Core.Fields.Types;
+
+namespace Vitals.Core.Fields;
+
+public sealed class FieldTypeRegistry
+{
+    private readonly Dictionary<string, IFieldType> _types = new(StringComparer.Ordinal);
+
+    public IReadOnlyCollection<IFieldType> All => _types.Values;
+
+    public static FieldTypeRegistry CreateDefault()
+    {
+        var registry = new FieldTypeRegistry();
+        registry.Add(new TextFieldType());
+        registry.Add(new NumberFieldType());
+        registry.Add(new DateFieldType());
+        registry.Add(new CheckboxFieldType());
+        return registry;
+    }
+
+    public void Add(IFieldType type)
+    {
+        if (!_types.TryAdd(type.Key, type))
+        {
+            throw new InvalidOperationException($"A field type with key '{type.Key}' is already registered.");
+        }
+    }
+
+    public bool TryGet(string key, [NotNullWhen(true)] out IFieldType? type) => _types.TryGetValue(key, out type);
+
+    public IFieldType Get(string key) =>
+        TryGet(key, out var type) ? type : throw new KeyNotFoundException($"Unknown field type '{key}'.");
+}
