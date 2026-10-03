@@ -22,6 +22,8 @@ public sealed class FieldTypeRegistry
         registry.Add(new RichTextFieldType());
         registry.Add(new ContactFieldType());
         registry.Add(new ServerFieldType());
+        registry.Add(new SecretFieldType());
+        registry.Add(new CertificateFieldType());
         return registry;
     }
 
