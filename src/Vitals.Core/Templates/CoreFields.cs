@@ -53,7 +53,7 @@ public static class CoreFields
                 continue;
             }
 
-            fields.Add(coreFields.Remove(field.Key, out var core)
+            fields.Add(field.Key is { } key && coreFields.Remove(key, out var core)
                 ? core with { Label = field.Label, Help = field.Help, Order = field.Order, Required = field.Required, Pinned = field.Pinned }
                 : field);
         }
