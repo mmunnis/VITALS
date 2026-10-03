@@ -19,6 +19,7 @@ public sealed class FieldTypeRegistry
         registry.Add(new UrlFieldType());
         registry.Add(new IpAddressFieldType());
         registry.Add(new HostNameFieldType());
+        registry.Add(new RichTextFieldType());
         return registry;
     }
 
