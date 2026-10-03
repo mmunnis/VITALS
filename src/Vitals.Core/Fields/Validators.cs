@@ -11,7 +11,7 @@ public static partial class Validators
     public const string HttpUrlMessage = "Enter a full address starting with http:// or https://.";
     public const string DateMessage = "Enter a date as YYYY-MM-DD.";
 
-    [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")]
+    [GeneratedRegex(@"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\z")]
     private static partial Regex HostLabel();
 
     public static bool IsIPv4(string value)
@@ -40,6 +40,7 @@ public static partial class Validators
 
     public static bool IsIPv6(string value) =>
         value.Contains(':', StringComparison.Ordinal)
+        && value.IndexOfAny(['[', ']', '/', '%']) < 0
         && IPAddress.TryParse(value, out var address)
         && address.AddressFamily == AddressFamily.InterNetworkV6;
 
@@ -68,13 +69,17 @@ public static partial class Validators
             return false;
         }
 
-        return ascii.Length <= 253 && ascii.Split('.').All(label => HostLabel().IsMatch(label));
+        var labels = ascii.Split('.');
+        return ascii.Length <= 253
+            && labels.All(label => HostLabel().IsMatch(label))
+            && !labels[^1].All(char.IsAsciiDigit);
     }
 
     public static bool IsHttpUrl(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-        && !string.IsNullOrEmpty(uri.Host);
+        && !string.IsNullOrEmpty(uri.Host)
+        && string.IsNullOrEmpty(uri.UserInfo);
 
     public static bool IsEmail(string value) =>
         MailAddress.TryCreate(value, out var address)

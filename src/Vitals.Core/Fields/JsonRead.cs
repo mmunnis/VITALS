@@ -8,7 +8,10 @@ internal static class JsonRead
 {
     public static bool IsString(JsonNode? node) => node is JsonValue v && v.GetValueKind() == JsonValueKind.String;
 
-    public static string? String(JsonNode? node) => IsString(node) ? node!.GetValue<string>() : null;
+    public static string? String(JsonNode? node) =>
+        node is JsonValue v && v.GetValueKind() == JsonValueKind.String
+            ? (v.TryGetValue<string>(out var s) ? s : JsonSerializer.Deserialize<string>(v.ToJsonString()))
+            : null;
 
     public static string? TrimmedString(JsonNode? node)
     {

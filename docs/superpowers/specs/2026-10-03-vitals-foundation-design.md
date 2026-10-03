@@ -39,7 +39,7 @@ The Foundation is the largest sub-project. Its implementation plan is phased, wi
 
 ```
 VITALS/
-  Vitals.sln
+  Vitals.slnx              solution (.NET 10 default XML format)
   src/Vitals.Api/          ASP.NET Core Web API (.NET 10); serves built Angular from wwwroot
   src/Vitals.Core/         domain model, field-type registry, validation (no EF, no ASP.NET)
   src/Vitals.Data/         EF Core DbContext, entity configuration, seed data
@@ -159,12 +159,15 @@ public interface IFieldType
     string DisplayName { get; }
     string Description { get; }            // shown in the "Add field" picker
     bool IsSensitive { get; }              // secrets: excluded from exports unless asked (see Sensitivity below)
-    Type SettingsType { get; }             // C# record for per-field settings, e.g. list item type, external reference source
-    IEnumerable<FieldError> ValidateSettings(JsonNode? settings);                  // run on template and record-only field saves
-    IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition def, FieldPath path);
-    IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition def);   // text + weight hint
-    IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition def, FieldPath path);
-    IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition def);    // host, ip, environment, external id
+    bool IsScalar { get; }                 // may be a table column
+    Type SettingsType { get; }             // C# class for per-field settings, e.g. list item type, external reference source
+    IEnumerable<FieldError> ValidateSettings(JsonObject? settings, FieldPath path);  // run on template and record-only field saves
+    JsonNode? Normalize(JsonNode? value, FieldDefinition def);                       // trim, sanitize, drop unknown properties, assign ids; null = no value
+    IEnumerable<FieldError> Validate(JsonNode? value, FieldDefinition def, FieldPath path, IFieldValidationContext context);
+    bool HasValue(JsonNode? value, FieldDefinition def);                             // for the required (completeness) flag
+    IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition def);     // text + weight hint
+    IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition def);
+    IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition def);      // host, ip, environment, external id
 }
 ```
 

@@ -16,6 +16,7 @@ public class KeyRulesTests
     [InlineData("Abc")]
     [InlineData("has_underscore")]
     [InlineData("has-dash")]
+    [InlineData("abc\n")]
     public void Rejects_invalid_keys(string key) => Assert.False(KeyRules.IsValid(key));
 
     [Fact]
@@ -39,5 +40,14 @@ public class KeyRulesTests
         Assert.Equal(64, key.Length);
         Assert.EndsWith("Record", key);
         Assert.True(KeyRules.IsValid(key));
+    }
+
+    [Fact]
+    public void MakeUnique_rejects_invalid_input()
+    {
+        var taken = new HashSet<string>();
+        Assert.Throws<ArgumentException>(() => KeyRules.MakeUnique("", "Record", taken));
+        Assert.Throws<ArgumentException>(() => KeyRules.MakeUnique("Vendor", "Record", taken));
+        Assert.Throws<ArgumentException>(() => KeyRules.MakeUnique("vendor", "_x", taken));
     }
 }

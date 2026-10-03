@@ -19,6 +19,10 @@ public class ValidatorsTests
     [InlineData("1")]
     [InlineData("abc")]
     [InlineData("10.20.4.-1")]
+    [InlineData("[::1]")]
+    [InlineData("[::1]:80")]
+    [InlineData("fe80::1%")]
+    [InlineData("fe80::1%eth0")]
     public void Rejects_bad_ip_addresses(string ip) => Assert.False(Validators.IsIpAddress(ip));
 
     [Fact]
@@ -42,6 +46,8 @@ public class ValidatorsTests
     [InlineData("has space.example")]
     [InlineData("under_score.example")]
     [InlineData("a..b")]
+    [InlineData("1.2.3.4")]
+    [InlineData("10.20.4.311")]
     public void Rejects_bad_host_names(string host) => Assert.False(Validators.IsHostName(host));
 
     [Fact]
@@ -57,6 +63,7 @@ public class ValidatorsTests
     [InlineData("ftp://x.example", false)]
     [InlineData("harbor.riverton.gov", false)]
     [InlineData("javascript:alert(1)", false)]
+    [InlineData("https://user:pass@x.example", false)]
     public void Checks_http_urls(string url, bool valid) => Assert.Equal(valid, Validators.IsHttpUrl(url));
 
     [Theory]
