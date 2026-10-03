@@ -365,7 +365,7 @@ Code review during Phase 1 settled the following points. They take precedence ov
   - text: `maxLength` defaults to 4,000 and cannot exceed it
   - text parts of object-shaped values: 500 characters (`server.notes` and `certificate.renewalNotes`: 4,000)
   - rich text: 200,000 characters and a nesting depth of 100
-- **Rich text parsing:** UTF-8 is pinned, so a declared charset in the markup is ignored. Parsing has a 2 s CPU budget. Rejected input is never stored.
+- **Rich text parsing:** UTF-8 is pinned, so a declared charset in the markup is ignored. Parsing has a 2 s wall-clock budget, checked on each read of the input. Rejected input is never stored.
 - **Link schemes:** only http, https, mailto and `attachment:{guid}`. Images may only use `attachment:`. Links containing a username or password are rejected.
 - **Accepted input shapes:**
   - `url` also accepts a plain string
@@ -375,7 +375,7 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - **IP addresses:** both index terms and the IPv4 validator use a canonical form. IPv4 is written as decimal octets and IPv6 is compressed. Hosts whose last label is all digits are rejected. IPv6 with brackets, ports or zone ids is rejected.
 - **Search weight:** text up to 200 characters counts as short.
 - **Tables:** columns have no `required` setting. A new template version may add table columns but never remove or retype them, whether in any earlier template version or in the record's own field.
-- **Unknown types:** values of unknown types are kept from the stored record and are read-only on the server, even if the client leaves them out. Lists or tables whose item or column type is unknown keep their data.
+- **Unknown types:** a value the running build cannot fully understand is kept from the stored record and is read-only on the server, even if the client leaves it out. This covers a field of unknown type, a list whose item type is unknown, and a table with a column of unknown type.
 
 **Saving records (4.3, 5)**
 - A value key that is not in the effective layout gives a 400. A `null` value for such a key is ignored.

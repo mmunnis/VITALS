@@ -5217,4 +5217,7 @@ Each batch was reviewed for code quality after implementation, and the reviews h
   - `VitalsJson.Options` needs a string-enum converter for read models.
   - Consider freezing `FieldTypeRegistry` after startup.
   - Use the 2 s rich text budget per document, not per value, if lists of rich text appear.
+- **Phase 2:**
+  - Cap labels, help text and section titles, or truncate `ExpiryWatches.Name`. A watched date's name can fall back to the field label.
+  - Consider raising the 500-character limit for `url` and `contact.directoryUrl`; SharePoint and Teams links can be longer. Raising it later is safe.
 - **Phase 5:** a seeded template may relabel a core field without restating its settings, but must keep the core type and section.
