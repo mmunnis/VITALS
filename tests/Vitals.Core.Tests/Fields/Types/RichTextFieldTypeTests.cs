@@ -99,6 +99,27 @@ public class RichTextFieldTypeTests
     [InlineData("", "<div><textarea></div></textarea>", "")]
     public void Crafted_payloads_that_evade_the_scanner_are_still_rejected_within_budget(string prefix, string unit, string suffix)
     {
+        // A short budget keeps the theory fast; the default budget is covered by one separate test below.
+        var original = RichTextSanitizer.ParseBudget;
+        try
+        {
+            RichTextSanitizer.ParseBudget = TimeSpan.FromMilliseconds(200);
+            AssertCraftedPayloadIsRejectedQuickly(prefix, unit, suffix);
+        }
+        finally
+        {
+            RichTextSanitizer.ParseBudget = original;
+        }
+    }
+
+    [Fact]
+    public void A_crafted_payload_is_rejected_within_the_default_budget()
+    {
+        AssertCraftedPayloadIsRejectedQuickly("", "<div></x>", "");
+    }
+
+    private void AssertCraftedPayloadIsRejectedQuickly(string prefix, string unit, string suffix)
+    {
         var html = prefix + string.Concat(Enumerable.Repeat(unit, (190_000 - prefix.Length - suffix.Length) / unit.Length)) + suffix;
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         var value = _type.Normalize(System.Text.Json.Nodes.JsonValue.Create(html), F.Def("richText"));

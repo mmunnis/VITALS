@@ -100,14 +100,14 @@ public class RichTextSanitizerTests
     {
         var html = string.Concat(Enumerable.Repeat("<em>", 20_000)) + "x";
         Assert.Contains("x", RichTextSanitizer.ToPlainText(html), StringComparison.Ordinal);
-        Assert.True(RichTextSanitizer.MaxDepth(html) > 100);
+        Assert.True(RichTextSanitizer.MeasureDepth(html) > 100);
     }
 
     [Fact]
     public void Depth_counts_nested_elements()
     {
-        Assert.Equal(0, RichTextSanitizer.MaxDepth("plain"));
-        Assert.Equal(3, RichTextSanitizer.MaxDepth("<ul><li><strong>x</strong></li></ul><p>y</p>"));
+        Assert.Equal(0, RichTextSanitizer.MeasureDepth("plain"));
+        Assert.Equal(3, RichTextSanitizer.MeasureDepth("<ul><li><strong>x</strong></li></ul><p>y</p>"));
     }
 
     [Theory]

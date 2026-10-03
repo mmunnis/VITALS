@@ -31,8 +31,6 @@ public static class CoreFields
         new FieldDefinition { Key = SupportContacts, Section = SupportContactsSection, Label = "Support contacts", Type = "list", Settings = new JsonObject { ["itemType"] = "contact" }, Order = 10 },
     ];
 
-    public static bool IsCoreField(string key) => key is LongDescription or Environments or SupportContacts;
-
     public static TemplateDefinition WithCore(TemplateDefinition template)
     {
         var sections = (template.Sections ?? []).Where(s => s is not null).ToList();

@@ -73,40 +73,39 @@ public static partial class RichTextSanitizer
             return Rejected(RichTextProblem.TooDeep);
         }
 
-        IHtmlDocument document;
         try
         {
-            using var cancellation = new CancellationTokenSource();
             using var source = new DeadlineStream(Encoding.UTF8.GetBytes(raw), ParseBudget);
 
             // AngleSharp never checks a token for string input, and it honours any <meta charset> in the markup (Word
             // pastes always carry one), which would re-decode the UTF-8 text as something else. So the markup is opened
             // as a UTF-8 response whose stream enforces the deadline on every read, aborting the parse mid-way.
             // GetAwaiter().GetResult() is safe here: ASP.NET Core has no synchronization context and parsing is CPU-bound.
-            var context = BrowsingContext.New(Configuration.Default);
-            document = (IHtmlDocument)context
-                .OpenAsync(response => response.Content(source).Header(HeaderNames.ContentType, "text/html; charset=utf-8"), cancellation.Token)
+            using var context = BrowsingContext.New(Configuration.Default);
+            using var document = (IHtmlDocument)context
+                .OpenAsync(response => response.Content(source).Header(HeaderNames.ContentType, "text/html; charset=utf-8"), CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
+
+            // Everything the result needs is copied out into strings before the document and context are disposed.
+            if (AnalyzeBody(document.Body).Depth > maxDepth)
+            {
+                return Rejected(RichTextProblem.TooDeep);
+            }
+
+            if (document.Body is not { } body)
+            {
+                return new RichTextResult(string.Empty, string.Empty, false, RichTextProblem.None);
+            }
+
+            var sanitized = Sanitizer.SanitizeDom(document, body).Body;
+            var analysis = AnalyzeBody(sanitized);
+            return new RichTextResult(sanitized?.InnerHtml.Trim() ?? string.Empty, analysis.PlainText, analysis.HasImage, RichTextProblem.None);
         }
         catch (OperationCanceledException)
         {
             return Rejected(RichTextProblem.TooComplex);
         }
-
-        if (AnalyzeBody(document.Body).Depth > maxDepth)
-        {
-            return Rejected(RichTextProblem.TooDeep);
-        }
-
-        if (document.Body is not { } body)
-        {
-            return new RichTextResult(string.Empty, string.Empty, false, RichTextProblem.None);
-        }
-
-        var sanitized = Sanitizer.SanitizeDom(document, body).Body;
-        var analysis = AnalyzeBody(sanitized);
-        return new RichTextResult(sanitized?.InnerHtml.Trim() ?? string.Empty, analysis.PlainText, analysis.HasImage, RichTextProblem.None);
     }
 
     /// <summary>Serves the markup in small pieces and throws once the deadline has passed, so the check is deterministic.</summary>
@@ -152,7 +151,7 @@ public static partial class RichTextSanitizer
     private static RichTextResult Rejected(RichTextProblem problem) => new(string.Empty, string.Empty, false, problem);
 
     /// <summary>Sanitizes through the same path as <see cref="Process"/>, without limits other than the parse deadline.</summary>
-    public static string Sanitize(string html)
+    internal static string Sanitize(string html)
     {
         var result = Process(html, int.MaxValue, int.MaxValue);
         return result.Problem == RichTextProblem.None
@@ -160,18 +159,19 @@ public static partial class RichTextSanitizer
             : throw new InvalidOperationException($"The markup could not be sanitized: {result.Problem}.");
     }
 
+    /// <summary>Only call on HTML that has already been sanitized by Process; it parses without a time budget.</summary>
     public static string ToPlainText(string html) => Analyze(html).PlainText;
 
-    public static bool HasImage(string html) => Analyze(html).HasImage;
+    internal static bool HasImage(string html) => Analyze(html).HasImage;
 
     /// <summary>Greatest element nesting depth below the body (plain text is 0).</summary>
-    public static int MaxDepth(string html) => Analyze(html).Depth;
+    internal static int MeasureDepth(string html) => Analyze(html).Depth;
 
     /// <summary>
     /// Cheap linear estimate of element nesting that never parses the markup, so it is safe to run on hostile input.
     /// Void, self-closing and auto-closing elements (p, li, td ...) do not count as nesting.
     /// </summary>
-    public static int EstimateDepth(string html)
+    internal static int EstimateDepth(string html)
     {
         var depth = 0;
         var max = 0;
