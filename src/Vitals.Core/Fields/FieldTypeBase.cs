@@ -57,13 +57,22 @@ public abstract partial class FieldTypeBase<TSettings> : IFieldType
     /// <summary>Settings for a definition; invalid settings fall back to defaults (they are reported on template save).</summary>
     protected TSettings SettingsOf(FieldDefinition definition)
     {
+        TryGetSettings(definition, out var settings);
+        return settings;
+    }
+
+    /// <summary>Like <see cref="SettingsOf"/>, but tells the caller whether the settings could be read (false: defaults were substituted).</summary>
+    protected bool TryGetSettings(FieldDefinition definition, out TSettings settings)
+    {
         try
         {
-            return Parse(definition.Settings);
+            settings = Parse(definition.Settings);
+            return true;
         }
         catch (JsonException)
         {
-            return new TSettings();
+            settings = new TSettings();
+            return false;
         }
     }
 

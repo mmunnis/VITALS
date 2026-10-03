@@ -191,3 +191,33 @@ public class TableFieldTypeTests
         Assert.Equal(["10.0.0.1", "10.0.0.2"], _type.GetIndexTerms(value, definition).Select(t => t.Value));
     }
 }
+
+public class TableWithUnreadableSettingsTests
+{
+    private readonly IFieldType _type = F.Registry.Get("table");
+
+    [Theory]
+    [InlineData("""{"columns":[{"key":"port","label":"Port","type":"number"}],"futureSetting":true}""")]
+    [InlineData("""{"columns":[]}""")]
+    [InlineData("""{"columns":[null]}""")]
+    public void Rows_are_kept_and_the_missing_configuration_is_reported(string settings)
+    {
+        var definition = F.Def("table", settings, key: "ports");
+        var id = Guid.NewGuid();
+        var input = F.J($$"""[{"id":"{{id}}","port":443,"note":"keep me"}]""");
+
+        var value = _type.Normalize(input, definition);
+
+        Assert.Equal(input!.ToJsonString(), value!.ToJsonString());
+        var error = Assert.Single(_type.Validate(value, definition, FieldPath.ForValue("ports"), FakeContext.Default));
+        Assert.Equal("values.ports", error.Path);
+        Assert.Equal("This table's columns are not configured.", error.Message);
+    }
+
+    [Fact]
+    public void An_empty_table_with_unreadable_settings_is_not_an_error()
+    {
+        var definition = F.Def("table", """{"columns":[],"futureSetting":true}""", key: "ports");
+        Assert.Empty(_type.Validate(null, definition, FieldPath.ForValue("ports"), FakeContext.Default));
+    }
+}

@@ -32,20 +32,21 @@ public sealed class EffectiveLayout
     {
         var withCore = CoreFields.WithCore(template);
 
-        var sections = withCore.Sections.Select(s => (Definition: s, Source: FieldSource.Template)).ToList();
+        var sections = withCore.Sections.Where(s => s?.Key is not null).Select(s => (Definition: s, Source: FieldSource.Template)).ToList();
         foreach (var section in document.ExtraSections)
         {
-            if (!sections.Any(s => s.Definition.Key == section.Key))
+            if (section?.Key is not null && !sections.Any(s => s.Definition.Key == section.Key))
             {
                 sections.Add((section, FieldSource.Record));
             }
         }
 
-        var fields = withCore.Fields.Select(f => new EffectiveField(f, FieldSource.Template)).ToList();
-        var usedKeys = withCore.Fields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        var templateFields = withCore.Fields.Where(f => f?.Key is not null).ToList();
+        var fields = templateFields.Select(f => new EffectiveField(f, FieldSource.Template)).ToList();
+        var usedKeys = templateFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var field in document.ExtraFields)
         {
-            if (usedKeys.Add(field.Key))
+            if (field?.Key is not null && usedKeys.Add(field.Key))
             {
                 fields.Add(new EffectiveField(field, FieldSource.Record));
             }

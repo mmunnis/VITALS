@@ -9,16 +9,36 @@ public sealed class RecordDocument
 {
     public int SchemaVersion { get; init; } = 1;
 
-    public JsonObject Values { get; init; } = new();
+    /// <summary>Null collections (from stored or submitted JSON) become empty ones.</summary>
+    public JsonObject Values
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
 
-    public List<SectionDefinition> ExtraSections { get; init; } = [];
+    public List<SectionDefinition> ExtraSections
+    {
+        get;
+        init => field = value ?? [];
+    } = [];
 
-    public List<FieldDefinition> ExtraFields { get; init; } = [];
+    public List<FieldDefinition> ExtraFields
+    {
+        get;
+        init => field = value ?? [];
+    } = [];
 
     public static RecordDocument FromJson(string json) =>
         JsonSerializer.Deserialize<RecordDocument>(json, VitalsJson.Options) ?? new RecordDocument();
 
     public string ToJson() => JsonSerializer.Serialize(this, VitalsJson.Options);
 
-    public RecordDocument Clone() => FromJson(ToJson());
+    /// <summary>A structural copy that never throws, whatever the entries hold (null entries from malformed JSON stay null).</summary>
+    public RecordDocument Clone() => new()
+    {
+        SchemaVersion = SchemaVersion,
+        Values = (JsonObject)Values.DeepClone(),
+        ExtraSections = [.. ExtraSections],
+        ExtraFields = ExtraFields.Select<FieldDefinition, FieldDefinition>(f => f is null ? null! : f with { Settings = (JsonObject?)f.Settings?.DeepClone() }).ToList(),
+    };
 }

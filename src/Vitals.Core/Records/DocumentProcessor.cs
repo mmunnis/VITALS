@@ -31,6 +31,12 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
         {
             var section = incoming.ExtraSections[i];
             var path = FieldPath.Root("extraSections").Index(i);
+            if (section is null)
+            {
+                errors.Add(new FieldError(path, "Expected a section."));
+                continue;
+            }
+
             if (!KeyRules.IsValid(section.Key))
             {
                 errors.Add(new FieldError(path.Property("key"), KeyRules.InvalidMessage));
@@ -51,6 +57,7 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
         }
 
         var previousExtra = (previous?.ExtraFields ?? [])
+            .Where(f => f?.Key is not null)
             .GroupBy(f => f.Key, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var extraKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -58,14 +65,26 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
         {
             var field = incoming.ExtraFields[i];
             var path = FieldPath.Root("extraFields").Index(i);
-            var existedBefore = previousExtra.TryGetValue(field.Key, out var before) && before.Type == field.Type;
+            if (field is null)
+            {
+                errors.Add(new FieldError(path, "Expected a field."));
+                continue;
+            }
+
+            FieldDefinition? before = null;
+            var existedBefore = field.Key is not null && previousExtra.TryGetValue(field.Key, out before) && before.Type == field.Type;
             errors.AddRange(FieldDefinitionRules.Validate(field, path, sectionKeys, registry, allowUnknownType: existedBefore));
 
-            if (templateFieldKeys.Contains(field.Key))
+            if (before is not null && !string.IsNullOrWhiteSpace(field.Type) && !FieldShape.SameShape(before, field))
+            {
+                errors.Add(new FieldError(path.Property("type"), TemplateDefinitionValidator.TypeChangeMessage));
+            }
+
+            if (field.Key is not null && templateFieldKeys.Contains(field.Key))
             {
                 errors.Add(new FieldError(path.Property("key"), "A template field already uses this key."));
             }
-            else if (KeyRules.IsValid(field.Key) && !extraKeys.Add(field.Key))
+            else if (field.Key is not null && KeyRules.IsValid(field.Key) && !extraKeys.Add(field.Key))
             {
                 errors.Add(new FieldError(path.Property("key"), "Two fields share this key."));
             }
@@ -79,15 +98,20 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
             var field = layout.Find(key);
             if (field is null)
             {
-                errors.Add(new FieldError(path, "This field is not part of the template or the record's added fields."));
+                if (value is not null)
+                {
+                    errors.Add(new FieldError(path, "This field is not part of the template or the record's added fields."));
+                }
+
                 continue;
             }
 
             if (!registry.TryGet(field.Definition.Type, out var type))
             {
-                if (value is not null)
+                // A field type this build does not know is read-only here: its stored value is kept, an incoming one is ignored.
+                if (previous?.Values[key] is { } kept)
                 {
-                    values[key] = value.DeepClone();
+                    values[key] = kept.DeepClone();
                 }
 
                 continue;

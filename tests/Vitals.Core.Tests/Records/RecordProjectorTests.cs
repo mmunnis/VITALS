@@ -59,4 +59,12 @@ public class RecordProjectorTests
         };
         Assert.Single(_projector.Project(document, SampleTemplates.Vended()).IndexTerms, t => t.Kind == IndexTermKind.Environment);
     }
+
+    [Fact]
+    public void Broken_record_structure_does_not_throw()
+    {
+        var document = RecordDocument.FromJson("""{"values":{"vendorName":"Northwind"},"extraSections":[null],"extraFields":[null,{"key":null,"label":null,"section":null,"type":null}]}""");
+        var projection = _projector.Project(document, SampleTemplates.Vended());
+        Assert.Contains(projection.SearchTexts, t => t.FieldKey == "vendorName");
+    }
 }

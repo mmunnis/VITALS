@@ -38,7 +38,11 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
             return value?.DeepClone();
         }
 
-        var columns = Columns(definition);
+        if (Columns(definition) is not { } columns)
+        {
+            return value.DeepClone();
+        }
+
         var result = new JsonArray();
         foreach (var element in array)
         {
@@ -87,7 +91,12 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
             yield break;
         }
 
-        var columns = Columns(definition);
+        if (Columns(definition) is not { } columns)
+        {
+            yield return Error(path, "This table's columns are not configured.");
+            yield break;
+        }
+
         var seen = new HashSet<Guid>();
         for (var i = 0; i < array.Count; i++)
         {
@@ -190,11 +199,19 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
         }
     }
 
-    /// <summary>Usable columns; Type is null when this build does not know the column type (its cells pass through untouched).</summary>
-    private List<(TableColumn Column, IFieldType? Type, FieldDefinition Definition)> Columns(FieldDefinition definition)
+    /// <summary>
+    /// Usable columns; Type is null when this build does not know the column type (its cells pass through untouched).
+    /// Null when the settings cannot be read or hold no usable column, so callers keep the rows as they are.
+    /// </summary>
+    private List<(TableColumn Column, IFieldType? Type, FieldDefinition Definition)>? Columns(FieldDefinition definition)
     {
+        if (!TryGetSettings(definition, out var settings))
+        {
+            return null;
+        }
+
         var columns = new List<(TableColumn, IFieldType?, FieldDefinition)>();
-        foreach (var column in SettingsOf(definition).Columns)
+        foreach (var column in settings.Columns)
         {
             if (column is null || string.IsNullOrWhiteSpace(column.Type) || string.IsNullOrEmpty(column.Key))
             {
@@ -216,7 +233,7 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
             columns.Add((column, type, definition with { Type = column.Type, Settings = column.Settings, Label = column.Label, Required = column.Required }));
         }
 
-        return columns;
+        return columns.Count == 0 ? null : columns;
     }
 
     private IEnumerable<(Guid? RowId, IFieldType Type, JsonNode? Value, FieldDefinition Definition)> Cells(JsonNode? value, FieldDefinition definition)
@@ -226,7 +243,11 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
             yield break;
         }
 
-        var columns = Columns(definition);
+        if (Columns(definition) is not { } columns)
+        {
+            yield break;
+        }
+
         foreach (var row in array.OfType<JsonObject>())
         {
             var rowId = JsonRead.Guid(row[ObjectValue.IdProperty]);

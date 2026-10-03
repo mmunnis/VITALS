@@ -90,7 +90,7 @@ public class DocumentProcessorTests
     public void Existing_unknown_type_values_pass_through()
     {
         List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "hologram" }];
-        var previous = Doc("{}", extra);
+        var previous = Doc("""{"legacy":{"beam":1}}""", extra);
         var result = _processor.Process(Doc("""{"legacy":{"beam":1}}""", extra), SampleTemplates.Vended(), FakeContext.Default, previous);
         Assert.True(result.IsValid);
         Assert.Equal(1, result.Document.Values["legacy"]!["beam"]!.GetValue<int>());
@@ -109,5 +109,107 @@ public class DocumentProcessorTests
         var input = Doc("""{"vendorName":"  spaced  "}""");
         _processor.Process(input, SampleTemplates.Vended(), FakeContext.Default);
         Assert.Equal("  spaced  ", input.Values["vendorName"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("""{"values":null}""")]
+    [InlineData("""{"extraFields":null}""")]
+    [InlineData("""{"extraSections":null}""")]
+    public void Null_collections_are_valid_and_empty(string json)
+    {
+        var result = _processor.Process(RecordDocument.FromJson(json), SampleTemplates.Vended(), FakeContext.Default);
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Null_extra_field_entry_is_an_error_and_skipped()
+    {
+        var result = _processor.Process(RecordDocument.FromJson("""{"extraFields":[null]}"""), SampleTemplates.Vended(), FakeContext.Default);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("extraFields[0]", error.Path);
+        Assert.Equal("Expected a field.", error.Message);
+    }
+
+    [Fact]
+    public void Null_extra_section_entry_is_an_error_and_skipped()
+    {
+        var result = _processor.Process(RecordDocument.FromJson("""{"extraSections":[null]}"""), SampleTemplates.Vended(), FakeContext.Default);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("extraSections[0]", error.Path);
+        Assert.Equal("Expected a section.", error.Message);
+    }
+
+    [Fact]
+    public void Extra_section_with_null_key_and_title_is_reported()
+    {
+        var result = _processor.Process(RecordDocument.FromJson("""{"extraSections":[{"key":null,"title":null}]}"""), SampleTemplates.Vended(), FakeContext.Default);
+        Assert.Equal(new[] { "extraSections[0].key", "extraSections[0].title" }, result.Errors.Select(e => e.Path));
+    }
+
+    [Fact]
+    public void Extra_field_with_null_members_is_reported_without_throwing()
+    {
+        var result = _processor.Process(RecordDocument.FromJson("""{"extraFields":[{"key":null,"section":null,"label":null,"type":null}]}"""), SampleTemplates.Vended(), FakeContext.Default);
+        Assert.Equal(
+            new[] { "extraFields[0].key", "extraFields[0].label", "extraFields[0].section", "extraFields[0].type" },
+            result.Errors.Select(e => e.Path).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Extra_field_with_a_null_label_or_type_is_reported()
+    {
+        var result = _processor.Process(
+            RecordDocument.FromJson("""{"extraFields":[{"key":"a","section":"overview","label":null,"type":"text"},{"key":"b","section":"overview","label":"B","type":null}]}"""),
+            SampleTemplates.Vended(),
+            FakeContext.Default);
+        Assert.Equal(new[] { "extraFields[0].label", "extraFields[1].type" }, result.Errors.Select(e => e.Path));
+    }
+
+    [Fact]
+    public void Previous_document_with_null_entries_and_keys_is_tolerated()
+    {
+        var previous = RecordDocument.FromJson("""{"extraFields":[null,{"key":null,"section":"overview","label":"x","type":"text"}]}""");
+        List<FieldDefinition> extra = [new() { Key = "note", Section = "overview", Label = "Note", Type = "text" }];
+        var result = _processor.Process(Doc("""{"note":"hi"}""", extra), SampleTemplates.Vended(), FakeContext.Default, previous);
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Record_only_field_cannot_change_type()
+    {
+        List<FieldDefinition> before = [new() { Key = "note", Section = "overview", Label = "Note", Type = "text" }];
+        List<FieldDefinition> after = [new() { Key = "note", Section = "overview", Label = "Note", Type = "number" }];
+        var result = _processor.Process(Doc("{}", after), SampleTemplates.Vended(), FakeContext.Default, Doc("{}", before));
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("extraFields[0].type", error.Path);
+        Assert.Equal("Add a new field instead of changing the type of an existing one.", error.Message);
+    }
+
+    [Fact]
+    public void Unknown_type_values_are_read_only_and_keep_the_previous_value()
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "hologram" }];
+        var previous = Doc("""{"legacy":{"beam":1}}""", extra);
+        var result = _processor.Process(Doc("""{"legacy":{"beam":2}}""", extra), SampleTemplates.Vended(), FakeContext.Default, previous);
+        Assert.True(result.IsValid);
+        Assert.Equal(1, result.Document.Values["legacy"]!["beam"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Unknown_type_values_without_a_previous_value_are_dropped()
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "hologram" }];
+        var previous = Doc("{}", extra);
+        var result = _processor.Process(Doc("""{"legacy":{"beam":2}}""", extra), SampleTemplates.Vended(), FakeContext.Default, previous);
+        Assert.True(result.IsValid);
+        Assert.False(result.Document.Values.ContainsKey("legacy"));
+    }
+
+    [Fact]
+    public void Null_value_for_an_unknown_key_is_treated_as_absent()
+    {
+        var result = _processor.Process(Doc("""{"bogus":null}"""), SampleTemplates.Vended(), FakeContext.Default);
+        Assert.True(result.IsValid);
+        Assert.False(result.Document.Values.ContainsKey("bogus"));
     }
 }

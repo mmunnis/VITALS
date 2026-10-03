@@ -57,4 +57,13 @@ public class EffectiveLayoutTests
         var layout = EffectiveLayout.Build(new TemplateDefinition(), document);
         Assert.Contains(layout.Sections.Single(s => s.Section.Key == "overview").Fields, f => f.Definition.Key == "stray");
     }
+
+    [Fact]
+    public void Null_and_keyless_record_entries_are_skipped()
+    {
+        var document = RecordDocument.FromJson("""{"extraSections":[null,{"key":null,"title":"x"}],"extraFields":[null,{"key":null,"section":"overview","label":"x","type":"text"}]}""");
+        var layout = EffectiveLayout.Build(new TemplateDefinition(), document);
+        Assert.Equal(new[] { "overview", "environments", "supportContacts" }, layout.Sections.Select(s => s.Section.Key));
+        Assert.DoesNotContain(layout.AllFields, f => f.Definition.Key is null);
+    }
 }
