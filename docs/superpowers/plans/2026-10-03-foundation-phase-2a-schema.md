@@ -4697,6 +4697,11 @@ These are firm requirements, not suggestions.
   - both records must exist
 - **Review recompute service:** recompute `NextReviewDue` when a system's class changes (the system and its components). Call it from `LookupService.ReplaceCategoryAsync` when a `ReviewCycleDays` changes, and from `SettingsService.UpdateAsync` when the default cycle changes.
 
+### Added after the schema review (firm requirements for 2b)
+
+- **Conflicts carry the current stamp.** `OperationResult<T>` must be able to return a value on Conflict, so a stale record save returns the current `ConcurrencyStamp` (spec §5).
+- **Server-owned writes retry.** Reviews, `NextReviewDue` recomputes and cascaded archives still include `ConcurrencyStamp` in the update's WHERE clause. When one of them collides with an editor's save, reload and retry once instead of failing.
+
 ## Notes for Phase 3
 
 - **Test database wiring.** The Testing environment needs one shared in-memory SQLite connection, kept open for the factory's lifetime. Add an overload, `AddVitalsData(IConfiguration, DbConnection)`, that configures `UseSqlite(connection)` with the SQLite migrations assembly. The alternative is an `AddDbContext<VitalsDbContext>(o => o.UseSqlite(connection))` call made after `AddVitalsData`: Task 5 pins that it works, but the overload says what it means.
@@ -4705,3 +4710,10 @@ These are firm requirements, not suggestions.
   - The key-size test from Task 6 will flag Identity's string keys that have no explicit length, and the composite keys of `AspNetUserLogins` and `AspNetUserTokens`: unsized they become `nvarchar(450)` each, more than 900 bytes. Set `options.Stores.MaxLengthForKeys = 128` in `AddIdentityCore`, and keep the test strict.
 - **`LockoutEnd`.** Identity's `LockoutEnd` is a `DateTimeOffset?`. Treat it as the one accepted exception to "no `DateTimeOffset` columns", because it is only compared in memory by Identity and never in queries. Otherwise convert it with a `DateTimeOffset` → UTC `DateTime` value converter. Decide when Identity is added, and log it.
 - **Acting user.** Register the HTTP-based `ICurrentUser` before calling `AddVitalsData` (Decision 34).
+
+### Added after the schema review
+
+- **The API references both migrations assemblies.** `src/Vitals.Api` must reference `Vitals.Data.Sqlite` and `Vitals.Data.SqlServer`. EF loads the migrations assembly by name at runtime, so a missing reference only fails at startup.
+- **`AuditEvents.EntityId` is a sized string** (Phase 4), not a Guid. AppSettings has a string key and TemplateVersions has a composite key.
+- **SQL Server 2016 or later is required.** Index keys up to 1,700 bytes depend on it; older versions allow 900. Put this in the README when deployment is documented.
+- **Guid v7 ordering on SQL Server is accepted.** SQL Server sorts `uniqueidentifier` by its last bytes, so new rows land in random places in the clustered index. This is irrelevant at a few hundred systems.
