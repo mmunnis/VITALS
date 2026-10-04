@@ -51,6 +51,7 @@ var api = app.MapGroup("/api/v1")
 api.MapSystemEndpoints();
 api.MapAuthEndpoints();
 api.MapUserEndpoints();
+api.MapSystemRecordEndpoints();
 
 app.Run();
 

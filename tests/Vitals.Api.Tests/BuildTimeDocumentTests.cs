@@ -42,6 +42,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/me", "get", "#/components/schemas/MeResponse")]
     [InlineData("/api/v1/auth/login", "post", "#/components/schemas/MeResponse")]
     [InlineData("/api/v1/health", "get", "#/components/schemas/HealthResponse")]
+    [InlineData("/api/v1/systems", "get", "#/components/schemas/PagedResultOfSystemListItemResponse")]
+    [InlineData("/api/v1/systems/{id}", "get", "#/components/schemas/RecordResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -67,6 +69,9 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/me", "get", new[] { "401", "403" })]
     [InlineData("/api/v1/auth/login", "post", new[] { "400", "401", "429" })]
     [InlineData("/api/v1/auth/logout", "post", new[] { "400", "401", "403", "429" })]
+    [InlineData("/api/v1/systems", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/systems", "post", new[] { "400", "401", "403", "409", "429" })]
+    [InlineData("/api/v1/systems/{id}", "get", new[] { "401", "403", "404" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -119,6 +124,7 @@ public class BuildTimeDocumentTests
 
     [Theory]
     [InlineData("/api/v1/users")]
+    [InlineData("/api/v1/systems")]
     public void Paging_parameters_are_plain_integers(string path)
     {
         var paging = Document()["paths"]![path]!["get"]!["parameters"]!.AsArray()
@@ -141,6 +147,7 @@ public class BuildTimeDocumentTests
 
     [Theory]
     [InlineData("/api/v1/users", "post", "UserSummary")]
+    [InlineData("/api/v1/systems", "post", "RecordResponse")]
     public void Creates_answer_201_with_their_schema(string path, string method, string schema)
     {
         var created = Response(path, method, "201");
@@ -161,11 +168,31 @@ public class BuildTimeDocumentTests
 
     [Theory]
     [InlineData("CreateUserRequest", new[] { "userName", "displayName", "password", "roles" })]
+    [InlineData("CreateSystemRequest", new[] { "name", "templateId" })]
+    [InlineData("FieldDefinition", new[] { "key", "section", "label", "type" })]
+    [InlineData("SectionDefinition", new[] { "key", "title" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
 
         Assert.Equal(members.Order(StringComparer.Ordinal), required.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("RecordKind", new[] { "system", "component" })]
+    [InlineData("FieldSource", new[] { "template", "record" })]
+    [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
+    public void Enums_are_camel_case_strings(string schema, string[] values)
+    {
+        Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void The_component_tree_refers_to_itself()
+    {
+        var children = Schema("ComponentNodeResponse")["properties"]!["children"]!;
+
+        Assert.Equal("#/components/schemas/ComponentNodeResponse", children["items"]!["$ref"]!.GetValue<string>());
     }
 
     [Fact]
