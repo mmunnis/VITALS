@@ -230,4 +230,35 @@ public sealed class RecordServiceReadTests : RecordTestBase
         Assert.True(Assert.Single(Assert.Single(all).Children).IsArchived);
         Assert.Equal((OperationStatus.NotFound, "This system does not exist."), (missing.Status, missing.Message));
     }
+
+    [Fact]
+    public async Task A_page_number_far_beyond_the_data_is_an_empty_page()
+    {
+        await CreateSystemAsync();
+
+        var page = await ListAsync(new SystemListQuery(Page: int.MaxValue, PageSize: RecordService.MaxPageSize));
+
+        Assert.Empty(page.Items);
+        Assert.Equal(1, page.Total);
+    }
+
+    [Fact]
+    public async Task A_component_whose_parent_is_not_listed_is_shown_at_the_top_level()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        var roster = await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+        await using (var db = Database.CreateContext())
+        {
+            // What an accepted race leaves behind: the parent is archived alone while the sub-component stays active.
+            (await db.Records.SingleAsync(r => r.Id == feed.Id)).IsArchived = true;
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = Database.CreateContext();
+        var tree = (await Records(read).ListComponentsAsync(system.Id)).Value!;
+
+        var node = Assert.Single(tree);
+        Assert.Equal(roster.Id, node.Id);
+    }
 }

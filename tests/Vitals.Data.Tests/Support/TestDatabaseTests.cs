@@ -41,4 +41,41 @@ public sealed class TestDatabaseTests
 
         Assert.False(File.Exists(path));
     }
+
+    [Fact]
+    public void A_file_that_cannot_be_migrated_is_deleted_before_the_error_is_rethrown()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}.db");
+        File.WriteAllText(path, "this is not a database, and it is long enough that SQLite looks at it ".PadRight(4096, '.'));
+
+        Assert.ThrowsAny<Exception>(() => TestDatabase.OnFile(path));
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void One_file_that_cannot_be_deleted_does_not_stop_the_others_or_throw()
+    {
+        var database = TestDatabase.OnFile();
+        string path;
+        using (var db = database.CreateContext())
+        {
+            path = db.Database.GetDbConnection().DataSource;
+        }
+
+        // File.Delete refuses a directory, so this stands in for a file that is locked.
+        Directory.CreateDirectory(path + "-journal");
+        File.WriteAllText(path + "-wal", "leftover");
+        try
+        {
+            Assert.Null(Record.Exception(database.Dispose));
+
+            Assert.False(File.Exists(path));
+            Assert.False(File.Exists(path + "-wal"));
+        }
+        finally
+        {
+            Directory.Delete(path + "-journal");
+        }
+    }
 }

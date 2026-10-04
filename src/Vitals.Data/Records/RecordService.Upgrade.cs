@@ -13,12 +13,16 @@ public sealed record UpgradeOutcome(RecordDetails Record, IReadOnlyList<FieldErr
 
 public sealed partial class RecordService
 {
+    private const string ValuesPathPrefix = "values.";
+
     /// <summary>
     /// <c>POST records/{id}/upgrade-template</c>: moves the record to its template's newest version when an editor
     /// accepts it (spec 4.3). The stamp must be the one the editor read. <see cref="TemplateUpgrader"/> keeps every
     /// value (removed fields become record-only fields), the document is processed against the new version, and the
     /// projections are rebuilt. A record already on the newest version is left as it is. The template may have been
     /// archived since: a record that follows it may still move to its newest version (only new records are refused).
+    /// Errors in values are returned with the saved record; an error anywhere else in the document (a broken
+    /// record-only section or field) makes the result Invalid and nothing is saved.
     /// </summary>
     public async Task<OperationResult<UpgradeOutcome>> UpgradeTemplateAsync(Guid id, Guid concurrencyStamp, CancellationToken cancellationToken = default)
     {
@@ -54,6 +58,15 @@ public sealed partial class RecordService
         // The upgraded document is also the "previous" one: values this build cannot understand are carried forward
         // from it, including any the upgrader moved to a renamed record-only field.
         var (processed, context) = await ProcessAsync(record, isNew: false, upgraded.Document, to, upgraded.Document, cancellationToken);
+
+        // Value errors are reported and saved (the editor fixes them later). An error anywhere else means the stored
+        // document's structure (its record-only sections and fields) is broken, and must never be written back.
+        var structural = processed.Errors.Where(e => !e.Path.StartsWith(ValuesPathPrefix, StringComparison.Ordinal)).ToList();
+        if (structural.Count > 0)
+        {
+            return OperationResult<UpgradeOutcome>.Invalid(structural);
+        }
+
         record.TemplateVersion = template.CurrentVersion;
         await StoreDocumentAsync(record, processed.Document, to, context, cancellationToken);
         record.UpdatedAt = clock.GetUtcNow().UtcDateTime;

@@ -32,7 +32,7 @@ public sealed partial class RecordService
             return OperationResult<RecordDetails>.Conflict(ArchivedMessage);
         }
 
-        if (await PlacementErrorAsync(component, parentComponentId, isNew: false, cancellationToken) is { } error)
+        if (await PlacementErrorAsync(component, parentComponentId, isNew: false, MoveParentPath, cancellationToken) is { } error)
         {
             return OperationResult<RecordDetails>.Invalid([error]);
         }

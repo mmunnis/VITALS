@@ -119,7 +119,7 @@ public sealed partial class RecordService(
             : input.Placement ?? (isNew ? new ComponentPlacement(null, 0) : new ComponentPlacement(component.ParentComponentId, component.SortOrder));
         if (component is not null
             && (isNew || input.Placement is not null)
-            && await PlacementErrorAsync(component, placement!.ParentComponentId, isNew, cancellationToken) is { } placementError)
+            && await PlacementErrorAsync(component, placement!.ParentComponentId, isNew, PlacementParentPath, cancellationToken) is { } placementError)
         {
             errors.Add(placementError);
         }

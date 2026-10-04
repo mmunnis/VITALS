@@ -256,4 +256,25 @@ public sealed class SettingsServiceTests : IDisposable
 
         await Assert.ThrowsAsync<DbUpdateException>(() => new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30]), 0));
     }
+
+    [Fact]
+    public async Task A_cancellation_after_the_save_does_not_stop_the_recompute()
+    {
+        SystemRecord system;
+        await using (var db = _database.CreateContext())
+        {
+            system = await TestData.AddSystemAsync(db);
+        }
+
+        using var cancel = new CancellationTokenSource();
+        await using (var db = _database.CreateContext(new CancelAfterSave(cancel)))
+        {
+            // The caller's token is cancelled once the settings are stored; the later read may throw, but the recompute must not be skipped.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [30]), 0, cancel.Token));
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(DateOnly.FromDateTime(TestData.Now).AddDays(180), (await read.Records.SingleAsync(r => r.Id == system.Id)).NextReviewDue);
+    }
 }

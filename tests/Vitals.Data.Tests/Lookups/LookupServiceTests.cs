@@ -471,4 +471,29 @@ public sealed class LookupServiceTests : IAsyncLifetime
         await using var read = _database.CreateContext();
         Assert.Equal("Required by", (await new LookupService(read, TestServices.ReviewSchedule(read)).FindAsync(LookupCategories.LinkType, "depends-on"))!.InverseLabel);
     }
+
+    [Fact]
+    public async Task A_cancellation_after_the_save_does_not_stop_the_recompute()
+    {
+        SystemRecord system;
+        await using (var db = _database.CreateContext())
+        {
+            system = await TestData.AddSystemAsync(db);
+        }
+
+        using var cancel = new CancellationTokenSource();
+        await using (var db = _database.CreateContext(new CancelAfterSave(cancel)))
+        {
+            var service = new LookupService(db, TestServices.ReviewSchedule(db));
+            var classes = (await service.ListAsync(LookupCategories.SystemClass, includeInactive: true)).Value!;
+            var changed = classes.Values.Select(v => v.Code == "A" ? v with { ReviewCycleDays = 30 } : v).ToList();
+
+            // The caller's token is cancelled once the lookups are stored; the later read may throw, but the recompute must not be skipped.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => service.ReplaceCategoryAsync(LookupCategories.SystemClass, changed, classes.Version, cancel.Token));
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(DateOnly.FromDateTime(TestData.Now).AddDays(30), (await read.Records.SingleAsync(r => r.Id == system.Id)).NextReviewDue);
+    }
 }

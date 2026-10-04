@@ -171,4 +171,28 @@ public sealed class RecordServiceUpgradeTests : RecordTestBase
 
         Assert.Equal((OperationStatus.NotFound, "This system or component does not exist."), (result.Status, result.Message));
     }
+
+    [Fact]
+    public async Task A_structural_error_in_the_stored_document_stops_the_upgrade_and_saves_nothing()
+    {
+        var created = await CreateSystemAsync();
+        await using (var db = Database.CreateContext())
+        {
+            var stored = await db.Records.SingleAsync(r => r.Id == created.Id);
+            stored.Document = """
+                {"schemaVersion":1,"values":{},"extraFields":[{"key":"Bad Key","section":"overview","label":"Odd","type":"text"}]}
+                """;
+            await db.SaveChangesAsync();
+        }
+
+        await SaveVersionAsync(Version2);
+
+        var result = await UpgradeAsync(created.Id, created.ConcurrencyStamp);
+
+        Assert.Equal(OperationStatus.Invalid, result.Status);
+        Assert.All(result.Errors, e => Assert.DoesNotContain("values.", e.Path, StringComparison.Ordinal));
+        await using var read = Database.CreateContext();
+        var after = await read.Records.AsNoTracking().SingleAsync(r => r.Id == created.Id);
+        Assert.Equal((1, created.ConcurrencyStamp), (after.TemplateVersion, after.ConcurrencyStamp));
+    }
 }

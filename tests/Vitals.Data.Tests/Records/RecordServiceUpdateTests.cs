@@ -229,4 +229,46 @@ public sealed class RecordServiceUpdateTests : RecordTestBase
         Assert.True(result.IsOk, Describe(result));
         Assert.Equal("""{"beam":"blue"}""", result.Value.Document.Values["legacy"]!.ToJsonString());
     }
+
+    [Fact]
+    public async Task A_cancellation_after_the_save_does_not_stop_the_components_recompute()
+    {
+        var system = await CreateSystemAsync();
+        var component = await CreateComponentAsync(system.Id);
+
+        using var cancel = new CancellationTokenSource();
+        await using (var db = Database.CreateContext(new CancelAfterSave(cancel)))
+        {
+            // The caller's token is cancelled once the class is stored; the later read may throw, but the recompute must not be skipped.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => Records(db).UpdateAsync(system.Id, Edit(system) with { ClassCode = "c" }, null, cancel.Token));
+        }
+
+        Assert.Equal(Today.AddDays(365), (await StoredAsync(component.Id)).NextReviewDue);
+    }
+
+    [Fact]
+    public async Task An_update_without_a_document_is_invalid()
+    {
+        var created = await CreateSystemAsync(SystemInput(valuesJson: """{"vendorName":"Northwind HR"}"""));
+
+        var result = await UpdateAsync(created.Id, Edit(created) with { Document = null });
+
+        Assert.Equal(OperationStatus.Invalid, result.Status);
+        Assert.Equal(new FieldError("document", "Send the record's document."), Assert.Single(result.Errors));
+        Assert.Contains("Northwind HR", (await StoredAsync(created.Id)).Document, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Placement_errors_are_reported_under_placement()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        var roster = await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+        var other = await CreateComponentAsync(system.Id, ComponentInput("Other feed"));
+
+        var result = await UpdateAsync(other.Id, Edit(other) with { Placement = new ComponentPlacement(roster.Id, 0) });
+
+        Assert.Equal(new FieldError("placement.parentComponentId", "Components can nest two levels deep."), Assert.Single(result.Errors));
+    }
 }

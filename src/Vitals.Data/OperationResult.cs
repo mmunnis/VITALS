@@ -65,6 +65,6 @@ public sealed class OperationResult<T>
 
     public static OperationResult<T> Conflict(string message) => new(OperationStatus.Conflict, default, [], message);
 
-    /// <summary>A stale save: someone else saved since the caller read <paramref name="currentStamp"/>'s predecessor.</summary>
+    /// <summary>The stamp the record has now; the caller's copy is out of date.</summary>
     public static OperationResult<T> Conflict(string message, Guid currentStamp) => new(OperationStatus.Conflict, default, [], message, currentStamp);
 }

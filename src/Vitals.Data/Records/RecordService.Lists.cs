@@ -102,7 +102,7 @@ public sealed partial class RecordService
             .ToList();
 
         var page = matching
-            .Skip((query.Page - 1) * query.PageSize)
+            .Skip((int)Math.Min((long)(query.Page - 1) * query.PageSize, int.MaxValue))
             .Take(query.PageSize)
             .Select(s => new SystemSummary(
                 s.Id,
@@ -162,13 +162,35 @@ public sealed partial class RecordService
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>The children of <paramref name="parentId"/> (null: the top level). A row that names itself as its parent is skipped, so bad data cannot recurse forever.</summary>
-    private static List<ComponentNode> Tree(IReadOnlyList<ComponentRow> rows, Guid? parentId) =>
+    /// <summary>
+    /// The tree under <paramref name="rootId"/> (null: the system itself). A row is at the top level when its parent is
+    /// the root, or when its parent is not among <paramref name="rows"/> (a component left under a parent that was
+    /// archived or moved by a save that raced with its own, say), so such data stays visible. A row that names itself as
+    /// its parent is skipped, so bad data cannot recurse forever.
+    /// </summary>
+    private static List<ComponentNode> Tree(IReadOnlyList<ComponentRow> rows, Guid? rootId)
+    {
+        var ids = rows.Select(r => r.Id).ToHashSet();
+        return Nodes(rows, r => r.Id != r.ParentComponentId
+            && (r.ParentComponentId == rootId || (r.ParentComponentId is { } parent && !ids.Contains(parent))));
+    }
+
+    private static List<ComponentNode> Nodes(IReadOnlyList<ComponentRow> rows, Func<ComponentRow, bool> select) =>
         rows
-            .Where(r => r.ParentComponentId == parentId && r.Id != parentId)
+            .Where(select)
             .OrderBy(r => r.SortOrder)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(r => r.CreatedAt)
-            .Select(r => new ComponentNode(r.Id, r.ParentComponentId, r.Name, r.ShortDescription, r.TypeCode, r.TemplateId, r.SortOrder, r.NextReviewDue, r.IsArchived, Tree(rows, r.Id)))
+            .Select(r => new ComponentNode(
+                r.Id,
+                r.ParentComponentId,
+                r.Name,
+                r.ShortDescription,
+                r.TypeCode,
+                r.TemplateId,
+                r.SortOrder,
+                r.NextReviewDue,
+                r.IsArchived,
+                Nodes(rows, child => child.ParentComponentId == r.Id && child.Id != r.Id)))
             .ToList();
 }

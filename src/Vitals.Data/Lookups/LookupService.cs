@@ -211,8 +211,9 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
         if (cyclesChanged)
         {
             // After the save, not in it: a collision with an editor's record save must not undo the administrator's change.
-            // The recompute logs any system it could not update and never throws.
-            await reviewSchedule.RecomputeAllAsync("a system class's review cycle changed", cancellationToken);
+            // The recompute logs any system it could not update and never throws; it ignores the caller's token,
+            // because the change it follows is already stored and must not be left half applied.
+            await reviewSchedule.RecomputeAllAsync("a system class's review cycle changed", CancellationToken.None);
         }
 
         return OperationResult<LookupList>.Ok(new LookupList(await LoadAsync(canonical, includeInactive: true, cancellationToken), counter.Value));

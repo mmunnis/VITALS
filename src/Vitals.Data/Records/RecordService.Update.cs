@@ -39,6 +39,12 @@ public sealed partial class RecordService
             return OperationResult<RecordDetails>.Conflict(ArchivedMessage);
         }
 
+        if (input.Document is null)
+        {
+            // An update replaces the whole record; a missing document would silently empty every value.
+            return OperationResult<RecordDetails>.Invalid("document", "Send the record's document.");
+        }
+
         var classBefore = (record as SystemRecord)?.ClassCode;
         if (await ApplyAsync(record, input, isNew: false, cancellationToken) is { } refused)
         {
@@ -56,7 +62,7 @@ public sealed partial class RecordService
         if (record is SystemRecord system && !string.Equals(classBefore, system.ClassCode, StringComparison.Ordinal))
         {
             // Components take their cycle from the system's class. Each is a server-owned write, so no stamp changes.
-            await reviewSchedule.RecomputeSystemAsync(system.Id, cancellationToken);
+            await reviewSchedule.RecomputeSystemAsync(system.Id, CancellationToken.None);
         }
 
         return OperationResult<RecordDetails>.Ok(await DetailsAsync(id, cancellationToken));

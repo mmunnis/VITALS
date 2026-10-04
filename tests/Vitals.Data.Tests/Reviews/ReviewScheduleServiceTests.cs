@@ -159,7 +159,7 @@ public sealed class ReviewScheduleServiceTests : IAsyncLifetime
     [Fact]
     public async Task A_system_that_collides_twice_is_logged_and_skipped_while_the_others_are_updated()
     {
-        var (busy, _) = await AddSystemWithComponentAsync("Harbor HR");
+        var (busy, busyComponent) = await AddSystemWithComponentAsync("Harbor HR");
         var (quiet, quietComponent) = await AddSystemWithComponentAsync("Permit Portal");
         var rival = new BeforeEachSave(async () =>
         {
@@ -177,6 +177,7 @@ public sealed class ReviewScheduleServiceTests : IAsyncLifetime
         Assert.Equal((2, 1, false), (result.Updated, result.Failed, result.IsComplete));
         Assert.Equal([busy.Id], result.FailedSystemIds);
         Assert.Equal(new DateOnly(2027, 1, 1), (await ReadAsync(busy.Id)).NextReviewDue);
+        Assert.Equal(new DateOnly(2027, 1, 1), (await ReadAsync(busyComponent.Id)).NextReviewDue); // its system and components are saved together or not at all
         Assert.Equal(Today.AddDays(180), (await ReadAsync(quiet.Id)).NextReviewDue);
         Assert.Equal(Today.AddDays(180), (await ReadAsync(quietComponent.Id)).NextReviewDue);
         var warning = Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning);
@@ -197,5 +198,93 @@ public sealed class ReviewScheduleServiceTests : IAsyncLifetime
 
         Assert.Equal((0, 1), (result.Updated, result.Failed));
         Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task Archived_systems_and_components_are_recomputed_too()
+    {
+        var (system, component) = await AddSystemWithComponentAsync();
+        await using (var db = _database.CreateContext())
+        {
+            foreach (var record in await db.Records.ToListAsync())
+            {
+                record.IsArchived = true;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            Assert.Equal(2, (await Service(db).RecomputeAllAsync("a test")).Updated);
+        }
+
+        Assert.Equal(Today.AddDays(180), (await ReadAsync(system.Id)).NextReviewDue);
+        Assert.Equal(Today.AddDays(180), (await ReadAsync(component.Id)).NextReviewDue);
+    }
+
+    [Fact]
+    public void Cycles_ignore_case_whatever_dictionary_they_are_given()
+    {
+        var given = new Dictionary<string, int> { ["A"] = 90 };
+        var cycles = new ReviewCycles(given, 365);
+
+        given["B"] = 30;
+
+        Assert.Equal(90, cycles.ForClass("a"));
+        Assert.Null(cycles.ForClass("B"));
+    }
+
+    [Fact]
+    public async Task A_finished_run_logs_one_information_line()
+    {
+        await AddSystemWithComponentAsync();
+
+        await using (var db = _database.CreateContext())
+        {
+            await Service(db).RecomputeAllAsync("a test");
+        }
+
+        var line = Assert.Single(_logger.Entries, e => e.Level == LogLevel.Information);
+        Assert.Equal("Recomputed 2 review dates after a test.", line.Message);
+    }
+
+    [Fact]
+    public async Task A_full_recompute_does_not_leave_every_record_tracked()
+    {
+        await AddSystemWithComponentAsync("Harbor HR");
+        await AddSystemWithComponentAsync("Permit Portal");
+
+        await using var db = _database.CreateContext();
+        await Service(db).RecomputeAllAsync("a test");
+
+        Assert.Empty(db.ChangeTracker.Entries<RecordEntity>());
+    }
+
+    [Fact]
+    public async Task A_cancellation_the_caller_did_not_ask_for_is_reported_not_thrown()
+    {
+        var (system, _) = await AddSystemWithComponentAsync();
+
+        RecomputeResult result;
+        await using (var db = _database.CreateContext(new ThrowCancelledOnSave()))
+        {
+            result = await Service(db).RecomputeAllAsync("a test");
+        }
+
+        Assert.Equal([system.Id], result.FailedSystemIds);
+        Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task The_callers_own_cancellation_is_rethrown()
+    {
+        await AddSystemWithComponentAsync();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await using var db = _database.CreateContext();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service(db).RecomputeAllAsync("a test", cancelled.Token));
     }
 }

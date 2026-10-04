@@ -94,8 +94,9 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         if (before.DefaultReviewCycleDays != values.DefaultReviewCycleDays)
         {
             // After the save, not in it: a collision with an editor's record save must not undo the administrator's change.
-            // The recompute logs any system it could not update and never throws.
-            await reviewSchedule.RecomputeAllAsync("the default review cycle changed", cancellationToken);
+            // The recompute logs any system it could not update and never throws; it ignores the caller's token,
+            // because the change it follows is already stored and must not be left half applied.
+            await reviewSchedule.RecomputeAllAsync("the default review cycle changed", CancellationToken.None);
         }
 
         return OperationResult<SettingsSnapshot>.Ok(await GetAsync(cancellationToken));

@@ -188,10 +188,14 @@ public sealed class LinkService(VitalsDbContext db)
         $"{from.Name} is already linked to {to.Name} as \"{type.Label}\".";
 
     private async Task<Dictionary<string, LookupValueEntity>> LinkTypesAsync(CancellationToken cancellationToken) =>
-        await db.LookupValues
-            .AsNoTracking()
-            .Where(l => l.Category == LookupCategories.LinkType)
-            .ToDictionaryAsync(l => l.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        ByCode(await db.LookupValues.AsNoTracking().Where(l => l.Category == LookupCategories.LinkType).OrderBy(l => l.SortOrder).ThenBy(l => l.Id).ToListAsync(cancellationToken));
+
+    /// <summary>
+    /// The link types by code, ignoring case. Hand-edited data may hold two codes that differ only by case (SQLite
+    /// would refuse them, other databases may not): the first one wins instead of throwing.
+    /// </summary>
+    internal static Dictionary<string, LookupValueEntity> ByCode(IEnumerable<LookupValueEntity> types) =>
+        types.GroupBy(l => l.Code, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Outgoing links read with the label, incoming ones with the inverse label (the code if the type is gone).</summary>
     private static RecordLinkView View(RecordLinkEntity link, LinkDirection direction, RecordInfo other, Dictionary<string, LookupValueEntity> types)

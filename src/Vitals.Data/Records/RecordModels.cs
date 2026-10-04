@@ -40,7 +40,8 @@ public sealed record RecordInput
 
     /// <summary>
     /// Components only. Null keeps the component where it is (a new component goes directly under its system, first).
-    /// A value moves it, with the same placement and name checks as <c>MoveAsync</c>.
+    /// A value moves it, with the same placement and name checks as <c>MoveAsync</c>; placement errors are reported under
+    /// <c>placement.</c> (for example <c>placement.parentComponentId</c>).
     /// </summary>
     public ComponentPlacement? Placement { get; init; }
 

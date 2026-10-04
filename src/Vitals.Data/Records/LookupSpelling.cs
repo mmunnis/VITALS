@@ -36,8 +36,24 @@ internal static class LookupSpelling
         }
     }
 
-    private static string? ItemType(JsonObject? settings) =>
-        settings?["itemType"] is JsonValue value && value.TryGetValue<string>(out var itemType) ? itemType : null;
+    /// <summary>The list's item type. The setting's name is matched ignoring case: a settings object is not always read from JSON.</summary>
+    private static string? ItemType(JsonObject? settings)
+    {
+        if (settings is null)
+        {
+            return null;
+        }
+
+        foreach (var (name, node) in settings)
+        {
+            if (string.Equals(name, "itemType", StringComparison.OrdinalIgnoreCase) && node is JsonValue value && value.TryGetValue<string>(out var itemType))
+            {
+                return itemType;
+            }
+        }
+
+        return null;
+    }
 
     private static void Fix(IEnumerable<JsonNode?> values, string property, Func<string, string?> canonical)
     {

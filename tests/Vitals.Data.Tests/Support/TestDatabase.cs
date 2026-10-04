@@ -24,13 +24,30 @@ public sealed class TestDatabase : IDisposable
     {
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
-        Migrate();
+        try
+        {
+            Migrate();
+        }
+        catch
+        {
+            _connection.Dispose();
+            throw;
+        }
     }
 
     private TestDatabase(string path)
     {
         _path = path;
-        Migrate();
+        try
+        {
+            Migrate();
+        }
+        catch
+        {
+            // The constructor failed, so nobody will Dispose this object: do not leave the file behind.
+            DeleteFiles();
+            throw;
+        }
     }
 
     /// <summary>
@@ -38,7 +55,10 @@ public sealed class TestDatabase : IDisposable
     /// compete if they run on separate threads (<c>Task.Run</c>): the SQLite provider's async methods complete
     /// synchronously, so tasks started on one thread run one after another.
     /// </summary>
-    public static TestDatabase OnFile() => new(Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}.db"));
+    public static TestDatabase OnFile() => OnFile(Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}.db"));
+
+    /// <summary>A file database at <paramref name="path"/>, which this object owns and deletes.</summary>
+    internal static TestDatabase OnFile(string path) => new(path);
 
     /// <summary>A new context. Use one context per unit of work, as the app does.</summary>
     public VitalsDbContext CreateContext(params IInterceptor[] interceptors)
@@ -59,11 +79,26 @@ public sealed class TestDatabase : IDisposable
     public void Dispose()
     {
         _connection?.Dispose();
-        if (_path is not null)
+        DeleteFiles();
+    }
+
+    /// <summary>Best effort, one file at a time: a file that cannot be deleted must not skip the rest or hide the test's own failure.</summary>
+    private void DeleteFiles()
+    {
+        if (_path is null)
         {
-            foreach (var suffix in new[] { string.Empty, "-journal", "-wal", "-shm" })
+            return;
+        }
+
+        foreach (var suffix in new[] { string.Empty, "-journal", "-wal", "-shm" })
+        {
+            try
             {
                 File.Delete(_path + suffix);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A temp file left behind is harmless.
             }
         }
     }

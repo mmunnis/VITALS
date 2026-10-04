@@ -11,26 +11,47 @@ namespace Vitals.Data.Reviews;
 /// The review cycles in force: each system class's cycle (inactive classes included, since records may still hold
 /// them) and the default cycle from the settings. Load once per run, never once per record.
 /// </summary>
-public sealed class ReviewCycles(IReadOnlyDictionary<string, int> classCycleDays, int defaultCycleDays)
+public sealed class ReviewCycles
 {
-    public int DefaultCycleDays => defaultCycleDays;
+    private readonly Dictionary<string, int> _classCycleDays;
+    private readonly int _defaultCycleDays;
+
+    /// <summary>Copies <paramref name="classCycleDays"/>, so class codes ignore case whatever dictionary the caller built.</summary>
+    public ReviewCycles(IReadOnlyDictionary<string, int> classCycleDays, int defaultCycleDays)
+    {
+        ArgumentNullException.ThrowIfNull(classCycleDays);
+        _classCycleDays = new Dictionary<string, int>(classCycleDays, StringComparer.OrdinalIgnoreCase);
+        _defaultCycleDays = defaultCycleDays;
+    }
+
+    public int DefaultCycleDays => _defaultCycleDays;
 
     /// <summary>The class's own cycle, or null when the class is unknown or has none. Codes ignore case.</summary>
     public int? ForClass(string? classCode) =>
-        classCode is not null && classCycleDays.TryGetValue(classCode, out var days) ? days : null;
+        classCode is not null && _classCycleDays.TryGetValue(classCode, out var days) ? days : null;
 
     /// <summary>
     /// Spec 4.6: (last review, or creation) + the class's cycle, or the default when the class has none.
     /// A component passes its system's class.
     /// </summary>
     public DateOnly NextReviewDue(RecordEntity record, string? systemClassCode) =>
-        ReviewSchedule.NextReviewDue(record.LastReviewedAt, record.CreatedAt, ForClass(systemClassCode), defaultCycleDays);
+        ReviewSchedule.NextReviewDue(record.LastReviewedAt, record.CreatedAt, ForClass(systemClassCode), _defaultCycleDays);
 }
 
 /// <summary>
 /// How a recompute went. <see cref="Updated"/> counts the records whose date changed. <see cref="FailedSystemIds"/>
 /// lists the systems (each with its components) whose dates could not be saved; each of those records gets its date
-/// on its next save or review. <see cref="Aborted"/> is true when the run could not even start.
+/// on its next save or review.
+/// <para>
+/// <see cref="Aborted"/> is true when the run could not even start, and then <see cref="Updated"/> is 0:
+/// </para>
+/// <list type="bullet">
+/// <item>the review cycles could not be read: <see cref="FailedSystemIds"/> holds every system the run was meant to
+/// recompute (the one system for a class change, all of them for a cycle change);</item>
+/// <item>the list of systems could not be read (a full recompute): <see cref="FailedSystemIds"/> is empty, because
+/// the systems are not known. Treat this as "everything failed".</item>
+/// </list>
+/// When <see cref="Aborted"/> is false, <see cref="FailedSystemIds"/> holds only the systems that could not be saved.
 /// </summary>
 public sealed record RecomputeResult(int Updated, IReadOnlyList<Guid> FailedSystemIds, bool Aborted = false)
 {
@@ -45,7 +66,8 @@ public sealed record RecomputeResult(int Updated, IReadOnlyList<Guid> FailedSyst
 /// components in its own SaveChanges, retried once after a collision with an editor's save, so one busy system never
 /// holds back the others. Records are loaded and saved as entities (no ExecuteUpdate), so the Phase 4 audit
 /// interceptor sees every change. The recompute runs after a save that has already committed, so it never throws:
-/// systems it cannot save are logged (with their ids) and reported in the result.
+/// systems it cannot save are logged (with their ids) and reported in the result. Only the caller's own cancellation is
+/// rethrown, which is why callers that have already committed pass <see cref="CancellationToken.None"/>.
 /// </summary>
 public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewScheduleService> logger)
 {
@@ -92,7 +114,7 @@ public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewSche
         {
             systemIds = await db.Records.OfType<SystemRecord>().AsNoTracking().Select(s => s.Id).ToListAsync(cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (IsNotCallerCancellation(ex, cancellationToken))
         {
             logger.LogError(ex, "Review dates were not recomputed after {Reason}: the systems could not be read.", reason);
             return new RecomputeResult(0, [], Aborted: true);
@@ -108,7 +130,7 @@ public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewSche
         {
             cycles = await LoadCyclesAsync(cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (IsNotCallerCancellation(ex, cancellationToken))
         {
             logger.LogError(ex, "Review dates were not recomputed after {Reason}: the review cycles could not be read.", reason);
             return new RecomputeResult(0, systemIds, Aborted: true);
@@ -129,7 +151,7 @@ public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewSche
                     failed.Add(systemId);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (IsNotCallerCancellation(ex, cancellationToken))
             {
                 db.ChangeTracker.Clear();
                 logger.LogError(ex, "Review dates of system {SystemId} were not recomputed after {Reason}.", systemId, reason);
@@ -146,8 +168,16 @@ public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewSche
                 string.Join(", ", failed));
         }
 
+        logger.LogInformation("Recomputed {Updated} review dates after {Reason}.", updated, reason);
         return new RecomputeResult(updated, failed);
     }
+
+    /// <summary>
+    /// True for every exception the recompute reports instead of throwing. Only the caller's own cancellation is
+    /// rethrown: a cancellation the caller did not ask for (a database timeout, say) is a failure like any other.
+    /// </summary>
+    private static bool IsNotCallerCancellation(Exception ex, CancellationToken cancellationToken) =>
+        ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
 
     /// <summary>
     /// One system and its components, in one SaveChanges, retried once. Returns the number of records changed, or
@@ -177,6 +207,14 @@ public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewSche
 
             if (changed == 0 || await ServerWrites.TrySaveAsync(db, cancellationToken))
             {
+                // A full recompute must not keep every record tracked. Detach just this batch: the context is shared
+                // with the caller, so the tracker is not cleared.
+                db.Entry(system).State = EntityState.Detached;
+                foreach (var component in components)
+                {
+                    db.Entry(component).State = EntityState.Detached;
+                }
+
                 return changed;
             }
         }

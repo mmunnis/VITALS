@@ -263,9 +263,9 @@ public sealed class RecordServiceCreateTests : RecordTestBase
         var unknown = await records.CreateComponentAsync(harbor.Id, ComponentInput("Retry queue", Guid.NewGuid()));
 
         Assert.Equal(feed.Id, roster.ParentComponentId);
-        Assert.Equal(new FieldError("parentComponentId", "Components can nest two levels deep."), Assert.Single(tooDeep.Errors));
-        Assert.Equal(new FieldError("parentComponentId", "Choose a component of the same system."), Assert.Single(otherSystem.Errors));
-        Assert.Equal(new FieldError("parentComponentId", "Choose a component of the same system."), Assert.Single(unknown.Errors));
+        Assert.Equal(new FieldError("placement.parentComponentId", "Components can nest two levels deep."), Assert.Single(tooDeep.Errors));
+        Assert.Equal(new FieldError("placement.parentComponentId", "Choose a component of the same system."), Assert.Single(otherSystem.Errors));
+        Assert.Equal(new FieldError("placement.parentComponentId", "Choose a component of the same system."), Assert.Single(unknown.Errors));
     }
 
     [Fact]

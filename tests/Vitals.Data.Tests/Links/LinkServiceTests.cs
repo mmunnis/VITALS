@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
+using Vitals.Data.Entities;
 using Vitals.Data.Links;
+using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Tests.Support;
 
@@ -212,5 +214,63 @@ public sealed class LinkServiceTests : RecordTestBase
         Assert.Equal(OperationStatus.Conflict, delete.Status);
         var fromErp = Assert.Single(await ListAsync(erp.Id));
         Assert.Equal(("Harbor HR", true, RecordKind.System), (fromErp.OtherRecordName, fromErp.OtherRecordIsArchived, fromErp.OtherRecordKind));
+    }
+
+    [Fact]
+    public async Task An_incoming_link_of_a_type_without_an_inverse_label_shows_the_label()
+    {
+        var harbor = await CreateSystemAsync();
+        var erp = await CreateSystemAsync(SystemInput("Riverton ERP"));
+        await LinkAsync(harbor.Id, erp.Id);
+        await using (var db = Database.CreateContext())
+        {
+            (await db.LookupValues.SingleAsync(l => l.Code == "depends-on")).InverseLabel = null;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("Depends on", Assert.Single(await ListAsync(erp.Id)).Label);
+    }
+
+    [Fact]
+    public async Task A_link_of_an_unknown_type_shows_the_type_code()
+    {
+        var harbor = await CreateSystemAsync();
+        var erp = await CreateSystemAsync(SystemInput("Riverton ERP"));
+        await using (var db = Database.CreateContext())
+        {
+            db.RecordLinks.Add(new RecordLinkEntity { FromRecordId = harbor.Id, ToRecordId = erp.Id, LinkTypeCode = "retired-type" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("retired-type", Assert.Single(await ListAsync(harbor.Id)).Label);
+        Assert.Equal("retired-type", Assert.Single(await ListAsync(erp.Id)).Label);
+    }
+
+    [Fact]
+    public async Task A_deactivated_link_type_keeps_its_label_in_lists()
+    {
+        var harbor = await CreateSystemAsync();
+        var erp = await CreateSystemAsync(SystemInput("Riverton ERP"));
+        await LinkAsync(harbor.Id, erp.Id);
+        await using (var db = Database.CreateContext())
+        {
+            (await db.LookupValues.SingleAsync(l => l.Code == "depends-on")).IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("Depends on", Assert.Single(await ListAsync(harbor.Id)).Label);
+        Assert.Equal("Required by", Assert.Single(await ListAsync(erp.Id)).Label);
+    }
+
+    [Fact]
+    public void Two_link_types_whose_codes_differ_only_by_case_do_not_throw_and_the_first_wins()
+    {
+        var types = LinkService.ByCode(
+        [
+            TestData.Lookup(LookupCategories.LinkType, "depends-on", 10, label: "Depends on"),
+            TestData.Lookup(LookupCategories.LinkType, "Depends-On", 20, label: "Depends on (old)"),
+        ]);
+
+        Assert.Equal("Depends on", types["DEPENDS-ON"].Label);
     }
 }
