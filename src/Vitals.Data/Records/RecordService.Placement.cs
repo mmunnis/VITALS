@@ -14,6 +14,13 @@ public sealed partial class RecordService
     /// <summary>Where it is reported by a save, whose write model nests the placement (<see cref="RecordInput.Placement"/>).</summary>
     private const string PlacementParentPath = "placement.parentComponentId";
 
+    private const string MoveSortOrderPath = "sortOrder";
+    private const string PlacementSortOrderPath = "placement.sortOrder";
+
+    /// <summary>A sort order is 0 or more. Null when it is.</summary>
+    private static FieldError? SortOrderError(int sortOrder, string path) =>
+        sortOrder < 0 ? new FieldError(path, "Use 0 or more.") : null;
+
     /// <summary>
     /// Where a component may sit: directly under its system, or under a top-level component of the same system that is
     /// not archived (system → component → sub-component). A move is checked the same way, and a component that has

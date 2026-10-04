@@ -42,6 +42,23 @@ curl -sk -c jar -b jar https://localhost:7180/api/v1/me
 
 To sign in through the API reference (Scalar) instead, call `GET /api/v1/auth/antiforgery` first, then copy the value of the `XSRF-TOKEN` cookie (the browser's developer tools show it) into an `X-XSRF-TOKEN` header for `POST /api/v1/auth/login`; the browser keeps the sign-in cookie.
 
+## Create a system from a script
+
+The lookups and templates a system needs are not seeded yet (that arrives with the sample data), so on an empty database an administrator adds them first. After signing in as above (`token` reads the antiforgery token from the cookie jar, and the script uses `jq`; install it if it isn't available: macOS 15 and later include it, and on Windows use `winget install jqlang.jq` or `choco install jq`):
+
+```bash
+B=https://localhost:7180/api/v1
+token() { awk '$6=="XSRF-TOKEN"{print $7}' jar; }
+send() { curl -sk -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(token)" "$@"; }
+
+send -X PUT $B/lookups/SystemType -d '{"expectedVersion":0,"values":[{"code":"Vended","label":"Vended","sortOrder":10,"isActive":true,"reviewCycleDays":null,"inverseLabel":null}]}'
+send -X PUT $B/lookups/SystemClass -d '{"expectedVersion":0,"values":[{"code":"A","label":"A","sortOrder":10,"isActive":true,"reviewCycleDays":90,"inverseLabel":null}]}'
+TEMPLATE=$(send $B/templates -d '{"name":"Vended System","appliesTo":"system","sections":[],"fields":[]}' | jq -r .id)
+send $B/systems -d "{\"name\":\"Harbor HR\",\"typeCode\":\"Vended\",\"classCode\":\"A\",\"templateId\":\"$TEMPLATE\"}"
+```
+
+A save (`PUT systems/{id}`) sends the whole record back with the `concurrencyStamp` it read. If someone else saved in between, the answer is 409 with `currentConcurrencyStamp`, and nothing is saved. The API reference (`/scalar`) lists every endpoint with its request and response.
+
 ## Configuration
 
 | Setting | Default | Meaning |

@@ -14,8 +14,8 @@ public sealed record LookupValue(
     int? ReviewCycleDays = null,
     string? InverseLabel = null);
 
-/// <summary>The values of a category with its version. Send the version back when replacing the category.</summary>
-public sealed record LookupList(IReadOnlyList<LookupValue> Values, long Version);
+/// <summary>The values of a category (named by its stored spelling) with its version. Send the version back when replacing the category.</summary>
+public sealed record LookupList(string Category, IReadOnlyList<LookupValue> Values, long Version);
 
 /// <summary>
 /// Administrator-edited reference data (spec 4.5). Codes are compared ignoring case (OrdinalIgnoreCase) everywhere,
@@ -40,7 +40,7 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
 
         // The version is read first: if a save lands in between, the next replace is refused instead of overwriting it.
         var version = await Versions.ReadAsync(db, Versions.Lookup(canonical), cancellationToken);
-        return OperationResult<LookupList>.Ok(new LookupList(await LoadAsync(canonical, includeInactive, cancellationToken), version));
+        return OperationResult<LookupList>.Ok(new LookupList(canonical, await LoadAsync(canonical, includeInactive, cancellationToken), version));
     }
 
     /// <summary>Finds a code, active or not. Null when the category or the code is unknown.</summary>
@@ -154,7 +154,7 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
         var versionName = Versions.Lookup(canonical);
         if (await Versions.CheckAsync(db, versionName, expectedVersion, cancellationToken) is not { } counter)
         {
-            return OperationResult<LookupList>.Conflict(ChangedMessage);
+            return OperationResult<LookupList>.Conflict(ChangedMessage, await Versions.ReadAsync(db, versionName, cancellationToken));
         }
 
         var existing = await db.LookupValues.Where(l => l.Category == canonical).ToListAsync(cancellationToken);
@@ -205,7 +205,7 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
         Versions.Bump(db, counter);
         if (!await Versions.SaveAsync(db, versionName, expectedVersion, cancellationToken))
         {
-            return OperationResult<LookupList>.Conflict(ChangedMessage);
+            return OperationResult<LookupList>.Conflict(ChangedMessage, await Versions.ReadAsync(db, versionName, cancellationToken));
         }
 
         if (cyclesChanged)
@@ -216,7 +216,7 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
             await reviewSchedule.RecomputeAllAsync("a system class's review cycle changed", CancellationToken.None);
         }
 
-        return OperationResult<LookupList>.Ok(new LookupList(await LoadAsync(canonical, includeInactive: true, cancellationToken), counter.Value));
+        return OperationResult<LookupList>.Ok(new LookupList(canonical, await LoadAsync(canonical, includeInactive: true, cancellationToken), counter.Value));
     }
 
     private async Task<IReadOnlyList<LookupValue>> LoadAsync(string category, bool includeInactive, CancellationToken cancellationToken)

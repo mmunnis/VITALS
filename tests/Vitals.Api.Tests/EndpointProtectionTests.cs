@@ -14,6 +14,57 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
 
     private static readonly string[] AcceptedPolicies = [Policies.CanRead, Policies.CanEdit, Policies.CanAdminister];
 
+    /// <summary>
+    /// The strongest policy each protected endpoint needs (spec 5 and 6): CanRead when the group's policy is all it needs,
+    /// CanEdit for record changes, CanAdminister for templates, lookups, settings and users.
+    /// </summary>
+    public static readonly TheoryData<string, string> ExpectedPolicies = new()
+    {
+        { "POST api/v1/auth/logout", Policies.CanRead },
+        { "GET api/v1/me", Policies.CanRead },
+        { "GET api/v1/me/preferences", Policies.CanRead },
+        { "PUT api/v1/me/preferences", Policies.CanRead },
+        { "GET api/v1/field-types", Policies.CanRead },
+        { "GET api/v1/users", Policies.CanAdminister },
+        { "GET api/v1/users/{id:guid}", Policies.CanAdminister },
+        { "POST api/v1/users", Policies.CanAdminister },
+        { "PUT api/v1/users/{id:guid}", Policies.CanAdminister },
+        { "POST api/v1/users/{id:guid}/reset-password", Policies.CanAdminister },
+        { "GET api/v1/systems", Policies.CanRead },
+        { "GET api/v1/systems/{id:guid}", Policies.CanRead },
+        { "POST api/v1/systems", Policies.CanEdit },
+        { "PUT api/v1/systems/{id:guid}", Policies.CanEdit },
+        { "DELETE api/v1/systems/{id:guid}", Policies.CanEdit },
+        { "POST api/v1/records/{id:guid}/restore", Policies.CanEdit },
+        { "GET api/v1/systems/{systemId:guid}/components", Policies.CanRead },
+        { "POST api/v1/systems/{systemId:guid}/components", Policies.CanEdit },
+        { "GET api/v1/components/{id:guid}", Policies.CanRead },
+        { "PUT api/v1/components/{id:guid}", Policies.CanEdit },
+        { "DELETE api/v1/components/{id:guid}", Policies.CanEdit },
+        { "POST api/v1/components/{id:guid}/move", Policies.CanEdit },
+        { "GET api/v1/templates", Policies.CanRead },
+        { "GET api/v1/templates/{id:guid}", Policies.CanRead },
+        { "GET api/v1/templates/{id:guid}/versions/{version:int}", Policies.CanRead },
+        { "POST api/v1/templates", Policies.CanAdminister },
+        { "PUT api/v1/templates/{id:guid}", Policies.CanAdminister },
+        { "DELETE api/v1/templates/{id:guid}", Policies.CanAdminister },
+        { "POST api/v1/records/{id:guid}/upgrade-template", Policies.CanEdit },
+        { "GET api/v1/records/{recordId:guid}/knowledge-entries", Policies.CanRead },
+        { "POST api/v1/records/{recordId:guid}/knowledge-entries", Policies.CanEdit },
+        { "GET api/v1/knowledge-entries/{id:guid}", Policies.CanRead },
+        { "PUT api/v1/knowledge-entries/{id:guid}", Policies.CanEdit },
+        { "DELETE api/v1/knowledge-entries/{id:guid}", Policies.CanEdit },
+        { "GET api/v1/records/{recordId:guid}/reviews", Policies.CanRead },
+        { "POST api/v1/records/{recordId:guid}/reviews", Policies.CanEdit },
+        { "GET api/v1/records/{recordId:guid}/links", Policies.CanRead },
+        { "POST api/v1/records/{recordId:guid}/links", Policies.CanEdit },
+        { "DELETE api/v1/links/{id:guid}", Policies.CanEdit },
+        { "GET api/v1/lookups/{category}", Policies.CanRead },
+        { "PUT api/v1/lookups/{category}", Policies.CanAdminister },
+        { "GET api/v1/settings", Policies.CanRead },
+        { "PUT api/v1/settings", Policies.CanAdminister },
+    };
+
     [Fact]
     public void Every_api_endpoint_comes_from_the_group_and_is_protected_or_on_the_anonymous_list()
     {
@@ -59,6 +110,26 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         var names = ApiEndpoints().Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
 
         Assert.All(AnonymousEndpoints, name => Assert.Contains(name, names));
+    }
+
+    [Theory]
+    [MemberData(nameof(ExpectedPolicies))]
+    public void Each_endpoint_needs_its_documented_policy(string name, string policy)
+    {
+        var endpoint = Assert.Single(ApiEndpoints(), e => e.Name == name).Endpoint;
+        var policies = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+        Assert.Equal(policy, new[] { Policies.CanAdminister, Policies.CanEdit, Policies.CanRead }.FirstOrDefault(policies.Contains));
+    }
+
+    [Fact]
+    public void Every_protected_endpoint_is_in_the_policy_table()
+    {
+        var listed = ExpectedPolicies.Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
+
+        var missing = ApiEndpoints().Select(e => e.Name).Where(name => !AnonymousEndpoints.Contains(name) && !listed.Contains(name)).ToList();
+
+        Assert.True(missing.Count == 0, "Add these endpoints to ExpectedPolicies: " + string.Join(", ", missing));
     }
 
     private List<(string Name, RouteEndpoint Endpoint)> ApiEndpoints() => factory.Services.GetRequiredService<EndpointDataSource>().Endpoints

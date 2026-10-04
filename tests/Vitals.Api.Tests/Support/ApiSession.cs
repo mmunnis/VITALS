@@ -45,6 +45,13 @@ public sealed class ApiSession
 
     public static Task<ApiSession> AdminAsync(WebApplicationFactory<Program> factory) => SignInAsync(factory, "admin", VitalsApiFactory.AdminPassword);
 
+    /// <summary>A signed-in session of a new user who holds <paramref name="role"/>.</summary>
+    public static async Task<ApiSession> WithRoleAsync(WebApplicationFactory<Program> factory, string role)
+    {
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName(role.ToLowerInvariant()), role);
+        return await SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
+    }
+
     public Task<HttpResponseMessage> LoginAsync(string userName, string password) =>
         Client.PostAsJsonAsync("/api/v1/auth/login", new { userName, password });
 

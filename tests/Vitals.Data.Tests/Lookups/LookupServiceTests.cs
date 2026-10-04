@@ -172,6 +172,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Vended is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+        Assert.Null(result.CurrentVersion);
         await using var read = _database.CreateContext();
         Assert.Equal(2, await read.LookupValues.CountAsync(l => l.Category == LookupCategories.SystemType));
     }
@@ -291,6 +292,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
             Assert.Equal("Someone else changed these values. Reload them and try again.", result.Message);
+            Assert.Equal(1, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();
@@ -308,6 +310,19 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
     private static readonly LookupValue[] Environments =
         [new LookupValue("Integration", "Integration", 10), new LookupValue("Production", "Production", 20)];
+
+    [Fact]
+    public async Task A_list_names_the_category_by_its_stored_spelling_whatever_case_was_asked_for()
+    {
+        await using var db = _database.CreateContext();
+        var service = new LookupService(db, TestServices.ReviewSchedule(db));
+
+        var listed = await service.ListAsync("environment");
+        var replaced = await service.ReplaceCategoryAsync("ENVIRONMENT", Environments, 0);
+
+        Assert.Equal(LookupCategories.Environment, listed.Value!.Category);
+        Assert.Equal(LookupCategories.Environment, replaced.Value!.Category);
+    }
 
     [Fact]
     public async Task A_category_starts_at_version_0_and_each_replace_adds_one()
@@ -338,6 +353,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Someone else changed these values. Reload them and try again.", result.Message);
+        Assert.Equal(1, result.CurrentVersion);
         Assert.Equal(["Integration", "Production"], (await new LookupService(db, TestServices.ReviewSchedule(db)).ListAsync(LookupCategories.Environment)).Value!.Values.Select(v => v.Code));
     }
 
@@ -360,6 +376,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
             var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Integration", "Integration", 10)], 1);
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
+            Assert.Equal(2, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();

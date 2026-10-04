@@ -18,13 +18,14 @@ public enum OperationStatus
 public sealed class OperationResult<T>
     where T : notnull
 {
-    private OperationResult(OperationStatus status, T? value, IReadOnlyList<FieldError> errors, string? message, Guid? currentStamp = null)
+    private OperationResult(OperationStatus status, T? value, IReadOnlyList<FieldError> errors, string? message, Guid? currentStamp = null, long? currentVersion = null)
     {
         Status = status;
         Value = value;
         Errors = errors;
         Message = message;
         CurrentStamp = currentStamp;
+        CurrentVersion = currentVersion;
     }
 
     public OperationStatus Status { get; }
@@ -43,6 +44,12 @@ public sealed class OperationResult<T>
     /// Phase 3 returns it in the 409 ProblemDetails (spec section 5).
     /// </summary>
     public Guid? CurrentStamp { get; }
+
+    /// <summary>
+    /// Set only on a Conflict caused by a stale version (a lookup category, the settings, a template): the version stored
+    /// now, which the client should reload to. A Conflict for any other reason leaves it null.
+    /// </summary>
+    public long? CurrentVersion { get; }
 
     [MemberNotNullWhen(true, nameof(Value))]
     public bool IsOk => Status == OperationStatus.Ok;
@@ -67,4 +74,7 @@ public sealed class OperationResult<T>
 
     /// <summary>The stamp the record has now; the caller's copy is out of date.</summary>
     public static OperationResult<T> Conflict(string message, Guid currentStamp) => new(OperationStatus.Conflict, default, [], message, currentStamp);
+
+    /// <summary>The version stored now; the caller's copy is out of date.</summary>
+    public static OperationResult<T> Conflict(string message, long currentVersion) => new(OperationStatus.Conflict, default, [], message, currentVersion: currentVersion);
 }

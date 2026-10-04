@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Vitals.Api.Http;
 
 namespace Vitals.Api.Auth;
 
@@ -27,20 +28,34 @@ public static class AntiforgeryTokens
     }
 }
 
-/// <summary>Refuses unsafe requests (anything but GET, HEAD, OPTIONS and TRACE) without a valid antiforgery token.</summary>
-public sealed class AntiforgeryFilter(IAntiforgery antiforgery) : IEndpointFilter
+/// <summary>
+/// Refuses unsafe requests (anything but GET, HEAD, OPTIONS and TRACE) to an /api/v1 endpoint without a valid antiforgery
+/// token. It runs after authorization and before the endpoint, so a request without a token is refused before its body is
+/// read or bound: a missing token is never reported as a problem with the body. Endpoints are recognised by the
+/// <see cref="VitalsApiEndpoint"/> metadata of the /api/v1 group.
+/// </summary>
+public sealed class AntiforgeryMiddleware(RequestDelegate next)
 {
     public const string Title = "The antiforgery token is missing or out of date. Fetch GET /api/v1/auth/antiforgery and try again.";
 
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    public async Task InvokeAsync(HttpContext context, IAntiforgery antiforgery)
     {
-        var method = context.HttpContext.Request.Method;
+        var method = context.Request.Method;
         var safe = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method);
-        if (!safe && !await antiforgery.IsRequestValidAsync(context.HttpContext))
+        if (!safe
+            && context.GetEndpoint()?.Metadata.GetMetadata<VitalsApiEndpoint>() is not null
+            && !await antiforgery.IsRequestValidAsync(context))
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: Title);
+            await TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: Title).ExecuteAsync(context);
+            return;
         }
 
-        return await next(context);
+        await next(context);
     }
+}
+
+public static class AntiforgeryMiddlewareExtensions
+{
+    /// <summary>Call after UseAuthorization (the endpoint is known by then, and an unauthorized request is refused first).</summary>
+    public static IApplicationBuilder UseVitalsAntiforgery(this IApplicationBuilder app) => app.UseMiddleware<AntiforgeryMiddleware>();
 }

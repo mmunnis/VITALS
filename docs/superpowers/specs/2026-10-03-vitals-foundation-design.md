@@ -401,7 +401,7 @@ Code review during Phase 1 settled the following points. They take precedence ov
 
 | Situation | Behaviour |
 |---|---|
-| Edit, move, review or knowledge-entry change on an archived record | 409 "This record is archived. Restore it to make changes." |
+| Edit, move, review or knowledge-entry change on an archived record | 409. The message names the action, for example "Restore it before changing it." |
 | Link create or delete where both ends are archived | 409 |
 | Stale knowledge-entry save | 409 carrying the current stamp |
 | Placing a component under an archived parent component | 400 at `placement.parentComponentId` |
@@ -413,3 +413,5 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - **Cookies:** Secure everywhere except Development. Not persistent. Checked against the database on every request.
 - **Passwords:** at least 12 characters.
 - **Conflicts:** a 409 for a stale save carries `currentConcurrencyStamp`.
+- **Version conflicts:** a stale save of a template, lookup category or settings is a 409 carrying `currentVersion`. Other 409s carry neither extension.
+- **Component sort order:** must be 0 or more (`placement.sortOrder` on a save, `sortOrder` on a move).

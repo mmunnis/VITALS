@@ -158,3 +158,37 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - An attacker can keep a single administrator locked out (5 guesses every 15 minutes). Keep at least two active administrators.
 
 **Every endpoint declares its responses in OpenAPI** (success type and status, validation problem, 401/403/404/409/429), and the document declares a cookie security scheme. *Why:* Phase 5 generates the TypeScript client from this document, so untyped endpoints would mean an untyped client.
+
+## 2026-10-04: Phase 3b (domain endpoints)
+
+**Request and response shapes are flat.** `values`, `extraFields`, `sections` and `fields` sit next to the other properties. *Why:* the services' error paths (`values.environments[<id>].ips[0]`) then match the request's property names exactly, so the editor can place each message on its input.
+
+**Saves (PUT) must send every field;** only a component's `placement` may be left out. A missing field is a 400, and an explicit `null` for content is a 400 at that field. *Why:* a missing field must never silently clear a value or turn into a stale-stamp 409.
+
+**Repeated keys in free-form JSON** (`values`, `settings`, preferences) are a 400 at that location. *Why:* a JSON object with two copies of a key would crash the server or store an ambiguous definition that can never change.
+
+**Lookups return inactive values to every reader,** each flagged active or inactive. Forms only offer active ones. *Why:* someone reading an old record needs the label for an inactive environment or link type.
+
+**DELETE archives systems, components and templates, and returns 200 with the archived item. It really deletes knowledge entries and links (204).** *Why:* records are only ever archived, while knowledge entries and links are simple facts with no history to keep.
+
+**Reviews and links return 201 with a `Location` pointing at the record's list.** *Why:* neither has a single-item route, and none is needed.
+
+**Integers are documented as plain integers in OpenAPI.** The API still accepts numbers sent as strings. *Why:* the generated TypeScript client gets `number`, not `number | string`.
+
+**Known gaps:**
+- Templates can't yet be renamed, have their description changed, or be un-archived; the service doesn't support it.
+- A missing required field gives a 400 without per-field errors.
+- A misspelled optional property is ignored.
+
+**Version conflicts carry `currentVersion`.** A stale save of a template, lookup category or settings returns 409 with `currentVersion` (the counterpart of `currentConcurrencyStamp` for records and knowledge entries). Other 409s, such as "code in use", "name taken" or "archived", carry neither. *Why:* the client has to know whether to reload or keep the user's edits and change something.
+
+**A component's sort order must be 0 or more.** *Why:* negative orders are a client bug, not a way to sort first.
+
+**The OpenAPI document describes free-form JSON as open objects, 409s as a `ConflictProblem` with both extensions, enums as strings, and always-sent response members as required.** *Why:* Phase 5 generates the TypeScript client from it. An empty-object type or invisible conflict fields would force casts everywhere.
+
+**Antiforgery is checked before the request body is read.** *Why:* a request with no token gets the antiforgery 400, not a misleading binding error.
+
+**More known gaps:**
+- Numbers sent as strings are still accepted.
+- `GET systems` filters in memory, which is fine at a few hundred systems.
+- Lookup sort orders and template `order` values may be negative; only component placement is checked.

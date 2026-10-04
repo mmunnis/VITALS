@@ -27,6 +27,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/users/{id}/reset-password", "post", "204")]
     [InlineData("/api/v1/auth/logout", "post", "204")]
     [InlineData("/api/v1/auth/antiforgery", "get", "204")]
+    [InlineData("/api/v1/knowledge-entries/{id}", "delete", "204")]
+    [InlineData("/api/v1/links/{id}", "delete", "204")]
     public void Operations_without_a_body_answer_204(string path, string method, string status)
     {
         var responses = Responses(path, method);
@@ -42,6 +44,26 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/me", "get", "#/components/schemas/MeResponse")]
     [InlineData("/api/v1/auth/login", "post", "#/components/schemas/MeResponse")]
     [InlineData("/api/v1/health", "get", "#/components/schemas/HealthResponse")]
+    [InlineData("/api/v1/systems", "get", "#/components/schemas/PagedResultOfSystemListItemResponse")]
+    [InlineData("/api/v1/systems/{id}", "get", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/systems/{id}", "put", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/systems/{id}", "delete", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/records/{id}/restore", "post", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/components/{id}", "get", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/components/{id}", "put", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/components/{id}", "delete", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/components/{id}/move", "post", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/templates/{id}", "get", "#/components/schemas/TemplateResponse")]
+    [InlineData("/api/v1/templates/{id}", "put", "#/components/schemas/TemplateResponse")]
+    [InlineData("/api/v1/templates/{id}", "delete", "#/components/schemas/TemplateSummaryResponse")]
+    [InlineData("/api/v1/templates/{id}/versions/{version}", "get", "#/components/schemas/TemplateVersionResponse")]
+    [InlineData("/api/v1/records/{id}/upgrade-template", "post", "#/components/schemas/UpgradeTemplateResponse")]
+    [InlineData("/api/v1/knowledge-entries/{id}", "get", "#/components/schemas/KnowledgeEntryResponse")]
+    [InlineData("/api/v1/knowledge-entries/{id}", "put", "#/components/schemas/KnowledgeEntryResponse")]
+    [InlineData("/api/v1/lookups/{category}", "get", "#/components/schemas/LookupListResponse")]
+    [InlineData("/api/v1/lookups/{category}", "put", "#/components/schemas/LookupListResponse")]
+    [InlineData("/api/v1/settings", "get", "#/components/schemas/SettingsResponse")]
+    [InlineData("/api/v1/settings", "put", "#/components/schemas/SettingsResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -67,6 +89,39 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/me", "get", new[] { "401", "403" })]
     [InlineData("/api/v1/auth/login", "post", new[] { "400", "401", "429" })]
     [InlineData("/api/v1/auth/logout", "post", new[] { "400", "401", "403", "429" })]
+    [InlineData("/api/v1/systems", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/systems", "post", new[] { "400", "401", "403", "409", "429" })]
+    [InlineData("/api/v1/systems/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/systems/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/systems/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{id}/restore", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/systems/{systemId}/components", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/systems/{systemId}/components", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/components/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/components/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/components/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/components/{id}/move", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/templates", "get", new[] { "401", "403" })]
+    [InlineData("/api/v1/templates", "post", new[] { "400", "401", "403", "409", "429" })]
+    [InlineData("/api/v1/templates/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/templates/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/templates/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/templates/{id}/versions/{version}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{id}/upgrade-template", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/knowledge-entries/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/knowledge-entries/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/knowledge-entries/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/reviews", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/reviews", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/links", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/links", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/links/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/lookups/{category}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/lookups/{category}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/settings", "get", new[] { "401", "403" })]
+    [InlineData("/api/v1/settings", "put", new[] { "400", "401", "403", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -82,7 +137,99 @@ public class BuildTimeDocumentTests
             Response("/api/v1/users", "post", "400")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
         Assert.Equal(
             "#/components/schemas/ProblemDetails",
-            Response("/api/v1/users", "post", "409")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+            Response("/api/v1/users/{id}", "get", "404")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("/api/v1/systems/{id}", "put")]
+    [InlineData("/api/v1/lookups/{category}", "put")]
+    [InlineData("/api/v1/settings", "put")]
+    [InlineData("/api/v1/templates/{id}", "put")]
+    [InlineData("/api/v1/users", "post")]
+    public void Every_409_uses_the_conflict_problem_schema(string path, string method)
+    {
+        Assert.Equal(
+            "#/components/schemas/ConflictProblem",
+            Response(path, method, "409")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void No_409_anywhere_uses_another_schema()
+    {
+        var others = new List<string>();
+        foreach (var (path, item) in Document()["paths"]!.AsObject())
+        {
+            foreach (var (method, operation) in item!.AsObject())
+            {
+                var schema = operation!["responses"]?["409"]?["content"]?["application/problem+json"]?["schema"]?["$ref"]?.GetValue<string>();
+                if (operation["responses"]?["409"] is not null && schema != "#/components/schemas/ConflictProblem")
+                {
+                    others.Add($"{method} {path}");
+                }
+            }
+        }
+
+        Assert.Empty(others);
+    }
+
+    [Fact]
+    public void The_conflict_problem_has_the_problem_members_and_the_optional_stamp_and_version()
+    {
+        var conflict = Schema("ConflictProblem");
+        var properties = conflict["properties"]!.AsObject();
+
+        Assert.All(new[] { "type", "title", "status", "detail", "instance" }, member => Assert.True(properties.ContainsKey(member), member));
+        Assert.Equal("uuid", properties["currentConcurrencyStamp"]!["format"]!.GetValue<string>());
+        Assert.Equal("string", properties["currentConcurrencyStamp"]!["type"]!.GetValue<string>());
+        Assert.Equal("integer", properties["currentVersion"]!["type"]!.GetValue<string>());
+        Assert.Equal("int64", properties["currentVersion"]!["format"]!.GetValue<string>());
+        Assert.Null(conflict["required"]);
+        Assert.True(conflict["additionalProperties"] is not null);
+    }
+
+    [Theory]
+    [InlineData("ProblemDetails")]
+    [InlineData("HttpValidationProblemDetails")]
+    public void Problem_schemas_allow_the_extra_members_the_framework_adds(string schema)
+    {
+        var additional = Schema(schema)["additionalProperties"];
+
+        Assert.NotNull(additional);
+        Assert.False(additional is JsonValue value && value.TryGetValue<bool>(out var allowed) && !allowed, $"{schema} forbids extra members.");
+    }
+
+    [Fact]
+    public void Free_form_json_objects_allow_properties_of_any_type()
+    {
+        var jsonObject = Schema("JsonObject");
+
+        Assert.Equal("object", jsonObject["type"]!.GetValue<string>());
+        var additional = jsonObject["additionalProperties"];
+        Assert.NotNull(additional);
+        Assert.Empty(additional!.AsObject());
+    }
+
+    [Fact]
+    public void Every_enum_schema_declares_type_string()
+    {
+        var enums = Document()["components"]!["schemas"]!.AsObject().Where(s => s.Value!["enum"] is not null).ToList();
+
+        Assert.NotEmpty(enums);
+        Assert.All(enums, s => Assert.Equal("string", s.Value!["type"]?.ToString()));
+    }
+
+    [Fact]
+    public void Definition_members_the_server_always_sends_are_required_in_responses_and_optional_in_requests()
+    {
+        string[] Required(string schema) => Schema(schema)["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
+
+        Assert.Equal(new[] { "key", "section", "label", "type", "settings", "help", "required", "order", "pinned" }.Order(), Required("FieldDefinitionResponse").Order());
+        Assert.Equal(new[] { "key", "title", "order" }.Order(), Required("SectionDefinitionResponse").Order());
+        Assert.Equal(new[] { "key", "section", "label", "type" }.Order(), Required("FieldDefinition").Order());
+        Assert.Equal(new[] { "key", "title" }.Order(), Required("SectionDefinition").Order());
+        Assert.Equal("#/components/schemas/FieldDefinitionResponse", Schema("TemplateResponse")["properties"]!["fields"]!["items"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/FieldDefinitionResponse", Schema("RecordResponse")["properties"]!["extraFields"]!["items"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/FieldDefinition", Schema("UpdateTemplateRequest")["properties"]!["fields"]!["items"]!["$ref"]!.GetValue<string>());
     }
 
     [Fact]
@@ -117,6 +264,140 @@ public class BuildTimeDocumentTests
         Assert.True(health["security"] is null || health["security"]!.AsArray().Count == 0 || health["security"]!.AsArray().Single()!.AsObject().Count == 0);
     }
 
+    [Theory]
+    [InlineData("/api/v1/users")]
+    [InlineData("/api/v1/systems")]
+    public void Paging_parameters_are_plain_integers(string path)
+    {
+        var paging = Document()["paths"]![path]!["get"]!["parameters"]!.AsArray()
+            .Where(p => p!["name"]!.GetValue<string>() is "page" or "pageSize")
+            .ToList();
+
+        Assert.Equal(2, paging.Count);
+        Assert.All(paging, p => Assert.Equal("integer", p!["schema"]!["type"]!.GetValue<string>()));
+        Assert.All(paging, p => Assert.Null(p!["schema"]!["pattern"]));
+    }
+
+    [Fact]
+    public void No_integer_schema_anywhere_has_a_pattern()
+    {
+        var withPattern = new List<string>();
+        Walk(Document(), "#", withPattern);
+
+        Assert.Empty(withPattern);
+
+        static void Walk(JsonNode? node, string path, List<string> found)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    if (obj["type"]?.ToString() is "integer" && obj.ContainsKey("pattern"))
+                    {
+                        found.Add(path);
+                    }
+
+                    foreach (var (key, child) in obj)
+                    {
+                        Walk(child, $"{path}/{key}", found);
+                    }
+
+                    break;
+                case JsonArray array:
+                    for (var i = 0; i < array.Count; i++)
+                    {
+                        Walk(array[i], $"{path}/{i}", found);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    [Fact]
+    public void Integers_in_bodies_are_plain_integers()
+    {
+        var total = Schema("PagedResultOfUserSummary")["properties"]!["total"]!;
+
+        Assert.Equal("integer", total["type"]!.GetValue<string>());
+        Assert.Null(total["pattern"]);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/users", "post", "UserSummary")]
+    [InlineData("/api/v1/systems", "post", "RecordResponse")]
+    [InlineData("/api/v1/systems/{systemId}/components", "post", "RecordResponse")]
+    [InlineData("/api/v1/templates", "post", "TemplateResponse")]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "post", "KnowledgeEntryResponse")]
+    [InlineData("/api/v1/records/{recordId}/reviews", "post", "AddedReviewResponse")]
+    [InlineData("/api/v1/records/{recordId}/links", "post", "RecordLinkResponse")]
+    public void Creates_answer_201_with_their_schema(string path, string method, string schema)
+    {
+        var created = Response(path, method, "201");
+
+        Assert.Equal($"#/components/schemas/{schema}", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Null(Responses(path, method)["200"]);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/field-types", "get", "FieldTypeSummary")]
+    [InlineData("/api/v1/systems/{systemId}/components", "get", "ComponentNodeResponse")]
+    [InlineData("/api/v1/templates", "get", "TemplateSummaryResponse")]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "get", "KnowledgeEntryResponse")]
+    [InlineData("/api/v1/records/{recordId}/reviews", "get", "ReviewResponse")]
+    [InlineData("/api/v1/records/{recordId}/links", "get", "RecordLinkResponse")]
+    public void Lists_name_their_item_schema(string path, string method, string schema)
+    {
+        var list = Response(path, method, "200")["content"]!["application/json"]!["schema"]!;
+
+        Assert.Equal("array", list["type"]!.GetValue<string>());
+        Assert.Equal($"#/components/schemas/{schema}", list["items"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("CreateUserRequest", new[] { "userName", "displayName", "password", "roles" })]
+    [InlineData("CreateSystemRequest", new[] { "name", "templateId" })]
+    [InlineData("FieldDefinition", new[] { "key", "section", "label", "type" })]
+    [InlineData("SectionDefinition", new[] { "key", "title" })]
+    [InlineData("UpdateSystemRequest", new[] { "name", "shortDescription", "aliases", "typeCode", "classCode", "ownerName", "ownerEmail", "values", "extraSections", "extraFields", "concurrencyStamp" })]
+    [InlineData("CreateComponentRequest", new[] { "name", "templateId" })]
+    [InlineData("UpdateComponentRequest", new[] { "name", "shortDescription", "aliases", "typeCode", "ownerName", "ownerEmail", "values", "extraSections", "extraFields", "concurrencyStamp" })]
+    [InlineData("PlacementRequest", new[] { "parentComponentId", "sortOrder" })]
+    [InlineData("MoveComponentRequest", new[] { "parentComponentId", "sortOrder", "concurrencyStamp" })]
+    [InlineData("CreateTemplateRequest", new[] { "name", "appliesTo" })]
+    [InlineData("UpdateTemplateRequest", new[] { "expectedVersion", "sections", "fields" })]
+    [InlineData("UpgradeTemplateRequest", new[] { "concurrencyStamp" })]
+    [InlineData("CreateKnowledgeEntryRequest", new[] { "title", "solution" })]
+    [InlineData("UpdateKnowledgeEntryRequest", new[] { "title", "symptoms", "cause", "solution", "tags", "concurrencyStamp" })]
+    [InlineData("CreateLinkRequest", new[] { "toRecordId", "linkTypeCode" })]
+    [InlineData("ReplaceLookupsRequest", new[] { "values", "expectedVersion" })]
+    [InlineData("LookupValueRequest", new[] { "code", "label", "sortOrder", "isActive", "reviewCycleDays", "inverseLabel" })]
+    [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "expectedVersion" })]
+    public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
+    {
+        var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
+
+        Assert.Equal(members.Order(StringComparer.Ordinal), required.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("RecordKind", new[] { "system", "component" })]
+    [InlineData("FieldSource", new[] { "template", "record" })]
+    [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
+    [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
+    [InlineData("LinkDirection", new[] { "outgoing", "incoming" })]
+    public void Enums_are_camel_case_strings(string schema, string[] values)
+    {
+        Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void The_component_tree_refers_to_itself()
+    {
+        var children = Schema("ComponentNodeResponse")["properties"]!["children"]!;
+
+        Assert.Equal("#/components/schemas/ComponentNodeResponse", children["items"]!["$ref"]!.GetValue<string>());
+    }
+
     [Fact]
     public void Startup_work_runs_outside_document_generation()
     {
@@ -135,7 +416,10 @@ public class BuildTimeDocumentTests
         return JsonNode.Parse(File.ReadAllText(Path.Combine(root.FullName, "artifacts", "openapi", "Vitals.Api.json")))!;
     }
 
-    private static JsonNode Responses(string path, string method) => Document()["paths"]![path]![method]!["responses"]!;
+    private static JsonNode Schema(string name) =>
+        Document()["components"]!["schemas"]![name] ?? throw new Xunit.Sdk.XunitException($"The document has no schema {name}.");
+
+    private static JsonNode Responses(string path, string method) =>Document()["paths"]![path]![method]!["responses"]!;
 
     private static JsonNode Response(string path, string method, string status) =>
         Responses(path, method)[status] ?? throw new Xunit.Sdk.XunitException($"{method} {path} does not list {status}.");

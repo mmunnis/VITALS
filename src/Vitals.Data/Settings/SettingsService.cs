@@ -79,7 +79,7 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
 
         if (await Versions.CheckAsync(db, Versions.Settings, expectedVersion, cancellationToken) is not { } counter)
         {
-            return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage);
+            return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage, await Versions.ReadAsync(db, Versions.Settings, cancellationToken));
         }
 
         var before = await ReadValuesAsync(db, cancellationToken);
@@ -88,7 +88,7 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         Versions.Bump(db, counter);
         if (!await Versions.SaveAsync(db, Versions.Settings, expectedVersion, cancellationToken))
         {
-            return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage);
+            return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage, await Versions.ReadAsync(db, Versions.Settings, cancellationToken));
         }
 
         if (before.DefaultReviewCycleDays != values.DefaultReviewCycleDays)
