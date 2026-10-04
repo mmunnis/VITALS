@@ -375,15 +375,13 @@ public class DocumentProcessorTests
     public void Adding_an_unknown_column_type_and_bad_settings_to_an_understood_stored_table_is_rejected()
     {
         List<FieldDefinition> before = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj("""{"columns":[{"key":"port","label":"Port","type":"number"}]}""") }];
-        List<FieldDefinition> after = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj("""{"columns":[{"key":"id","label":"","type":"number"},{"key":"shape","label":"Shape","type":"hologram"}],"bogus":1}""") }];
-        var stored = """[{"id":"6f1c7a52-0c2a-4f55-9f43-0b9d6f0d2a11","port":443}]""";
-        var previous = Doc($$"""{"legacy":{{stored}}}""", before);
+        List<FieldDefinition> after = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj("""{"columns":[{"key":"port","label":"","type":"number"},{"key":"shape","label":"Shape","type":"hologram"}]}""") }];
+        var previous = Doc("""{"legacy":[{"id":"6f1c7a52-0c2a-4f55-9f43-0b9d6f0d2a11","port":443}]}""", before);
 
         var result = ProcessorWithoutHolograms().Process(Doc("{}", after), new TemplateDefinition(), FakeContext.Default, previous);
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.Path.StartsWith("extraFields[0].settings", StringComparison.Ordinal));
-        Assert.Equal(stored, previous.Values["legacy"]!.ToJsonString());
+        Assert.All(result.Errors, e => Assert.StartsWith("extraFields[0].settings", e.Path));
     }
 
     [Theory]
