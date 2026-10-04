@@ -50,6 +50,11 @@ public sealed class SecretValueService(
             return OperationResult<SecretSlot>.Invalid("value", $"Use at most {MaxValueLength} characters.");
         }
 
+        if (!SecretProtector.CanEncode(value))
+        {
+            return OperationResult<SecretSlot>.Invalid("value", "This value contains characters that can't be stored.");
+        }
+
         var slot = new SecretSlot(fieldKey, valueId);
         if (await LocateAsync(recordId, slot, changing: true, cancellationToken) is { Refusal: { } refusal })
         {

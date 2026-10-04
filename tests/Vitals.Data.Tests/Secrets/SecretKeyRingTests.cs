@@ -36,7 +36,8 @@ public class SecretKeyRingTests
     {
         var error = Assert.Throws<InvalidOperationException>(() => SecretKeyRing.FromConfiguration(Settings(("Secrets:ActiveKeyId", "k2"), ("Secrets:Keys:k1", K1))));
 
-        Assert.Equal("Secrets:ActiveKeyId is 'k2', but Secrets:Keys:k2 is not set.", error.Message);
+        Assert.Equal("Secrets:ActiveKeyId does not match any key under Secrets:Keys. Set it to the id of one of them.", error.Message);
+        Assert.DoesNotContain("k2", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -60,6 +61,35 @@ public class SecretKeyRingTests
 
         Assert.Equal("Secrets:Keys:k1 must be a base64-encoded 32-byte (256-bit) key.", error.Message);
         Assert.DoesNotContain(key, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_48_byte_key_is_refused()
+    {
+        var key = Convert.ToBase64String(new byte[48]);
+
+        var error = Assert.Throws<InvalidOperationException>(() => SecretKeyRing.FromConfiguration(Settings(("Secrets:ActiveKeyId", "k1"), ("Secrets:Keys:k1", key))));
+
+        Assert.Equal("Secrets:Keys:k1 must be a base64-encoded 32-byte (256-bit) key.", error.Message);
+    }
+
+    [Fact]
+    public void A_64_character_key_id_is_accepted_and_a_65_character_one_is_refused()
+    {
+        Assert.Equal(new string('k', 64), SecretKeyRing.Create(new string('k', 64), [(new string('k', 64), K1)]).ActiveKeyId);
+
+        var longId = new string('k', 65);
+        var error = Assert.Throws<InvalidOperationException>(() => SecretKeyRing.Create(longId, [(longId, K1)]));
+        Assert.Contains("is not a valid secret key id", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_active_key_id_value_is_not_echoed_in_messages()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => SecretKeyRing.FromConfiguration(Settings(("Secrets:ActiveKeyId", "oops-typo"), ("Secrets:Keys:k1", K1))));
+
+        Assert.Equal("Secrets:ActiveKeyId does not match any key under Secrets:Keys. Set it to the id of one of them.", error.Message);
+        Assert.DoesNotContain("oops-typo", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

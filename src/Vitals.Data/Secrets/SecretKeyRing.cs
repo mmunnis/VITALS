@@ -85,7 +85,7 @@ public sealed partial class SecretKeyRing
 
         if (!ring.ContainsKey(active))
         {
-            throw new InvalidOperationException($"{ActiveKeyIdKey} is '{active}', but {KeysSection}:{active} is not set.");
+            throw new InvalidOperationException($"{ActiveKeyIdKey} does not match any key under {KeysSection}. Set it to the id of one of them.");
         }
 
         return new SecretKeyRing(active, ring);
@@ -104,12 +104,19 @@ public sealed partial class SecretKeyRing
     private static byte[] Decode(string keyId, string base64)
     {
         var buffer = new byte[KeyBytes + 1];
-        if (!Convert.TryFromBase64String(base64, buffer, out var length) || length != KeyBytes)
+        try
         {
-            throw new InvalidOperationException($"{KeysSection}:{keyId} must be a base64-encoded {KeyBytes}-byte (256-bit) key.");
-        }
+            if (!Convert.TryFromBase64String(base64, buffer, out var length) || length != KeyBytes)
+            {
+                throw new InvalidOperationException($"{KeysSection}:{keyId} must be a base64-encoded {KeyBytes}-byte (256-bit) key.");
+            }
 
-        return buffer[..KeyBytes];
+            return buffer[..KeyBytes];
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(buffer);
+        }
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9._-]{1,64}\z")]

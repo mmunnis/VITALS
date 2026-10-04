@@ -16,11 +16,31 @@ public sealed class SecretProtector(SecretKeyRing keys)
     public const int NonceBytes = 12;
     public const int TagBytes = 16;
 
+    private const string IntegrityMessage = "A stored secret value failed its integrity check, so it cannot be read.";
+
+    /// <summary>Secret values are text stored as UTF-8. A strict encoder refuses what UTF-8 cannot hold (a lone surrogate), instead of storing a replacement character.</summary>
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>False when <paramref name="text"/> has characters that UTF-8 cannot store (an unpaired surrogate).</summary>
+    public static bool CanEncode(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        try
+        {
+            Utf8.GetByteCount(text);
+            return true;
+        }
+        catch (EncoderFallbackException)
+        {
+            return false;
+        }
+    }
+
     public EncryptedSecret Encrypt(string plaintext, Guid recordId, Guid itemId)
     {
         ArgumentNullException.ThrowIfNull(plaintext);
         var nonce = RandomNumberGenerator.GetBytes(NonceBytes);
-        var plain = Encoding.UTF8.GetBytes(plaintext);
+        var plain = Utf8.GetBytes(plaintext);
         var ciphertext = new byte[plain.Length];
         var tag = new byte[TagBytes];
         try
@@ -44,6 +64,12 @@ public sealed class SecretProtector(SecretKeyRing keys)
     public string Decrypt(EncryptedSecret secret, Guid recordId, Guid itemId)
     {
         ArgumentNullException.ThrowIfNull(secret);
+        if (secret.Nonce.Length != NonceBytes || secret.Tag.Length != TagBytes)
+        {
+            // Not what Encrypt writes, so the stored bytes were changed: the same failure as a failed integrity check.
+            throw new CryptographicException(IntegrityMessage);
+        }
+
         var plain = new byte[secret.Ciphertext.Length];
         try
         {
@@ -53,7 +79,7 @@ public sealed class SecretProtector(SecretKeyRing keys)
         }
         catch (AuthenticationTagMismatchException)
         {
-            throw new CryptographicException("A stored secret value failed its integrity check, so it cannot be read.");
+            throw new CryptographicException(IntegrityMessage);
         }
         finally
         {

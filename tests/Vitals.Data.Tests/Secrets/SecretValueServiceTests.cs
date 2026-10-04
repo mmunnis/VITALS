@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
@@ -18,8 +19,8 @@ public sealed class SecretValueServiceTests : RecordTestBase
 
     private readonly SecretKeyRing _keys = SecretKeyRing.Create("test", [("test", SecretKeyRing.NewKey())]);
 
-    private SecretValueService Secrets(VitalsDbContext db, SecretKeyRing? keys = null) =>
-        new(db, Registry, new SecretProtector(keys ?? _keys), keys ?? _keys, Clock, User, NullLogger<SecretValueService>.Instance);
+    private SecretValueService Secrets(VitalsDbContext db, SecretKeyRing? keys = null, ILogger<SecretValueService>? logger = null) =>
+        new(db, Registry, new SecretProtector(keys ?? _keys), keys ?? _keys, Clock, User, logger ?? NullLogger<SecretValueService>.Instance);
 
     /// <summary>A system with a Payroll export feed component whose list of secrets holds svc_harbor_sftp.</summary>
     private async Task<RecordDetails> FeedAsync()
@@ -264,6 +265,128 @@ public sealed class SecretValueServiceTests : RecordTestBase
 
         Assert.Equal((OperationStatus.Conflict, SecretValueService.UnreadableMessage), (revealed.Status, revealed.Message));
         Assert.DoesNotContain(await AuditEventsAsync(), e => e.Action == AuditAction.Reveal);
+    }
+
+    /// <summary>Changes the stored bytes the way damage in the database would, without audit.</summary>
+    private async Task DamageAsync(Action<SecretValueEntity> damage)
+    {
+        await using var db = Database.CreateContext();
+        var row = await db.SecretValues.SingleAsync();
+        damage(row);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task AssertUnreadableAsync(Guid recordId, SecretKeyRing? keys = null)
+    {
+        var log = new TestLogger<SecretValueService>();
+        await using var db = Context();
+
+        var revealed = await Secrets(db, keys, log).RevealAsync(recordId, "secrets", SftpId);
+
+        Assert.Equal((OperationStatus.Conflict, SecretValueService.UnreadableMessage), (revealed.Status, revealed.Message));
+        Assert.Null(revealed.Value);
+        var error = Assert.Single(log.Entries, e => e.Level == LogLevel.Error);
+        Assert.Contains(SftpId.ToString(), error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Password, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(await AuditEventsAsync(), e => e.Action == AuditAction.Reveal);
+    }
+
+    [Fact]
+    public async Task A_changed_ciphertext_is_a_conflict_with_the_reason_logged()
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+        await DamageAsync(row => row.Ciphertext = [.. row.Ciphertext.Select(b => (byte)(b ^ 0xFF))]);
+
+        await AssertUnreadableAsync(feed.Id);
+    }
+
+    [Fact]
+    public async Task A_flipped_nonce_bit_is_a_conflict()
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+        await DamageAsync(row => row.Nonce = [.. row.Nonce.Select((b, i) => i == 0 ? (byte)(b ^ 0x01) : b)]);
+
+        await AssertUnreadableAsync(feed.Id);
+    }
+
+    [Fact]
+    public async Task A_flipped_tag_bit_is_a_conflict()
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+        await DamageAsync(row => row.Tag = [.. row.Tag.Select((b, i) => i == 15 ? (byte)(b ^ 0x80) : b)]);
+
+        await AssertUnreadableAsync(feed.Id);
+    }
+
+    [Fact]
+    public async Task A_key_id_switched_to_another_configured_key_is_a_conflict()
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+        var both = SecretKeyRing.Create("test", [("test", SecretKeyRing.NewKey()), ("other", SecretKeyRing.NewKey())]);
+        await using (var setup = Context())
+        {
+            Assert.True((await Secrets(setup, both).SetAsync(feed.Id, "secrets", SftpId, Password)).IsOk);
+        }
+
+        await DamageAsync(row => row.KeyId = "other");
+
+        await AssertUnreadableAsync(feed.Id, both);
+    }
+
+    [Theory]
+    [InlineData(11, 16)]
+    [InlineData(13, 16)]
+    [InlineData(12, 15)]
+    [InlineData(12, 17)]
+    public async Task A_nonce_or_tag_of_the_wrong_length_is_a_conflict_not_a_server_error(int nonceLength, int tagLength)
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+        await DamageAsync(row =>
+        {
+            row.Nonce = new byte[nonceLength];
+            row.Tag = new byte[tagLength];
+        });
+
+        await AssertUnreadableAsync(feed.Id);
+    }
+
+    [Fact]
+    public async Task A_value_whose_key_is_gone_is_a_conflict_with_the_reason_logged()
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+
+        await AssertUnreadableAsync(feed.Id, SecretKeyRing.Create("next", [("next", SecretKeyRing.NewKey())]));
+    }
+
+    [Fact]
+    public async Task When_the_reveal_cannot_be_audited_the_value_is_not_returned()
+    {
+        var feed = await FeedAsync();
+        await SetAsync(feed.Id);
+        await using (var db = Database.CreateContext(new ThrowOnSave()))
+        {
+            await Assert.ThrowsAsync<DbUpdateException>(async () => await Secrets(db).RevealAsync(feed.Id, "secrets", SftpId));
+        }
+
+        Assert.DoesNotContain(await AuditEventsAsync(), e => e.Action == AuditAction.Reveal);
+    }
+
+    [Fact]
+    public async Task A_value_that_cannot_be_encoded_as_text_is_refused_at_value()
+    {
+        var feed = await FeedAsync();
+
+        var result = await SetAsync(feed.Id, "broken \ud800 value");
+
+        Assert.Equal(new FieldError("value", "This value contains characters that can't be stored."), Assert.Single(result.Errors));
+        await using var db = Database.CreateContext();
+        Assert.Empty(await db.SecretValues.ToListAsync());
     }
 
     [Fact]
