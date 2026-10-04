@@ -13,6 +13,8 @@ Vended and In-house Technology Asset Library System: one home for what an IT dep
 dotnet run --project src/Vitals.Api
 ```
 
+The first run creates a SQLite database at `src/Vitals.Api/App_Data/vitals.dev.db` (ignored by git), applies the migrations and creates the account `admin` with the password `Vitals-Admin-1` (`Seed:AdminPassword` in `appsettings.Development.json`). To start again with an empty database, stop the API and delete the `App_Data` folder.
+
 The API reference (Scalar) opens at https://localhost:7180/scalar. The first time you use HTTPS on a machine, trust the development certificate:
 
 ```bash
@@ -25,7 +27,32 @@ To run over plain HTTP instead (no certificate needed), use the `http` launch pr
 dotnet run --project src/Vitals.Api --launch-profile http
 ```
 
-The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.json`) are available in the Development environment only.
+The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.json`) are open to everyone in Development. In other environments only administrators see them; `Api:PublishReference` (`Everyone`, `Administrators` or `Nobody`) changes that. Every build also writes the OpenAPI document to `artifacts/openapi/Vitals.Api.json`, without running the API or touching a database.
+
+## Sign in from a script
+
+Every POST, PUT and DELETE needs the antiforgery token, sign-in included. Fetch it first, send it back in the `X-XSRF-TOKEN` header, and use the new token that sign-in and sign-out return:
+
+```bash
+curl -s -c jar -b jar http://localhost:5180/api/v1/auth/antiforgery
+curl -s -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' jar)" \
+  -d '{"userName":"admin","password":"Vitals-Admin-1"}' http://localhost:5180/api/v1/auth/login
+curl -s -c jar -b jar http://localhost:5180/api/v1/me
+```
+
+## Configuration
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Database:Provider` | `Sqlite` | `Sqlite` or `SqlServer` |
+| `ConnectionStrings:Vitals` | Development: `Data Source=App_Data/vitals.dev.db` | Required outside Development. A relative SQLite path is relative to the API project folder. |
+| `Auth:Mode` | `Local` | `Sso` and `Hybrid` arrive with single sign-on; until then they stop startup. |
+| `Seed:AdminPassword` | Development: `Vitals-Admin-1` | Creates the account `admin` (an Administrator) when no users exist. Without it no account is created. A password Identity rejects stops startup. |
+| `Api:PublishReference` | `Administrators` (Development: `Everyone`) | Who can see `/scalar` and `/openapi/v1.json`. |
+| `Api:Limits:MaxRequestBodyBytes` | `4194304` (4 MB) | The largest request body under `/api/v1`. |
+| `Api:Limits:UnsafeRequestsPerWindow`, `Api:Limits:WindowSeconds` | `120` per `60` | POST, PUT and DELETE requests allowed per user (or per address when signed out) in each window. |
+
+Passwords follow ASP.NET Core Identity's default rules: at least six characters, with a digit, a lower-case letter, an upper-case letter and a symbol. Five failed sign-ins lock an account for 15 minutes; an administrator's password reset unlocks it.
 
 ## Test
 
@@ -43,16 +70,16 @@ dotnet ef migrations add <Name> --project src/Vitals.Data.Sqlite --startup-proje
 dotnet ef migrations add <Name> --project src/Vitals.Data.SqlServer --startup-project src/Vitals.Data.SqlServer --output-dir Migrations
 ```
 
-Neither command needs a database or runs the API. `dotnet test` fails if the model has changes that no migration covers.
+Neither command needs a database or runs the API. `dotnet test` fails if the model has changes that no migration covers. The API applies pending migrations when it starts.
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
 | `src/Vitals.Core` | Field types, templates, record documents, validation. No database or web code. |
-| `src/Vitals.Data` | EF Core DbContext, entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings). |
+| `src/Vitals.Data` | EF Core DbContext (with ASP.NET Core Identity), entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings, user preferences). |
 | `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
-| `src/Vitals.Api` | ASP.NET Core host and HTTP endpoints. |
+| `src/Vitals.Api` | ASP.NET Core host: sign-in, roles, antiforgery and the HTTP endpoints. |
 | `tests/` | xUnit tests. |
 | `docs/` | Build guide, design log, specs, plans and design samples. |
 
