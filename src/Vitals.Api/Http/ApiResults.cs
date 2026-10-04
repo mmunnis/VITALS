@@ -7,7 +7,8 @@ namespace Vitals.Api.Http;
 /// <summary>
 /// Turns a service's <see cref="OperationResult{T}"/> into an HTTP response (spec 5):
 /// <list type="bullet">
-/// <item>Ok: 200 with the value, 201 with a Location (<see cref="Created{T}"/>) or 204 (<see cref="NoContent{T}"/>).</item>
+/// <item>Ok: 200 with the value, 201 with a Location (<see cref="Created{T}"/>) or 204 (<see cref="NoContent{T}"/>). The
+/// overloads that take a map turn a service model into the endpoint's response contract first.</item>
 /// <item>Invalid: 400 ValidationProblemDetails, <c>errors</c> keyed by each error's path exactly as the service gave it.</item>
 /// <item>NotFound: 404 ProblemDetails whose title is the service's message.</item>
 /// <item>Conflict: 409 ProblemDetails whose title is the service's message, plus <c>currentConcurrencyStamp</c> when the
@@ -34,9 +35,25 @@ public static class ApiResults
         where T : notnull =>
         result.IsOk ? TypedResults.Created(location(result.Value), result.Value) : Problem(result);
 
+    /// <summary>201 with the value turned into a response, and a Location built from the response.</summary>
+    public static IResult Created<T, TResponse>(OperationResult<T> result, Func<T, TResponse> map, Func<TResponse, string> location)
+        where T : notnull
+    {
+        if (!result.IsOk)
+        {
+            return Problem(result);
+        }
+
+        var response = map(result.Value);
+        return TypedResults.Created(location(response), response);
+    }
+
     public static IResult NoContent<T>(OperationResult<T> result)
         where T : notnull =>
         result.IsOk ? TypedResults.NoContent() : Problem(result);
+
+    /// <summary>A 400 validation problem for errors the endpoint found before calling a service.</summary>
+    public static IResult ValidationProblem(IEnumerable<FieldError> errors) => TypedResults.ValidationProblem(Errors(errors));
 
     /// <summary>The problem response for a result that is not Ok.</summary>
     public static IResult Problem<T>(OperationResult<T> result)

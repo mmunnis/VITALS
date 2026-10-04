@@ -15,6 +15,9 @@ namespace Vitals.Api.Http;
 /// <item><see cref="DocumentProblems"/> adds what the whole API does, once, to every /api/v1 operation: 401 and 403
 /// for signed-in-only operations, and 400 (the antiforgery token) and 429 (the rate limit) for POST, PUT and DELETE.</item>
 /// <item>The sign-in cookie is a security scheme, and signed-in-only operations require it.</item>
+/// <item>Numbers are plain numbers. The API's JSON options read numbers from strings too, so the framework documents
+/// every integer as <c>integer | string</c> with a digits pattern; <see cref="PlainNumbers"/> drops the string, so the
+/// generated TypeScript client sends and receives numbers (query parameters such as <c>page</c> included).</item>
 /// </list>
 /// </summary>
 public static class OpenApiSetup
@@ -38,6 +41,12 @@ public static class OpenApiSetup
                 return Task.CompletedTask;
             });
 
+            options.AddSchemaTransformer((schema, _, _) =>
+            {
+                PlainNumbers(schema);
+                return Task.CompletedTask;
+            });
+
             options.AddOperationTransformer((operation, context, _) =>
             {
                 var metadata = context.Description.ActionDescriptor.EndpointMetadata;
@@ -50,6 +59,18 @@ public static class OpenApiSetup
                 return Task.CompletedTask;
             });
         });
+
+    /// <summary>An <c>integer | string</c> (or <c>number | string</c>) schema becomes a plain integer (or number).</summary>
+    public static void PlainNumbers(OpenApiSchema schema)
+    {
+        if (schema.Type is { } type
+            && type.HasFlag(JsonSchemaType.String)
+            && (type.HasFlag(JsonSchemaType.Integer) || type.HasFlag(JsonSchemaType.Number)))
+        {
+            schema.Type = type & ~JsonSchemaType.String;
+            schema.Pattern = null;
+        }
+    }
 
     /// <summary>Adds the problems every operation of the group can answer. Call on the /api/v1 group.</summary>
     public static RouteGroupBuilder DocumentProblems(this RouteGroupBuilder group)

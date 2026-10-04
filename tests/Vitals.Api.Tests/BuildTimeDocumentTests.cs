@@ -117,6 +117,57 @@ public class BuildTimeDocumentTests
         Assert.True(health["security"] is null || health["security"]!.AsArray().Count == 0 || health["security"]!.AsArray().Single()!.AsObject().Count == 0);
     }
 
+    [Theory]
+    [InlineData("/api/v1/users")]
+    public void Paging_parameters_are_plain_integers(string path)
+    {
+        var paging = Document()["paths"]![path]!["get"]!["parameters"]!.AsArray()
+            .Where(p => p!["name"]!.GetValue<string>() is "page" or "pageSize")
+            .ToList();
+
+        Assert.Equal(2, paging.Count);
+        Assert.All(paging, p => Assert.Equal("integer", p!["schema"]!["type"]!.GetValue<string>()));
+        Assert.All(paging, p => Assert.Null(p!["schema"]!["pattern"]));
+    }
+
+    [Fact]
+    public void Integers_in_bodies_are_plain_integers()
+    {
+        var total = Schema("PagedResultOfUserSummary")["properties"]!["total"]!;
+
+        Assert.Equal("integer", total["type"]!.GetValue<string>());
+        Assert.Null(total["pattern"]);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/users", "post", "UserSummary")]
+    public void Creates_answer_201_with_their_schema(string path, string method, string schema)
+    {
+        var created = Response(path, method, "201");
+
+        Assert.Equal($"#/components/schemas/{schema}", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Null(Responses(path, method)["200"]);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/field-types", "get", "FieldTypeSummary")]
+    public void Lists_name_their_item_schema(string path, string method, string schema)
+    {
+        var list = Response(path, method, "200")["content"]!["application/json"]!["schema"]!;
+
+        Assert.Equal("array", list["type"]!.GetValue<string>());
+        Assert.Equal($"#/components/schemas/{schema}", list["items"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("CreateUserRequest", new[] { "userName", "displayName", "password", "roles" })]
+    public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
+    {
+        var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
+
+        Assert.Equal(members.Order(StringComparer.Ordinal), required.Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Startup_work_runs_outside_document_generation()
     {
@@ -135,7 +186,10 @@ public class BuildTimeDocumentTests
         return JsonNode.Parse(File.ReadAllText(Path.Combine(root.FullName, "artifacts", "openapi", "Vitals.Api.json")))!;
     }
 
-    private static JsonNode Responses(string path, string method) => Document()["paths"]![path]![method]!["responses"]!;
+    private static JsonNode Schema(string name) =>
+        Document()["components"]!["schemas"]![name] ?? throw new Xunit.Sdk.XunitException($"The document has no schema {name}.");
+
+    private static JsonNode Responses(string path, string method) =>Document()["paths"]![path]![method]!["responses"]!;
 
     private static JsonNode Response(string path, string method, string status) =>
         Responses(path, method)[status] ?? throw new Xunit.Sdk.XunitException($"{method} {path} does not list {status}.");

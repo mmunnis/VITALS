@@ -38,6 +38,33 @@ public class ProblemMappingTests
     }
 
     [Fact]
+    public void Created_can_map_the_value_and_build_the_location_from_the_response()
+    {
+        var result = Assert.IsType<Created<int>>(ApiResults.Created(OperationResult<string>.Ok("Harbor HR"), name => name.Length, length => $"/api/v1/lengths/{length}"));
+
+        Assert.Equal(StatusCodes.Status201Created, result.StatusCode);
+        Assert.Equal("/api/v1/lengths/9", result.Location);
+        Assert.Equal(9, result.Value);
+    }
+
+    [Fact]
+    public void Created_with_a_map_turns_a_problem_into_its_response()
+    {
+        var result = Assert.IsType<ProblemHttpResult>(ApiResults.Created(OperationResult<string>.NotFound("This system does not exist."), name => name.Length, length => $"/{length}"));
+
+        Assert.Equal(StatusCodes.Status404NotFound, result.StatusCode);
+    }
+
+    [Fact]
+    public void Errors_found_by_the_endpoint_are_a_validation_problem_keyed_by_path()
+    {
+        var result = Assert.IsType<ValidationProblem>(ApiResults.ValidationProblem([new FieldError("values", "Send the record's values.")]));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
+        Assert.Equal(["Send the record's values."], result.ProblemDetails.Errors["values"]);
+    }
+
+    [Fact]
     public void No_content_is_204()
     {
         Assert.IsType<NoContent>(ApiResults.NoContent(OperationResult<Guid>.Ok(Guid.CreateVersion7())));
