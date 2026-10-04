@@ -102,7 +102,9 @@ public class LookupEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
             expectedVersion = 0,
         });
 
-        Assert.Equal(["values"], (await nullValues.ErrorsAsync()).Keys);
+        var nullValueErrors = await nullValues.ErrorsAsync();
+        Assert.Equal(["values"], nullValueErrors.Keys);
+        Assert.Equal(["Send the category's values."], nullValueErrors["values"]);
         Assert.Equal(HttpStatusCode.BadRequest, noVersion.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noIsActive.StatusCode);
     }

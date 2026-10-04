@@ -16,8 +16,8 @@ public sealed record LookupValueResponse(string Code, string Label, int SortOrde
 /// </summary>
 public sealed record LookupListResponse(string Category, IReadOnlyList<LookupValueResponse> Values, long Version)
 {
-    public static LookupListResponse From(string category, LookupList list) =>
-        new(category, list.Values.Select(LookupValueResponse.From).ToList(), list.Version);
+    public static LookupListResponse From(LookupList list) =>
+        new(list.Category, list.Values.Select(LookupValueResponse.From).ToList(), list.Version);
 }
 
 /// <summary>One value of a category being replaced. Every member is sent, as read (null where it does not apply).</summary>

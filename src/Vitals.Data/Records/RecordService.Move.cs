@@ -1,3 +1,4 @@
+using Vitals.Core.Fields;
 using Vitals.Data.Entities;
 
 namespace Vitals.Data.Records;
@@ -32,9 +33,20 @@ public sealed partial class RecordService
             return OperationResult<RecordDetails>.Conflict(ArchivedMessage);
         }
 
+        var errors = new List<FieldError>();
         if (await PlacementErrorAsync(component, parentComponentId, isNew: false, MoveParentPath, cancellationToken) is { } error)
         {
-            return OperationResult<RecordDetails>.Invalid([error]);
+            errors.Add(error);
+        }
+
+        if (SortOrderError(sortOrder, MoveSortOrderPath) is { } sortOrderError)
+        {
+            errors.Add(sortOrderError);
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<RecordDetails>.Invalid(errors);
         }
 
         if (await NameTakenAsync(component, component.Name, parentComponentId, cancellationToken) is { } taken)

@@ -260,6 +260,17 @@ public sealed class RecordServiceUpdateTests : RecordTestBase
     }
 
     [Fact]
+    public async Task A_negative_sort_order_is_refused()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id, ComponentInput() with { Placement = new ComponentPlacement(null, 2) });
+
+        var result = await UpdateAsync(feed.Id, Edit(feed) with { Placement = new ComponentPlacement(null, -3) });
+
+        Assert.Equal(new FieldError("placement.sortOrder", "Use 0 or more."), Assert.Single(result.Errors));
+    }
+
+    [Fact]
     public async Task Placement_errors_are_reported_under_placement()
     {
         var system = await CreateSystemAsync();

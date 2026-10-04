@@ -269,6 +269,18 @@ public sealed class RecordServiceCreateTests : RecordTestBase
     }
 
     [Fact]
+    public async Task A_negative_sort_order_is_refused()
+    {
+        var harbor = await CreateSystemAsync();
+        await using var db = Database.CreateContext();
+
+        var result = await Records(db).CreateComponentAsync(harbor.Id, ComponentInput() with { Placement = new ComponentPlacement(null, -1) });
+
+        Assert.Equal(new FieldError("placement.sortOrder", "Use 0 or more."), Assert.Single(result.Errors));
+        Assert.Equal(0, await db.Records.OfType<ComponentRecord>().CountAsync());
+    }
+
+    [Fact]
     public async Task A_components_projections_point_at_its_system()
     {
         var system = await CreateSystemAsync();

@@ -9,14 +9,14 @@ public sealed record PlacementRequest
 {
     public required Guid? ParentComponentId { get; init; }
 
-    /// <summary>Order among its siblings.</summary>
+    /// <summary>Order among its siblings: 0 or more.</summary>
     public required int SortOrder { get; init; }
 
     public ComponentPlacement ToPlacement() => new(ParentComponentId, SortOrder);
 }
 
 /// <summary>
-/// A new component of the system in the URL. Without <see cref="Placement"/> it goes directly under the system, first.
+/// A new component of the system in the URL. Without <see cref="Placement"/> it goes directly under the system, with sort order 0.
 /// Placement errors are keyed <c>placement.parentComponentId</c>.
 /// </summary>
 public sealed record CreateComponentRequest

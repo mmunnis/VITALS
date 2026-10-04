@@ -122,6 +122,17 @@ public sealed class RecordServiceMoveTests : RecordTestBase
     }
 
     [Fact]
+    public async Task A_negative_sort_order_is_refused()
+    {
+        var harbor = await CreateSystemAsync();
+        var sync = await CreateComponentAsync(harbor.Id);
+
+        var result = await MoveAsync(sync, null, sortOrder: -1);
+
+        Assert.Equal(new FieldError("sortOrder", "Use 0 or more."), Assert.Single(result.Errors));
+    }
+
+    [Fact]
     public async Task A_move_checks_the_name_among_the_new_siblings()
     {
         var system = await CreateSystemAsync();

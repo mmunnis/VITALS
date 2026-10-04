@@ -47,6 +47,25 @@ public class ComponentEndpointsTests(VitalsApiFactory factory) : IClassFixture<V
     }
 
     [Fact]
+    public async Task A_negative_sort_order_is_refused_on_create_save_and_move()
+    {
+        var (editor, system, templates) = await SystemAsync();
+        var component = await CreateAsync(editor, system, templates, "Nightly roster sync");
+        var create = NewComponent(templates, "Roster upload");
+        create["placement"] = new JsonObject { ["parentComponentId"] = null, ["sortOrder"] = -1 };
+        var save = RecordApi.UpdateOf(component);
+        save["placement"] = new JsonObject { ["parentComponentId"] = null, ["sortOrder"] = -2 };
+
+        var created = await (await editor.Client.PostAsJsonAsync($"/api/v1/systems/{system.Id()}/components", create)).ErrorsAsync();
+        var saved = await (await editor.Client.PutAsJsonAsync($"/api/v1/components/{component.Id()}", save)).ErrorsAsync();
+        var moved = await (await editor.Client.PostAsJsonAsync($"/api/v1/components/{component.Id()}/move", new { parentComponentId = (Guid?)null, sortOrder = -3, concurrencyStamp = component.Stamp() })).ErrorsAsync();
+
+        Assert.Equal(["Use 0 or more."], created["placement.sortOrder"]);
+        Assert.Equal(["Use 0 or more."], saved["placement.sortOrder"]);
+        Assert.Equal(["Use 0 or more."], moved["sortOrder"]);
+    }
+
+    [Fact]
     public async Task Create_and_save_errors_come_back_at_the_documented_paths()
     {
         var (editor, system, templates) = await SystemAsync();

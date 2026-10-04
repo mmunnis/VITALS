@@ -60,14 +60,25 @@ public static class OpenApiSetup
             });
         });
 
-    /// <summary>An <c>integer | string</c> (or <c>number | string</c>) schema becomes a plain integer (or number).</summary>
+    /// <summary>
+    /// An <c>integer | string</c> (or <c>number | string</c>) schema becomes a plain integer (or number), and no
+    /// integer schema keeps a digits pattern (an integer route parameter such as <c>{version:int}</c> gets one too).
+    /// </summary>
     public static void PlainNumbers(OpenApiSchema schema)
     {
-        if (schema.Type is { } type
-            && type.HasFlag(JsonSchemaType.String)
-            && (type.HasFlag(JsonSchemaType.Integer) || type.HasFlag(JsonSchemaType.Number)))
+        if (schema.Type is not { } type)
+        {
+            return;
+        }
+
+        var isNumber = type.HasFlag(JsonSchemaType.Integer) || type.HasFlag(JsonSchemaType.Number);
+        if (isNumber && type.HasFlag(JsonSchemaType.String))
         {
             schema.Type = type & ~JsonSchemaType.String;
+            schema.Pattern = null;
+        }
+        else if (type.HasFlag(JsonSchemaType.Integer))
+        {
             schema.Pattern = null;
         }
     }

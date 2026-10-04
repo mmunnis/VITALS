@@ -124,6 +124,13 @@ public sealed partial class RecordService(
             errors.Add(placementError);
         }
 
+        if (component is not null
+            && (isNew || input.Placement is not null)
+            && SortOrderError(placement!.SortOrder, PlacementSortOrderPath) is { } sortOrderError)
+        {
+            errors.Add(sortOrderError);
+        }
+
         var definition = await DefinitionAsync(record.TemplateId, record.TemplateVersion, cancellationToken);
         var previous = isNew ? null : RecordDocument.FromJson(record.Document);
         var (processed, context) = await ProcessAsync(record, isNew, input.Document ?? new RecordDocument(), definition, previous, cancellationToken);

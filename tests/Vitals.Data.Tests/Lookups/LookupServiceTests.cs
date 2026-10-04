@@ -312,6 +312,19 @@ public sealed class LookupServiceTests : IAsyncLifetime
         [new LookupValue("Integration", "Integration", 10), new LookupValue("Production", "Production", 20)];
 
     [Fact]
+    public async Task A_list_names_the_category_by_its_stored_spelling_whatever_case_was_asked_for()
+    {
+        await using var db = _database.CreateContext();
+        var service = new LookupService(db, TestServices.ReviewSchedule(db));
+
+        var listed = await service.ListAsync("environment");
+        var replaced = await service.ReplaceCategoryAsync("ENVIRONMENT", Environments, 0);
+
+        Assert.Equal(LookupCategories.Environment, listed.Value!.Category);
+        Assert.Equal(LookupCategories.Environment, replaced.Value!.Category);
+    }
+
+    [Fact]
     public async Task A_category_starts_at_version_0_and_each_replace_adds_one()
     {
         await using (var db = _database.CreateContext())

@@ -15,9 +15,7 @@ public static class ReferenceDataEndpoints
         var lookups = api.MapGroup("/lookups").WithTags("Lookups");
 
         lookups.MapGet("/{category}", async (string category, LookupService service, CancellationToken cancellationToken) =>
-                ApiResults.Ok(
-                    await service.ListAsync(category, includeInactive: true, cancellationToken),
-                    list => LookupListResponse.From(Canonical(category), list)))
+                ApiResults.Ok(await service.ListAsync(category, includeInactive: true, cancellationToken), LookupListResponse.From))
             .Produces<LookupListResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetLookups")
@@ -25,10 +23,10 @@ public static class ReferenceDataEndpoints
 
         lookups.MapPut("/{category}", async (string category, ReplaceLookupsRequest request, LookupService service, CancellationToken cancellationToken) =>
                 request.Values is null
-                    ? ApiResults.ValidationProblem([new FieldError("values", "Send the category's values ([] to delete them all).")])
+                    ? ApiResults.ValidationProblem([new FieldError("values", "Send the category's values.")])
                     : ApiResults.Ok(
                         await service.ReplaceCategoryAsync(category, request.ToValues(), request.ExpectedVersion, cancellationToken),
-                        list => LookupListResponse.From(Canonical(category), list)))
+                        LookupListResponse.From))
             .RequireAuthorization(Policies.CanAdminister)
             .Produces<LookupListResponse>()
             .ProducesValidationProblem()
@@ -56,8 +54,4 @@ public static class ReferenceDataEndpoints
 
         return api;
     }
-
-    /// <summary>The category's stored spelling (the URL may use any case). Only called once the service found the category.</summary>
-    private static string Canonical(string category) =>
-        LookupCategories.TryNormalize(category, out var canonical) ? canonical : category;
 }

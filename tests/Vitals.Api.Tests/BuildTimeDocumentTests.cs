@@ -187,6 +187,41 @@ public class BuildTimeDocumentTests
     }
 
     [Fact]
+    public void No_integer_schema_anywhere_has_a_pattern()
+    {
+        var withPattern = new List<string>();
+        Walk(Document(), "#", withPattern);
+
+        Assert.Empty(withPattern);
+
+        static void Walk(JsonNode? node, string path, List<string> found)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    if (obj["type"]?.ToString() is "integer" && obj.ContainsKey("pattern"))
+                    {
+                        found.Add(path);
+                    }
+
+                    foreach (var (key, child) in obj)
+                    {
+                        Walk(child, $"{path}/{key}", found);
+                    }
+
+                    break;
+                case JsonArray array:
+                    for (var i = 0; i < array.Count; i++)
+                    {
+                        Walk(array[i], $"{path}/{i}", found);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    [Fact]
     public void Integers_in_bodies_are_plain_integers()
     {
         var total = Schema("PagedResultOfUserSummary")["properties"]!["total"]!;
