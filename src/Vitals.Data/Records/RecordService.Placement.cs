@@ -12,13 +12,20 @@ public sealed partial class RecordService
 
     /// <summary>
     /// Where a component may sit: directly under its system, or under a top-level component of the same system that is
-    /// not archived (system → component → sub-component). Moving to another system is out of scope.
+    /// not archived (system → component → sub-component). A move is checked the same way, and a component that has
+    /// sub-components (archived ones count, so they can be restored) can only sit directly under its system. Moving
+    /// to another system is out of scope.
     /// </summary>
     private async Task<FieldError?> PlacementErrorAsync(ComponentRecord component, Guid? parentId, bool isNew, CancellationToken cancellationToken)
     {
         if (parentId is not { } id)
         {
             return null;
+        }
+
+        if (id == component.Id)
+        {
+            return new FieldError(ParentPath, "A component can't be its own parent.");
         }
 
         var parent = await db.Records
@@ -32,7 +39,8 @@ public sealed partial class RecordService
             return new FieldError(ParentPath, "Choose a component of the same system.");
         }
 
-        if (parent.ParentComponentId is not null)
+        if (parent.ParentComponentId is not null
+            || (!isNew && await db.Records.OfType<ComponentRecord>().AnyAsync(c => c.ParentComponentId == component.Id, cancellationToken)))
         {
             return new FieldError(ParentPath, DepthMessage);
         }
