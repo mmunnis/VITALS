@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Data.Conversions;
 using Vitals.Data.Entities;
@@ -6,9 +8,11 @@ namespace Vitals.Data;
 
 /// <summary>
 /// The VITALS database. Portable between SQLite and SQL Server: no provider-specific SQL, JSON stored as text,
-/// UTC DateTime timestamps, DateOnly calendar dates and enums stored as strings.
+/// UTC DateTime timestamps, DateOnly calendar dates and enums stored as strings. ASP.NET Core Identity's tables
+/// (users, roles and their claims, logins and tokens) live here too.
 /// </summary>
-public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options) : DbContext(options)
+public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
+    : IdentityDbContext<VitalsUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<RecordEntity> Records => Set<RecordEntity>();
 
@@ -34,15 +38,20 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options) :
 
     public DbSet<FieldIndexEntity> FieldIndex => Set<FieldIndexEntity>();
 
+    public DbSet<UserPreferencesEntity> UserPreferences => Set<UserPreferencesEntity>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
         configurationBuilder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(ColumnLengths.Enum);
         configurationBuilder.Properties<List<string>>().HaveConversion<StringListJsonConverter, StringListComparer>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Identity's tables first, so the configurations below can refine them.
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VitalsDbContext).Assembly);
 
         // Lookup codes ignore case (LookupService compares them with OrdinalIgnoreCase). SQL Server's default database

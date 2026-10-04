@@ -27,4 +27,7 @@ public static class ColumnLengths
     public const int CounterName = 100;
     public const int Discriminator = 20;
     public const int Enum = 32;
+
+    /// <summary>Identity's login-provider and token-name key columns (IdentityOptions.Stores.MaxLengthForKeys).</summary>
+    public const int IdentityKey = 128;
 }

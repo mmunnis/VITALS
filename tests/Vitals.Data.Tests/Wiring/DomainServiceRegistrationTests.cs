@@ -7,6 +7,7 @@ using Vitals.Data.Records;
 using Vitals.Data.Reviews;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
+using Vitals.Data.Users;
 
 namespace Vitals.Data.Tests.Wiring;
 
@@ -46,6 +47,7 @@ public class DomainServiceRegistrationTests
         Assert.NotNull(first.ServiceProvider.GetRequiredService<KnowledgeEntryService>());
         Assert.NotNull(first.ServiceProvider.GetRequiredService<ReviewService>());
         Assert.NotNull(first.ServiceProvider.GetRequiredService<LinkService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<UserPreferencesService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<RecordService>(), first.ServiceProvider.GetRequiredService<RecordService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<RecordService>(), second.ServiceProvider.GetRequiredService<RecordService>());
     }

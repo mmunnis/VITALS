@@ -1,0 +1,56 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Vitals.Data.Entities;
+
+namespace Vitals.Api.Tests.Support;
+
+/// <summary>
+/// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
+/// <see cref="AdminPassword"/>, and a rate limit high enough never to get in a test's way.
+/// </summary>
+public sealed class VitalsApiFactory : WebApplicationFactory<Program>
+{
+    public const string AdminPassword = "Test-Admin-Pass1";
+    public const string UserPassword = "Test-User-Pass1";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("Seed:AdminPassword", AdminPassword);
+        builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
+    }
+}
+
+public static class FactoryExtensions
+{
+    /// <summary>A copy of the factory with extra settings (and a database of its own).</summary>
+    public static WebApplicationFactory<Program> With(this WebApplicationFactory<Program> factory, params (string Key, string? Value)[] settings) =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            foreach (var (key, value) in settings)
+            {
+                builder.UseSetting(key, value);
+            }
+        });
+
+    /// <summary>Creates a user straight through Identity, so tests about other endpoints do not depend on the users endpoints.</summary>
+    public static async Task<VitalsUser> CreateUserAsync(this WebApplicationFactory<Program> factory, string userName, params string[] roles)
+    {
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<VitalsUser>>();
+        var user = new VitalsUser(userName) { DisplayName = $"{userName} (test)" };
+        var created = await users.CreateAsync(user, VitalsApiFactory.UserPassword);
+        Assert.True(created.Succeeded, string.Join(" ", created.Errors.Select(e => e.Description)));
+        if (roles.Length > 0)
+        {
+            Assert.True((await users.AddToRolesAsync(user, roles)).Succeeded);
+        }
+
+        return user;
+    }
+
+    /// <summary>A unique user name, so tests that share a factory never collide.</summary>
+    public static string NewUserName(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..20];
+}

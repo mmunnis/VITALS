@@ -131,3 +131,30 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 *Why:* each is rare at this scale, none loses data silently, and preventing them portably would need heavy locking.
 
 **Archived records are read-only.** Edits, reviews and knowledge-entry changes on an archived record return 409. Links can still change while at least one end is active. *Why:* an archive is a frozen snapshot, but other systems still need to say they replaced a retired one.
+
+## 2026-10-04: Phase 3a (API host and local sign-in)
+
+**The development administrator account is created in Phase 3, not Phase 5.** *Why:* the API has to be usable, and testable through Scalar, as soon as sign-in exists. Reference and sample data stay in Phase 5.
+
+**Identity's `LockoutEnd` is stored as a UTC `DateTime`.** *Why:* this keeps the "no DateTimeOffset columns" rule, which SQLite needs for ordering, without exceptions. Identity's own tables keep their cascading deletes, the one exception to "every foreign key is Restrict".
+
+**Session cookies are HttpOnly, SameSite=Lax and Secure everywhere except Development.** They are not persistent: closing the browser signs the user out. They are checked against the database on every request, so deactivating a user or changing roles takes effect immediately. Signing out ends every session of that user. *Why:* this suits a shared IT tool used on shared machines.
+
+**Every `/api/v1` endpoint needs at least the Reader role**, apart from health, the antiforgery token and login. `me`, preferences and logout also need Reader. This is stricter than spec §5's "any signed-in". *Why:* an account with no role should not be able to do anything.
+
+**Sign-in failures are all 401.** "Deactivated" is shown only to someone who entered the right password. Wrong passwords count toward lockout even for deactivated accounts. Unknown user names are checked against a dummy hash, so their timing matches real accounts. One exception is accepted: after 5 failed guesses a real account answers "locked", which reveals that it exists (and locks out its owner). *Why:* this reveals as little as practical about which accounts exist, and keeps lockout from being bypassed.
+
+**A conflict response carries `currentConcurrencyStamp`.** *Why:* the name matches the `concurrencyStamp` field the client sends, so the client can reload or retry without guessing.
+
+**Request limits:** a 4 MB request body (rich text can be large) and 120 changes per minute per user (per address when signed out). Both are configurable. *Why:* the rich-text CPU budget is bounded per value, and this bounds it per client.
+
+**The API reference is configurable: Everyone, Administrators or Nobody.** It defaults to Everyone in Development and Administrators elsewhere. *Why:* the spec's gating, without a code change per environment.
+
+**Passwords need at least 12 characters** (Identity's other complexity rules apply). *Why:* the minimum is cheap to raise before any accounts exist, and Phase 4 adds secrets.
+
+**Accepted until Phase 4 audit:**
+- An administrator can take over any account, including another administrator's, by resetting its password. Audit will record every reset.
+- Edits to users are last-write-wins. The last-administrator rule is still serialised, so the app can never be left without an administrator.
+- An attacker can keep a single administrator locked out (5 guesses every 15 minutes). Keep at least two active administrators.
+
+**Every endpoint declares its responses in OpenAPI** (success type and status, validation problem, 401/403/404/409/429), and the document declares a cookie security scheme. *Why:* Phase 5 generates the TypeScript client from this document, so untyped endpoints would mean an untyped client.
