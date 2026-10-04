@@ -11,6 +11,7 @@ using Vitals.Data.Records;
 using Vitals.Data.Reviews;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
+using Vitals.Data.Users;
 
 namespace Vitals.Data;
 
@@ -47,6 +48,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<KnowledgeEntryService>();
         services.TryAddScoped<ReviewService>();
         services.TryAddScoped<LinkService>();
+        services.TryAddScoped<UserPreferencesService>();
         return services;
     }
 }
