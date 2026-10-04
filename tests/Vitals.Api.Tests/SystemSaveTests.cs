@@ -79,6 +79,19 @@ public class SystemSaveTests(VitalsApiFactory factory) : IClassFixture<VitalsApi
     }
 
     [Fact]
+    public async Task A_save_with_null_extra_fields_is_refused_at_extra_fields()
+    {
+        var (editor, system) = await SystemAsync();
+        var update = RecordApi.UpdateOf(system);
+        update["extraFields"] = null;
+
+        var errors = await (await editor.Client.PutAsJsonAsync($"/api/v1/systems/{system.Id()}", update)).ErrorsAsync();
+
+        Assert.Equal(["extraFields"], errors.Keys);
+        Assert.Equal(["Send the record's own fields ([] when there are none)."], errors["extraFields"]);
+    }
+
+    [Fact]
     public async Task Save_errors_come_back_at_the_documented_paths()
     {
         var (editor, system) = await SystemAsync();
@@ -106,6 +119,25 @@ public class SystemSaveTests(VitalsApiFactory factory) : IClassFixture<VitalsApi
         var response = await editor.Client.PutAsJsonAsync($"/api/v1/systems/{Guid.NewGuid()}", RecordApi.UpdateOf(system));
 
         Assert.Equal("This system does not exist.", await response.ProblemTitleAsync(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task A_component_is_not_found_under_systems()
+    {
+        var (editor, system) = await SystemAsync();
+        var templates = await factory.ReferenceDataAsync();
+        var component = await (await editor.Client.PostAsJsonAsync($"/api/v1/systems/{system.Id()}/components", new { name = RecordApi.UniqueName("Feed"), templateId = templates.Component })).JsonAsync();
+
+        var read = await editor.Client.GetAsync($"/api/v1/systems/{component.Id()}");
+        var asSystem = RecordApi.UpdateOf(component);
+        asSystem["classCode"] = "A";
+        var saved = await editor.Client.PutAsJsonAsync($"/api/v1/systems/{component.Id()}", asSystem);
+        var archived = await editor.Client.DeleteAsync($"/api/v1/systems/{component.Id()}");
+
+        Assert.Equal("This system does not exist.", await read.ProblemTitleAsync(HttpStatusCode.NotFound));
+        Assert.Equal("This system does not exist.", await saved.ProblemTitleAsync(HttpStatusCode.NotFound));
+        Assert.Equal("This system does not exist.", await archived.ProblemTitleAsync(HttpStatusCode.NotFound));
+        Assert.False((await editor.Client.GetFromJsonAsync<JsonObject>($"/api/v1/components/{component.Id()}"))!["isArchived"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -151,7 +183,9 @@ public class SystemSaveTests(VitalsApiFactory factory) : IClassFixture<VitalsApi
         var refused = await editor.Client.PutAsJsonAsync($"/api/v1/systems/{system.Id()}", RecordApi.UpdateOf(archived));
         var restore = await editor.Client.PostAsync($"/api/v1/records/{system.Id()}/restore", content: null);
 
-        Assert.Equal(ArchivedTitle, await refused.ProblemTitleAsync(HttpStatusCode.Conflict));
+        var problem = await refused.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal(ArchivedTitle, problem["title"]!.GetValue<string>());
+        Assert.False(problem.ContainsKey("currentConcurrencyStamp"));
         Assert.Equal(HttpStatusCode.OK, restore.StatusCode);
         var restored = await restore.JsonAsync();
         Assert.False(restored["isArchived"]!.GetValue<bool>());

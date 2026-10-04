@@ -110,6 +110,17 @@ public class LookupEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
     }
 
     [Fact]
+    public async Task A_null_item_in_values_is_refused_at_its_index()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+
+        var errors = await (await admin.Client.PutAsJsonAsync("/api/v1/lookups/SystemType", new { values = new object?[] { null }, expectedVersion = 0 })).ErrorsAsync();
+
+        Assert.Equal(["values[0]"], errors.Keys);
+        Assert.Equal(["Expected a value."], errors["values[0]"]);
+    }
+
+    [Fact]
     public async Task An_unknown_category_is_404()
     {
         var admin = await ApiSession.AdminAsync(factory);

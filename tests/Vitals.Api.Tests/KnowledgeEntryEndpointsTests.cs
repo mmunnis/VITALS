@@ -143,6 +143,53 @@ public class KnowledgeEntryEndpointsTests(VitalsApiFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task Listing_the_entries_of_an_unknown_record_is_404()
+    {
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var response = await reader.Client.GetAsync($"/api/v1/records/{Guid.NewGuid()}/knowledge-entries");
+
+        Assert.Equal("This system or component does not exist.", await response.ProblemTitleAsync(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task An_archived_record_takes_no_entry_saves_or_deletes()
+    {
+        var (editor, system) = await SystemAsync();
+        var entry = await CreateAsync(editor, system.Id(), "Filed before archiving");
+        await editor.Client.DeleteAsync($"/api/v1/systems/{system.Id()}");
+
+        var saved = await editor.Client.PutAsJsonAsync($"/api/v1/knowledge-entries/{entry.Id()}", UpdateOf(entry));
+        var deleted = await editor.Client.DeleteAsync($"/api/v1/knowledge-entries/{entry.Id()}");
+
+        var savedProblem = await saved.ProblemAsync(HttpStatusCode.Conflict);
+        var deletedProblem = await deleted.ProblemAsync(HttpStatusCode.Conflict);
+        const string title = "This record is archived. Restore it before changing its knowledge entries.";
+        Assert.Equal(title, savedProblem["title"]!.GetValue<string>());
+        Assert.Equal(title, deletedProblem["title"]!.GetValue<string>());
+        Assert.False(savedProblem.ContainsKey("currentConcurrencyStamp"));
+        Assert.False(deletedProblem.ContainsKey("currentConcurrencyStamp"));
+        Assert.Equal(HttpStatusCode.OK, (await editor.Client.GetAsync($"/api/v1/knowledge-entries/{entry.Id()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_rich_text_error_comes_back_at_the_member_that_has_it()
+    {
+        var (editor, system) = await SystemAsync();
+        var entry = await CreateAsync(editor, system.Id(), "Too much to say");
+        var tooLong = $"<p>{new string('a', 200_001)}</p>";
+        var update = UpdateOf(entry);
+        update["symptoms"] = tooLong;
+
+        var created = await (await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/knowledge-entries", new { title = "Long", symptoms = tooLong, solution = "<p>Short.</p>" })).ErrorsAsync();
+        var saved = await (await editor.Client.PutAsJsonAsync($"/api/v1/knowledge-entries/{entry.Id()}", update)).ErrorsAsync();
+
+        Assert.Equal(["symptoms"], created.Keys);
+        Assert.Equal(["symptoms"], saved.Keys);
+        Assert.Equal(["This text is too long."], saved["symptoms"]);
+    }
+
+    [Fact]
     public async Task Readers_read_entries_but_cannot_change_them()
     {
         var (editor, system) = await SystemAsync();

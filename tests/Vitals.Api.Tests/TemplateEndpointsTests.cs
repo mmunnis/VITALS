@@ -62,6 +62,50 @@ public class TemplateEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
     }
 
     [Fact]
+    public async Task A_definition_comes_back_exactly_as_it_was_sent()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var body = NewTemplate(RecordApi.UniqueName("Round trip"));
+        var fields = new JsonArray(
+            new JsonObject
+            {
+                ["key"] = "vendorName",
+                ["section"] = "build",
+                ["label"] = "Vendor name",
+                ["type"] = "text",
+                ["settings"] = new JsonObject { ["maxLength"] = 50 },
+                ["help"] = "As written on the contract.",
+                ["required"] = true,
+                ["order"] = 15,
+                ["pinned"] = true,
+            },
+            new JsonObject
+            {
+                ["key"] = "repositories",
+                ["section"] = "build",
+                ["label"] = "Repositories",
+                ["type"] = "list",
+                ["settings"] = new JsonObject { ["itemType"] = "url" },
+                ["help"] = null,
+                ["required"] = false,
+                ["order"] = 10,
+                ["pinned"] = false,
+            });
+        body["fields"] = fields.DeepClone();
+
+        var created = await (await admin.Client.PostAsJsonAsync("/api/v1/templates", body)).JsonAsync();
+        var read = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{created.Id()}");
+        var edit = UpdateOf(created);
+        var saved = await (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{created.Id()}", edit)).JsonAsync();
+        var version = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{created.Id()}/versions/2");
+
+        Assert.True(JsonNode.DeepEquals(fields, created["fields"]), created["fields"]!.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(fields, read!["fields"]));
+        Assert.True(JsonNode.DeepEquals(fields, saved["fields"]));
+        Assert.True(JsonNode.DeepEquals(fields, version!["fields"]));
+    }
+
+    [Fact]
     public async Task A_new_version_needs_the_version_it_was_edited_from()
     {
         var admin = await ApiSession.AdminAsync(factory);
@@ -97,6 +141,7 @@ public class TemplateEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
     [Theory]
     [InlineData("expectedVersion")]
+    [InlineData("sections")]
     [InlineData("fields")]
     public async Task A_new_version_that_leaves_out_a_member_is_a_bad_request(string member)
     {
@@ -151,6 +196,30 @@ public class TemplateEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
         Assert.Equal("This template does not exist.", await (await admin.Client.GetAsync($"/api/v1/templates/{Guid.NewGuid()}")).ProblemTitleAsync(HttpStatusCode.NotFound));
         Assert.Equal("This template version does not exist.", await (await admin.Client.GetAsync($"/api/v1/templates/{template.Id()}/versions/9")).ProblemTitleAsync(HttpStatusCode.NotFound));
         Assert.Equal("This template does not exist.", await (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{Guid.NewGuid()}", UpdateOf(template))).ProblemTitleAsync(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task Archiving_an_unknown_template_is_404()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+
+        var response = await admin.Client.DeleteAsync($"/api/v1/templates/{Guid.NewGuid()}");
+
+        Assert.Equal("This template does not exist.", await response.ProblemTitleAsync(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task An_archived_template_cannot_get_a_new_version()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var template = await CreateAsync(admin);
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.DeleteAsync($"/api/v1/templates/{template.Id()}")).StatusCode);
+
+        var response = await admin.Client.PutAsJsonAsync($"/api/v1/templates/{template.Id()}", UpdateOf(template));
+
+        var problem = await response.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal("This template is archived, so it can't be changed.", problem["title"]!.GetValue<string>());
+        Assert.False(problem.ContainsKey("currentVersion"));
     }
 
     [Fact]

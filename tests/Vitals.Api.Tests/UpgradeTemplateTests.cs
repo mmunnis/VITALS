@@ -30,6 +30,21 @@ public class UpgradeTemplateTests(VitalsApiFactory factory) : IClassFixture<Vita
     }
 
     [Fact]
+    public async Task A_record_already_on_the_newest_version_comes_back_unchanged_with_no_errors()
+    {
+        var (editor, system, _) = await SystemOnTemplateWithNewVersionAsync();
+        var upgraded = (await (await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/upgrade-template", new { concurrencyStamp = system.Stamp() })).JsonAsync())["record"]!;
+
+        var response = await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/upgrade-template", new { concurrencyStamp = upgraded.Stamp() });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var outcome = await response.JsonAsync();
+        Assert.Equal(2, outcome["record"]!["templateVersion"]!.GetValue<int>());
+        Assert.Equal(upgraded.Stamp(), outcome["record"]!.Stamp());
+        Assert.Empty(outcome["errors"]!.AsObject());
+    }
+
+    [Fact]
     public async Task A_stale_stamp_is_a_409_with_the_current_stamp()
     {
         var (editor, system, _) = await SystemOnTemplateWithNewVersionAsync();
