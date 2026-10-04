@@ -335,6 +335,42 @@ public class DocumentProcessorTests
         Assert.False(result.Document.Values.ContainsKey("things"));
     }
 
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_stored_record_only_field_this_build_cannot_fully_understand_does_not_block_saving(string type, string settings, string stored)
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = type, Settings = F.Obj(settings) }];
+        var previous = Doc($$"""{"legacy":{{stored}}}""", extra);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", extra), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(stored, result.Document.Values["legacy"]!.ToJsonString());
+    }
+
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_new_record_only_field_this_build_cannot_fully_understand_is_rejected(string type, string settings, string stored)
+    {
+        _ = stored;
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = type, Settings = F.Obj(settings) }];
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", extra), new TemplateDefinition(), FakeContext.Default);
+
+        Assert.StartsWith("extraFields[0].settings", Assert.Single(result.Errors).Path);
+    }
+
+    [Fact]
+    public void A_stored_record_only_field_this_build_understands_still_has_its_settings_checked()
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "text", Settings = F.Obj("""{"bogus":1}""") }];
+        var previous = Doc("""{"legacy":"kept"}""", extra);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("""{"legacy":"kept"}""", extra), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.Equal("extraFields[0].settings.bogus", Assert.Single(result.Errors).Path);
+    }
+
     [Fact]
     public void A_list_with_a_known_item_type_still_takes_the_client_value()
     {
