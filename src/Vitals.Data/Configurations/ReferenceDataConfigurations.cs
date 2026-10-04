@@ -14,6 +14,7 @@ internal sealed class LookupValueConfiguration : IEntityTypeConfiguration<Lookup
         builder.Property(l => l.Category).HasMaxLength(ColumnLengths.LookupCategory);
         builder.Property(l => l.Code).HasMaxLength(ColumnLengths.Code);
         builder.Property(l => l.Label).HasMaxLength(ColumnLengths.Label);
+        builder.Property(l => l.InverseLabel).HasMaxLength(ColumnLengths.Label);
 
         // A safety net only: LookupService also rejects codes that differ just by case.
         builder.HasIndex(l => new { l.Category, l.Code }).IsUnique();
@@ -37,5 +38,6 @@ internal sealed class CounterConfiguration : IEntityTypeConfiguration<CounterEnt
         builder.ToTable("Counters");
         builder.HasKey(c => c.Name);
         builder.Property(c => c.Name).HasMaxLength(ColumnLengths.CounterName);
+        builder.Property(c => c.Value).IsConcurrencyToken();
     }
 }

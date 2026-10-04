@@ -163,6 +163,11 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
         TemplateDefinition definition,
         CancellationToken cancellationToken = default)
     {
+        if (definition is null)
+        {
+            return OperationResult<TemplateDetails>.Invalid("definition", "Add a template definition.");
+        }
+
         var template = await db.Templates.SingleOrDefaultAsync(t => t.Id == templateId, cancellationToken);
         if (template is null)
         {
@@ -177,11 +182,6 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
         if (template.CurrentVersion != expectedVersion)
         {
             return OperationResult<TemplateDetails>.Conflict(StaleMessage(template.CurrentVersion));
-        }
-
-        if (definition is null)
-        {
-            return OperationResult<TemplateDetails>.Invalid("definition", "Add a template definition.");
         }
 
         var earlier = await db.TemplateVersions

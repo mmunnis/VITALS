@@ -9,6 +9,9 @@ namespace Vitals.Data.Settings;
 /// <summary>The app-wide settings administrators edit (spec 4.5). SMTP and schedule settings join later.</summary>
 public sealed record AppSettingsValues(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows);
 
+/// <summary>The settings with their version. Send the version back when updating.</summary>
+public sealed record SettingsSnapshot(AppSettingsValues Values, long Version);
+
 /// <summary>
 /// Typed access to the AppSettings table. Only the keys below are read or written, so internal keys
 /// (those starting with "Seed:", used by seeding in Phase 5) are never returned or writable.
@@ -22,12 +25,16 @@ public sealed class SettingsService(VitalsDbContext db)
     public const int MinReminderWindowDays = 1;
     public const int MaxReminderWindowDays = 365;
 
+    private const string ChangedMessage = "Someone else changed the settings. Reload them and try again.";
+
     public static AppSettingsValues Defaults { get; } = new(365, [90, 30, 7]);
 
     public static bool IsInternalKey(string? key) => key is not null && key.StartsWith(InternalKeyPrefix, StringComparison.OrdinalIgnoreCase);
 
-    public async Task<AppSettingsValues> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<SettingsSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
+        // The version is read first: if a save lands in between, the next update is refused instead of overwriting it.
+        var version = await Versions.ReadAsync(db, Versions.Settings, cancellationToken);
         var stored = await db.AppSettings
             .AsNoTracking()
             .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey)
@@ -39,39 +46,40 @@ public sealed class SettingsService(VitalsDbContext db)
         var windows = TryRead<int[]>(stored, ExpiryReminderWindowsKey, out var storedWindows) && WindowErrors(storedWindows).Count == 0
             ? storedWindows
             : Defaults.ExpiryReminderWindows;
-        return new AppSettingsValues(days, windows);
+        return new SettingsSnapshot(new AppSettingsValues(days, windows), version);
     }
 
     public async Task<int> GetDefaultReviewCycleDaysAsync(CancellationToken cancellationToken = default) =>
-        (await GetAsync(cancellationToken)).DefaultReviewCycleDays;
+        (await GetAsync(cancellationToken)).Values.DefaultReviewCycleDays;
 
     /// <summary>
-    /// Validates and stores every setting. A changed default review cycle does not recompute NextReviewDue here;
+    /// Validates and stores every setting. <paramref name="expectedVersion"/> is the <see cref="SettingsSnapshot.Version"/>
+    /// the administrator edited; if the settings changed since, the result is Conflict and nothing is written. A changed default review cycle does not recompute NextReviewDue here;
     /// the review recompute service (Phase 2b) does that.
     /// </summary>
-    public async Task<OperationResult<AppSettingsValues>> UpdateAsync(AppSettingsValues values, CancellationToken cancellationToken = default)
+    public async Task<OperationResult<SettingsSnapshot>> UpdateAsync(AppSettingsValues values, long expectedVersion, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         var errors = CycleErrors(values.DefaultReviewCycleDays).Concat(WindowErrors(values.ExpiryReminderWindows)).ToList();
         if (errors.Count > 0)
         {
-            return OperationResult<AppSettingsValues>.Invalid(errors);
+            return OperationResult<SettingsSnapshot>.Invalid(errors);
+        }
+
+        if (await Versions.CheckAsync(db, Versions.Settings, expectedVersion, cancellationToken) is not { } counter)
+        {
+            return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage);
         }
 
         await UpsertAsync(DefaultReviewCycleDaysKey, JsonSerializer.Serialize(values.DefaultReviewCycleDays), cancellationToken);
         await UpsertAsync(ExpiryReminderWindowsKey, JsonSerializer.Serialize(values.ExpiryReminderWindows), cancellationToken);
-        try
+        Versions.Bump(db, counter);
+        if (!await Versions.SaveAsync(db, Versions.Settings, expectedVersion, cancellationToken))
         {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            // Another administrator saved first (for the first-ever save, both tried to insert the same key).
-            db.ChangeTracker.Clear();
-            return OperationResult<AppSettingsValues>.Conflict("Someone else changed the settings. Reload them and try again.");
+            return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage);
         }
 
-        return OperationResult<AppSettingsValues>.Ok(await GetAsync(cancellationToken));
+        return OperationResult<SettingsSnapshot>.Ok(await GetAsync(cancellationToken));
     }
 
     private static List<FieldError> CycleErrors(int days) =>

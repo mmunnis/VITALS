@@ -5,7 +5,16 @@ using Vitals.Data.Entities;
 namespace Vitals.Data.Lookups;
 
 /// <summary>One code in a lookup category, as administrators read and write it.</summary>
-public sealed record LookupValue(string Code, string Label, int SortOrder = 0, bool IsActive = true, int? ReviewCycleDays = null);
+public sealed record LookupValue(
+    string Code,
+    string Label,
+    int SortOrder = 0,
+    bool IsActive = true,
+    int? ReviewCycleDays = null,
+    string? InverseLabel = null);
+
+/// <summary>The values of a category with its version. Send the version back when replacing the category.</summary>
+public sealed record LookupList(IReadOnlyList<LookupValue> Values, long Version);
 
 /// <summary>
 /// Administrator-edited reference data (spec 4.5). Codes are compared ignoring case (OrdinalIgnoreCase) everywhere,
@@ -16,17 +25,21 @@ public sealed class LookupService(VitalsDbContext db)
     public const int MinReviewCycleDays = 1;
     public const int MaxReviewCycleDays = 3650;
 
-    public async Task<OperationResult<IReadOnlyList<LookupValue>>> ListAsync(
+    private const string ChangedMessage = "Someone else changed these values. Reload them and try again.";
+
+    public async Task<OperationResult<LookupList>> ListAsync(
         string category,
         bool includeInactive = false,
         CancellationToken cancellationToken = default)
     {
         if (!LookupCategories.TryNormalize(category, out var canonical))
         {
-            return OperationResult<IReadOnlyList<LookupValue>>.NotFound(UnknownCategory(category));
+            return OperationResult<LookupList>.NotFound(UnknownCategory(category));
         }
 
-        return OperationResult<IReadOnlyList<LookupValue>>.Ok(await LoadAsync(canonical, includeInactive, cancellationToken));
+        // The version is read first: if a save lands in between, the next replace is refused instead of overwriting it.
+        var version = await Versions.ReadAsync(db, Versions.Lookup(canonical), cancellationToken);
+        return OperationResult<LookupList>.Ok(new LookupList(await LoadAsync(canonical, includeInactive, cancellationToken), version));
     }
 
     /// <summary>Finds a code, active or not. Null when the category or the code is unknown.</summary>
@@ -47,18 +60,21 @@ public sealed class LookupService(VitalsDbContext db)
 
     /// <summary>
     /// Replaces every value in a category. Codes missing from <paramref name="values"/> are deleted, unless they are
-    /// in use (Conflict: deactivate them instead). Changing a class's review cycle does not recompute NextReviewDue here;
+    /// in use (Conflict: deactivate them instead). <paramref name="expectedVersion"/> is the <see cref="LookupList.Version"/>
+    /// the administrator edited; if the category changed since, the result is Conflict and nothing is written.
+    /// Link types need an inverse label; other categories may not have one. Changing a class's review cycle does not recompute NextReviewDue here;
     /// the review recompute service (Phase 2b) does that.
     /// </summary>
-    public async Task<OperationResult<IReadOnlyList<LookupValue>>> ReplaceCategoryAsync(
+    public async Task<OperationResult<LookupList>> ReplaceCategoryAsync(
         string category,
         IReadOnlyList<LookupValue?> values,
+        long expectedVersion,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         if (!LookupCategories.TryNormalize(category, out var canonical))
         {
-            return OperationResult<IReadOnlyList<LookupValue>>.NotFound(UnknownCategory(category));
+            return OperationResult<LookupList>.NotFound(UnknownCategory(category));
         }
 
         var errors = new List<FieldError>();
@@ -109,12 +125,35 @@ public sealed class LookupService(VitalsDbContext db)
                 }
             }
 
-            cleaned.Add(value with { Code = code, Label = label });
+            var inverseLabel = value.InverseLabel?.Trim();
+            if (canonical == LookupCategories.LinkType)
+            {
+                if (string.IsNullOrEmpty(inverseLabel))
+                {
+                    errors.Add(new FieldError(path.Property("inverseLabel"), "Enter the label for the other end of the link."));
+                }
+                else if (inverseLabel.Length > ColumnLengths.Label)
+                {
+                    errors.Add(new FieldError(path.Property("inverseLabel"), $"Use at most {ColumnLengths.Label} characters."));
+                }
+            }
+            else if (value.InverseLabel is not null)
+            {
+                errors.Add(new FieldError(path.Property("inverseLabel"), "Only link types have an inverse label."));
+            }
+
+            cleaned.Add(value with { Code = code, Label = label, InverseLabel = inverseLabel });
         }
 
         if (errors.Count > 0)
         {
-            return OperationResult<IReadOnlyList<LookupValue>>.Invalid(errors);
+            return OperationResult<LookupList>.Invalid(errors);
+        }
+
+        var versionName = Versions.Lookup(canonical);
+        if (await Versions.CheckAsync(db, versionName, expectedVersion, cancellationToken) is not { } counter)
+        {
+            return OperationResult<LookupList>.Conflict(ChangedMessage);
         }
 
         var existing = await db.LookupValues.Where(l => l.Category == canonical).ToListAsync(cancellationToken);
@@ -122,10 +161,14 @@ public sealed class LookupService(VitalsDbContext db)
         if (removed.Count > 0)
         {
             var inUse = await CodesInUseAsync(canonical, cancellationToken);
-            var blocked = removed.Select(row => row.Code).Where(inUse.Contains).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            var blocked = removed
+                .Where(row => inUse.Contains(row.Code))
+                .OrderBy(row => row.Code, StringComparer.OrdinalIgnoreCase)
+                .Select(row => string.Equals(row.Label, row.Code, StringComparison.OrdinalIgnoreCase) ? row.Code : $"{row.Label} ({row.Code})")
+                .ToList();
             if (blocked.Count > 0)
             {
-                return OperationResult<IReadOnlyList<LookupValue>>.Conflict(InUseMessage(blocked));
+                return OperationResult<LookupList>.Conflict(InUseMessage(blocked));
             }
         }
 
@@ -142,6 +185,7 @@ public sealed class LookupService(VitalsDbContext db)
                     SortOrder = value.SortOrder,
                     IsActive = value.IsActive,
                     ReviewCycleDays = value.ReviewCycleDays,
+                    InverseLabel = value.InverseLabel,
                 });
                 continue;
             }
@@ -150,22 +194,17 @@ public sealed class LookupService(VitalsDbContext db)
             row.SortOrder = value.SortOrder;
             row.IsActive = value.IsActive;
             row.ReviewCycleDays = value.ReviewCycleDays;
+            row.InverseLabel = value.InverseLabel;
         }
 
         db.LookupValues.RemoveRange(removed);
-        try
+        Versions.Bump(db, counter);
+        if (!await Versions.SaveAsync(db, versionName, expectedVersion, cancellationToken))
         {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            // Someone else changed or deleted these rows since they were read (DbUpdateConcurrencyException is a
-            // DbUpdateException), or added the same code.
-            db.ChangeTracker.Clear();
-            return OperationResult<IReadOnlyList<LookupValue>>.Conflict("Someone else changed these values. Reload them and try again.");
+            return OperationResult<LookupList>.Conflict(ChangedMessage);
         }
 
-        return OperationResult<IReadOnlyList<LookupValue>>.Ok(await LoadAsync(canonical, includeInactive: true, cancellationToken));
+        return OperationResult<LookupList>.Ok(new LookupList(await LoadAsync(canonical, includeInactive: true, cancellationToken), counter.Value));
     }
 
     private async Task<IReadOnlyList<LookupValue>> LoadAsync(string category, bool includeInactive, CancellationToken cancellationToken)
@@ -180,7 +219,7 @@ public sealed class LookupService(VitalsDbContext db)
         return rows
             .OrderBy(l => l.SortOrder)
             .ThenBy(l => l.Label, StringComparer.OrdinalIgnoreCase)
-            .Select(l => new LookupValue(l.Code, l.Label, l.SortOrder, l.IsActive, l.ReviewCycleDays))
+            .Select(l => new LookupValue(l.Code, l.Label, l.SortOrder, l.IsActive, l.ReviewCycleDays, l.InverseLabel))
             .ToList();
     }
 

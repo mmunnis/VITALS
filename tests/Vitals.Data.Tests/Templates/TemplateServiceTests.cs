@@ -297,4 +297,14 @@ public sealed class TemplateServiceTests : IDisposable
         await using var read = _database.CreateContext();
         Assert.False((await read.Templates.SingleAsync()).IsArchived);
     }
+
+    [Fact]
+    public async Task A_missing_definition_is_reported_before_the_template_is_looked_up()
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await Service(db).SaveNewVersionAsync(Guid.NewGuid(), 1, null!);
+
+        Assert.Equal(new FieldError("definition", "Add a template definition."), Assert.Single(result.Errors));
+    }
 }

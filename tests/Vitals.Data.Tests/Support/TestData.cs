@@ -68,19 +68,20 @@ internal static class TestData
             Lookup(LookupCategories.Environment, "Development", 10),
             Lookup(LookupCategories.Environment, "Integration", 20),
             Lookup(LookupCategories.Environment, "Production", 30),
-            Lookup(LookupCategories.LinkType, "depends-on", 10, label: "Depends on"),
-            Lookup(LookupCategories.LinkType, "integrates-with", 20, label: "Integrates with"),
-            Lookup(LookupCategories.LinkType, "replaced-by", 30, label: "Replaced by"));
+            Lookup(LookupCategories.LinkType, "depends-on", 10, label: "Depends on", inverseLabel: "Required by"),
+            Lookup(LookupCategories.LinkType, "integrates-with", 20, label: "Integrates with", inverseLabel: "Integrates with"),
+            Lookup(LookupCategories.LinkType, "replaced-by", 30, label: "Replaced by", inverseLabel: "Replaces"));
         await db.SaveChangesAsync();
     }
 
-    public static LookupValueEntity Lookup(string category, string code, int sortOrder, int? reviewCycleDays = null, string? label = null) => new()
+    public static LookupValueEntity Lookup(string category, string code, int sortOrder, int? reviewCycleDays = null, string? label = null, string? inverseLabel = null) => new()
     {
         Category = category,
         Code = code,
         Label = label ?? code,
         SortOrder = sortOrder,
         ReviewCycleDays = reviewCycleDays,
+        InverseLabel = inverseLabel,
     };
 
     /// <summary>Adds a template (version 1) and a system that uses it, and saves.</summary>
