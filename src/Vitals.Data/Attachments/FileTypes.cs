@@ -186,9 +186,10 @@ public static class FileTypes
     }
 
     /// <summary>
-    /// A ZIP archive whose central directory can be read; for an Office package, one that holds [Content_Types].xml and
-    /// parts under <paramref name="folder"/>, no macro project (<c>vbaProject.bin</c>), and whose directory is of a
-    /// plausible size (it is read entry by entry). Only the directory is read; nothing is decompressed.
+    /// A ZIP archive whose central directory is of a plausible size (at most 10,000 entries and 4 MB, in one file, no
+    /// Zip64) and can be read; for an Office package, one that also holds [Content_Types].xml and parts under
+    /// <paramref name="folder"/> and no macro project (<c>vbaProject.bin</c>). Only the directory is read; nothing is
+    /// decompressed.
     /// </summary>
     private static bool IsPackage(Stream stream, string? folder)
     {
@@ -197,7 +198,7 @@ public static class FileTypes
             return false;
         }
 
-        if (folder is not null && !HasSmallDirectory(stream))
+        if (!HasSmallDirectory(stream))
         {
             return false;
         }

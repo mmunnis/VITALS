@@ -68,7 +68,30 @@ public class FileTypesTests
         var names = new[] { "[Content_Types].xml", "word/document.xml" }.Concat(Enumerable.Range(1, 10_000).Select(i => $"word/media/{i}.bin")).ToArray();
 
         Assert.False(FileTypes.Find("docx")!.Matches(new MemoryStream(Package(names))));
-        Assert.True(FileTypes.Find("zip")!.Matches(new MemoryStream(Package(names))));
+        Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(Package(names))));
+    }
+
+    [Fact]
+    public void A_plain_zip_gets_the_same_directory_guard_but_may_hold_a_macro_project()
+    {
+        var small = Package("notes/readme.txt", "scripts/vbaProject.bin");
+        var oversized = Package("notes/readme.txt");
+        BinaryPrimitives.WriteUInt16LittleEndian(oversized.AsSpan(oversized.Length - 22 + 10), 60_000);
+        var hugeDirectory = Package("notes/readme.txt");
+        BinaryPrimitives.WriteUInt32LittleEndian(hugeDirectory.AsSpan(hugeDirectory.Length - 22 + 12), 5 * 1024 * 1024);
+        var elsewhere = Package("notes/readme.txt");
+        BinaryPrimitives.WriteUInt16LittleEndian(elsewhere.AsSpan(elsewhere.Length - 22 + 4), 1);
+
+        Assert.True(FileTypes.Find("zip")!.Matches(new MemoryStream(small)));
+        Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(oversized)));
+        Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(hugeDirectory)));
+        Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(elsewhere)));
+    }
+
+    [Fact]
+    public void A_zip64_zip_is_refused()
+    {
+        Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(Zip64Package("notes/readme.txt"))));
     }
 
     [Fact]
