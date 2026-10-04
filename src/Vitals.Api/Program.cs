@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Scalar.AspNetCore;
+using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Hosting;
 using Vitals.Core;
@@ -11,6 +12,8 @@ var schemaOptions = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNulla
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Auth registers the signed-in ICurrentUser, so it comes before the database and the domain services.
+builder.AddVitalsAuth();
 builder.AddVitalsDatabase();
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(VitalsJson.CreateEnumConverter()));
@@ -29,8 +32,9 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePages();
-
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Phase 3 opens these to Administrators outside Development (spec section 3).
 if (app.Environment.IsDevelopment())

@@ -1,14 +1,24 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Vitals.Data.Entities;
 
 namespace Vitals.Api.Tests.Support;
 
-/// <summary>The API in the Testing environment, with a fresh in-memory SQLite database of its own.</summary>
+/// <summary>
+/// The API in the Testing environment: its own in-memory SQLite database and an admin account seeded with
+/// <see cref="AdminPassword"/>.
+/// </summary>
 public sealed class VitalsApiFactory : WebApplicationFactory<Program>
 {
+    public const string AdminPassword = "Test-Admin-Pass1";
+    public const string UserPassword = "Test-User-Pass1";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("Seed:AdminPassword", AdminPassword);
     }
 }
 
@@ -23,4 +33,23 @@ public static class FactoryExtensions
                 builder.UseSetting(key, value);
             }
         });
+
+    /// <summary>Creates a user straight through Identity, so tests about other endpoints do not depend on the users endpoints.</summary>
+    public static async Task<VitalsUser> CreateUserAsync(this WebApplicationFactory<Program> factory, string userName, params string[] roles)
+    {
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<VitalsUser>>();
+        var user = new VitalsUser(userName) { DisplayName = $"{userName} (test)" };
+        var created = await users.CreateAsync(user, VitalsApiFactory.UserPassword);
+        Assert.True(created.Succeeded, string.Join(" ", created.Errors.Select(e => e.Description)));
+        if (roles.Length > 0)
+        {
+            Assert.True((await users.AddToRolesAsync(user, roles)).Succeeded);
+        }
+
+        return user;
+    }
+
+    /// <summary>A unique user name, so tests that share a factory never collide.</summary>
+    public static string NewUserName(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..20];
 }
