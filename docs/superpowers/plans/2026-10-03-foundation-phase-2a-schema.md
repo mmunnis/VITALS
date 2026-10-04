@@ -4721,3 +4721,27 @@ These are firm requirements, not suggestions.
 - **`AuditEvents.EntityId` is a sized string** (Phase 4), not a Guid. AppSettings has a string key and TemplateVersions has a composite key.
 - **SQL Server 2016 or later is required.** Index keys up to 1,700 bytes depend on it; older versions allow 900. Put this in the README when deployment is documented.
 - **Guid v7 ordering on SQL Server is accepted.** SQL Server sorts `uniqueidentifier` by its last bytes, so new rows land in random places in the clustered index. This is irrelevant at a few hundred systems.
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 420, Data 117, Api 10, with 0 warnings. The counts in Tasks 5–12 are lower because review fixes added tests.
+- **What changed after review:**
+  - projection foreign keys on SystemId
+  - relaxed JSON escaping for string lists
+  - `KnowledgeEntries.Number` is a long
+  - SQLite NOCASE on lookup codes
+  - versioned lookups and settings (`Versions.SaveAsync`)
+  - `LookupValues.InverseLabel`
+  - surrogate-safe truncation
+  - strict provider names
+  - the `Initial` migration was regenerated several times; it has never been applied anywhere
+- **Moved to after merge (Phase 3 checklist):** the first `dotnet tool run dotnet-ef database update` against a real SQL Server on a Windows development machine. No SQL Server is available on the Mac where this phase was built.
+
+### More notes for Phase 2b
+- **Copy `Versions.SaveAsync`.** Concurrency failures, or a database error after which the version moved, become Conflict. Everything else is rethrown.
+- **Use a separate connection for race tests that involve transactions** (for example a temporary file database). With the shared connection, a rival save made while a transaction is open joins that transaction, so `BeforeFirstSave` race tests no longer model a real rival once a service opens its own transaction (the knowledge-entry counter, projection rebuilds).
+- **`LinkService` uses `LookupValue.InverseLabel`** for the other side of a link.
+
+### More notes for Phase 3
+- **Testing-environment database:** use a named shared-cache in-memory SQLite database (`Data Source=vitals-test-{guid};Mode=Memory;Cache=Shared`) with one connection kept open for its lifetime. Each context opens its own connection, so concurrent API test requests are safe. One shared `DbConnection` is not thread-safe.
+- **First run on SQL Server:** the Windows check described above.

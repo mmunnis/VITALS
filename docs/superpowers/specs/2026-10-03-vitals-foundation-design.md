@@ -208,7 +208,7 @@ Notes:
 
 ### 4.5 Supporting entities
 
-- **KnowledgeEntries:** Id, Number (int, displayed `KB-0031`), RecordId (system or component), Title (required), Symptoms, Cause, Solution (required; rich text), Tags (JSON array), audit columns, ConcurrencyStamp. Saved independently of the record, so adding one never conflicts with an open edit.
+- **KnowledgeEntries:** Id, Number (long, displayed `KB-0031`), RecordId (system or component), Title (required), Symptoms, Cause, Solution (required; rich text), Tags (JSON array), audit columns, ConcurrencyStamp. Saved independently of the record, so adding one never conflicts with an open edit.
 - **Counters:** Name (key), Value (long). Portable replacement for database sequences. The next knowledge-entry number is taken inside the save transaction with a single `UPDATE Counters SET Value = Value + 1 WHERE Name = 'KnowledgeEntry'` (EF `ExecuteUpdate`) followed by a read; `KnowledgeEntries.Number` has a unique index, and the save retries once on a unique-index violation.
 - **Reviews:** Id, RecordId, ReviewedAt, ReviewedBy, Note. Creating a review updates the record's LastReviewed* and NextReviewDue.
 - **RecordLinks:** Id, FromRecordId, ToRecordId, LinkTypeCode (lookup `LinkType`, seeded: depends-on, integrates-with, replaced-by), Note. Shown on both records (inverse labels: "depended on by", "integrated with", "replaces").
@@ -383,3 +383,8 @@ Code review during Phase 1 settled the following points. They take precedence ov
 
 **Projections (4.6)**
 - `ExpiryWatches.ItemId` can be null. Duplicates of (field key, item id) can occur, for example two watched date columns in one table row, so there is no unique key on them.
+
+**Persistence (Phase 2a)**
+- `LookupValues` has `InverseLabel`. It is required for `LinkType` values (for example "depended on by") and not allowed in other categories.
+- Lookup categories and settings are versioned through `Counters` rows (`Lookup:{Category}`, `Settings`). Reads return the version, and a save must send back the version it read. A stale save is a 409 rather than last-writer-wins.
+- Inactive Environment and LinkType codes are accepted inside documents, because a document can't tell an old value from a new one. Forms only offer active codes.

@@ -83,3 +83,22 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Key sizes are checked against SQL Server's limits in a test, without a database.** *Why:* SQL Server isn't available on the Mac where the code is built. Index keys must stay under 1,700 bytes (900 for clustered keys).
 
 **A stored definition this build can't fully understand is accepted only if its settings come back unchanged.** *Why:* otherwise a client could add an unknown column to an existing table and slip invalid settings in with it. That would lock the table read-only for good. (A link inside a list whose item type is unknown reports no link-type term. This is accepted as an extreme edge case.)
+
+**Saves report a conflict only when someone else really changed the data.** A concurrency failure, or a database error after which the version has moved, is a 409. Every other database error is raised as a genuine error. *Why:* deadlocks, timeouts and truncation must not be disguised as "someone else changed this". The shared `Versions.SaveAsync` helper is the pattern Phase 2b follows.
+
+**Lookup categories and settings carry a version.** *Why:* an administrator saving an out-of-date list must not silently erase another administrator's changes.
+
+**Link types store their inverse label** (for example "depended on by"). *Why:* administrators can add link types, and each needs a label for the other side of the link.
+
+**SQLite compares lookup codes case-insensitively (NOCASE, ASCII only); SQL Server keeps its default case-insensitive collation.** *Why:* this is a safety net under the service's own case-insensitive check.
+
+**Accepted races:**
+- two templates created at the same moment with the same name
+- a code deleted while a record that uses it is being saved
+- a template getting a new version while it is being archived
+
+*Why:* all three are rare at this scale, and there is no portable way to prevent them without heavy locking.
+
+**Unreadable stored settings fall back to their defaults.** *Why:* the app keeps working even if a row is hand-edited badly.
+
+**Inactive codes are accepted inside documents.** *Why:* documents can't tell old values from new ones. Only forms filter to active codes.
