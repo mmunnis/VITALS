@@ -81,3 +81,5 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **User names written to `CreatedBy`/`UpdatedBy` go through one helper that trims them and cuts them to 200 characters.** *Why:* SQLite ignores column lengths, so tests can't catch an over-long name. SQL Server would fail at runtime, which matters once SSO supplies display names.
 
 **Key sizes are checked against SQL Server's limits in a test, without a database.** *Why:* SQL Server isn't available on the Mac where the code is built. Index keys must stay under 1,700 bytes (900 for clustered keys).
+
+**A stored definition this build can't fully understand is accepted only if its settings come back unchanged.** *Why:* otherwise a client could add an unknown column to an existing table and slip invalid settings in with it. That would lock the table read-only for good. (A link inside a list whose item type is unknown reports no link-type term. This is accepted as an extreme edge case.)

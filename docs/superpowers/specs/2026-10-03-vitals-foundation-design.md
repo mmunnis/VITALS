@@ -167,7 +167,7 @@ public interface IFieldType
     bool HasValue(JsonNode? value, FieldDefinition def);                             // for the required (completeness) flag
     IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition def);     // text + weight hint
     IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition def);
-    IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition def);      // host, ip, environment, external id
+    IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition def);      // host, ip, environment, external id, link type
 }
 ```
 
@@ -230,7 +230,7 @@ Notes:
 When a record is saved, a projector walks the effective fields and rewrites these rows for that record in the same transaction:
 
 - **ExpiryWatches:** RecordId, SystemId, FieldKey, ItemId, Kind (`Certificate` | `Secret` | `Date`), Name, ExpiresOn. Feeds the dashboard and reminder job (sub-project 5), whatever template or record the field lives in.
-- **FieldIndex:** RecordId, SystemId, FieldKey, TermKind (`Host` | `Ip` | `Environment` | `ExternalId`), Value (normalized lower-case). Feeds search filters and exact lookups.
+- **FieldIndex:** RecordId, SystemId, FieldKey, TermKind (`Host` | `Ip` | `Environment` | `ExternalId` | `LinkType`), Value (normalized lower-case). Feeds search filters, exact lookups and "is this lookup code in use" checks. Readers must always filter by TermKind.
 
 **NextReviewDue** = LastReviewedAt (or CreatedAt if never reviewed) + the class's ReviewCycleDays (components inherit their system's class; default from settings if none). It is stored for sorting and filtering, and recomputed by one domain service on these triggers:
 - saving or reviewing a record (that record);
