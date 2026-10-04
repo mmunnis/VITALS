@@ -22,8 +22,15 @@ public sealed class ApiLimitsOptions
 }
 
 /// <summary>
+/// Endpoint metadata for a body limit of its own (attachment uploads), instead of Api:Limits:MaxRequestBodyBytes,
+/// with the title of its 413.
+/// </summary>
+public sealed record BodySizeLimit(long MaxBytes, string TooLargeTitle);
+
+/// <summary>
 /// The request body size limit and the rate limit on unsafe requests (design log, "Rich text is parsed under a time
-/// budget"). Both apply under /api/v1 only. Reads are never rate limited.
+/// budget"). Both apply under /api/v1 only. Reads are never rate limited. An endpoint with <see cref="BodySizeLimit"/>
+/// metadata has that limit instead of the API's.
 /// </summary>
 public static class RequestLimits
 {
@@ -64,15 +71,16 @@ public static class RequestLimits
     /// <summary>Call after UseAuthentication, so signed-in users are limited one by one rather than by address.</summary>
     public static IApplicationBuilder UseVitalsRequestLimits(this IApplicationBuilder app)
     {
-        var limit = app.ApplicationServices.GetRequiredService<IOptions<ApiLimitsOptions>>().Value.MaxRequestBodyBytes;
+        var apiLimit = app.ApplicationServices.GetRequiredService<IOptions<ApiLimitsOptions>>().Value.MaxRequestBodyBytes;
         app.Use(async (context, next) =>
         {
             if (context.Request.Path.StartsWithSegments(ApiPath))
             {
+                var (limit, title) = LimitFor(context.GetEndpoint(), apiLimit);
                 if (context.Request.ContentLength > limit)
                 {
                     context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-                    await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge, TooLargeTitle(limit));
+                    await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge, title);
                     return;
                 }
 
@@ -88,6 +96,10 @@ public static class RequestLimits
         app.UseRateLimiter();
         return app;
     }
+
+    /// <summary>The body limit of <paramref name="endpoint"/> and the title of its 413: its own, or the API's.</summary>
+    public static (long Bytes, string Title) LimitFor(Endpoint? endpoint, long apiLimit) =>
+        endpoint?.Metadata.GetMetadata<BodySizeLimit>() is { } own ? (own.MaxBytes, own.TooLargeTitle) : (apiLimit, TooLargeTitle(apiLimit));
 
     private static PartitionedRateLimiter<HttpContext> CreateLimiter(ApiLimitsOptions limits) =>
         PartitionedRateLimiter.Create<HttpContext, string>(context =>
