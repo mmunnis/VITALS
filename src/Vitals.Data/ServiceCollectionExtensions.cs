@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Lookups;
+using Vitals.Data.Settings;
+using Vitals.Data.Templates;
 
 namespace Vitals.Data;
 
@@ -11,7 +14,7 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the DbContext (provider from Database:Provider, connection string ConnectionStrings:Vitals),
-    /// the Core services, <see cref="TimeProvider.System"/> and <see cref="SystemUser"/> as the acting user.
+    /// the Core services, the domain services, <see cref="TimeProvider.System"/> and <see cref="SystemUser"/> as the acting user.
     /// Configuration is read when the first DbContext is created, so values added after this call still apply.
     /// Register your own FieldTypeRegistry, TimeProvider or ICurrentUser before calling this to replace the defaults.
     /// </summary>
@@ -28,6 +31,10 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<RecordProjector>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ICurrentUser>(SystemUser.Instance);
+
+        services.TryAddScoped<LookupService>();
+        services.TryAddScoped<SettingsService>();
+        services.TryAddScoped<TemplateService>();
         return services;
     }
 }
