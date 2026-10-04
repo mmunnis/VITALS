@@ -71,6 +71,31 @@ public class AuditEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vital
         Assert.Equal(HttpStatusCode.Unauthorized, (await new ApiSession(factory).Client.GetAsync($"/api/v1/records/{Guid.NewGuid()}/audit")).StatusCode);
     }
 
+    [Fact]
+    public async Task The_history_of_an_archived_record_is_still_readable()
+    {
+        var (editor, system) = await SystemAsync();
+        Assert.Equal(HttpStatusCode.OK, (await editor.Client.DeleteAsync($"/api/v1/systems/{system.Id()}")).StatusCode);
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var history = (await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/records/{system.Id()}/audit"))!;
+
+        Assert.Equal(["archive", "create"], history["items"]!.AsArray().Select(i => i!["action"]!.GetValue<string>()));
+    }
+
+    [Theory]
+    [InlineData("pageSize=0", "pageSize")]
+    [InlineData("pageSize=201", "pageSize")]
+    [InlineData("page=0", "page")]
+    public async Task A_records_history_refuses_paging_out_of_range(string query, string field)
+    {
+        var (editor, system) = await SystemAsync();
+
+        var errors = await (await editor.Client.GetAsync($"/api/v1/records/{system.Id()}/audit?{query}")).ErrorsAsync();
+
+        Assert.Equal([field], errors.Keys);
+    }
+
     private async Task<(ApiSession Editor, JsonObject System)> SystemAsync(bool withSecret = false)
     {
         var templates = await factory.ReferenceDataAsync();

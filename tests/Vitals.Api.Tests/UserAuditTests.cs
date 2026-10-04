@@ -57,6 +57,9 @@ public class UserAuditTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
 
         var resets = await EventsAsync(admin, $"entityType=User&entityId={user.Id}&action=passwordReset");
         Assert.Equal(2, resets.Count);
+        var adminId = (await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/me"))!.Id();
+        Assert.All(resets, e => Assert.Equal((adminId, user.Id.ToString()), (e!["userId"]!.GetValue<Guid>(), e["entityId"]!.GetValue<string>())));
+        Assert.Equal(resets.Count, (await EventsAsync(admin, "action=passwordReset")).Count(e => e!["entityId"]!.GetValue<string>() == user.Id.ToString()));
         Assert.All(resets, e => Assert.True(e!["changes"]!["password"]!["redacted"]!.GetValue<bool>()));
         Assert.DoesNotContain(await HashOfAsync(user.UserName!), await admin.Client.GetStringAsync($"/api/v1/audit?entityId={user.Id}"), StringComparison.Ordinal);
     }

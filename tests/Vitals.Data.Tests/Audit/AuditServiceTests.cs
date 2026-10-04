@@ -1,6 +1,7 @@
 using Vitals.Core.Fields;
 using Vitals.Data.Audit;
 using Vitals.Data.Entities;
+using Vitals.Data.Links;
 using Vitals.Data.Reviews;
 using Vitals.Data.Tests.Support;
 
@@ -41,6 +42,52 @@ public sealed class AuditServiceTests : RecordTestBase
         Assert.Equal([AuditAction.Update, AuditAction.Create], second.Items.Select(e => e.Action));
         Assert.Equal("Harbor HR Cloud", second.Items[0].Changes["name"]!["new"]!.GetValue<string>());
         Assert.Equal(TestData.Now.AddHours(1), second.Items[0].At);
+    }
+
+    [Fact]
+    public async Task An_archived_records_history_is_readable()
+    {
+        var id = await HistoryAsync();
+        await using (var db = Context())
+        {
+            Assert.True((await Records(db).ArchiveAsync(id)).IsOk);
+        }
+
+        await using var read = Database.CreateContext();
+        var history = await new AuditService(read).ListForRecordAsync(id, 1, 25);
+
+        Assert.True(history.IsOk, Describe(history));
+        Assert.Equal(AuditAction.Archive, history.Value.Items[0].Action);
+        Assert.Equal(5, history.Value.Total);
+    }
+
+    [Fact]
+    public async Task Creating_and_deleting_a_link_show_in_the_from_records_history()
+    {
+        var harbor = await CreateSystemAsync();
+        var erp = await CreateSystemAsync(SystemInput("Riverton ERP"));
+        Guid linkId;
+        await using (var db = Context())
+        {
+            var created = await new LinkService(db).CreateAsync(harbor.Id, new LinkInput(erp.Id, "depends-on"));
+            Assert.True(created.IsOk, Describe(created));
+            linkId = created.Value!.Id;
+        }
+
+        Clock.Advance(TimeSpan.FromMinutes(5));
+        await using (var db = Context())
+        {
+            Assert.True((await new LinkService(db).DeleteAsync(linkId)).IsOk);
+        }
+
+        await using var read = Database.CreateContext();
+        var audit = new AuditService(read);
+        var from = (await audit.ListForRecordAsync(harbor.Id, 1, 25)).Value!.Items.Where(e => e.EntityType == "Link").ToList();
+        var to = (await audit.ListForRecordAsync(erp.Id, 1, 25)).Value!.Items.Where(e => e.EntityType == "Link").ToList();
+
+        Assert.Equal([AuditAction.Delete, AuditAction.Create], from.Select(e => e.Action));
+        Assert.All(from, e => Assert.Equal(linkId.ToString(), e.EntityId));
+        Assert.Empty(to);
     }
 
     [Fact]

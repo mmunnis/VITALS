@@ -63,19 +63,19 @@ A save (`PUT systems/{id}`) sends the whole record back with the `concurrencySta
 
 ## Secrets and the audit log
 
-A secret field (or a list of secrets) holds a description in the record: name, used by, location, owner and expiry. The value itself is stored separately, encrypted, and only for a secret that is already in the saved record. Continuing the script above, with a new system that has a list of secrets of its own:
+A secret field (or a list of secrets) holds a description in the record: name, used by, location, owner and expiry. The value itself is stored separately, encrypted, and only for a secret that is already in the saved record. Continuing the script above, with a new system that has a list of secrets of its own, in a field with the key `credentials` (the URL names the field's key, then the secret's id):
 
 ```bash
-SYSTEM=$(send $B/systems -d "{\"name\":\"Payroll\",\"typeCode\":\"Vended\",\"classCode\":\"A\",\"templateId\":\"$TEMPLATE\",\"values\":{\"secrets\":[{\"name\":\"svc_harbor_sftp\"}]},\"extraFields\":[{\"key\":\"secrets\",\"section\":\"overview\",\"label\":\"Secrets\",\"type\":\"list\",\"settings\":{\"itemType\":\"secret\"}}]}")
-ID=$(echo "$SYSTEM" | jq -r .id); SECRET=$(echo "$SYSTEM" | jq -r '.values.secrets[0].id')
-send -X PUT $B/records/$ID/secrets/secrets/$SECRET -d '{"value":"an example password"}'
-send -X POST $B/records/$ID/secrets/secrets/$SECRET/reveal
+SYSTEM=$(send $B/systems -d "{\"name\":\"Payroll\",\"typeCode\":\"Vended\",\"classCode\":\"A\",\"templateId\":\"$TEMPLATE\",\"values\":{\"credentials\":[{\"name\":\"svc_harbor_sftp\"}]},\"extraFields\":[{\"key\":\"credentials\",\"section\":\"overview\",\"label\":\"Credentials\",\"type\":\"list\",\"settings\":{\"itemType\":\"secret\"}}]}")
+ID=$(echo "$SYSTEM" | jq -r .id); SECRET=$(echo "$SYSTEM" | jq -r '.values.credentials[0].id')
+send -X PUT $B/records/$ID/secrets/credentials/$SECRET -d '{"value":"an example password"}'
+send -X POST $B/records/$ID/secrets/credentials/$SECRET/reveal
 curl -sk -b jar $B/records/$ID/audit | jq '.items[] | {at, userName, action, entityType}'
 ```
 
 Record reads show `hasStoredValue` on each secret, never the value. Editors and administrators set, clear and reveal values; readers cannot. Every reveal is recorded in the audit log with who, when, the record and the secret.
 
-Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`. Events are kept for good: there is no retention period yet.
+Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
 
 ## Configuration
 
