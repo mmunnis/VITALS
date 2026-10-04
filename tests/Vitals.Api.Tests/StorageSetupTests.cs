@@ -43,7 +43,8 @@ public class StorageSetupTests(VitalsApiFactory factory) : IClassFixture<VitalsA
     [Fact]
     public void An_attachments_folder_that_cannot_be_written_stops_startup()
     {
-        if (OperatingSystem.IsWindows())
+        // Root can write anywhere, so a folder without write permission stops nothing.
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
         {
             return;
         }

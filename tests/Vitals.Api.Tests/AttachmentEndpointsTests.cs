@@ -109,6 +109,61 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
     }
 
     [Fact]
+    public async Task A_chunked_upload_over_the_attachment_limit_gets_the_same_413_as_one_with_a_length()
+    {
+        var limited = factory.With(("Storage:MaxAttachmentBytes", "1048576"));
+        var (editor, system) = await SystemAsync(limited);
+        var tooLarge = new byte[2 * 1024 * 1024];
+        PngBytes.CopyTo(tooLarge, 0);
+        using var form = new ChunkedContent(Form("site-photo.png", tooLarge));
+        Assert.Null(form.Headers.ContentLength);
+
+        var refused = await editor.Client.PostAsync(Url(system), form);
+
+        Assert.Equal("The file is larger than the limit of 1 MB.", await refused.ProblemTitleAsync(HttpStatusCode.RequestEntityTooLarge));
+        Assert.Empty((await editor.Client.GetFromJsonAsync<JsonArray>(Url(system)))!);
+    }
+
+    [Fact]
+    public async Task A_chunked_upload_within_the_limit_is_accepted()
+    {
+        var (editor, system) = await SystemAsync();
+        using var form = new ChunkedContent(Form("site-photo.png", PngBytes));
+
+        var response = await editor.Client.PostAsync(Url(system), form);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(PngBytes.Length, (await response.JsonAsync())["sizeBytes"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public async Task Only_the_first_file_part_is_stored_when_several_are_sent()
+    {
+        var (editor, system) = await SystemAsync();
+        var second = new ByteArrayContent(PdfBytes);
+        using var form = Form("first.png", PngBytes);
+        form.Add(second, "file", "second.pdf");
+
+        var response = await editor.Client.PostAsync(Url(system), form);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("first.png", (await response.JsonAsync())["fileName"]!.GetValue<string>());
+        Assert.Equal(["first.png"], (await editor.Client.GetFromJsonAsync<JsonArray>(Url(system)))!.Select(a => a!["fileName"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task An_upload_that_is_not_a_multipart_form_is_an_unsupported_media_type()
+    {
+        var (editor, system) = await SystemAsync();
+        using var urlencoded = new FormUrlEncodedContent([new("file", "harbor-architecture.png")]);
+        using var json = JsonContent.Create(new { file = "harbor-architecture.png" });
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await editor.Client.PostAsync(Url(system), urlencoded)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await editor.Client.PostAsync(Url(system), json)).StatusCode);
+        Assert.Empty((await editor.Client.GetFromJsonAsync<JsonArray>(Url(system)))!);
+    }
+
+    [Fact]
     public async Task Readers_cannot_upload_or_delete_and_uploads_need_the_antiforgery_token()
     {
         var (editor, system) = await SystemAsync();
@@ -182,6 +237,39 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal("This system or component does not exist.", await (await editor.Client.PostAsync($"/api/v1/records/{Guid.NewGuid()}/attachments", Form("rack.png", PngBytes))).ProblemTitleAsync(HttpStatusCode.NotFound));
         Assert.Equal("This attachment does not exist.", await (await editor.Client.GetAsync($"/api/v1/attachments/{Guid.NewGuid()}")).ProblemTitleAsync(HttpStatusCode.NotFound));
         Assert.Equal("This attachment does not exist.", await (await editor.Client.DeleteAsync($"/api/v1/attachments/{Guid.NewGuid()}")).ProblemTitleAsync(HttpStatusCode.NotFound));
+    }
+
+    /// <summary>The same content sent without a length, so the server reads it chunk by chunk.</summary>
+    private sealed class ChunkedContent : HttpContent
+    {
+        private readonly HttpContent _inner;
+
+        public ChunkedContent(HttpContent inner)
+        {
+            _inner = inner;
+            foreach (var header in inner.Headers.Where(h => !h.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)))
+            {
+                Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) => _inner.CopyToAsync(stream);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 
     private static string Url(JsonObject system) => $"/api/v1/records/{system.Id()}/attachments";

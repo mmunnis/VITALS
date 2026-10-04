@@ -134,7 +134,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/audit", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/audit", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "get", new[] { "401", "403", "404" })]
-    [InlineData("/api/v1/records/{recordId}/attachments", "post", new[] { "400", "401", "403", "404", "409", "413", "429" })]
+    [InlineData("/api/v1/records/{recordId}/attachments", "post", new[] { "400", "401", "403", "404", "409", "413", "415", "429" })]
     [InlineData("/api/v1/attachments/{id}", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/attachments/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)

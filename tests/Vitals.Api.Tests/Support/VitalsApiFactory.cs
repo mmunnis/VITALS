@@ -20,7 +20,7 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
     /// <summary>A fixed 32-byte key, so every test host can read what another one stored in a shared file database.</summary>
     public static readonly string SecretKey = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)(i * 7)).ToArray());
 
-    /// <summary>Where this factory's hosts keep attachments (created on the first upload).</summary>
+    /// <summary>Where this factory's hosts keep attachments (startup creates it, and checks that it can be written).</summary>
     public string AttachmentsPath { get; } = Path.Combine(Path.GetTempPath(), $"vitals-test-attachments-{Guid.CreateVersion7():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

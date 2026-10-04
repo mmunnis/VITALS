@@ -60,6 +60,7 @@ public static class AttachmentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
             .WithName("UploadAttachment")
             .WithSummary($"Attaches a file to the record: one multipart part named file. Allowed by default: {string.Join(", ", StorageOptions.DefaultExtensions)}; the content must match the extension. The size limit is Storage:MaxAttachmentBytes (25 MB by default).");
 

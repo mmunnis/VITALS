@@ -89,6 +89,23 @@ public static class RequestLimits
                 {
                     feature.MaxRequestBodySize = limit;
                 }
+
+                // An endpoint with a limit of its own (the upload) reads its form inside the framework, which would
+                // answer a body that grows past the limit with a bare 400. Watch the body so that the answer is the 413
+                // with the endpoint's title, as when the length is announced.
+                if (context.Request.ContentLength is null && context.GetEndpoint()?.Metadata.GetMetadata<BodySizeLimit>() is not null)
+                {
+                    var watched = new LimitedBody(context.Request.Body, limit);
+                    context.Request.Body = watched;
+                    await next(context);
+                    if (watched.Exceeded && !context.Response.HasStarted)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+                        await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge, title);
+                    }
+
+                    return;
+                }
             }
 
             await next(context);
@@ -129,5 +146,85 @@ public static class RequestLimits
             HttpContext = context,
             ProblemDetails = { Status = statusCode, Title = title },
         });
+    }
+}
+
+/// <summary>
+/// A request body that fails with a 413 once more than <c>limit</c> bytes have been read, and remembers that it did,
+/// whatever the code that was reading it (the server's own limit, or a form reader) does with the exception.
+/// </summary>
+internal sealed class LimitedBody(Stream inner, long limit) : Stream
+{
+    private long _read;
+
+    public bool Exceeded { get; private set; }
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Count(await inner.ReadAsync(buffer, cancellationToken));
+        }
+        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            // The server's own limit tripped first.
+            Exceeded = true;
+            throw;
+        }
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override int Read(byte[] buffer, int offset, int count) =>
+        Read(buffer.AsSpan(offset, count));
+
+    public override int Read(Span<byte> buffer)
+    {
+        try
+        {
+            return Count(inner.Read(buffer));
+        }
+        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            Exceeded = true;
+            throw;
+        }
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    private int Count(int read)
+    {
+        _read += read;
+        if (_read > limit)
+        {
+            Exceeded = true;
+            throw new BadHttpRequestException("The request body is too large.", StatusCodes.Status413PayloadTooLarge);
+        }
+
+        return read;
     }
 }
