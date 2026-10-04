@@ -16,11 +16,19 @@ public sealed class ReviewCycles
     private readonly Dictionary<string, int> _classCycleDays;
     private readonly int _defaultCycleDays;
 
-    /// <summary>Copies <paramref name="classCycleDays"/>, so class codes ignore case whatever dictionary the caller built.</summary>
+    /// <summary>
+    /// Copies <paramref name="classCycleDays"/>, so class codes ignore case whatever dictionary the caller built. Hand-edited
+    /// codes that differ only by case must not make every save throw: the first one wins.
+    /// </summary>
     public ReviewCycles(IReadOnlyDictionary<string, int> classCycleDays, int defaultCycleDays)
     {
         ArgumentNullException.ThrowIfNull(classCycleDays);
-        _classCycleDays = new Dictionary<string, int>(classCycleDays, StringComparer.OrdinalIgnoreCase);
+        _classCycleDays = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (code, days) in classCycleDays)
+        {
+            _classCycleDays.TryAdd(code, days);
+        }
+
         _defaultCycleDays = defaultCycleDays;
     }
 
@@ -76,12 +84,18 @@ public sealed class ReviewScheduleService(VitalsDbContext db, ILogger<ReviewSche
         var classes = await db.LookupValues
             .AsNoTracking()
             .Where(l => l.Category == LookupCategories.SystemClass && l.ReviewCycleDays != null)
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => l.Id)
             .Select(l => new { l.Code, l.ReviewCycleDays })
             .ToListAsync(cancellationToken);
+        var days = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in classes)
+        {
+            days.TryAdd(c.Code, c.ReviewCycleDays!.Value);
+        }
+
         var settings = await SettingsService.ReadValuesAsync(db, cancellationToken);
-        return new ReviewCycles(
-            classes.ToDictionary(c => c.Code, c => c.ReviewCycleDays!.Value, StringComparer.OrdinalIgnoreCase),
-            settings.DefaultReviewCycleDays);
+        return new ReviewCycles(days, settings.DefaultReviewCycleDays);
     }
 
     /// <summary>The class that sets a record's review cycle: its own for a system, its system's for a component.</summary>

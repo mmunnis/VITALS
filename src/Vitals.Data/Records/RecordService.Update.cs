@@ -62,6 +62,9 @@ public sealed partial class RecordService
         if (record is SystemRecord system && !string.Equals(classBefore, system.ClassCode, StringComparison.Ordinal))
         {
             // Components take their cycle from the system's class. Each is a server-owned write, so no stamp changes.
+            // The save is committed. Forget what this context tracks: the recompute must read fresh rows (a review may
+            // have landed since the record was loaded), and DetailsAsync reads again anyway.
+            db.ChangeTracker.Clear();
             await reviewSchedule.RecomputeSystemAsync(system.Id, CancellationToken.None);
         }
 

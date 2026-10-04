@@ -326,4 +326,25 @@ public sealed class RecordServiceUpdateTests : RecordTestBase
             return [.. watches.Concat(terms).Order(StringComparer.Ordinal)];
         }
     }
+
+    [Fact]
+    public async Task A_review_that_lands_during_a_class_change_is_counted_in_the_recomputed_date()
+    {
+        var system = await CreateSystemAsync();
+        Clock.Advance(TimeSpan.FromDays(10));
+        var rival = new BeforeFirstSave(async () =>
+        {
+            await using var other = Database.CreateContext();
+            Assert.True((await new Vitals.Data.Reviews.ReviewService(other, TestServices.ReviewSchedule(other), Clock, User).AddAsync(system.Id, null)).IsOk);
+        });
+
+        await using (var db = Database.CreateContext(rival))
+        {
+            var result = await Records(db).UpdateAsync(system.Id, Edit(system) with { ClassCode = "C" });
+            Assert.True(result.IsOk, Describe(result));
+        }
+
+        var stored = await StoredAsync(system.Id);
+        Assert.Equal((TestData.Now.AddDays(10), Today.AddDays(10 + 365)), (stored.LastReviewedAt, stored.NextReviewDue));
+    }
 }

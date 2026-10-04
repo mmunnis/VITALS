@@ -287,4 +287,12 @@ public sealed class ReviewScheduleServiceTests : IAsyncLifetime
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service(db).RecomputeAllAsync("a test", cancelled.Token));
     }
+
+    [Fact]
+    public async Task Class_codes_that_differ_only_by_case_do_not_throw_and_the_first_wins()
+    {
+        var cycles = new ReviewCycles(new Dictionary<string, int> { ["A"] = 90, ["a"] = 30 }, 365);
+
+        Assert.Equal(90, cycles.ForClass("a"));
+    }
 }
