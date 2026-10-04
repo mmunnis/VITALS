@@ -98,6 +98,34 @@ public class RecordLinkFieldTypeTests
         var value = _type.Normalize(F.J($$"""{"recordId":"{{target}}","linkType":"haunts"}"""), F.Def("recordLink"));
         Assert.Equal("values.f.linkType", Assert.Single(_type.Validate(value, F.Def("recordLink"), F.P, context)).Path);
     }
+
+    [Fact]
+    public void Link_type_is_an_index_term_so_lookups_can_tell_it_is_in_use()
+    {
+        var value = _type.Normalize(F.J($$"""{"recordId":"{{Guid.NewGuid()}}","linkType":" Depends-On "}"""), F.Def("recordLink"));
+
+        Assert.Equal(IndexTerm.Of(IndexTermKind.LinkType, "depends-on"), Assert.Single(_type.GetIndexTerms(value, F.Def("recordLink"))));
+    }
+
+    [Fact]
+    public void A_link_without_a_link_type_has_no_index_terms()
+    {
+        var value = _type.Normalize(F.J($$"""{"recordId":"{{Guid.NewGuid()}}"}"""), F.Def("recordLink"));
+
+        Assert.Empty(_type.GetIndexTerms(value, F.Def("recordLink")));
+    }
+
+    [Fact]
+    public void Link_types_in_a_list_of_links_are_index_terms()
+    {
+        var definition = F.Def("list", """{"itemType":"recordLink"}""");
+        var list = F.Registry.Get("list");
+        var value = list.Normalize(F.J($$"""[{"recordId":"{{Guid.NewGuid()}}","linkType":"depends-on"},{"recordId":"{{Guid.NewGuid()}}","linkType":"integrates-with"}]"""), definition);
+
+        Assert.Equal(
+            [IndexTerm.Of(IndexTermKind.LinkType, "depends-on"), IndexTerm.Of(IndexTermKind.LinkType, "integrates-with")],
+            list.GetIndexTerms(value, definition));
+    }
 }
 
 public class ExternalReferenceFieldTypeTests
