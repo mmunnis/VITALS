@@ -36,14 +36,12 @@ public static class FieldDefinitionRules
         }
         else if (registry.TryGet(field.Type, out var type))
         {
-            if (!validateSettings)
+            if (validateSettings)
             {
-                yield break;
-            }
-
-            foreach (var error in type.ValidateSettings(field.Settings, path.Property("settings")))
-            {
-                yield return error;
+                foreach (var error in type.ValidateSettings(field.Settings, path.Property("settings")))
+                {
+                    yield return error;
+                }
             }
         }
         else if (!allowUnknownType)

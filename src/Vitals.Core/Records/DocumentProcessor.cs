@@ -75,8 +75,9 @@ public sealed class DocumentProcessor(FieldTypeRegistry registry)
             var existedBefore = field.Key is not null && previousExtra.TryGetValue(field.Key, out before) && before.Type == field.Type;
 
             // A field the stored record already had, of a type this build cannot fully understand (for example a list whose
-            // item type is unknown after a downgrade), keeps its stored settings unchecked. Its value is read-only below.
-            var keptAsStored = existedBefore && IsReadOnly(field);
+            // item type is unknown after a downgrade), keeps its stored settings unchecked, but only while the client sends
+            // those settings back unchanged. Any edit to them is validated normally. The value is read-only below.
+            var keptAsStored = existedBefore && IsReadOnly(field) && JsonNode.DeepEquals(before!.Settings, field.Settings);
             errors.AddRange(FieldDefinitionRules.Validate(field, path, sectionKeys, registry, allowUnknownType: existedBefore, validateSettings: !keptAsStored));
 
             if (before is not null && !string.IsNullOrWhiteSpace(field.Type) && !FieldShape.SameShape(before, field))
