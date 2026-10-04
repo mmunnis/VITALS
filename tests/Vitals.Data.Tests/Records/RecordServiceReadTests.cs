@@ -1,0 +1,233 @@
+using Microsoft.EntityFrameworkCore;
+using Vitals.Core.Fields;
+using Vitals.Data.Entities;
+using Vitals.Data.Records;
+using Vitals.Data.Tests.Support;
+
+namespace Vitals.Data.Tests.Records;
+
+public sealed class RecordServiceReadTests : RecordTestBase
+{
+    private async Task ArchiveDirectlyAsync(Guid id, Guid? batch = null)
+    {
+        await using var db = Database.CreateContext();
+        var record = await db.Records.SingleAsync(r => r.Id == id);
+        record.IsArchived = true;
+        record.ArchiveBatchId = batch ?? Guid.NewGuid();
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<RecordDetails> GetAsync(Guid id)
+    {
+        await using var db = Database.CreateContext();
+        var result = await Records(db).GetAsync(id);
+        Assert.True(result.IsOk, Describe(result));
+        return result.Value!;
+    }
+
+    private async Task<PagedResult<SystemSummary>> ListAsync(SystemListQuery query)
+    {
+        await using var db = Database.CreateContext();
+        var result = await Records(db).ListSystemsAsync(query);
+        Assert.True(result.IsOk, Describe(result));
+        return result.Value!;
+    }
+
+    [Fact]
+    public async Task A_systems_details_hold_its_component_tree_without_archived_components()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id, ComponentInput("Payroll export feed") with { Placement = new ComponentPlacement(null, 2) });
+        await CreateComponentAsync(system.Id, ComponentInput("Nightly roster sync") with { Placement = new ComponentPlacement(null, 1) });
+        await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+        var retired = await CreateComponentAsync(system.Id, ComponentInput("Old feed"));
+        await ArchiveDirectlyAsync(retired.Id);
+
+        var details = await GetAsync(system.Id);
+
+        Assert.Equal(["Nightly roster sync", "Payroll export feed"], details.Components.Select(c => c.Name));
+        Assert.Empty(details.Components[0].Children);
+        Assert.Equal("Roster file", Assert.Single(details.Components[1].Children).Name);
+    }
+
+    [Fact]
+    public async Task An_archived_systems_details_hold_the_components_archived_with_it()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id, ComponentInput(valuesJson: """
+            { "secrets": [ { "name": "svc_harbor_sftp", "expiresOn": "2026-11-15" } ] }
+            """));
+        var retired = await CreateComponentAsync(system.Id, ComponentInput("Old feed", valuesJson: """
+            { "secrets": [ { "name": "svc_old_feed", "expiresOn": "2026-10-20" } ] }
+            """));
+        var batch = Guid.NewGuid();
+        await ArchiveDirectlyAsync(retired.Id);
+        await ArchiveDirectlyAsync(feed.Id, batch);
+        await ArchiveDirectlyAsync(system.Id, batch);
+
+        var details = await GetAsync(system.Id);
+
+        Assert.Equal(["Payroll export feed"], details.Components.Select(c => c.Name));
+        Assert.Equal(["svc_harbor_sftp"], details.Expiring.Select(e => e.Name));
+    }
+
+    [Fact]
+    public async Task A_components_details_hold_its_sub_components_and_name_its_system()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+
+        var details = await GetAsync(feed.Id);
+
+        Assert.Equal("Harbor HR", details.SystemName);
+        Assert.Equal("Roster file", Assert.Single(details.Components).Name);
+    }
+
+    [Fact]
+    public async Task The_system_rollup_lists_every_watched_date_under_it_soonest_first()
+    {
+        var system = await CreateSystemAsync(SystemInput(valuesJson: """
+            { "certificates": [ { "subject": "harbor.riverton.gov", "expiresOn": "2026-12-01" } ] }
+            """));
+        var feed = await CreateComponentAsync(system.Id, ComponentInput(valuesJson: """
+            { "secrets": [ { "name": "svc_harbor_sftp", "expiresOn": "2026-11-15" } ] }
+            """));
+        var retired = await CreateComponentAsync(system.Id, ComponentInput("Old feed", valuesJson: """
+            { "secrets": [ { "name": "svc_old_feed", "expiresOn": "2026-10-20" } ] }
+            """));
+        await ArchiveDirectlyAsync(retired.Id);
+
+        var expiring = (await GetAsync(system.Id)).Expiring;
+
+        Assert.Equal(
+            [
+                (feed.Id, "Payroll export feed", WatchKind.Secret, "svc_harbor_sftp", new DateOnly(2026, 11, 15)),
+                (system.Id, "Harbor HR", WatchKind.Certificate, "harbor.riverton.gov", new DateOnly(2026, 12, 1)),
+            ],
+            expiring.Select(e => (e.RecordId, e.RecordName, e.Kind, e.Name, e.ExpiresOn)));
+        Assert.Equal("svc_harbor_sftp", Assert.Single((await GetAsync(feed.Id)).Expiring).Name);
+    }
+
+    [Fact]
+    public async Task The_details_count_knowledge_entries_with_and_without_components()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        await using (var db = Database.CreateContext())
+        {
+            foreach (var (recordId, number) in new[] { (system.Id, 8L), (system.Id, 12L), (feed.Id, 31L) })
+            {
+                db.KnowledgeEntries.Add(new KnowledgeEntryEntity
+                {
+                    Number = number,
+                    RecordId = recordId,
+                    Title = $"Entry {number}",
+                    Solution = "<p>Fixed.</p>",
+                    CreatedAt = TestData.Now,
+                    CreatedBy = "Test",
+                    UpdatedAt = TestData.Now,
+                    UpdatedBy = "Test",
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var systemDetails = await GetAsync(system.Id);
+        var feedDetails = await GetAsync(feed.Id);
+        Assert.Equal((2, 3), (systemDetails.KnowledgeEntryCount, systemDetails.KnowledgeEntryCountWithComponents));
+        Assert.Equal((1, 1), (feedDetails.KnowledgeEntryCount, feedDetails.KnowledgeEntryCountWithComponents));
+    }
+
+    [Fact]
+    public async Task Getting_a_missing_record_or_one_of_the_other_kind_is_not_found()
+    {
+        var system = await CreateSystemAsync();
+
+        await using var db = Database.CreateContext();
+        var missing = await Records(db).GetAsync(Guid.NewGuid());
+        var wrongKind = await Records(db).GetAsync(system.Id, RecordKind.Component);
+
+        Assert.Equal((OperationStatus.NotFound, "This system or component does not exist."), (missing.Status, missing.Message));
+        Assert.Equal((OperationStatus.NotFound, "This component does not exist."), (wrongKind.Status, wrongKind.Message));
+    }
+
+    [Fact]
+    public async Task Systems_are_listed_by_name_one_page_at_a_time()
+    {
+        foreach (var name in new[] { "Permit Portal", "harbor HR", "Keystone Access" })
+        {
+            await CreateSystemAsync(SystemInput(name));
+        }
+
+        var first = await ListAsync(new SystemListQuery(Page: 1, PageSize: 2));
+        var second = await ListAsync(new SystemListQuery(Page: 2, PageSize: 2));
+
+        Assert.Equal((3, 1, 2), (first.Total, first.Page, first.PageSize));
+        Assert.Equal(["harbor HR", "Keystone Access"], first.Items.Select(s => s.Name));
+        Assert.Equal(["Permit Portal"], second.Items.Select(s => s.Name));
+        Assert.Equal("Vended System", first.Items[0].TemplateName);
+    }
+
+    [Fact]
+    public async Task Systems_can_be_filtered_by_type_class_owner_and_template()
+    {
+        Guid otherTemplate;
+        await using (var db = Database.CreateContext())
+        {
+            otherTemplate = await AddTemplateAsync(db, "Developed System", TemplateAppliesTo.System, "{}");
+        }
+
+        await CreateSystemAsync(SystemInput("Harbor HR") with { OwnerName = "Dana Wells", OwnerEmail = "dana.wells@riverton.gov" });
+        await CreateSystemAsync(SystemInput("Permit Portal", classCode: "B") with { TypeCode = "Developed", TemplateId = otherTemplate });
+        await CreateSystemAsync(SystemInput("Keystone Access") with { OwnerEmail = "it-security@riverton.gov" });
+
+        Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(TypeCode: "developed"))).Items.Select(s => s.Name));
+        Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(ClassCode: "b"))).Items.Select(s => s.Name));
+        Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery(Owner: "WELLS"))).Items.Select(s => s.Name));
+        Assert.Equal(["Keystone Access"], (await ListAsync(new SystemListQuery(Owner: "security@"))).Items.Select(s => s.Name));
+        Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(TemplateId: otherTemplate))).Items.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task Archived_systems_are_listed_only_when_asked_for()
+    {
+        await CreateSystemAsync();
+        var retired = await CreateSystemAsync(SystemInput("Permit Portal"));
+        await ArchiveDirectlyAsync(retired.Id);
+
+        Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery())).Items.Select(s => s.Name));
+        Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(Archived: true))).Items.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task Paging_outside_the_limits_is_invalid()
+    {
+        await using var db = Database.CreateContext();
+
+        var result = await Records(db).ListSystemsAsync(new SystemListQuery(Page: 0, PageSize: 201));
+
+        Assert.Equal(
+            [new FieldError("page", "Use a page number of 1 or more."), new FieldError("pageSize", "Use a page size from 1 to 200.")],
+            result.Errors);
+    }
+
+    [Fact]
+    public async Task The_component_tree_includes_archived_components_only_when_asked_for()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        var file = await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+        await ArchiveDirectlyAsync(file.Id);
+
+        await using var db = Database.CreateContext();
+        var active = (await Records(db).ListComponentsAsync(system.Id)).Value!;
+        var all = (await Records(db).ListComponentsAsync(system.Id, includeArchived: true)).Value!;
+        var missing = await Records(db).ListComponentsAsync(Guid.NewGuid());
+
+        Assert.Empty(Assert.Single(active).Children);
+        Assert.True(Assert.Single(Assert.Single(all).Children).IsArchived);
+        Assert.Equal((OperationStatus.NotFound, "This system does not exist."), (missing.Status, missing.Message));
+    }
+}

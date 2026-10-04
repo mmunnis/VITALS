@@ -49,6 +49,15 @@ public sealed partial class RecordService
             ? null
             : await db.Records.AsNoTracking().Where(r => r.Id == component.SystemId).Select(r => r.Name).SingleAsync(cancellationToken);
 
+        var below = await ComponentRowsAsync(ComponentsBelow.Of(db, record), includeArchived: true, cancellationToken);
+        var belowIds = below.Select(c => c.Id).ToList();
+        var names = below.ToDictionary(c => c.Id, c => c.Name);
+        names[record.Id] = record.Name;
+        var ids = names.Keys.ToList();
+        var watches = await db.ExpiryWatches.AsNoTracking().Where(w => ids.Contains(w.RecordId)).ToListAsync(cancellationToken);
+        var ownEntries = await db.KnowledgeEntries.CountAsync(k => k.RecordId == record.Id, cancellationToken);
+        var componentEntries = belowIds.Count == 0 ? 0 : await db.KnowledgeEntries.CountAsync(k => belowIds.Contains(k.RecordId), cancellationToken);
+
         return new RecordDetails
         {
             Id = record.Id,
@@ -80,10 +89,15 @@ public sealed partial class RecordService
             UpdatedAt = record.UpdatedAt,
             UpdatedBy = record.UpdatedBy,
             ConcurrencyStamp = record.ConcurrencyStamp,
-            Components = [],
-            KnowledgeEntryCount = 0,
-            KnowledgeEntryCountWithComponents = 0,
-            Expiring = [],
+            Components = Tree(below, component?.Id),
+            KnowledgeEntryCount = ownEntries,
+            KnowledgeEntryCountWithComponents = ownEntries + componentEntries,
+            Expiring = watches
+                .Select(w => new ExpiringItem(w.RecordId, names[w.RecordId], w.FieldKey, w.ItemId, w.Kind, w.Name, w.ExpiresOn))
+                .OrderBy(e => e.ExpiresOn)
+                .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(e => e.RecordName, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
         };
     }
 
