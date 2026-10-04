@@ -210,7 +210,7 @@ public class KnowledgeEntryEndpointsTests(VitalsApiFactory factory) : IClassFixt
 
         var response = await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/knowledge-entries", NewEntry("No token"));
 
-        Assert.Equal(AntiforgeryFilter.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     private static object NewEntry(string title) => new

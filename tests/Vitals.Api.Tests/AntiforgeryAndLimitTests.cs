@@ -2,12 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Vitals.Api.Auth;
 using Vitals.Api.Hosting;
+using Vitals.Api.Http;
 using Vitals.Api.Tests.Support;
 
 namespace Vitals.Api.Tests;
@@ -19,12 +19,12 @@ public class AntiforgeryAndLimitTests(VitalsApiFactory factory) : IClassFixture<
     [InlineData("PUT")]
     [InlineData("PATCH")]
     [InlineData("DELETE")]
-    public async Task Every_unsafe_method_without_a_token_is_refused_by_the_filter(string method)
+    public async Task Every_unsafe_method_without_a_token_is_refused_by_the_middleware(string method)
     {
-        var result = await RunFilterAsync(method);
+        var result = await RunMiddlewareAsync(method);
 
         Assert.False(result.NextCalled);
-        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ProblemHttpResult>(result.Result).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
     }
 
     [Theory]
@@ -32,9 +32,17 @@ public class AntiforgeryAndLimitTests(VitalsApiFactory factory) : IClassFixture<
     [InlineData("HEAD")]
     [InlineData("OPTIONS")]
     [InlineData("TRACE")]
-    public async Task Safe_methods_pass_the_filter_without_a_token(string method)
+    public async Task Safe_methods_pass_the_middleware_without_a_token(string method)
     {
-        var result = await RunFilterAsync(method);
+        var result = await RunMiddlewareAsync(method);
+
+        Assert.True(result.NextCalled);
+    }
+
+    [Fact]
+    public async Task A_request_that_is_not_for_an_api_endpoint_is_not_checked()
+    {
+        var result = await RunMiddlewareAsync("POST", apiEndpoint: false);
 
         Assert.True(result.NextCalled);
     }
@@ -55,6 +63,33 @@ public class AntiforgeryAndLimitTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal(HttpStatusCode.OK, (await second.Client.SendAsync(own)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("POST", "/api/v1/systems")]
+    [InlineData("PUT", "/api/v1/lookups/SystemType")]
+    [InlineData("POST", "/api/v1/auth/login")]
+    public async Task A_missing_token_is_refused_before_the_body_is_read(string method, string path)
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        admin.SendXsrfHeader = false;
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = RecordApi.RawJson("{}") };
+
+        var response = await admin.Client.SendAsync(request);
+
+        Assert.Equal(AntiforgeryMiddleware.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
+    public async Task A_missing_token_and_a_body_that_is_not_json_is_the_antiforgery_400()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        admin.SendXsrfHeader = false;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/systems") { Content = RecordApi.RawJson("{ not json") };
+
+        var response = await admin.Client.SendAsync(request);
+
+        Assert.Equal(AntiforgeryMiddleware.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
+    }
+
     [Fact]
     public async Task An_administrator_cannot_create_a_user_without_the_token()
     {
@@ -65,7 +100,7 @@ public class AntiforgeryAndLimitTests(VitalsApiFactory factory) : IClassFixture<
         var response = await admin.Client.PostAsJsonAsync("/api/v1/users", new { userName, displayName = "No Token", password = VitalsApiFactory.UserPassword, roles = new[] { "Reader" } });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(AntiforgeryFilter.Title, (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+        Assert.Equal(AntiforgeryMiddleware.Title, (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
         admin.SendXsrfHeader = true;
         var users = await admin.Client.GetFromJsonAsync<UsersPage>("/api/v1/users?pageSize=200");
         Assert.DoesNotContain(users!.Items, u => u.UserName == userName);
@@ -131,22 +166,28 @@ public class AntiforgeryAndLimitTests(VitalsApiFactory factory) : IClassFixture<
         }
     }
 
-    private async Task<(bool NextCalled, object? Result)> RunFilterAsync(string method)
+    private async Task<(bool NextCalled, int StatusCode)> RunMiddlewareAsync(string method, bool apiEndpoint = true)
     {
         using var scope = factory.Services.CreateScope();
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         context.Request.Method = method;
         context.Request.Scheme = "https";
-        var filter = new AntiforgeryFilter(scope.ServiceProvider.GetRequiredService<IAntiforgery>());
-        var nextCalled = false;
+        context.Response.Body = new MemoryStream();
+        if (apiEndpoint)
+        {
+            context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new VitalsApiEndpoint()), "api"));
+        }
 
-        var result = await filter.InvokeAsync(EndpointFilterInvocationContext.Create(context), _ =>
+        var nextCalled = false;
+        var middleware = new AntiforgeryMiddleware(_ =>
         {
             nextCalled = true;
-            return ValueTask.FromResult<object?>(null);
+            return Task.CompletedTask;
         });
 
-        return (nextCalled, result);
+        await middleware.InvokeAsync(context, scope.ServiceProvider.GetRequiredService<IAntiforgery>());
+
+        return (nextCalled, context.Response.StatusCode);
     }
 
     private static List<string> SetCookies(HttpResponseMessage response) =>

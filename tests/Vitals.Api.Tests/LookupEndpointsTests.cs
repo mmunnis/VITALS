@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Vitals.Api.Auth;
+using Vitals.Api.Contracts;
 using Vitals.Api.Tests.Support;
+using Vitals.Core.Fields;
 
 namespace Vitals.Api.Tests;
 
@@ -110,6 +112,16 @@ public class LookupEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
     }
 
     [Fact]
+    public void Missing_values_are_a_problem_of_the_request_and_an_empty_list_is_not()
+    {
+        var missing = new ReplaceLookupsRequest { Values = null!, ExpectedVersion = 0 };
+        var empty = new ReplaceLookupsRequest { Values = [], ExpectedVersion = 0 };
+
+        Assert.Equal(new FieldError("values", "Send the category's values."), Assert.Single(missing.Problems()));
+        Assert.Empty(empty.Problems());
+    }
+
+    [Fact]
     public async Task A_null_item_in_values_is_refused_at_its_index()
     {
         var admin = await ApiSession.AdminAsync(factory);
@@ -139,6 +151,6 @@ public class LookupEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
 
         Assert.Equal(HttpStatusCode.OK, (await editor.Client.GetAsync("/api/v1/lookups/SystemType")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PutAsJsonAsync("/api/v1/lookups/SystemType", request)).StatusCode);
-        Assert.Equal(AntiforgeryFilter.Title, await (await admin.Client.PutAsJsonAsync("/api/v1/lookups/SystemType", request)).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await admin.Client.PutAsJsonAsync("/api/v1/lookups/SystemType", request)).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 }

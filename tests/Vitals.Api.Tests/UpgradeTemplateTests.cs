@@ -106,7 +106,7 @@ public class UpgradeTemplateTests(VitalsApiFactory factory) : IClassFixture<Vita
         editor.SendXsrfHeader = false;
 
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/upgrade-template", new { concurrencyStamp = system.Stamp() })).StatusCode);
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/upgrade-template", new { concurrencyStamp = system.Stamp() })).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/upgrade-template", new { concurrencyStamp = system.Stamp() })).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     /// <summary>

@@ -103,6 +103,6 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
         Assert.Equal(HttpStatusCode.OK, (await editor.Client.GetAsync("/api/v1/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PutAsJsonAsync("/api/v1/settings", request)).StatusCode);
-        Assert.Equal(AntiforgeryFilter.Title, await (await admin.Client.PutAsJsonAsync("/api/v1/settings", request)).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await admin.Client.PutAsJsonAsync("/api/v1/settings", request)).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 }

@@ -1,7 +1,6 @@
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
-using Vitals.Core.Fields;
 using Vitals.Data.Lookups;
 using Vitals.Data.Settings;
 
@@ -22,8 +21,8 @@ public static class ReferenceDataEndpoints
             .WithSummary("Every value of a lookup category (SystemType, SystemClass, Environment, LinkType), inactive ones included, with the category's version.");
 
         lookups.MapPut("/{category}", async (string category, ReplaceLookupsRequest request, LookupService service, CancellationToken cancellationToken) =>
-                request.Values is null
-                    ? ApiResults.ValidationProblem([new FieldError("values", "Send the category's values.")])
+                request.Problems() is { Count: > 0 } problems
+                    ? ApiResults.ValidationProblem(problems)
                     : ApiResults.Ok(
                         await service.ReplaceCategoryAsync(category, request.ToValues(), request.ExpectedVersion, cancellationToken),
                         LookupListResponse.From))

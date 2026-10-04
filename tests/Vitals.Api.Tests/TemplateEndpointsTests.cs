@@ -244,7 +244,7 @@ public class TemplateEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
         var response = await admin.Client.PutAsJsonAsync($"/api/v1/templates/{template.Id()}", UpdateOf(template));
 
-        Assert.Equal(AntiforgeryFilter.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     private static JsonObject NewTemplate(string name) => new()

@@ -231,8 +231,8 @@ public class SystemSaveTests(VitalsApiFactory factory) : IClassFixture<VitalsApi
         var (editor, system) = await SystemAsync();
         editor.SendXsrfHeader = false;
 
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.PutAsJsonAsync($"/api/v1/systems/{system.Id()}", RecordApi.UpdateOf(system))).ProblemTitleAsync(HttpStatusCode.BadRequest));
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.DeleteAsync($"/api/v1/systems/{system.Id()}")).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.PutAsJsonAsync($"/api/v1/systems/{system.Id()}", RecordApi.UpdateOf(system))).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.DeleteAsync($"/api/v1/systems/{system.Id()}")).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     private async Task<(ApiSession Editor, JsonObject System)> SystemAsync()

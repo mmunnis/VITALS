@@ -100,7 +100,7 @@ public class LinkEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vitals
         Assert.Equal(HttpStatusCode.OK, (await reader.Client.GetAsync($"/api/v1/records/{from.Id()}/links")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.Client.PostAsJsonAsync($"/api/v1/records/{from.Id()}/links", new { toRecordId = to.Id(), linkTypeCode = "replaced-by" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.Client.DeleteAsync($"/api/v1/links/{link.Id()}")).StatusCode);
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.DeleteAsync($"/api/v1/links/{link.Id()}")).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.DeleteAsync($"/api/v1/links/{link.Id()}")).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     private async Task<(ApiSession Editor, JsonObject From, JsonObject To)> TwoSystemsAsync()

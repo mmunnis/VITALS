@@ -39,7 +39,7 @@ public class AuthTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
         foreach (var response in new[] { withoutCookie, withoutHeader })
         {
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.Equal(AntiforgeryFilter.Title, (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+            Assert.Equal(AntiforgeryMiddleware.Title, (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
         }
     }
 

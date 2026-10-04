@@ -1,3 +1,4 @@
+using Vitals.Core.Fields;
 using Vitals.Data.Lookups;
 using Vitals.Data.Settings;
 
@@ -50,6 +51,10 @@ public sealed record ReplaceLookupsRequest
 
     /// <summary>The version the administrator read.</summary>
     public required long ExpectedVersion { get; init; }
+
+    /// <summary>A save replaces the whole category, so values sent as null are refused rather than read as empty.</summary>
+    public IReadOnlyList<FieldError> Problems() =>
+        Values is null ? [new FieldError("values", "Send the category's values.")] : [];
 
     public IReadOnlyList<LookupValue?> ToValues() => Values.Select(v => v?.ToValue()).ToList();
 }

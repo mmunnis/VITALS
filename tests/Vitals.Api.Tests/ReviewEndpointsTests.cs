@@ -71,7 +71,7 @@ public class ReviewEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
         editor.SendXsrfHeader = false;
 
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/reviews", new { })).StatusCode);
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/reviews", new { })).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/records/{system.Id()}/reviews", new { })).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     private async Task<(ApiSession Editor, JsonObject System)> SystemAsync()

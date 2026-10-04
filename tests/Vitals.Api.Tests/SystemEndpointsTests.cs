@@ -202,6 +202,6 @@ public class SystemEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
 
         var response = await editor.Client.PostAsJsonAsync("/api/v1/systems", RecordApi.NewSystem(templates.System));
 
-        Assert.Equal(AntiforgeryFilter.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await response.ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 }

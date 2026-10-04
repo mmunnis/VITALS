@@ -244,10 +244,10 @@ public class ComponentEndpointsTests(VitalsApiFactory factory) : IClassFixture<V
         var component = await CreateAsync(editor, system, templates, "No token");
         editor.SendXsrfHeader = false;
 
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/systems/{system.Id()}/components", NewComponent(templates, "Refused"))).ProblemTitleAsync(HttpStatusCode.BadRequest));
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.PutAsJsonAsync($"/api/v1/components/{component.Id()}", RecordApi.UpdateOf(component))).ProblemTitleAsync(HttpStatusCode.BadRequest));
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.DeleteAsync($"/api/v1/components/{component.Id()}")).ProblemTitleAsync(HttpStatusCode.BadRequest));
-        Assert.Equal(AntiforgeryFilter.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/components/{component.Id()}/move", new { parentComponentId = (Guid?)null, sortOrder = 1, concurrencyStamp = component.Stamp() })).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/systems/{system.Id()}/components", NewComponent(templates, "Refused"))).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.PutAsJsonAsync($"/api/v1/components/{component.Id()}", RecordApi.UpdateOf(component))).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.DeleteAsync($"/api/v1/components/{component.Id()}")).ProblemTitleAsync(HttpStatusCode.BadRequest));
+        Assert.Equal(AntiforgeryMiddleware.Title, await (await editor.Client.PostAsJsonAsync($"/api/v1/components/{component.Id()}/move", new { parentComponentId = (Guid?)null, sortOrder = 1, concurrencyStamp = component.Stamp() })).ProblemTitleAsync(HttpStatusCode.BadRequest));
     }
 
     private static JsonObject NewComponent(SeededTemplates templates, string name) => new() { ["name"] = name, ["templateId"] = templates.Component };
