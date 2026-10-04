@@ -1,5 +1,7 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Vitals.Data.Audit;
 using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
@@ -50,5 +52,17 @@ public class DomainServiceRegistrationTests
         Assert.NotNull(first.ServiceProvider.GetRequiredService<UserPreferencesService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<RecordService>(), first.ServiceProvider.GetRequiredService<RecordService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<RecordService>(), second.ServiceProvider.GetRequiredService<RecordService>());
+    }
+
+    [Fact]
+    public void Every_context_writes_audit_events()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        var options = scope.ServiceProvider.GetRequiredService<VitalsDbContext>().GetService<IDbContextOptions>();
+
+        var interceptors = options.FindExtension<CoreOptionsExtension>()!.Interceptors!;
+        Assert.Same(provider.GetRequiredService<AuditInterceptor>(), Assert.Single(interceptors.OfType<AuditInterceptor>()));
     }
 }

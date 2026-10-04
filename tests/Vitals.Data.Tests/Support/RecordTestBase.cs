@@ -1,10 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using Vitals.Core;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Audit;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
 using Vitals.Data.Templates;
@@ -62,7 +64,7 @@ public abstract class RecordTestBase(TestDatabase database) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await using var db = Database.CreateContext();
+        await using var db = Context();
         await TestData.AddDefaultLookupsAsync(db);
         SystemTemplateId = await AddTemplateAsync(db, "Vended System", TemplateAppliesTo.System, SystemDefinition);
         ComponentTemplateId = await AddTemplateAsync(db, "Interface", TemplateAppliesTo.Component, ComponentDefinition);
@@ -72,6 +74,16 @@ public abstract class RecordTestBase(TestDatabase database) : IAsyncLifetime
     {
         Database.Dispose();
         return Task.CompletedTask;
+    }
+
+    /// <summary>A context that writes audit events as the app's do: the acting user is <see cref="User"/> and the time is <see cref="Clock"/>'s.</summary>
+    protected VitalsDbContext Context() => Database.CreateContext(new AuditInterceptor(User, Clock));
+
+    /// <summary>Every audit event stored so far.</summary>
+    protected async Task<List<AuditEventEntity>> AuditEventsAsync()
+    {
+        await using var db = Database.CreateContext();
+        return await db.AuditEvents.AsNoTracking().ToListAsync();
     }
 
     protected static TemplateDefinition Definition(string json) => JsonSerializer.Deserialize<TemplateDefinition>(json, VitalsJson.Options)!;
@@ -113,7 +125,7 @@ public abstract class RecordTestBase(TestDatabase database) : IAsyncLifetime
 
     protected async Task<RecordDetails> CreateSystemAsync(RecordInput? input = null)
     {
-        await using var db = Database.CreateContext();
+        await using var db = Context();
         var result = await Records(db).CreateSystemAsync(input ?? SystemInput());
         Assert.True(result.IsOk, Describe(result));
         return result.Value!;
@@ -121,7 +133,7 @@ public abstract class RecordTestBase(TestDatabase database) : IAsyncLifetime
 
     protected async Task<RecordDetails> CreateComponentAsync(Guid systemId, RecordInput? input = null)
     {
-        await using var db = Database.CreateContext();
+        await using var db = Context();
         var result = await Records(db).CreateComponentAsync(systemId, input ?? ComponentInput());
         Assert.True(result.IsOk, Describe(result));
         return result.Value!;

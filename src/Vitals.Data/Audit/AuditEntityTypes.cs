@@ -1,0 +1,19 @@
+namespace Vitals.Data.Audit;
+
+/// <summary>The <c>EntityType</c> names audit events use.</summary>
+public static class AuditEntityTypes
+{
+    public const string System = "System";
+    public const string Component = "Component";
+    public const string Template = "Template";
+    public const string TemplateVersion = "TemplateVersion";
+    public const string KnowledgeEntry = "KnowledgeEntry";
+    public const string Review = "Review";
+    public const string Link = "Link";
+    public const string Attachment = "Attachment";
+    public const string SecretValue = "SecretValue";
+    public const string LookupValue = "LookupValue";
+    public const string Setting = "Setting";
+    public const string User = "User";
+    public const string UserRole = "UserRole";
+}

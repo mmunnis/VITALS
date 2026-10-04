@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Vitals.Data.Audit;
 using Vitals.Data.Conversions;
 using Vitals.Data.Entities;
 
@@ -43,6 +44,9 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
     public DbSet<SecretValueEntity> SecretValues => Set<SecretValueEntity>();
 
     public DbSet<AuditEventEntity> AuditEvents => Set<AuditEventEntity>();
+
+    /// <summary>Domain actions to record for the next save (see <see cref="AuditInterceptor"/>).</summary>
+    public AuditLabels Audit { get; } = new();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
