@@ -63,6 +63,7 @@ api.MapLinkEndpoints();
 api.MapReferenceDataEndpoints();
 api.MapSecretEndpoints();
 api.MapAuditEndpoints();
+api.MapAttachmentEndpoints();
 
 app.Run();
 
