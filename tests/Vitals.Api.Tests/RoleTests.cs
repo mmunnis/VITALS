@@ -13,6 +13,7 @@ public class RoleTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
     [InlineData("/api/v1/field-types")]
     [InlineData("/api/v1/users")]
     [InlineData("/api/v1/systems")]
+    [InlineData("/api/v1/templates")]
     public async Task Anonymous_requests_get_401(string path)
     {
         var response = await new ApiSession(factory).Client.GetAsync(path);

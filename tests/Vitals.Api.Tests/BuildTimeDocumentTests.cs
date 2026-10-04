@@ -51,6 +51,10 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/components/{id}", "put", "#/components/schemas/RecordResponse")]
     [InlineData("/api/v1/components/{id}", "delete", "#/components/schemas/RecordResponse")]
     [InlineData("/api/v1/components/{id}/move", "post", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/templates/{id}", "get", "#/components/schemas/TemplateResponse")]
+    [InlineData("/api/v1/templates/{id}", "put", "#/components/schemas/TemplateResponse")]
+    [InlineData("/api/v1/templates/{id}", "delete", "#/components/schemas/TemplateSummaryResponse")]
+    [InlineData("/api/v1/templates/{id}/versions/{version}", "get", "#/components/schemas/TemplateVersionResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -88,6 +92,12 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/components/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/components/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/components/{id}/move", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/templates", "get", new[] { "401", "403" })]
+    [InlineData("/api/v1/templates", "post", new[] { "400", "401", "403", "409", "429" })]
+    [InlineData("/api/v1/templates/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/templates/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/templates/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/templates/{id}/versions/{version}", "get", new[] { "401", "403", "404" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -165,6 +175,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/users", "post", "UserSummary")]
     [InlineData("/api/v1/systems", "post", "RecordResponse")]
     [InlineData("/api/v1/systems/{systemId}/components", "post", "RecordResponse")]
+    [InlineData("/api/v1/templates", "post", "TemplateResponse")]
     public void Creates_answer_201_with_their_schema(string path, string method, string schema)
     {
         var created = Response(path, method, "201");
@@ -176,6 +187,7 @@ public class BuildTimeDocumentTests
     [Theory]
     [InlineData("/api/v1/field-types", "get", "FieldTypeSummary")]
     [InlineData("/api/v1/systems/{systemId}/components", "get", "ComponentNodeResponse")]
+    [InlineData("/api/v1/templates", "get", "TemplateSummaryResponse")]
     public void Lists_name_their_item_schema(string path, string method, string schema)
     {
         var list = Response(path, method, "200")["content"]!["application/json"]!["schema"]!;
@@ -194,6 +206,8 @@ public class BuildTimeDocumentTests
     [InlineData("UpdateComponentRequest", new[] { "name", "shortDescription", "aliases", "typeCode", "ownerName", "ownerEmail", "values", "extraSections", "extraFields", "concurrencyStamp" })]
     [InlineData("PlacementRequest", new[] { "parentComponentId", "sortOrder" })]
     [InlineData("MoveComponentRequest", new[] { "parentComponentId", "sortOrder", "concurrencyStamp" })]
+    [InlineData("CreateTemplateRequest", new[] { "name", "appliesTo" })]
+    [InlineData("UpdateTemplateRequest", new[] { "expectedVersion", "sections", "fields" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
@@ -205,6 +219,7 @@ public class BuildTimeDocumentTests
     [InlineData("RecordKind", new[] { "system", "component" })]
     [InlineData("FieldSource", new[] { "template", "record" })]
     [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
+    [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
