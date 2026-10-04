@@ -19,7 +19,10 @@ builder.Services.AddScoped<UserAdministration>();
 
 var app = builder.Build();
 
-await app.InitializeVitalsAsync();
+if (!BuildTimeDocument.IsGenerating)
+{
+    await app.InitializeVitalsAsync();
+}
 
 // Development gets the developer exception page; everywhere else unhandled errors become ProblemDetails without details.
 if (!app.Environment.IsDevelopment())
