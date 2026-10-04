@@ -34,11 +34,9 @@ public sealed class ExpiryWatchEntity
         FieldKey = watched.FieldKey,
         ItemId = watched.ValueId,
         Kind = watched.Kind,
-        Name = Truncate(watched.Name, ColumnLengths.ExpiryWatchName),
+        Name = Text.Truncate(watched.Name, ColumnLengths.ExpiryWatchName),
         ExpiresOn = watched.ExpiresOn,
     };
-
-    internal static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];
 }
 
 /// <summary>An exact-match term (host, IP, environment, external id), rebuilt on every save (spec 4.6).</summary>
@@ -64,6 +62,6 @@ public sealed class FieldIndexEntity
         SystemId = systemId,
         FieldKey = term.FieldKey,
         TermKind = term.Kind,
-        Value = ExpiryWatchEntity.Truncate(term.Value, ColumnLengths.IndexValue),
+        Value = Text.Truncate(term.Value, ColumnLengths.IndexValue),
     };
 }

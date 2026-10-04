@@ -192,7 +192,7 @@ namespace Vitals.Data.Sqlite.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Number")
+                    b.Property<long>("Number")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("RecordId")
@@ -536,6 +536,12 @@ namespace Vitals.Data.Sqlite.Migrations
                         .HasForeignKey("RecordId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Vitals.Data.Entities.RecordEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SystemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Vitals.Data.Entities.FieldIndexEntity", b =>
@@ -543,6 +549,12 @@ namespace Vitals.Data.Sqlite.Migrations
                     b.HasOne("Vitals.Data.Entities.RecordEntity", null)
                         .WithMany()
                         .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Vitals.Data.Entities.RecordEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SystemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -6,7 +6,7 @@ public sealed class KnowledgeEntryEntity
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
     /// <summary>Displayed as KB-0031. Unique; taken from the KnowledgeEntry counter.</summary>
-    public int Number { get; set; }
+    public long Number { get; set; }
 
     public Guid RecordId { get; set; }
 

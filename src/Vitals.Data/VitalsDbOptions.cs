@@ -26,7 +26,8 @@ public static class VitalsDbOptions
             return DatabaseProvider.Sqlite;
         }
 
-        return Enum.TryParse<DatabaseProvider>(value.Trim(), ignoreCase: true, out var provider) && Enum.IsDefined(provider)
+        var name = value.Trim();
+        return !name.All(char.IsAsciiDigit) && Enum.TryParse<DatabaseProvider>(name, ignoreCase: true, out var provider) && Enum.IsDefined(provider)
             ? provider
             : throw new InvalidOperationException($"{ProviderKey} must be Sqlite or SqlServer, not '{value}'.");
     }

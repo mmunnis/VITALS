@@ -72,6 +72,18 @@ public class ProviderWiringTests
         Assert.Equal("Database:Provider must be Sqlite or SqlServer, not 'Oracle'.", error.Message);
     }
 
+    [Theory]
+    [InlineData("1")]
+    [InlineData("0")]
+    [InlineData(" 1 ")]
+    public void Numeric_provider_values_are_rejected(string value)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Database:Provider"] = value }).Build();
+
+        var error = Assert.Throws<InvalidOperationException>(() => VitalsDbOptions.ReadProvider(configuration));
+        Assert.Equal($"Database:Provider must be Sqlite or SqlServer, not '{value}'.", error.Message);
+    }
+
     [Fact]
     public void A_missing_connection_string_fails_with_a_clear_message()
     {

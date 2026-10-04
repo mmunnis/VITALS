@@ -22,6 +22,10 @@ internal sealed class ExpiryWatchConfiguration : IEntityTypeConfiguration<Expiry
             .WithMany()
             .HasForeignKey(w => w.RecordId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<RecordEntity>()
+            .WithMany()
+            .HasForeignKey(w => w.SystemId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -40,6 +44,10 @@ internal sealed class FieldIndexConfiguration : IEntityTypeConfiguration<FieldIn
         builder.HasOne<RecordEntity>()
             .WithMany()
             .HasForeignKey(f => f.RecordId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<RecordEntity>()
+            .WithMany()
+            .HasForeignKey(f => f.SystemId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
