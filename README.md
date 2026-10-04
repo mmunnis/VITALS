@@ -75,7 +75,19 @@ curl -sk -b jar $B/records/$ID/audit | jq '.items[] | {at, userName, action, ent
 
 Record reads show `hasStoredValue` on each secret, never the value. Editors and administrators set, clear and reveal values; readers cannot. Every reveal is recorded in the audit log with who, when, the record and the secret.
 
-Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
+Every change to records, templates, knowledge entries, reviews, links, attachments (uploads and deletes, never the stored file name), secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
+
+## Attachments
+
+Files are attached to a system or component one at a time, as a multipart form with one part named `file`, and refer to it by id from an attachment field, or as `attachment:{id}` in rich text. Continuing the scripts above:
+
+```bash
+ATTACHMENT=$(curl -sk -c jar -b jar -H "X-XSRF-TOKEN: $(token)" -F "file=@harbor-architecture.png" $B/records/$ID/attachments | jq -r .id)
+curl -sk -b jar $B/records/$ID/attachments | jq '.[] | {fileName, contentType, sizeBytes}'
+curl -sk -b jar -o downloaded.png $B/attachments/$ATTACHMENT
+```
+
+The extension must be allowed (`Storage:AllowedExtensions`) and the content must match it: a PNG must really be a PNG. SVG and HTML are never allowed, and neither are `docx`, `xlsx`, `pptx` and `vsdx` files that contain a macro project (`vbaProject.bin`). The legacy `doc`, `xls` and `ppt` formats can carry macros too and are not in the default list; if an administrator allows them, only their signature is checked, so allow them only if that is acceptable. The content type always comes from the extension. Downloads are sent with `X-Content-Type-Options: nosniff` and a Content-Security-Policy that runs nothing; PNG, JPEG, GIF and WebP images are shown inline and everything else downloads. An attachment that the record still uses cannot be deleted, and archived records keep their attachments readable but take no changes.
 
 ## Configuration
 
@@ -90,6 +102,9 @@ Every change to records, templates, knowledge entries, reviews, links, secret va
 | `Api:Limits:UnsafeRequestsPerWindow`, `Api:Limits:WindowSeconds` | `120` per `60` | POST, PUT and DELETE requests allowed per user (or per address when signed out) in each window. |
 | `Secrets:Keys:{keyId}` | Development: created in user-secrets on the first run | A 32-byte key, base64-encoded, that secret values are encrypted with (AES-256-GCM). Required outside Development: without one the API does not start. A key id is up to 64 letters, digits, dots, dashes and underscores. |
 | `Secrets:ActiveKeyId` | Development: created with the key | The key new values are encrypted with. Values written with other configured keys stay readable. |
+| `Storage:AttachmentsPath` | `App_Data/attachments` | The folder attachments are stored in, under generated names. A relative path is relative to the API project folder. |
+| `Storage:MaxAttachmentBytes` | `26214400` (25 MB) | The largest file. An upload has this limit (plus 64 KB for the form) instead of `Api:Limits:MaxRequestBodyBytes`. At most 1 GB. |
+| `Storage:AllowedExtensions` | `png`, `jpg`, `jpeg`, `gif`, `webp`, `pdf`, `docx`, `xlsx`, `pptx`, `txt`, `csv`, `vsdx`, `zip` | A list (`Storage__AllowedExtensions__0=pdf` as an environment variable) that replaces the default. VITALS can also check `bmp`, `tif`, `tiff`, `doc`, `xls`, `ppt`, `msg`, `log` and `md`; anything else, and SVG or HTML in any case, stops startup. |
 
 Passwords need at least 12 characters, with a digit, a lower-case letter, an upper-case letter and a symbol (ASP.NET Core Identity's defaults, with a longer minimum). Five failed sign-ins lock an account for 15 minutes; an administrator's password reset unlocks it.
 
@@ -101,6 +116,9 @@ Passwords need at least 12 characters, with a digit, a lower-case letter, an upp
 - Persist the ASP.NET Core data protection keys (for example in a shared folder or in the database). Without that, every restart, and every second instance, signs everyone out and invalidates antiforgery tokens.
 - SQLite: if a process is killed in the middle of a migration, a leftover row in the `__EFMigrationsLock` table can stop the next start. Delete that row.
 - Set the secret key as environment variables or in a secret store, never in a file in the repository. Make a key with `openssl rand -base64 32`, then set `Secrets__ActiveKeyId=k1` and `Secrets__Keys__k1=<the key>`. Back the key up with the database backups: secret values cannot be read without it.
+- Set `Storage:AttachmentsPath` to an absolute folder outside the application folder, so a redeployment that replaces the application folder cannot delete the attachments, and outside any folder a web server publishes. The API creates the folder if needed and does not start when it cannot write there. Back it up with the database: the database holds each file's name and hash, the folder holds its content. Watch its free space: nothing limits how much the editors upload in total.
+- Behind IIS, raise the request filtering limit (`maxAllowedContentLength` in `web.config`, 30 MB by default) to at least `Storage:MaxAttachmentBytes` plus 64 KB, or larger uploads are refused before they reach VITALS.
+- The framework buffers an upload larger than 64 KB in a temporary file (in `ASPNETCORE_TEMP` if set, otherwise the system temporary folder) until the request ends, and VITALS then stores it, so each upload briefly needs about twice its size in free space. On Linux, point `ASPNETCORE_TEMP` at a folder on a disk, not on a RAM-backed `tmpfs` (`/tmp` often is one), or large uploads use memory. Watch the free space of both folders: there is no total quota.
 - To rotate the key, add a new one (`Secrets__Keys__k2`) and make it the active one (`Secrets__ActiveKeyId=k2`). New values use the new key; values stored before stay readable while the old key is configured, and the API warns at startup about stored values whose key is missing. Re-encrypting old values with the new key is not available yet, so keep old keys. Revealing a value whose key is no longer configured (or whose stored bytes were changed) answers 409; the reason is in the API's log. Key ids ignore case: `K1` and `k1` are the same key.
 
 ## Test
@@ -126,7 +144,7 @@ Neither command needs a database or runs the API. `dotnet test` fails if the mod
 | Path | What it holds |
 |---|---|
 | `src/Vitals.Core` | Field types, templates, record documents, validation. No database or web code. |
-| `src/Vitals.Data` | EF Core DbContext (with ASP.NET Core Identity), entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings, user preferences, secret values and the audit log). |
+| `src/Vitals.Data` | EF Core DbContext (with ASP.NET Core Identity), entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings, user preferences, secret values, attachments and the audit log). |
 | `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
 | `src/Vitals.Api` | ASP.NET Core host: sign-in, roles, antiforgery and the HTTP endpoints. |
 | `tests/` | xUnit tests. |

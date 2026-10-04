@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Auth registers the signed-in ICurrentUser, so it comes before the database and the domain services.
 builder.AddVitalsAuth();
 builder.AddVitalsDatabase();
+builder.AddVitalsStorage();
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(VitalsJson.CreateEnumConverter()));
 builder.Services.AddVitalsOpenApi();
@@ -62,6 +63,7 @@ api.MapLinkEndpoints();
 api.MapReferenceDataEndpoints();
 api.MapSecretEndpoints();
 api.MapAuditEndpoints();
+api.MapAttachmentEndpoints();
 
 app.Run();
 

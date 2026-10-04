@@ -8,8 +8,8 @@ namespace Vitals.Api.Tests.Support;
 
 /// <summary>
 /// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
-/// <see cref="AdminPassword"/>, an in-memory secret key (never user-secrets), and a rate limit high enough never to get
-/// in a test's way.
+/// <see cref="AdminPassword"/>, an in-memory secret key (never user-secrets), attachments in a temporary folder that is
+/// deleted with the factory, and a rate limit high enough never to get in a test's way.
 /// </summary>
 public sealed class VitalsApiFactory : WebApplicationFactory<Program>
 {
@@ -20,13 +20,26 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
     /// <summary>A fixed 32-byte key, so every test host can read what another one stored in a shared file database.</summary>
     public static readonly string SecretKey = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)(i * 7)).ToArray());
 
+    /// <summary>Where this factory's hosts keep attachments (startup creates it, and checks that it can be written).</summary>
+    public string AttachmentsPath { get; } = Path.Combine(Path.GetTempPath(), $"vitals-test-attachments-{Guid.CreateVersion7():N}");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Storage:AttachmentsPath", AttachmentsPath);
         builder.UseEnvironment("Testing");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
         builder.UseSetting("Secrets:ActiveKeyId", SecretKeyId);
         builder.UseSetting($"Secrets:Keys:{SecretKeyId}", SecretKey);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(AttachmentsPath))
+        {
+            Directory.Delete(AttachmentsPath, recursive: true);
+        }
     }
 }
 

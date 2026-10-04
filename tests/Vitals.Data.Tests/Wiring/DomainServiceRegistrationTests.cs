@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Vitals.Data.Attachments;
 using Vitals.Data.Audit;
 using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
@@ -52,6 +53,8 @@ public class DomainServiceRegistrationTests
         Assert.NotNull(first.ServiceProvider.GetRequiredService<ReviewService>());
         Assert.NotNull(first.ServiceProvider.GetRequiredService<LinkService>());
         Assert.NotNull(first.ServiceProvider.GetRequiredService<UserPreferencesService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<AttachmentService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<AuditService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<RecordService>(), first.ServiceProvider.GetRequiredService<RecordService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<RecordService>(), second.ServiceProvider.GetRequiredService<RecordService>());
     }

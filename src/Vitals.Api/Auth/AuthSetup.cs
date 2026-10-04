@@ -107,7 +107,10 @@ public static class AuthSetup
 
         services.AddAntiforgery(options =>
         {
+            // The token travels in the header only (spec 5). Never read it from a form: that would parse a whole upload
+            // before the token is checked.
             options.HeaderName = AntiforgeryTokens.HeaderName;
+            options.SuppressReadingTokenFromFormBody = true;
             options.Cookie.Name = AntiforgeryCookieName;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = secure;

@@ -31,6 +31,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/links/{id}", "delete", "204")]
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "put", "204")]
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "delete", "204")]
+    [InlineData("/api/v1/attachments/{id}", "delete", "204")]
     public void Operations_without_a_body_answer_204(string path, string method, string status)
     {
         var responses = Responses(path, method);
@@ -132,6 +133,10 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/records/{recordId}/audit", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/audit", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/records/{recordId}/attachments", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/attachments", "post", new[] { "400", "401", "403", "404", "409", "413", "415", "429" })]
+    [InlineData("/api/v1/attachments/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/attachments/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -370,6 +375,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/knowledge-entries", "post", "KnowledgeEntryResponse")]
     [InlineData("/api/v1/records/{recordId}/reviews", "post", "AddedReviewResponse")]
     [InlineData("/api/v1/records/{recordId}/links", "post", "RecordLinkResponse")]
+    [InlineData("/api/v1/records/{recordId}/attachments", "post", "AttachmentResponse")]
     public void Creates_answer_201_with_their_schema(string path, string method, string schema)
     {
         var created = Response(path, method, "201");
@@ -385,6 +391,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/knowledge-entries", "get", "KnowledgeEntryResponse")]
     [InlineData("/api/v1/records/{recordId}/reviews", "get", "ReviewResponse")]
     [InlineData("/api/v1/records/{recordId}/links", "get", "RecordLinkResponse")]
+    [InlineData("/api/v1/records/{recordId}/attachments", "get", "AttachmentResponse")]
     public void Lists_name_their_item_schema(string path, string method, string schema)
     {
         var list = Response(path, method, "200")["content"]!["application/json"]!["schema"]!;
@@ -430,6 +437,17 @@ public class BuildTimeDocumentTests
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void An_upload_is_a_form_with_one_file_and_a_download_is_binary()
+    {
+        var form = Document()["paths"]!["/api/v1/records/{recordId}/attachments"]!["post"]!["requestBody"]!["content"]!["multipart/form-data"]!["schema"]!;
+        var download = Response("/api/v1/attachments/{id}", "get", "200")["content"]!["application/octet-stream"]!["schema"]!;
+
+        Assert.Equal("#/components/schemas/IFormFile", form["properties"]!["file"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("binary", Schema("IFormFile")["format"]!.GetValue<string>());
+        Assert.Equal("binary", Schema(download["$ref"]!.GetValue<string>().Split('/')[^1])["format"]!.GetValue<string>());
     }
 
     [Fact]

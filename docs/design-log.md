@@ -224,7 +224,7 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 
 *Why:* safe defaults that an administrator can't accidentally make unsafe.
 
-**The upload endpoint reads the antiforgery token from the header only, never from the form body.** *Why:* multipart forms would otherwise let a forged form carry its own token.
+**The upload endpoint reads the antiforgery token from the header only, never from the form body.** *Why:* the token is checked before any part of the upload is read, so no multipart body is parsed for an unverified request.
 
 **Left open for later phases:**
 - Settings that hold secrets (the SMTP password) must be redacted before sub-project 5.
@@ -250,3 +250,12 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **The audit log is indexed by (entity type, entity id) and by (entity id, time).** *Why:* the log is never pruned, so filtering by item must not scan the table.
 
 **Tests never read or write the developer's user-secrets store.** The API test project redirects the user-secrets location to a temporary folder for the whole run (`APPDATA`), and the key setup refuses to fall back to the real store during a test run (`VITALS_TEST_RUN`). *Why:* a test once wrote a development key into the real store by accident, and tests in the Development environment were still reading it. The store holds real credentials, so isolation has to be structural, not a matter of care.
+
+**ZIP-based uploads (Office files and plain .zip) are checked without decompressing anything.** The ZIP directory is read once and limited to 10,000 entries and 4 MB. Any Zip64 marker is refused, and so is any Office package containing a VBA macro project (`vbaProject.bin`). *Why:* a crafted Zip64 header could otherwise slip past the size guard and use a lot of server memory, and macros have no place in documentation files.
+
+**File names are cleaned:** control and format characters are removed, including bidi controls and zero-width characters, and trailing dots and spaces are trimmed until nothing changes. *Why:* names are shown to people, and invisible characters can disguise an extension.
+
+**Accepted for now (attachments):**
+- There is no total storage quota. Watch free space; uploads are rate-limited per editor.
+- Another record's rich text can reference an attachment, and that doesn't stop the attachment being deleted.
+- A crash between writing a file and saving its row can leave an unreferenced file on disk. It can't be reached through the app; a clean-up job can come later.
