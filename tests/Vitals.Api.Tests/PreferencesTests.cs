@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Vitals.Data;
+using Vitals.Data.Entities;
 using Vitals.Api.Auth;
 using Vitals.Api.Tests.Support;
 
@@ -68,6 +71,36 @@ public class PreferencesTests(VitalsApiFactory factory) : IClassFixture<VitalsAp
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
         Assert.Equal(["Each preference can appear only once."], problem!.Errors["preferences"]);
+    }
+
+    [Fact]
+    public async Task A_key_sent_twice_inside_page_sizes_is_a_validation_problem()
+    {
+        var session = await ReaderAsync();
+
+        var response = await session.Client.PutAsync("/api/v1/me/preferences", Json("""{"pageSizes":{"a":1,"a":2}}"""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Equal(["Each preference can appear only once."], problem!.Errors["preferences"]);
+    }
+
+    [Fact]
+    public async Task A_stored_row_with_a_repeated_key_reads_as_the_defaults()
+    {
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("dupes"), Roles.Reader);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<VitalsDbContext>();
+            db.UserPreferences.Add(new UserPreferencesEntity { UserId = user.Id, Json = """{"pageSizes":{"a":1,"a":2}}""" });
+            await db.SaveChangesAsync();
+        }
+
+        var session = await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
+        var response = await session.Client.GetAsync("/api/v1/me/preferences");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"theme":"system","pageSizes":{}}""", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

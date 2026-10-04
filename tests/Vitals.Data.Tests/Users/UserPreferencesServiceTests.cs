@@ -164,6 +164,38 @@ public sealed class UserPreferencesServiceTests : IDisposable
         Assert.Empty(await db.UserPreferences.ToListAsync());
     }
 
+    [Theory]
+    [InlineData("""{"pageSizes":{"systems":1,"systems":2}}""")]
+    [InlineData("""{"sidebar":{"a":{"b":1,"b":2}}}""")]
+    [InlineData("""{"recent":[{"id":1,"id":2}]}""")]
+    public async Task A_key_that_appears_twice_at_any_depth_is_invalid(string json)
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await new UserPreferencesService(db).UpdateAsync(_userId, Object(json));
+
+        Assert.Equal(new FieldError("preferences", "Each preference can appear only once."), Assert.Single(result.Errors));
+        Assert.Empty(await db.UserPreferences.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("""{"theme":"dark","theme":"light"}""")]
+    [InlineData("""{"theme":"dark","pageSizes":{"systems":1,"systems":2}}""")]
+    [InlineData("""{"sidebar":{"b":1,"b":2}}""")]
+    public async Task A_stored_row_with_a_repeated_key_reads_as_the_defaults(string stored)
+    {
+        await using (var db = _database.CreateContext())
+        {
+            db.UserPreferences.Add(new UserPreferencesEntity { UserId = _userId, Json = stored });
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = _database.CreateContext();
+        var preferences = await new UserPreferencesService(read).GetAsync(_userId);
+
+        Assert.Equal("""{"theme":"system","pageSizes":{}}""", preferences.ToJsonString());
+    }
+
     [Fact]
     public async Task Text_with_accents_is_stored_as_it_is_written()
     {

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Vitals.Api.Hosting;
 
 namespace Vitals.Api.Tests;
@@ -7,16 +8,113 @@ public class BuildTimeDocumentTests
     [Fact]
     public void The_build_writes_the_openapi_document()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Vitals.slnx")))
-        {
-            root = root.Parent;
-        }
+        var document = Document().ToJsonString();
 
-        Assert.NotNull(root);
-        var document = File.ReadAllText(Path.Combine(root.FullName, "artifacts", "openapi", "Vitals.Api.json"));
         Assert.Contains("\"/api/v1/auth/login\"", document, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/users/{id}/reset-password\"", document, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Creating_a_user_answers_201_with_the_user_summary()
+    {
+        var created = Response("/api/v1/users", "post", "201");
+
+        Assert.Equal("#/components/schemas/UserSummary", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Null(Responses("/api/v1/users", "post")["200"]);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/users/{id}/reset-password", "post", "204")]
+    [InlineData("/api/v1/auth/logout", "post", "204")]
+    [InlineData("/api/v1/auth/antiforgery", "get", "204")]
+    public void Operations_without_a_body_answer_204(string path, string method, string status)
+    {
+        var responses = Responses(path, method);
+
+        Assert.NotNull(responses[status]);
+        Assert.Null(responses["200"]);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/users", "get", "#/components/schemas/PagedResultOfUserSummary")]
+    [InlineData("/api/v1/users/{id}", "get", "#/components/schemas/UserSummary")]
+    [InlineData("/api/v1/users/{id}", "put", "#/components/schemas/UserSummary")]
+    [InlineData("/api/v1/me", "get", "#/components/schemas/MeResponse")]
+    [InlineData("/api/v1/auth/login", "post", "#/components/schemas/MeResponse")]
+    [InlineData("/api/v1/health", "get", "#/components/schemas/HealthResponse")]
+    public void Success_responses_name_their_schema(string path, string method, string schema)
+    {
+        var ok = Response(path, method, "200");
+
+        Assert.Equal(schema, ok["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Preferences_and_field_types_describe_their_json()
+    {
+        Assert.NotNull(Response("/api/v1/me/preferences", "get", "200")["content"]!["application/json"]);
+        Assert.NotNull(Response("/api/v1/me/preferences", "put", "200")["content"]!["application/json"]);
+        Assert.Equal("array", Response("/api/v1/field-types", "get", "200")["content"]!["application/json"]!["schema"]!["type"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("/api/v1/users", "post", new[] { "400", "401", "403", "409", "429" })]
+    [InlineData("/api/v1/users/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/users/{id}/reset-password", "post", new[] { "400", "401", "403", "404", "429" })]
+    [InlineData("/api/v1/users/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/users", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/me/preferences", "put", new[] { "400", "401", "403", "404", "429" })]
+    [InlineData("/api/v1/me", "get", new[] { "401", "403" })]
+    [InlineData("/api/v1/auth/login", "post", new[] { "400", "401", "429" })]
+    [InlineData("/api/v1/auth/logout", "post", new[] { "400", "401", "403", "429" })]
+    public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
+    {
+        var responses = Responses(path, method);
+
+        Assert.All(statuses, status => Assert.True(responses[status] is not null, $"{method} {path} does not list {status}."));
+    }
+
+    [Fact]
+    public void Validation_problems_use_the_validation_schema_and_other_problems_the_plain_one()
+    {
+        Assert.Equal(
+            "#/components/schemas/HttpValidationProblemDetails",
+            Response("/api/v1/users", "post", "400")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Equal(
+            "#/components/schemas/ProblemDetails",
+            Response("/api/v1/users", "post", "409")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Reads_do_not_claim_the_antiforgery_400_or_the_rate_limit()
+    {
+        var responses = Responses("/api/v1/me", "get");
+
+        Assert.Null(responses["400"]);
+        Assert.Null(responses["429"]);
+    }
+
+    [Fact]
+    public void Open_operations_do_not_claim_401_or_403()
+    {
+        var responses = Responses("/api/v1/health", "get");
+
+        Assert.Null(responses["401"]);
+        Assert.Null(responses["403"]);
+    }
+
+    [Fact]
+    public void The_sign_in_cookie_is_a_security_scheme_that_protected_operations_use()
+    {
+        var scheme = Document()["components"]!["securitySchemes"]!["VITALS.Auth"]!;
+        var users = Document()["paths"]!["/api/v1/users"]!["get"]!;
+        var health = Document()["paths"]!["/api/v1/health"]!["get"]!;
+
+        Assert.Equal("apiKey", scheme["type"]!.GetValue<string>());
+        Assert.Equal("cookie", scheme["in"]!.GetValue<string>());
+        Assert.Equal("VITALS.Auth", scheme["name"]!.GetValue<string>());
+        Assert.NotNull(users["security"]!.AsArray().Single()!["VITALS.Auth"]);
+        Assert.True(health["security"] is null || health["security"]!.AsArray().Count == 0 || health["security"]!.AsArray().Single()!.AsObject().Count == 0);
     }
 
     [Fact]
@@ -24,4 +122,21 @@ public class BuildTimeDocumentTests
     {
         Assert.False(BuildTimeDocument.IsGenerating);
     }
+
+    private static JsonNode Document()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Vitals.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        return JsonNode.Parse(File.ReadAllText(Path.Combine(root.FullName, "artifacts", "openapi", "Vitals.Api.json")))!;
+    }
+
+    private static JsonNode Responses(string path, string method) => Document()["paths"]![path]![method]!["responses"]!;
+
+    private static JsonNode Response(string path, string method, string status) =>
+        Responses(path, method)[status] ?? throw new Xunit.Sdk.XunitException($"{method} {path} does not list {status}.");
 }

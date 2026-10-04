@@ -13,6 +13,7 @@ public static class SystemEndpoints
     {
         api.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
             .AllowAnonymous()
+            .Produces<HealthResponse>()
             .WithName("GetHealth")
             .WithTags("System")
             .WithSummary("Reports that the API is running.");
@@ -30,6 +31,7 @@ public static class SystemEndpoints
             .ToList();
 
         api.MapGet("/field-types", () => TypedResults.Ok(fieldTypes))
+            .Produces<List<FieldTypeSummary>>()
             .WithName("ListFieldTypes")
             .WithTags("Fields")
             .WithSummary("Lists the field types available to templates and records.");

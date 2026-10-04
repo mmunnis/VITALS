@@ -12,7 +12,7 @@ builder.AddVitalsAuth();
 builder.AddVitalsDatabase();
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(VitalsJson.CreateEnumConverter()));
-builder.Services.AddOpenApi();
+builder.Services.AddVitalsOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddVitalsRequestLimits();
 builder.Services.AddScoped<UserAdministration>();
@@ -45,7 +45,8 @@ app.MapApiReference();
 var api = app.MapGroup("/api/v1")
     .WithMetadata(new VitalsApiEndpoint())
     .RequireAuthorization(Policies.CanRead)
-    .AddEndpointFilter<AntiforgeryFilter>();
+    .AddEndpointFilter<AntiforgeryFilter>()
+    .DocumentProblems();
 
 api.MapSystemEndpoints();
 api.MapAuthEndpoints();

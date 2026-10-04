@@ -42,10 +42,11 @@ public sealed class UserPreferencesService(VitalsDbContext db)
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
-        // A key that appears twice in the request makes the object throw when it is first used, not when it is parsed.
+        // A key that appears twice makes its object throw when it is first used, not when it is parsed, so use every
+        // object in the tree now.
         try
         {
-            _ = preferences.Count;
+            Materialize(preferences);
         }
         catch (ArgumentException)
         {
@@ -139,6 +140,30 @@ public sealed class UserPreferencesService(VitalsDbContext db)
         && value.TryGetValue<int>(out var size)
         && size is >= MinPageSize and <= MaxPageSize;
 
+    /// <summary>Uses every object in the tree, so a repeated key throws an <see cref="ArgumentException"/> here and not later.</summary>
+    private static void Materialize(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                _ = obj.Count;
+                foreach (var property in obj)
+                {
+                    Materialize(property.Value);
+                }
+
+                break;
+            case JsonArray array:
+                foreach (var item in array)
+                {
+                    Materialize(item);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>The stored object, or an empty one (so the defaults apply) when the text is not JSON, not an object or repeats a key.</summary>
     private static JsonObject Parse(string? json)
     {
         if (json is null)
@@ -148,9 +173,11 @@ public sealed class UserPreferencesService(VitalsDbContext db)
 
         try
         {
-            return JsonNode.Parse(json) as JsonObject ?? [];
+            var parsed = JsonNode.Parse(json) as JsonObject;
+            Materialize(parsed);
+            return parsed ?? [];
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             return [];
         }

@@ -27,31 +27,40 @@ public static class AuthEndpoints
                 return TypedResults.NoContent();
             })
             .AllowAnonymous()
+            .Produces(StatusCodes.Status204NoContent)
             .WithName("GetAntiforgeryToken")
             .WithSummary("Sets the XSRF-TOKEN cookie. Send its value in the X-XSRF-TOKEN header on every POST, PUT and DELETE.");
 
         auth.MapPost("/login", LoginAsync)
             .AllowAnonymous()
+            .Produces<MeResponse>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("Login")
             .WithSummary("Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie.");
 
         auth.MapPost("/logout", LogoutAsync)
+            .Produces(StatusCodes.Status204NoContent)
             .WithName("Logout")
             .WithSummary("Signs out of every session. The response carries a new XSRF-TOKEN cookie.");
 
         var me = api.MapGroup("/me").WithTags("Me");
 
         me.MapGet("", GetMeAsync)
+            .Produces<MeResponse>()
             .WithName("GetMe")
             .WithSummary("The signed-in user, with every role they have.");
 
         me.MapGet("/preferences", async (ICurrentUser user, UserPreferencesService preferences, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await preferences.GetAsync(user.UserId!.Value, cancellationToken)))
+            .Produces<JsonObject>()
             .WithName("GetPreferences")
             .WithSummary("The signed-in user's preferences: theme, page sizes and any keys the client stored.");
 
         me.MapPut("/preferences", async (JsonObject body, ICurrentUser user, UserPreferencesService preferences, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await preferences.UpdateAsync(user.UserId!.Value, body, cancellationToken)))
+            .Produces<JsonObject>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("UpdatePreferences")
             .WithSummary("Replaces the signed-in user's preferences. Keys the server does not know are kept as sent.");
 

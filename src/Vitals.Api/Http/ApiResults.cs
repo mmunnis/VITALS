@@ -13,6 +13,10 @@ namespace Vitals.Api.Http;
 /// <item>Conflict: 409 ProblemDetails whose title is the service's message, plus <c>currentConcurrencyStamp</c> when the
 /// conflict is a stale concurrency stamp, so the client can reload without guessing.</item>
 /// </list>
+/// These methods return <see cref="IResult"/>, which tells the OpenAPI document nothing. Every endpoint that uses them
+/// must declare its responses itself: <c>Produces&lt;T&gt;(status)</c> for the success, <c>ProducesValidationProblem()</c>,
+/// <c>ProducesProblem(404)</c> and <c>ProducesProblem(409)</c> for the problems it can answer (see <see cref="OpenApiSetup"/>,
+/// which adds the ones every operation shares: 401, 403, 429 and the antiforgery 400).
 /// </summary>
 public static class ApiResults
 {
