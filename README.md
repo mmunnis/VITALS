@@ -44,7 +44,7 @@ To sign in through the API reference (Scalar) instead, call `GET /api/v1/auth/an
 
 ## Create a system from a script
 
-The lookups and templates a system needs are not seeded yet (that arrives with the sample data), so on an empty database an administrator adds them first. After signing in as above (`token` reads the antiforgery token from the cookie jar, and `jq` ships with macOS):
+The lookups and templates a system needs are not seeded yet (that arrives with the sample data), so on an empty database an administrator adds them first. After signing in as above (`token` reads the antiforgery token from the cookie jar, and the script uses `jq`; install it if it isn't available: macOS 15 and later include it, and on Windows use `winget install jqlang.jq` or `choco install jq`):
 
 ```bash
 B=https://localhost:7180/api/v1
