@@ -50,7 +50,7 @@ Neither command needs a database or runs the API. `dotnet test` fails if the mod
 | Path | What it holds |
 |---|---|
 | `src/Vitals.Core` | Field types, templates, record documents, validation. No database or web code. |
-| `src/Vitals.Data` | EF Core DbContext, entities and domain services (templates, lookups, settings). |
+| `src/Vitals.Data` | EF Core DbContext, entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings). |
 | `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
 | `src/Vitals.Api` | ASP.NET Core host and HTTP endpoints. |
 | `tests/` | xUnit tests. |
