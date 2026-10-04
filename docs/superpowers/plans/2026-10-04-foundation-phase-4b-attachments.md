@@ -2831,10 +2831,12 @@ Phase 5 should know the following.
 
 ## Status at merge (recorded after execution)
 
-- **Final counts:** Core 429, Data 512, Api 555, with 0 warnings.
+- **Final counts:** Core 429, Data 514, Api 557, with 0 warnings.
 - **Changes after review:**
-  - **ZIP checks:** a Zip64 marker of any kind is refused (Decision 4 is updated). Office packages containing `vbaProject.bin` are refused. Plain `.zip` uploads get the same directory size guard.
+  - **ZIP checks:** a Zip64 marker of any kind is refused (Decision 4 is superseded by the design log entry "ZIP-based uploads are checked without decompressing anything"). Office packages containing `vbaProject.bin` are refused. Plain `.zip` uploads get the same directory size guard.
   - **File names:** Unicode format characters are dropped, and trailing dots and spaces are trimmed until stable.
   - **Storage:** `FileShare.Delete` on reads, for Windows. Clean-up failures are logged instead of hiding the original error.
   - **Upload responses:** a chunked upload over the limit gets the same 413 title. 415 is documented.
   - **README:** `ASPNETCORE_TEMP` and free-space notes.
+- **After the final review:** plain `.zip` uploads really read their directory. An upload may carry at most 16 extra form values of 16 KB each, or it is refused with a 400 (`WithFormOptions` value limits don't apply to multipart forms, so the endpoint checks the form itself). This refuses the upload but doesn't bound memory, since the form is already read; only the upload body limit does. A failed clean-up keeps the size refusal. Downloads send `Cross-Origin-Resource-Policy: same-origin`. The README says macro refusal applies only to the newer Office formats.
+- **Known for later:** regenerating the OpenAPI document at build time writes a data-protection key to the developer's `~/.aspnet` folder. This predates this phase and doesn't affect tests.

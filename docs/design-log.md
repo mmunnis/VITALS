@@ -224,7 +224,7 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 
 *Why:* safe defaults that an administrator can't accidentally make unsafe.
 
-**The upload endpoint reads the antiforgery token from the header only, never from the form body.** *Why:* multipart forms would otherwise let a forged form carry its own token.
+**The upload endpoint reads the antiforgery token from the header only, never from the form body.** *Why:* the token is checked before any part of the upload is read, so no multipart body is parsed for an unverified request.
 
 **Left open for later phases:**
 - Settings that hold secrets (the SMTP password) must be redacted before sub-project 5.
