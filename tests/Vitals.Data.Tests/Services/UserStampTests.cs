@@ -24,4 +24,12 @@ public class UserStampTests
     {
         Assert.Equal("Unknown user", UserStamp.Name(new TestUser("   ")));
     }
+
+    [Fact]
+    public void A_cut_never_splits_a_surrogate_pair()
+    {
+        var name = UserStamp.Name(new TestUser(new string('n', ColumnLengths.UserName - 1) + "\U0001F600" + "tail"));
+
+        Assert.Equal(new string('n', ColumnLengths.UserName - 1), name);
+    }
 }

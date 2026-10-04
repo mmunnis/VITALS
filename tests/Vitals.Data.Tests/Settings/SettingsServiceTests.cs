@@ -106,4 +106,52 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(SettingsService.IsInternalKey("seed:anything"));
         Assert.False(SettingsService.IsInternalKey(SettingsService.DefaultReviewCycleDaysKey));
     }
+
+    [Fact]
+    public async Task Updating_again_overwrites_the_existing_rows()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]))).IsOk);
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30, 5]))).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        var rows = await read.AppSettings.OrderBy(s => s.Key).ToListAsync();
+        Assert.Equal(["90", "[30,5]"], rows.Select(r => r.Value));
+        var settings = await new SettingsService(read).GetAsync();
+        Assert.Equal(90, settings.DefaultReviewCycleDays);
+        Assert.Equal([30, 5], settings.ExpiryReminderWindows);
+    }
+
+    [Fact]
+    public async Task The_first_save_losing_a_race_is_a_conflict()
+    {
+        var rival = new BeforeFirstSave(async () =>
+        {
+            await using var other = _database.CreateContext();
+            Assert.True((await new SettingsService(other).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]))).IsOk);
+        });
+
+        await using (var db = _database.CreateContext(rival))
+        {
+            var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30, 5]));
+
+            Assert.Equal(OperationStatus.Conflict, result.Status);
+            Assert.Equal("Someone else changed the settings. Reload them and try again.", result.Message);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(180, (await new SettingsService(read).GetAsync()).DefaultReviewCycleDays);
+    }
+
+    [Fact]
+    public void A_missing_key_is_not_internal()
+    {
+        Assert.False(SettingsService.IsInternalKey(null));
+    }
 }

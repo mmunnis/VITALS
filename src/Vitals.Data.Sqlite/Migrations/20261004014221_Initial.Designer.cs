@@ -11,7 +11,7 @@ using Vitals.Data;
 namespace Vitals.Data.Sqlite.Migrations
 {
     [DbContext(typeof(VitalsDbContext))]
-    [Migration("20261004013452_Initial")]
+    [Migration("20261004014221_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -248,7 +248,8 @@ namespace Vitals.Data.Sqlite.Migrations
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");

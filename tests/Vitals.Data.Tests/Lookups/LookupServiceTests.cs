@@ -270,4 +270,39 @@ public sealed class LookupServiceTests : IAsyncLifetime
         await using var read = _database.CreateContext();
         Assert.False((await new LookupService(read).FindAsync(LookupCategories.SystemType, "Vended"))!.IsActive);
     }
+
+    [Fact]
+    public async Task A_replace_that_loses_a_race_is_a_conflict()
+    {
+        var rival = new BeforeFirstSave(async () =>
+        {
+            await using var other = _database.CreateContext();
+            var result = await new LookupService(other).ReplaceCategoryAsync(
+                LookupCategories.Environment,
+                [new LookupValue("Integration", "Integration", 10), new LookupValue("Production", "Production", 20)]);
+            Assert.True(result.IsOk);
+        });
+
+        await using (var db = _database.CreateContext(rival))
+        {
+            var result = await new LookupService(db).ReplaceCategoryAsync(
+                LookupCategories.Environment,
+                [new LookupValue("Development", "Dev", 10), new LookupValue("Integration", "Integration", 20), new LookupValue("Production", "Production", 30)]);
+
+            Assert.Equal(OperationStatus.Conflict, result.Status);
+            Assert.Equal("Someone else changed these values. Reload them and try again.", result.Message);
+        }
+
+        await using var read = _database.CreateContext();
+        var stored = await new LookupService(read).ListAsync(LookupCategories.Environment, includeInactive: true);
+        Assert.Equal(["Integration", "Production"], stored.Value!.Select(v => v.Code));
+    }
+
+    [Fact]
+    public async Task Finding_a_null_code_finds_nothing()
+    {
+        await using var db = _database.CreateContext();
+
+        Assert.Null(await new LookupService(db).FindAsync(LookupCategories.Environment, null));
+    }
 }

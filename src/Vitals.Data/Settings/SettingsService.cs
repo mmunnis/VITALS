@@ -24,14 +24,14 @@ public sealed class SettingsService(VitalsDbContext db)
 
     public static AppSettingsValues Defaults { get; } = new(365, [90, 30, 7]);
 
-    public static bool IsInternalKey(string key) => key.StartsWith(InternalKeyPrefix, StringComparison.OrdinalIgnoreCase);
+    public static bool IsInternalKey(string? key) => key is not null && key.StartsWith(InternalKeyPrefix, StringComparison.OrdinalIgnoreCase);
 
     public async Task<AppSettingsValues> GetAsync(CancellationToken cancellationToken = default)
     {
         var stored = await db.AppSettings
             .AsNoTracking()
             .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey)
-            .ToDictionaryAsync(s => s.Key, s => s.Value, cancellationToken);
+            .ToDictionaryAsync(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var days = TryRead<int>(stored, DefaultReviewCycleDaysKey, out var storedDays) && CycleErrors(storedDays).Count == 0
             ? storedDays
@@ -60,7 +60,17 @@ public sealed class SettingsService(VitalsDbContext db)
 
         await UpsertAsync(DefaultReviewCycleDaysKey, JsonSerializer.Serialize(values.DefaultReviewCycleDays), cancellationToken);
         await UpsertAsync(ExpiryReminderWindowsKey, JsonSerializer.Serialize(values.ExpiryReminderWindows), cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another administrator saved first (for the first-ever save, both tried to insert the same key).
+            db.ChangeTracker.Clear();
+            return OperationResult<AppSettingsValues>.Conflict("Someone else changed the settings. Reload them and try again.");
+        }
+
         return OperationResult<AppSettingsValues>.Ok(await GetAsync(cancellationToken));
     }
 
@@ -99,7 +109,7 @@ public sealed class SettingsService(VitalsDbContext db)
         return errors;
     }
 
-    private static bool TryRead<T>(Dictionary<string, string> stored, string key, out T value)
+    private static bool TryRead<T>(IReadOnlyDictionary<string, string> stored, string key, out T value)
     {
         value = default!;
         if (!stored.TryGetValue(key, out var json))

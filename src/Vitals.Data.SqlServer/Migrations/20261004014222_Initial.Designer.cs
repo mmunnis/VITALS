@@ -12,7 +12,7 @@ using Vitals.Data;
 namespace Vitals.Data.SqlServer.Migrations
 {
     [DbContext(typeof(VitalsDbContext))]
-    [Migration("20261004013454_Initial")]
+    [Migration("20261004014222_Initial")]
     partial class Initial
     {
         /// <inheritdoc />

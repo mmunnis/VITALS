@@ -108,9 +108,10 @@ public sealed class DbFieldValidationContextTests : IAsyncLifetime
     {
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
-        var values = JsonNode.Parse($$$"""{"x":[{"y":{"recordId":"{{{a}}}"}},[{"recordId":"{{{b}}}"}]],"recordId":7,"z":{"RecordId":"{{{Guid.NewGuid()}}}"}}""");
+        var c = Guid.NewGuid();
+        var values = JsonNode.Parse($$$"""{"x":[{"y":{"recordId":"{{{a}}}"}},[{"recordId":"{{{b}}}"}]],"recordId":7,"z":{"RecordId":"{{{c}}}"}}""");
 
-        Assert.Equal(new HashSet<Guid> { a, b }, DbFieldValidationContext.ReferencedRecordIds(values));
+        Assert.Equal(new HashSet<Guid> { a, b, c }, DbFieldValidationContext.ReferencedRecordIds(values));
     }
 
     [Fact]
@@ -146,4 +147,25 @@ public sealed class DbFieldValidationContextTests : IAsyncLifetime
         UploadedAt = TestData.Now,
         UploadedBy = "Test",
     };
+
+    [Fact]
+    public async Task A_record_id_property_is_found_whatever_its_casing()
+    {
+        await using var db = _database.CreateContext();
+        await TestData.AddSystemAsync(db);
+        var erp = TestData.System(await db.Templates.SingleAsync(), "Riverton ERP");
+        db.Add(erp);
+        await db.SaveChangesAsync();
+        var template = new TemplateDefinition
+        {
+            Fields = [new FieldDefinition { Key = "upstream", Section = "overview", Label = "Upstream system", Type = "recordLink" }],
+        };
+        var document = RecordDocument.FromJson($$$$"""{"values":{"upstream":{"RecordId":"{{{{erp.Id}}}}"}}}""");
+        var context = await DbFieldValidationContext.CreateAsync(db, null, document);
+
+        var result = new DocumentProcessor(FieldTypeRegistry.CreateDefault()).Process(document, template, context);
+
+        Assert.True(context.RecordExists(erp.Id));
+        Assert.Empty(result.Errors);
+    }
 }

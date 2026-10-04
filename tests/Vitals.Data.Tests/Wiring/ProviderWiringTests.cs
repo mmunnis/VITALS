@@ -76,6 +76,8 @@ public class ProviderWiringTests
     [InlineData("1")]
     [InlineData("0")]
     [InlineData(" 1 ")]
+    [InlineData("+1")]
+    [InlineData("Sqlite, SqlServer")]
     public void Numeric_provider_values_are_rejected(string value)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Database:Provider"] = value }).Build();

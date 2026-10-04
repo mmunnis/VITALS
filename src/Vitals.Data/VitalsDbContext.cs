@@ -41,6 +41,16 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options) :
         configurationBuilder.Properties<List<string>>().HaveConversion<StringListJsonConverter, StringListComparer>();
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VitalsDbContext).Assembly);
+
+        // Lookup codes ignore case (LookupService compares them with OrdinalIgnoreCase). SQL Server's default database
+        // collation is already case-insensitive, so it keeps the default; SQLite compares text exactly unless told
+        // otherwise, so its unique (Category, Code) index needs NOCASE to reject "saas" next to "SaaS".
+        if (Database.IsSqlite())
+        {
+            modelBuilder.Entity<LookupValueEntity>().Property(l => l.Code).UseCollation("NOCASE");
+        }
+    }
 }

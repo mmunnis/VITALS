@@ -26,10 +26,11 @@ public static class VitalsDbOptions
             return DatabaseProvider.Sqlite;
         }
 
-        var name = value.Trim();
-        return !name.All(char.IsAsciiDigit) && Enum.TryParse<DatabaseProvider>(name, ignoreCase: true, out var provider) && Enum.IsDefined(provider)
-            ? provider
-            : throw new InvalidOperationException($"{ProviderKey} must be Sqlite or SqlServer, not '{value}'.");
+        // Only the names count: Enum.TryParse would also accept numbers ("1", "+1") and comma lists ("Sqlite, SqlServer").
+        var name = Enum.GetNames<DatabaseProvider>().FirstOrDefault(n => n.Equals(value.Trim(), StringComparison.OrdinalIgnoreCase));
+        return name is null
+            ? throw new InvalidOperationException($"{ProviderKey} must be Sqlite or SqlServer, not '{value}'.")
+            : Enum.Parse<DatabaseProvider>(name);
     }
 
     /// <summary>Reads ConnectionStrings:Vitals.</summary>

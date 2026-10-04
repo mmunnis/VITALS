@@ -81,7 +81,7 @@ public sealed class DbFieldValidationContext : IFieldValidationContext
 
     public bool IsKnownLinkType(string code) => _linkTypes.Contains(code.Trim());
 
-    /// <summary>Every property named exactly <c>recordId</c> whose value is a string that parses as a GUID, at any depth.</summary>
+    /// <summary>Every property named <c>recordId</c> (any casing) whose value is a string that parses as a GUID, at any depth.</summary>
     internal static HashSet<Guid> ReferencedRecordIds(JsonNode? node)
     {
         var ids = new HashSet<Guid>();
@@ -96,7 +96,7 @@ public sealed class DbFieldValidationContext : IFieldValidationContext
             case JsonObject obj:
                 foreach (var (name, child) in obj)
                 {
-                    if (name == RecordIdProperty
+                    if (string.Equals(name, RecordIdProperty, StringComparison.OrdinalIgnoreCase)
                         && child is JsonValue value
                         && value.TryGetValue<string>(out var text)
                         && Guid.TryParse(text, out var id))

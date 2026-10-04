@@ -30,9 +30,9 @@ public sealed class LookupService(VitalsDbContext db)
     }
 
     /// <summary>Finds a code, active or not. Null when the category or the code is unknown.</summary>
-    public async Task<LookupValue?> FindAsync(string category, string code, CancellationToken cancellationToken = default)
+    public async Task<LookupValue?> FindAsync(string category, string? code, CancellationToken cancellationToken = default)
     {
-        if (!LookupCategories.TryNormalize(category, out var canonical))
+        if (code is null || !LookupCategories.TryNormalize(category, out var canonical))
         {
             return null;
         }
@@ -153,7 +153,18 @@ public sealed class LookupService(VitalsDbContext db)
         }
 
         db.LookupValues.RemoveRange(removed);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Someone else changed or deleted these rows since they were read (DbUpdateConcurrencyException is a
+            // DbUpdateException), or added the same code.
+            db.ChangeTracker.Clear();
+            return OperationResult<IReadOnlyList<LookupValue>>.Conflict("Someone else changed these values. Reload them and try again.");
+        }
+
         return OperationResult<IReadOnlyList<LookupValue>>.Ok(await LoadAsync(canonical, includeInactive: true, cancellationToken));
     }
 

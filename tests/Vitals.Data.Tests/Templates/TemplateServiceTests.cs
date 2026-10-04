@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using Vitals.Core.Fields;
 using Vitals.Core.Templates;
@@ -278,23 +277,24 @@ public sealed class TemplateServiceTests : IDisposable
         Assert.Equal("certificate", read.Fields[0].Settings!["itemType"]!.GetValue<string>());
     }
 
-    /// <summary>Runs an action just before the first save of the context it is attached to.</summary>
-    private sealed class BeforeFirstSave(Func<Task> action) : SaveChangesInterceptor
+    [Fact]
+    public async Task Archiving_a_template_changed_by_someone_else_at_the_same_moment_is_a_conflict()
     {
-        private bool _done;
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData,
-            InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+        var id = await CreateAsync();
+        var rival = new BeforeFirstSave(async () =>
         {
-            if (!_done)
-            {
-                _done = true;
-                await action();
-            }
+            await using var other = _database.CreateContext();
+            Assert.True((await Service(other).SaveNewVersionAsync(id, 1, Vendor(Field("vendorName", "text"), Field("rival", "text")))).IsOk);
+        });
 
-            return result;
+        await using (var db = _database.CreateContext(rival))
+        {
+            var result = await Service(db).ArchiveAsync(id);
+            Assert.Equal(OperationStatus.Conflict, result.Status);
+            Assert.Equal("Someone else changed this template. Reload it and try again.", result.Message);
         }
+
+        await using var read = _database.CreateContext();
+        Assert.False((await read.Templates.SingleAsync()).IsArchived);
     }
 }

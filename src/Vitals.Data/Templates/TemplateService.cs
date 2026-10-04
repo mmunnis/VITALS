@@ -257,7 +257,16 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
             template.IsArchived = true;
             template.UpdatedAt = clock.GetUtcNow().UtcDateTime;
             template.UpdatedBy = UserStamp.Name(user);
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // CurrentVersion is a concurrency token: someone saved a new version since this template was read.
+                db.ChangeTracker.Clear();
+                return OperationResult<TemplateSummary>.Conflict("Someone else changed this template. Reload it and try again.");
+            }
         }
 
         return OperationResult<TemplateSummary>.Ok(ToSummary(template));

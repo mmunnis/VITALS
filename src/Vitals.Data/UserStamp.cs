@@ -18,6 +18,6 @@ internal static class UserStamp
             return Unknown;
         }
 
-        return name.Length <= ColumnLengths.UserName ? name : name[..ColumnLengths.UserName];
+        return Text.Truncate(name, ColumnLengths.UserName);
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Data.Entities;
+using Vitals.Data.Lookups;
 using Vitals.Data.Tests.Support;
 
 namespace Vitals.Data.Tests.Model;
@@ -323,4 +324,15 @@ public sealed class ModelTests : IDisposable
         UpdatedAt = TestData.Now,
         UpdatedBy = "Test",
     };
+
+    [Fact]
+    public async Task Lookup_codes_that_differ_only_by_case_violate_the_unique_index_on_sqlite()
+    {
+        await using var db = _database.CreateContext();
+        db.LookupValues.Add(TestData.Lookup(LookupCategories.SystemType, "SaaS", 10));
+        await db.SaveChangesAsync();
+
+        db.LookupValues.Add(TestData.Lookup(LookupCategories.SystemType, "saas", 20));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
 }
