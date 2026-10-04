@@ -81,6 +81,12 @@ public sealed class DbFieldValidationContext : IFieldValidationContext
 
     public bool IsKnownLinkType(string code) => _linkTypes.Contains(code.Trim());
 
+    /// <summary>The environment code as the lookup stores it ("Production" for "production"), or null when unknown.</summary>
+    public string? CanonicalEnvironment(string code) => _environments.TryGetValue(code.Trim(), out var stored) ? stored : null;
+
+    /// <summary>The link type code as the lookup stores it ("depends-on" for "Depends-On"), or null when unknown.</summary>
+    public string? CanonicalLinkType(string code) => _linkTypes.TryGetValue(code.Trim(), out var stored) ? stored : null;
+
     /// <summary>Every property named <c>recordId</c> (any casing) whose value is a string that parses as a GUID, at any depth.</summary>
     internal static HashSet<Guid> ReferencedRecordIds(JsonNode? node)
     {
