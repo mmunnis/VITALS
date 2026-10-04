@@ -7,6 +7,7 @@ using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
+using Vitals.Data.Secrets;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
@@ -15,10 +16,11 @@ namespace Vitals.Data.Tests.Wiring;
 
 public class DomainServiceRegistrationTests
 {
-    private static ServiceProvider BuildProvider()
+    private static ServiceProvider BuildProvider(params (string Key, string Value)[] settings)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Vitals"] = "Data Source=:memory:" })
+            .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
             .Build();
         return new ServiceCollection()
             .AddVitalsData(configuration)
@@ -64,5 +66,26 @@ public class DomainServiceRegistrationTests
 
         var interceptors = options.FindExtension<CoreOptionsExtension>()!.Interceptors!;
         Assert.Same(provider.GetRequiredService<AuditInterceptor>(), Assert.Single(interceptors.OfType<AuditInterceptor>()));
+    }
+
+    [Fact]
+    public void Secret_values_use_the_configured_keys()
+    {
+        using var provider = BuildProvider(("Secrets:ActiveKeyId", "k1"), ("Secrets:Keys:k1", SecretKeyRing.NewKey()));
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<SecretValueService>());
+        Assert.Equal("k1", provider.GetRequiredService<SecretKeyRing>().ActiveKeyId);
+    }
+
+    [Fact]
+    public void Without_a_key_the_secret_services_cannot_be_made()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        var error = Assert.Throws<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<SecretValueService>());
+
+        Assert.Equal(SecretKeyRing.NotConfiguredMessage, error.Message);
     }
 }
