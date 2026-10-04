@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -46,6 +47,48 @@ public class RequestLimitTests(VitalsApiFactory factory) : IClassFixture<VitalsA
         Assert.True(refused.Headers.Contains("Retry-After"));
         Assert.Equal(RequestLimits.TooManyTitle, (await refused.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
         Assert.Equal(HttpStatusCode.OK, (await admin.Client.GetAsync("/api/v1/me/preferences")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_client_that_accepts_only_text_still_gets_the_413_status()
+    {
+        var admin = await ApiSession.AdminAsync(factory.With(("Api:Limits:MaxRequestBodyBytes", "2048")));
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/me/preferences") { Content = Json($$"""{"note":"{{new string('x', 3000)}}"}""") };
+        request.Headers.Accept.ParseAdd("text/plain");
+
+        var response = await admin.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_client_that_accepts_only_text_still_gets_the_429_status()
+    {
+        var admin = await ApiSession.AdminAsync(factory.With(("Api:Limits:UnsafeRequestsPerWindow", "1")));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsync("/api/v1/me/preferences", Json("{}"))).StatusCode);
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/me/preferences") { Content = Json("{}") };
+        request.Headers.Accept.ParseAdd("text/plain");
+
+        var response = await admin.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.True(response.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public void The_size_in_the_413_message_does_not_depend_on_the_culture()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+
+            Assert.Equal("The request is larger than the limit of 4,096 KB.", RequestLimits.TooLargeTitle(4 * 1024 * 1024));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]

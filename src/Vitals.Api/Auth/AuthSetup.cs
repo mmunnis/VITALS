@@ -19,6 +19,7 @@ public static class AuthSetup
     public const string AuthCookieName = "VITALS.Auth";
     public const string AntiforgeryCookieName = "VITALS.Antiforgery";
     public const int MaxFailedSignIns = 5;
+    public const int MinPasswordLength = 12;
     public static readonly TimeSpan LockoutLength = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan SessionLength = TimeSpan.FromHours(8);
 
@@ -60,6 +61,7 @@ public static class AuthSetup
 
         services.AddIdentityCore<VitalsUser>(options =>
             {
+                options.Password.RequiredLength = MinPasswordLength;
                 options.Stores.MaxLengthForKeys = ColumnLengths.IdentityKey;
                 options.Lockout.MaxFailedAccessAttempts = MaxFailedSignIns;
                 options.Lockout.DefaultLockoutTimeSpan = LockoutLength;
@@ -70,6 +72,13 @@ public static class AuthSetup
             .AddSignInManager<VitalsSignInManager>()
             .AddClaimsPrincipalFactory<VitalsClaimsPrincipalFactory>()
             .AddDefaultTokenProviders();
+
+        // Made once, when first asked for (at startup, see StartupWork), by the same hasher the users' passwords use.
+        services.AddSingleton(provider =>
+        {
+            using var scope = provider.CreateScope();
+            return new DummyPasswordCheck(scope.ServiceProvider.GetRequiredService<IPasswordHasher<VitalsUser>>());
+        });
 
         // The cookie is checked against the database on every request: a deactivated user, a reset password or
         // changed roles take effect on the user's next request.

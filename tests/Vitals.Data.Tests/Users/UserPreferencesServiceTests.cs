@@ -153,5 +153,28 @@ public sealed class UserPreferencesServiceTests : IDisposable
         Assert.Null(preferences["pageSizes"]!["systems"]);
     }
 
+    [Fact]
+    public async Task A_key_that_appears_twice_is_invalid_not_an_error()
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await new UserPreferencesService(db).UpdateAsync(_userId, Object("""{"theme":"dark","theme":"light"}"""));
+
+        Assert.Equal(new FieldError("preferences", "Each preference can appear only once."), Assert.Single(result.Errors));
+        Assert.Empty(await db.UserPreferences.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Text_with_accents_is_stored_as_it_is_written()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            Assert.True((await new UserPreferencesService(db).UpdateAsync(_userId, Object("""{"note":"café <b> & 日本"}"""))).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal("""{"note":"café <b> & 日本"}""", (await read.UserPreferences.SingleAsync()).Json);
+    }
+
     private static JsonObject Object(string json) => JsonNode.Parse(json)!.AsObject();
 }

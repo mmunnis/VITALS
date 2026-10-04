@@ -30,6 +30,10 @@ public static class RequestLimits
     public const string ApiPath = "/api/v1";
     public const string TooManyTitle = "Too many changes in a short time. Wait a moment and try again.";
 
+    /// <summary>The 413 message. The figure is formatted the same way whatever the server's culture.</summary>
+    public static string TooLargeTitle(long limitBytes) =>
+        string.Create(CultureInfo.InvariantCulture, $"The request is larger than the limit of {limitBytes / 1024:N0} KB.");
+
     public static IServiceCollection AddVitalsRequestLimits(this IServiceCollection services)
     {
         services.AddOptions<ApiLimitsOptions>()
@@ -68,7 +72,7 @@ public static class RequestLimits
                 if (context.Request.ContentLength > limit)
                 {
                     context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-                    await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge, $"The request is larger than the limit of {limit / 1024:N0} KB.");
+                    await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge, TooLargeTitle(limit));
                     return;
                 }
 
@@ -107,7 +111,8 @@ public static class RequestLimits
 
     private static async Task WriteProblemAsync(HttpContext context, int statusCode, string title)
     {
-        await context.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
+        // TryWrite: a client that accepts no JSON still gets the status code, with an empty body, instead of a 500.
+        _ = await context.RequestServices.GetRequiredService<IProblemDetailsService>().TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = context,
             ProblemDetails = { Status = statusCode, Title = title },

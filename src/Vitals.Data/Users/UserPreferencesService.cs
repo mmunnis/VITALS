@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,8 @@ public sealed class UserPreferencesService(VitalsDbContext db)
     /// <summary>The longest preferences object accepted, as JSON text.</summary>
     public const int MaxJsonLength = 16_000;
 
+    private static readonly JsonSerializerOptions StorageOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     public static IReadOnlyList<string> Themes { get; } = ["system", "light", "dark"];
 
     /// <summary>The stored preferences with the defaults filled in: theme "system" and no page sizes.</summary>
@@ -38,8 +41,21 @@ public sealed class UserPreferencesService(VitalsDbContext db)
     public async Task<OperationResult<JsonObject>> UpdateAsync(Guid userId, JsonObject preferences, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preferences);
+
+        // A key that appears twice in the request makes the object throw when it is first used, not when it is parsed.
+        try
+        {
+            _ = preferences.Count;
+        }
+        catch (ArgumentException)
+        {
+            return OperationResult<JsonObject>.Invalid("preferences", "Each preference can appear only once.");
+        }
+
         var errors = Validate(preferences);
-        var json = preferences.ToJsonString();
+
+        // The text is storage, not HTML, so é stays one character instead of six.
+        var json = preferences.ToJsonString(StorageOptions);
         if (json.Length > MaxJsonLength)
         {
             errors.Add(new FieldError("preferences", $"Preferences are limited to {MaxJsonLength:N0} characters of JSON."));

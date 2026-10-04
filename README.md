@@ -52,7 +52,7 @@ curl -s -c jar -b jar http://localhost:5180/api/v1/me
 | `Api:Limits:MaxRequestBodyBytes` | `4194304` (4 MB) | The largest request body under `/api/v1`. |
 | `Api:Limits:UnsafeRequestsPerWindow`, `Api:Limits:WindowSeconds` | `120` per `60` | POST, PUT and DELETE requests allowed per user (or per address when signed out) in each window. |
 
-Passwords follow ASP.NET Core Identity's default rules: at least six characters, with a digit, a lower-case letter, an upper-case letter and a symbol. Five failed sign-ins lock an account for 15 minutes; an administrator's password reset unlocks it.
+Passwords need at least 12 characters, with a digit, a lower-case letter, an upper-case letter and a symbol (ASP.NET Core Identity's defaults, with a longer minimum). Five failed sign-ins lock an account for 15 minutes; an administrator's password reset unlocks it.
 
 ## Test
 

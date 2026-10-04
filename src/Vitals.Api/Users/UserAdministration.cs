@@ -264,11 +264,25 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         {
             if (Roles.Canonical(values[i]) is null)
             {
-                errors.Add(new FieldError($"roles[{i}]", $"'{values[i]}' is not a role. Choose Reader, Editor or Administrator."));
+                errors.Add(new FieldError($"roles[{i}]", $"'{Shortened(values[i])}' is not a role. Choose Reader, Editor or Administrator."));
             }
         }
 
         return Roles.Ordered(values);
+    }
+
+    /// <summary>A value echoed in a message is cut to 50 characters, so a huge request cannot make a huge response.</summary>
+    private static string Shortened(string? value)
+    {
+        const int limit = 50;
+        if (value is null || value.Length <= limit)
+        {
+            return value ?? string.Empty;
+        }
+
+        // Never cut between the two halves of a surrogate pair.
+        var length = char.IsHighSurrogate(value[limit - 1]) ? limit - 1 : limit;
+        return value[..length] + "…";
     }
 
     private async Task<List<FieldError>> PasswordErrorsAsync(VitalsUser user, string password, string path)

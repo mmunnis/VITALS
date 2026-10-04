@@ -21,6 +21,22 @@ public sealed class ModelTests : IDisposable
     }
 
     [Fact]
+    public void Every_foreign_key_outside_the_identity_tables_restricts_deletes()
+    {
+        using var db = _database.CreateContext();
+
+        var foreignKeys = db.Model.GetEntityTypes()
+            .Where(entity => entity.GetTableName() is { } table && !table.StartsWith("AspNet", StringComparison.Ordinal))
+            .SelectMany(entity => entity.GetForeignKeys())
+            .ToList();
+
+        Assert.True(foreignKeys.Count > 10, "The test found too few foreign keys to trust.");
+        Assert.All(foreignKeys, key => Assert.True(
+            key.DeleteBehavior == DeleteBehavior.Restrict,
+            $"{key.DeclaringEntityType.DisplayName()} -> {key.PrincipalEntityType.DisplayName()} is {key.DeleteBehavior}, not Restrict."));
+    }
+
+    [Fact]
     public async Task Timestamps_read_back_as_utc()
     {
         await using (var db = _database.CreateContext())

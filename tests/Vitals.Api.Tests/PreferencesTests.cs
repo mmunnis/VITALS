@@ -59,6 +59,18 @@ public class PreferencesTests(VitalsApiFactory factory) : IClassFixture<VitalsAp
     }
 
     [Fact]
+    public async Task A_key_sent_twice_is_a_validation_problem_not_a_server_error()
+    {
+        var session = await ReaderAsync();
+
+        var response = await session.Client.PutAsync("/api/v1/me/preferences", Json("""{"theme":"dark","theme":"light"}"""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Equal(["Each preference can appear only once."], problem!.Errors["preferences"]);
+    }
+
+    [Fact]
     public async Task Saving_preferences_needs_the_antiforgery_token()
     {
         var session = await ReaderAsync();

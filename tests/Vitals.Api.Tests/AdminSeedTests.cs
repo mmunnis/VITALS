@@ -58,10 +58,69 @@ public class AdminSeedTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
     }
 
     [Fact]
+    public async Task An_administrator_created_by_another_instance_meanwhile_is_not_a_startup_failure()
+    {
+        var empty = factory.With(("Seed:AdminPassword", ""));
+        using var scope = empty.Services.CreateScope();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:AdminPassword"] = "Seeded-Password-1" }).Build();
+
+        var created = await IdentitySeeding.SeedAdminAsync(scope.ServiceProvider, configuration, afterChecks: async () =>
+        {
+            using var rival = empty.Services.CreateScope();
+            var rivalUsers = rival.ServiceProvider.GetRequiredService<UserManager<VitalsUser>>();
+            var admin = new VitalsUser("admin") { DisplayName = "Administrator" };
+            Assert.True((await rivalUsers.CreateAsync(admin, "Rival-Password-12")).Succeeded);
+            Assert.True((await rivalUsers.AddToRoleAsync(admin, Roles.Administrator)).Succeeded);
+        });
+
+        using var check = empty.Services.CreateScope();
+        var users = check.ServiceProvider.GetRequiredService<UserManager<VitalsUser>>();
+        Assert.False(created);
+        Assert.Equal(1, await users.Users.CountAsync());
+        Assert.True(await users.CheckPasswordAsync((await users.FindByNameAsync("admin"))!, "Rival-Password-12"));
+    }
+
+    [Fact]
+    public async Task A_failure_with_no_rival_is_still_a_startup_failure()
+    {
+        using var scope = factory.With(("Seed:AdminPassword", "")).Services.CreateScope();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:AdminPassword"] = "short" }).Build();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => IdentitySeeding.SeedAdminAsync(scope.ServiceProvider, configuration));
+    }
+
+    [Fact]
+    public async Task A_role_created_by_another_instance_meanwhile_is_not_a_startup_failure()
+    {
+        var empty = factory.With(("Seed:AdminPassword", ""));
+        using (var setup = empty.Services.CreateScope())
+        {
+            var roles = setup.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+            Assert.True((await roles.DeleteAsync((await roles.FindByNameAsync(Roles.Editor))!)).Succeeded);
+        }
+
+        using var scope = empty.Services.CreateScope();
+        await IdentitySeeding.EnsureRolesAsync(scope.ServiceProvider, afterRoleChecked: async name =>
+        {
+            if (name != Roles.Editor)
+            {
+                return;
+            }
+
+            using var rival = empty.Services.CreateScope();
+            var rivalRoles = rival.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+            Assert.True((await rivalRoles.CreateAsync(new IdentityRole<Guid>(Roles.Editor) { Id = Guid.CreateVersion7() })).Succeeded);
+        });
+
+        using var check = empty.Services.CreateScope();
+        Assert.Equal(3, await check.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>().Roles.CountAsync());
+    }
+
+    [Fact]
     public void A_rejected_password_stops_startup_with_identitys_messages()
     {
         var error = Assert.Throws<InvalidOperationException>(() => factory.With(("Seed:AdminPassword", "short")).CreateClient());
 
-        Assert.StartsWith("Seed:AdminPassword was rejected. Passwords must be at least 6 characters.", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Seed:AdminPassword was rejected. Passwords must be at least 12 characters.", error.Message, StringComparison.Ordinal);
     }
 }

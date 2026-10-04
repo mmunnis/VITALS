@@ -62,11 +62,18 @@ public static class AuthEndpoints
         LoginRequest request,
         HttpContext context,
         UserManager<VitalsUser> users,
-        SignInManager<VitalsUser> signIn)
+        SignInManager<VitalsUser> signIn,
+        DummyPasswordCheck dummy)
     {
         var user = string.IsNullOrWhiteSpace(request.UserName) ? null : await users.FindByNameAsync(request.UserName.Trim());
         if (user is null || string.IsNullOrEmpty(request.Password))
         {
+            // An unknown name takes as long as a wrong password, so the time does not tell which names exist.
+            if (user is null && !string.IsNullOrEmpty(request.Password))
+            {
+                dummy.Verify(users.PasswordHasher, request.Password);
+            }
+
             return Refused(IncorrectTitle);
         }
 

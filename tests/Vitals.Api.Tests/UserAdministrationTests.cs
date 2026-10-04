@@ -51,7 +51,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         Assert.Equal(["userName", "displayName", "roles[0]", "password"], problem!.Errors.Keys);
         Assert.Equal(["Enter a user name."], problem.Errors["userName"]);
         Assert.Equal(["'Owner' is not a role. Choose Reader, Editor or Administrator."], problem.Errors["roles[0]"]);
-        Assert.Contains("Passwords must be at least 6 characters.", problem.Errors["password"]);
+        Assert.Contains("Passwords must be at least 12 characters.", problem.Errors["password"]);
     }
 
     [Fact]
@@ -198,6 +198,34 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
         Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}"))!.LockedOutUntil);
         Assert.Equal(HttpStatusCode.OK, (await other.LoginAsync(user.UserName!, "Brand-New-Pass2")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Abcdefg-123", false)]
+    [InlineData("Abcdefgh-123", true)]
+    public async Task A_password_needs_at_least_12_characters(string password, bool accepted)
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+
+        var response = await admin.Client.PostAsJsonAsync("/api/v1/users", new { userName = FactoryExtensions.NewUserName("len"), displayName = "Length", password, roles = new[] { "Reader" } });
+
+        Assert.Equal(accepted ? HttpStatusCode.Created : HttpStatusCode.BadRequest, response.StatusCode);
+        if (!accepted)
+        {
+            Assert.Contains("Passwords must be at least 12 characters.", (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors["password"]);
+        }
+    }
+
+    [Fact]
+    public async Task A_long_invalid_role_is_cut_short_in_the_message()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+
+        var response = await admin.Client.PostAsJsonAsync("/api/v1/users", new { userName = FactoryExtensions.NewUserName("role"), displayName = "Role", password = VitalsApiFactory.UserPassword, roles = new[] { new string('x', 5000) } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var message = Assert.Single((await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors["roles[0]"]);
+        Assert.Equal($"'{new string('x', 50)}…' is not a role. Choose Reader, Editor or Administrator.", message);
     }
 
     [Fact]
