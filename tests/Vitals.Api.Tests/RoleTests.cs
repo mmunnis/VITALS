@@ -8,6 +8,7 @@ public class RoleTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
 {
     [Theory]
     [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/me/preferences")]
     [InlineData("/api/v1/field-types")]
     public async Task Anonymous_requests_get_401(string path)
     {

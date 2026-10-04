@@ -1,9 +1,13 @@
 using System.Security.Claims;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
+using Vitals.Api.Http;
+using Vitals.Data;
 using Vitals.Data.Entities;
+using Vitals.Data.Users;
 
 namespace Vitals.Api.Endpoints;
 
@@ -40,6 +44,16 @@ public static class AuthEndpoints
         me.MapGet("", GetMeAsync)
             .WithName("GetMe")
             .WithSummary("The signed-in user, with every role they have.");
+
+        me.MapGet("/preferences", async (ICurrentUser user, UserPreferencesService preferences, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await preferences.GetAsync(user.UserId!.Value, cancellationToken)))
+            .WithName("GetPreferences")
+            .WithSummary("The signed-in user's preferences: theme, page sizes and any keys the client stored.");
+
+        me.MapPut("/preferences", async (JsonObject body, ICurrentUser user, UserPreferencesService preferences, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await preferences.UpdateAsync(user.UserId!.Value, body, cancellationToken)))
+            .WithName("UpdatePreferences")
+            .WithSummary("Replaces the signed-in user's preferences. Keys the server does not know are kept as sent.");
 
         return api;
     }
