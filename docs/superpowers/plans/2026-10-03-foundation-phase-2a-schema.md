@@ -4745,3 +4745,6 @@ These are firm requirements, not suggestions.
 ### More notes for Phase 3
 - **Testing-environment database:** use a named shared-cache in-memory SQLite database (`Data Source=vitals-test-{guid};Mode=Memory;Cache=Shared`) with one connection kept open for its lifetime. Each context opens its own connection, so concurrent API test requests are safe. One shared `DbConnection` is not thread-safe.
 - **First run on SQL Server:** the Windows check described above.
+- **Lookup PUT (Phase 3):** an administrator's edit must start from the list that includes inactive values. Saving an active-only list would delete unused inactive codes, or return a 409 for inactive codes still in use. The API returns inactive values to administrators.
+- **Knowledge-entry numbers (2b):** `Counters.Value` is now a concurrency token. The single-statement increment (`ExecuteUpdate`) is unaffected. Code that loads and changes the counter entity must expect a concurrency failure and retry.
+- **Seed wording (Phase 5):** use "Required by" as the inverse label for "Depends on". It matches the entity comment and the tests, and the spec example should change to match.

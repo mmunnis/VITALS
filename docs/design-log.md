@@ -88,7 +88,7 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 
 **Lookup categories and settings carry a version.** *Why:* an administrator saving an out-of-date list must not silently erase another administrator's changes.
 
-**Link types store their inverse label** (for example "depended on by"). *Why:* administrators can add link types, and each needs a label for the other side of the link.
+**Link types store their inverse label** (for example "Required by" for "Depends on"). *Why:* administrators can add link types, and each needs a label for the other side of the link.
 
 **SQLite compares lookup codes case-insensitively (NOCASE, ASCII only); SQL Server keeps its default case-insensitive collation.** *Why:* this is a safety net under the service's own case-insensitive check.
 

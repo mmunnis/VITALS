@@ -385,6 +385,6 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - `ExpiryWatches.ItemId` can be null. Duplicates of (field key, item id) can occur, for example two watched date columns in one table row, so there is no unique key on them.
 
 **Persistence (Phase 2a)**
-- `LookupValues` has `InverseLabel`. It is required for `LinkType` values (for example "depended on by") and not allowed in other categories.
+- `LookupValues` has `InverseLabel`. It is required for `LinkType` values (for example "Required by" for "Depends on") and not allowed in other categories.
 - Lookup categories and settings are versioned through `Counters` rows (`Lookup:{Category}`, `Settings`). Reads return the version, and a save must send back the version it read. A stale save is a 409 rather than last-writer-wins.
 - Inactive Environment and LinkType codes are accepted inside documents, because a document can't tell an old value from a new one. Forms only offer active codes.
