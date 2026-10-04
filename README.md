@@ -33,11 +33,25 @@ The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.
 dotnet test Vitals.slnx
 ```
 
+## Database migrations
+
+SQLite (the default for development and tests) and SQL Server each have their own migrations project. After changing the model in `src/Vitals.Data`, add a migration for both providers. The `dotnet-ef` tool version is pinned in `.config/dotnet-tools.json`:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Vitals.Data.Sqlite --startup-project src/Vitals.Data.Sqlite --output-dir Migrations
+dotnet ef migrations add <Name> --project src/Vitals.Data.SqlServer --startup-project src/Vitals.Data.SqlServer --output-dir Migrations
+```
+
+Neither command needs a database or runs the API. `dotnet test` fails if the model has changes that no migration covers.
+
 ## Layout
 
 | Path | What it holds |
 |---|---|
 | `src/Vitals.Core` | Field types, templates, record documents, validation. No database or web code. |
+| `src/Vitals.Data` | EF Core DbContext, entities and domain services (templates, lookups, settings). |
+| `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
 | `src/Vitals.Api` | ASP.NET Core host and HTTP endpoints. |
 | `tests/` | xUnit tests. |
 | `docs/` | Build guide, design log, specs, plans and design samples. |
