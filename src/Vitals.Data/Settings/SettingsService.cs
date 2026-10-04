@@ -35,6 +35,15 @@ public sealed class SettingsService(VitalsDbContext db)
     {
         // The version is read first: if a save lands in between, the next update is refused instead of overwriting it.
         var version = await Versions.ReadAsync(db, Versions.Settings, cancellationToken);
+        return new SettingsSnapshot(await ReadValuesAsync(db, cancellationToken), version);
+    }
+
+    /// <summary>
+    /// The stored settings, each falling back to its default when missing or unreadable. Static so the review recompute,
+    /// which this service calls when the default cycle changes, can read them without a dependency cycle.
+    /// </summary>
+    internal static async Task<AppSettingsValues> ReadValuesAsync(VitalsDbContext db, CancellationToken cancellationToken)
+    {
         var stored = await db.AppSettings
             .AsNoTracking()
             .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey)
@@ -46,7 +55,7 @@ public sealed class SettingsService(VitalsDbContext db)
         var windows = TryRead<int[]>(stored, ExpiryReminderWindowsKey, out var storedWindows) && WindowErrors(storedWindows).Count == 0
             ? storedWindows
             : Defaults.ExpiryReminderWindows;
-        return new SettingsSnapshot(new AppSettingsValues(days, windows), version);
+        return new AppSettingsValues(days, windows);
     }
 
     public async Task<int> GetDefaultReviewCycleDaysAsync(CancellationToken cancellationToken = default) =>
