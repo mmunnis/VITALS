@@ -3,9 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vitals.Api.Auth;
 using Vitals.Api.Tests.Support;
+using Vitals.Data;
 
 namespace Vitals.Api.Tests;
 
@@ -110,6 +113,40 @@ public class SecretEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
         Assert.Equal(archived, await (await editor.Client.PutAsJsonAsync(Url(system, "apiKey", apiKey), new { value = "x" })).ProblemTitleAsync(HttpStatusCode.Conflict));
         Assert.Equal(archived, await (await editor.Client.DeleteAsync(Url(system, "apiKey", apiKey))).ProblemTitleAsync(HttpStatusCode.Conflict));
         Assert.Equal(HttpStatusCode.OK, (await editor.Client.PostAsync($"{Url(system, "apiKey", apiKey)}/reveal", content: null)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("a key that is no longer configured")]
+    [InlineData("a changed tag")]
+    public async Task A_value_that_cannot_be_read_is_a_409_and_is_not_revealed(string damage)
+    {
+        var (editor, system, apiKey, _) = await SystemWithSecretsAsync();
+        await editor.Client.PutAsJsonAsync(Url(system, "apiKey", apiKey), new { value = Value });
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<VitalsDbContext>();
+            var row = await db.SecretValues.SingleAsync(s => s.RecordId == system.Id());
+            if (damage == "a changed tag")
+            {
+                row.Tag = [.. row.Tag.Select((b, i) => i == 0 ? (byte)(b ^ 0x01) : b)];
+            }
+            else
+            {
+                row.KeyId = "retired";
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var reveal = await editor.Client.PostAsync($"{Url(system, "apiKey", apiKey)}/reveal", content: null);
+
+        Assert.Equal(
+            "This value cannot be read with the keys the server has. An administrator can find the reason in the server's log.",
+            await reveal.ProblemTitleAsync(HttpStatusCode.Conflict));
+        Assert.DoesNotContain(Value, await reveal.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var admin = await ApiSession.AdminAsync(factory);
+        var events = (await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/audit?pageSize=200&recordId={system.Id()}&action=reveal"))!;
+        Assert.Empty(events["items"]!.AsArray());
     }
 
     [Fact]

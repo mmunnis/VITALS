@@ -82,8 +82,8 @@ public static class SecretKeySetup
     /// Makes sure the user-secrets file at <paramref name="file"/> holds a development key, and returns the key settings
     /// it holds. A new key, made the active one, is written only when the file has none; a second VITALS process starting
     /// at the same moment waits for the first and takes its key. The file keeps whatever else it holds and is replaced in
-    /// one step. On Linux and macOS it is readable by its owner only from the moment it exists, and a folder created for
-    /// it is the owner's only.
+    /// one step. On Linux and macOS it is readable by its owner only from the moment it exists, and the file's own folder, when
+    /// this creates it, is the owner's only (0700). Missing parent folders above it get the default mode.
     /// </summary>
     public static (Dictionary<string, string?> Settings, bool Created) EnsureDevelopmentKey(string file, TimeProvider clock)
     {

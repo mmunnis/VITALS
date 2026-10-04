@@ -45,8 +45,9 @@ public static class SecretEndpoints
             })
             .Produces<RevealedSecretResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("RevealSecretValue")
-            .WithSummary("The secret's value. Every reveal is audited with who, when, the record and the secret. Archived records can still be revealed.");
+            .WithSummary("The secret's value. Every reveal is audited with who, when, the record and the secret. Archived records can still be revealed. A value that cannot be read (its key is no longer configured, or its stored bytes changed) answers 409; the reason is in the server's log.");
 
         return api;
     }
