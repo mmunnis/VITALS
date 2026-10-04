@@ -1,0 +1,55 @@
+# VITALS design log
+
+Short entries, newest last. Each says what was decided and why. Full detail lives in the specs under `docs/superpowers/specs/`.
+
+## 2026-10-03
+
+**Split the build into sub-projects.** Visual samples, Foundation, Editor/Viewer, Exports, Search, Dashboard and reminders, SSO and audit. Each one gets its own spec, plan and build cycle. *Why:* the guide describes six independent subsystems, and specs that are each small enough to review produce better results.
+
+**UI styling is approved before it is built.** Three visual directions are prototyped as stand-alone HTML in `docs/design-samples/`. No styled Angular UI is built until one is chosen. *Why:* requested by Michael.
+
+**Flexible fields: JSON document plus derived index tables.** A record has a few real columns plus a versioned JSON document of field values. On every save, small plain tables (`ExpiryWatches`, `FieldIndex`) are rebuilt for automation and filters. *Why:* row-per-value (EAV) makes composite and repeating types painful. Querying inside JSON is not portable between SQLite and SQL Server. Derived tables give portable queries without constraining the document.
+
+**Field types are classes in a registry.** Each type validates, extracts search text and expiry dates, and (later) renders itself. *Why:* adding a type is then one class plus one editor, with no schema change.
+
+**Systems and components share one `Records` table.** *Why:* knowledge entries, links, reviews, attachments, expiry and audit can all refer to "a record" without duplicating code. Components nest at most two levels.
+
+**External system IDs (such as the ServiceNow CI) are a field type, not a column.** The new `externalReference` type can be required and pinned to the record header by a template. *Why:* VITALS is a generic tool. A record must not depend on ServiceNow. This departs from the guide's baseline table on purpose.
+
+**Templates are versioned. Records upgrade only when an editor accepts.** Fields removed by a new template version keep their data as "added to this record only". *Why:* "a record keeps working if its template changes later" with no silent data loss.
+
+**Three locked core fields in every template:** long description, environments (servers) and support contacts. *Why:* they are baseline in the guide, and reminders depend on support contacts.
+
+**Owner is free text (name and email), not a user account.** *Why:* owners may never sign in to VITALS, but they still need reminders.
+
+**SQLite for development and tests, SQL Server by configuration.** Each provider gets its own migrations assembly. *Why:* zero setup on any developer machine, with SQL Server still the production target.
+
+**Search: Lucene.NET in process.** *Why:* field boosting, typo tolerance and snippets with no extra server to run. SQL full-text search is not portable and has no typo tolerance.
+
+**PDF: PDFsharp/MigraDoc (MIT).** *Why:* no license conditions. QuestPDF's Community license depends on organization type and revenue.
+
+**API docs: OpenAPI + Scalar** at `/scalar`. *Why:* requested by Michael.
+
+**Secrets: AES-256-GCM with key IDs, values in their own table.** *Why:* keys can be rotated. Values can't leak through record reads, search or exports. Every reveal is audited.
+
+**Concurrency: whole-record saves with a stamp. Knowledge entries and reviews save on their own.** *Why:* edits never overwrite each other silently, and quick notes never conflict with an open edit.
+
+**"Required" is a completeness rule, not a save blocker.** A save with required fields empty still succeeds. The record reports `missingRequired` and shows up as incomplete on the dashboard. Malformed values still block the save. *Why:* records must be quick to start, and the guide asks for a dashboard of records with required fields empty, which only makes sense if such records can exist.
+
+**A new template version cannot change the type of an existing field.** Authors add a new field instead. *Why:* changing the type would leave existing values invalid and the records impossible to save.
+
+**Reference data is seeded once per reference-data version, and seeded templates have fixed IDs.** *Why:* items an administrator deletes or renames must not reappear when the app restarts.
+
+**Visual design: Direction A, Nameplate.** Approved by Michael on 2026-10-03. The reference is `docs/design-samples/direction-a-nameplate.html`. Its token block (colors, type and spacing) is the starting point for the Angular theme in sub-project 2. *Why:* chosen by the product owner from three directions.
+
+**Templates may add table columns but never remove them.** A new template version may add columns. It may not drop a column that existed in any earlier version, and it may not change a column's type. *Why:* records keep cell data only for known columns, so dropping a column would silently lose data on the next save. This is the same rule as "a field's type never changes".
+
+**Rich text is parsed under a time budget.** Rich text is parsed as UTF-8, with a fixed 2-second limit on parsing and an exact check of how deeply tags nest. Rejected input is never stored. *Why:* a malicious paste could otherwise tie up the server's CPU, and Word pastes declare windows-1252, which would garble the text. Phase 3 should still add request size and rate limits at the API.
+
+**Unknown field types are kept and read-only.** A value whose type the running build doesn't know is carried forward from the stored record, even when the client leaves it out. Lists and tables whose item or column type is unknown keep their data. *Why:* after a downgrade, no data may be lost or silently rewritten.
+
+**Length limits on text inside composite values.** Names, hosts, IDs and similar parts of contacts, servers, secrets, certificates, links and references are limited to 500 characters. Notes are limited to 4,000. *Why:* the values feed indexed tables (`FieldIndex`, `ExpiryWatches`), and SQL Server limits index keys to 1,700 bytes. Adding limits after data exists would make stored records impossible to save.
+
+**Table columns have no "required" setting.** *Why:* it was accepted but had no effect. Nothing had shipped, so removing it was free.
+
+**A null for an unknown value key is treated as absent.** *Why:* clients often null out fields that were removed.
