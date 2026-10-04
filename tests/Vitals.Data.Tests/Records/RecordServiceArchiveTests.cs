@@ -192,4 +192,38 @@ public sealed class RecordServiceArchiveTests : RecordTestBase
         var stored = (await StoredAsync())[feed.Id];
         Assert.Equal((true, "Payroll feed"), (stored.IsArchived, stored.Name));
     }
+
+    [Fact]
+    public async Task Restoring_a_component_archived_on_its_own_brings_back_its_sub_components_and_clears_the_batch()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        var file = await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+        var older = await CreateComponentAsync(system.Id, ComponentInput("Old roster file", feed.Id));
+        await ArchiveAsync(older.Id);
+        await ArchiveAsync(feed.Id);
+
+        var result = await RestoreAsync(feed.Id);
+
+        Assert.True(result.IsOk, Describe(result));
+        var stored = await StoredAsync();
+        Assert.Equal([false, false, true], new[] { feed.Id, file.Id, older.Id }.Select(id => stored[id].IsArchived));
+        Assert.Equal([null, null], new[] { feed.Id, file.Id }.Select(id => stored[id].ArchiveBatchId));
+        Assert.NotNull(stored[older.Id].ArchiveBatchId);
+        Assert.Equal([file.Id], result.Value!.Components.Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task Restoring_a_component_checks_the_name_among_its_siblings_again()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        await ArchiveAsync(feed.Id);
+        await CreateComponentAsync(system.Id);
+
+        var result = await RestoreAsync(feed.Id);
+
+        Assert.Equal((OperationStatus.Conflict, "A component named Payroll export feed already exists here."), (result.Status, result.Message));
+        Assert.True((await StoredAsync())[feed.Id].IsArchived);
+    }
 }

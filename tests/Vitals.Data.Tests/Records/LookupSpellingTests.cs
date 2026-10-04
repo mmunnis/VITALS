@@ -47,4 +47,42 @@ public sealed class LookupSpellingTests : IAsyncLifetime
 
         Assert.Equal("Production", document.Values["hosts"]![0]!["environment"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task A_list_of_record_links_takes_the_link_types_spelling()
+    {
+        var document = await ApplyAsync(
+            Doc("""{ "related": [ { "recordId": "6d6e3a3e-5d52-4a6b-9a0f-0d3a1f0a9c11", "linkType": "DEPENDS-ON" }, { "recordId": "6d6e3a3e-5d52-4a6b-9a0f-0d3a1f0a9c12", "linkType": "Replaced-By" } ] }"""),
+            Field("related", "list", new JsonObject { ["itemType"] = "recordLink" }));
+
+        Assert.Equal(["depends-on", "replaced-by"], document.Values["related"]!.AsArray().Select(i => i!["linkType"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task A_single_server_field_takes_the_environments_spelling_and_an_unknown_one_is_left_alone()
+    {
+        var known = await ApplyAsync(
+            Doc("""{ "primary": { "host": "hrapp-t01", "environment": "integration" } }"""),
+            Field("primary", "server"));
+        var unknown = await ApplyAsync(
+            Doc("""{ "primary": { "host": "hrapp-t01", "environment": "Staging" } }"""),
+            Field("primary", "server"));
+
+        Assert.Equal("Integration", known.Values["primary"]!["environment"]!.GetValue<string>());
+        Assert.Equal("Staging", unknown.Values["primary"]!["environment"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_record_only_field_takes_the_lookups_spelling_too()
+    {
+        var document = new RecordDocument
+        {
+            Values = JsonNode.Parse("""{ "extra": { "host": "hrapp-d01", "environment": "development" } }""")!.AsObject(),
+            ExtraFields = [Field("extra", "server")],
+        };
+
+        await ApplyAsync(document);
+
+        Assert.Equal("Development", document.Values["extra"]!["environment"]!.GetValue<string>());
+    }
 }

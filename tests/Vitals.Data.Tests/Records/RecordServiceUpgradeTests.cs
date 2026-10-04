@@ -195,4 +195,28 @@ public sealed class RecordServiceUpgradeTests : RecordTestBase
         var after = await read.Records.AsNoTracking().SingleAsync(r => r.Id == created.Id);
         Assert.Equal((1, created.ConcurrencyStamp), (after.TemplateVersion, after.ConcurrencyStamp));
     }
+
+    [Fact]
+    public async Task A_rival_save_that_lands_first_makes_the_upgrade_a_conflict_that_carries_its_stamp()
+    {
+        var created = await CreateSystemAsync();
+        await SaveVersionAsync(Version2);
+        Guid rivalStamp = default;
+        var rival = new BeforeFirstSave(async () =>
+        {
+            await using var other = Database.CreateContext();
+            rivalStamp = (await Records(other).UpdateAsync(created.Id, Edit(created) with { Name = "Harbor HR (rival)" })).Value!.ConcurrencyStamp;
+        });
+
+        OperationResult<UpgradeOutcome> result;
+        await using (var db = Database.CreateContext(rival))
+        {
+            result = await Records(db).UpgradeTemplateAsync(created.Id, created.ConcurrencyStamp);
+        }
+
+        Assert.Equal((OperationStatus.Conflict, rivalStamp), (result.Status, result.CurrentStamp));
+        await using var read = Database.CreateContext();
+        var stored = await read.Records.AsNoTracking().SingleAsync(r => r.Id == created.Id);
+        Assert.Equal((1, "Harbor HR (rival)"), (stored.TemplateVersion, stored.Name));
+    }
 }

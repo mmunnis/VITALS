@@ -271,4 +271,59 @@ public sealed class RecordServiceUpdateTests : RecordTestBase
 
         Assert.Equal(new FieldError("placement.parentComponentId", "Components can nest two levels deep."), Assert.Single(result.Errors));
     }
+
+    [Fact]
+    public async Task A_database_error_that_is_not_a_rival_save_is_rethrown()
+    {
+        var created = await CreateSystemAsync();
+
+        await using var db = Database.CreateContext(new ThrowOnSave());
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => Records(db).UpdateAsync(created.Id, Edit(created) with { Name = "Harbor HR Cloud" }));
+    }
+
+    [Fact]
+    public async Task Moving_a_component_by_update_checks_the_name_under_the_new_parent()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        await CreateComponentAsync(system.Id, ComponentInput("Roster file", feed.Id));
+        var topLevel = await CreateComponentAsync(system.Id, ComponentInput("Roster file"));
+
+        var result = await UpdateAsync(topLevel.Id, Edit(topLevel) with { Placement = new ComponentPlacement(feed.Id, 0) });
+
+        Assert.Equal((OperationStatus.Conflict, "A component named Roster file already exists here."), (result.Status, result.Message));
+        Assert.Null((await StoredAsync(topLevel.Id) as ComponentRecord)!.ParentComponentId);
+    }
+
+    [Fact]
+    public async Task A_refused_or_conflicting_update_leaves_the_projection_rows_as_they_were()
+    {
+        var created = await CreateSystemAsync(SystemInput(valuesJson: """
+            {
+              "certificates": [ { "subject": "harbor.riverton.gov", "expiresOn": "2026-12-01" } ],
+              "environments": [ { "host": "hrapp-p01.corp.riverton.gov", "environment": "Production" } ]
+            }
+            """));
+        await CreateSystemAsync(SystemInput("Permit Portal"));
+        var otherDocument = Doc("""{ "environments": [ { "host": "hrapp-t01.corp.riverton.gov", "environment": "integration" } ] }""");
+
+        var before = await ProjectionAsync();
+        var invalid = await UpdateAsync(created.Id, Edit(created) with { Name = " ", Document = otherDocument });
+        var nameTaken = await UpdateAsync(created.Id, Edit(created) with { Name = "Permit Portal", Document = otherDocument });
+        var stale = await UpdateAsync(created.Id, Edit(created) with { ConcurrencyStamp = Guid.NewGuid(), Document = otherDocument });
+
+        Assert.Equal(
+            [OperationStatus.Invalid, OperationStatus.Conflict, OperationStatus.Conflict],
+            [invalid.Status, nameTaken.Status, stale.Status]);
+        Assert.Equal(before, await ProjectionAsync());
+
+        async Task<List<string>> ProjectionAsync()
+        {
+            await using var db = Database.CreateContext();
+            var watches = (await db.ExpiryWatches.ToListAsync()).Select(w => $"watch {w.RecordId} {w.FieldKey} {w.ExpiresOn}");
+            var terms = (await db.FieldIndex.ToListAsync()).Select(t => $"term {t.RecordId} {t.TermKind} {t.Value}");
+            return [.. watches.Concat(terms).Order(StringComparer.Ordinal)];
+        }
+    }
 }

@@ -162,4 +162,29 @@ public sealed class RecordServiceMoveTests : RecordTestBase
         Assert.Equal((OperationStatus.NotFound, "This component does not exist."), (missing.Status, missing.Message));
         Assert.Equal(OperationStatus.NotFound, aSystem.Status);
     }
+
+    [Fact]
+    public async Task A_rival_save_that_lands_first_makes_the_move_a_conflict_that_carries_its_stamp()
+    {
+        var system = await CreateSystemAsync();
+        var feed = await CreateComponentAsync(system.Id);
+        var sync = await CreateComponentAsync(system.Id, ComponentInput("Nightly roster sync"));
+        Guid rivalStamp = default;
+        var rival = new BeforeFirstSave(async () =>
+        {
+            await using var other = Database.CreateContext();
+            rivalStamp = (await Records(other).UpdateAsync(sync.Id, Edit(sync) with { Name = "Roster sync" })).Value!.ConcurrencyStamp;
+        });
+
+        OperationResult<RecordDetails> result;
+        await using (var db = Database.CreateContext(rival))
+        {
+            result = await Records(db).MoveAsync(sync.Id, feed.Id, 0, sync.ConcurrencyStamp);
+        }
+
+        Assert.Equal((OperationStatus.Conflict, rivalStamp), (result.Status, result.CurrentStamp));
+        await using var read = Database.CreateContext();
+        var stored = await read.Records.AsNoTracking().OfType<ComponentRecord>().SingleAsync(c => c.Id == sync.Id);
+        Assert.Equal((null, "Roster sync"), (stored.ParentComponentId, stored.Name));
+    }
 }
