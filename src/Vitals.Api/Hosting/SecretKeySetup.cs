@@ -19,6 +19,11 @@ namespace Vitals.Api.Hosting;
 /// </summary>
 public static class SecretKeySetup
 {
+    /// <summary>Set while tests run (by the test projects): <see cref="Resolve"/> then refuses to use the developer's user-secrets file.</summary>
+    public const string TestRunVariable = "VITALS_TEST_RUN";
+
+    public const string TestRunMessage = "Tests must pass an explicit user-secrets file.";
+
     /// <summary>The id of a new development key: dev-yyyyMMdd.</summary>
     public static string DevelopmentKeyId(TimeProvider clock) => $"dev-{clock.GetUtcNow():yyyyMMdd}";
 
@@ -38,6 +43,12 @@ public static class SecretKeySetup
         {
             if (ShouldCreateDevelopmentKey(app.Environment, app.Configuration))
             {
+                if (file is null && Environment.GetEnvironmentVariable(TestRunVariable) is { Length: > 0 })
+                {
+                    // A test run must never create a key in (or read) the developer's own user-secrets store.
+                    throw new InvalidOperationException(TestRunMessage);
+                }
+
                 file ??= UserSecretsFile();
                 var (settings, created) = EnsureDevelopmentKey(file, app.Services.GetRequiredService<TimeProvider>());
                 ((IConfigurationBuilder)app.Configuration).AddInMemoryCollection(settings);

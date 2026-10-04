@@ -262,6 +262,23 @@ public class SecretKeyStartupTests(VitalsApiFactory factory) : IClassFixture<Vit
     }
 
     [Fact]
+    public void During_the_test_run_the_user_secrets_file_is_under_the_temp_folder_not_the_developers_store()
+    {
+        Assert.Equal("1", Environment.GetEnvironmentVariable("VITALS_TEST_RUN"));
+        Assert.StartsWith(Path.GetTempPath(), SecretKeySetup.UserSecretsFile(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Resolve_without_a_user_secrets_file_is_refused_during_the_test_run()
+    {
+        var logs = new LogCollector();
+
+        var error = Assert.Throws<InvalidOperationException>(() => SecretKeySetup.Resolve(DevelopmentApp(), logs.CreateLogger("test")));
+
+        Assert.Equal("Tests must pass an explicit user-secrets file.", error.Message);
+    }
+
+    [Fact]
     public void The_api_keeps_its_development_key_in_its_own_user_secrets()
     {
         var file = SecretKeySetup.UserSecretsFile();
