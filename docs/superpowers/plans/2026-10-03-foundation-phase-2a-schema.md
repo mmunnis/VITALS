@@ -4702,6 +4702,10 @@ These are firm requirements, not suggestions.
 - **Conflicts carry the current stamp.** `OperationResult<T>` must be able to return a value on Conflict, so a stale record save returns the current `ConcurrencyStamp` (spec §5).
 - **Server-owned writes retry.** Reviews, `NextReviewDue` recomputes and cascaded archives still include `ConcurrencyStamp` in the update's WHERE clause. When one of them collides with an editor's save, reload and retry once instead of failing.
 
+- **Archived templates.** `RecordService` must refuse a template that is archived at save time. Archiving a template can race with creating a record that uses it, and the record-time check is the backstop.
+- **A rare race to accept.** A code can be deleted while a record that uses it is being saved, because the in-use check and the delete aren't atomic. The two saves can also race the other way: a template can get a new version in the moment it is being archived. Both are logged as accepted.
+- **Classes are loaded once.** The review recompute loads the classes' review cycles once per run, not once per record.
+
 ## Notes for Phase 3
 
 - **Test database wiring.** The Testing environment needs one shared in-memory SQLite connection, kept open for the factory's lifetime. Add an overload, `AddVitalsData(IConfiguration, DbConnection)`, that configures `UseSqlite(connection)` with the SQLite migrations assembly. The alternative is an `AddDbContext<VitalsDbContext>(o => o.UseSqlite(connection))` call made after `AddVitalsData`: Task 5 pins that it works, but the overload says what it means.
