@@ -43,6 +43,7 @@ app.MapApiReference();
 // Every endpoint needs at least CanRead and, for POST, PUT and DELETE, the antiforgery token. Health, the token
 // itself and login are open to anonymous users.
 var api = app.MapGroup("/api/v1")
+    .WithMetadata(new VitalsApiEndpoint())
     .RequireAuthorization(Policies.CanRead)
     .AddEndpointFilter<AntiforgeryFilter>();
 
