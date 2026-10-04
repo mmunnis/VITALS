@@ -1,0 +1,63 @@
+using Vitals.Api.Auth;
+using Vitals.Api.Contracts;
+using Vitals.Api.Http;
+using Vitals.Core.Fields;
+using Vitals.Data.Lookups;
+using Vitals.Data.Settings;
+
+namespace Vitals.Api.Endpoints;
+
+/// <summary>Lookups and app-wide settings (spec 4.5, 5). Everyone reads them; administrators replace them.</summary>
+public static class ReferenceDataEndpoints
+{
+    public static RouteGroupBuilder MapReferenceDataEndpoints(this RouteGroupBuilder api)
+    {
+        var lookups = api.MapGroup("/lookups").WithTags("Lookups");
+
+        lookups.MapGet("/{category}", async (string category, LookupService service, CancellationToken cancellationToken) =>
+                ApiResults.Ok(
+                    await service.ListAsync(category, includeInactive: true, cancellationToken),
+                    list => LookupListResponse.From(Canonical(category), list)))
+            .Produces<LookupListResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetLookups")
+            .WithSummary("Every value of a lookup category (SystemType, SystemClass, Environment, LinkType), inactive ones included, with the category's version.");
+
+        lookups.MapPut("/{category}", async (string category, ReplaceLookupsRequest request, LookupService service, CancellationToken cancellationToken) =>
+                request.Values is null
+                    ? ApiResults.ValidationProblem([new FieldError("values", "Send the category's values ([] to delete them all).")])
+                    : ApiResults.Ok(
+                        await service.ReplaceCategoryAsync(category, request.ToValues(), request.ExpectedVersion, cancellationToken),
+                        list => LookupListResponse.From(Canonical(category), list)))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<LookupListResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("ReplaceLookups")
+            .WithSummary("Replaces every value of a category. expectedVersion must be the version read; a code left out is deleted, unless it is in use (409: deactivate it instead).");
+
+        var settings = api.MapGroup("/settings").WithTags("Settings");
+
+        settings.MapGet("", async (SettingsService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(SettingsResponse.From(await service.GetAsync(cancellationToken))))
+            .Produces<SettingsResponse>()
+            .WithName("GetSettings")
+            .WithSummary("The app-wide settings with their version. Internal keys are never returned.");
+
+        settings.MapPut("", async (UpdateSettingsRequest request, SettingsService service, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.UpdateAsync(request.ToValues(), request.ExpectedVersion, cancellationToken), SettingsResponse.From))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<SettingsResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("UpdateSettings")
+            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409.");
+
+        return api;
+    }
+
+    /// <summary>The category's stored spelling (the URL may use any case). Only called once the service found the category.</summary>
+    private static string Canonical(string category) =>
+        LookupCategories.TryNormalize(category, out var canonical) ? canonical : category;
+}

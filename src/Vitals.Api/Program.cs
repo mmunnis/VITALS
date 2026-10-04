@@ -58,6 +58,7 @@ api.MapTemplateEndpoints();
 api.MapKnowledgeEndpoints();
 api.MapReviewEndpoints();
 api.MapLinkEndpoints();
+api.MapReferenceDataEndpoints();
 
 app.Run();
 

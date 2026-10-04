@@ -60,6 +60,10 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{id}/upgrade-template", "post", "#/components/schemas/UpgradeTemplateResponse")]
     [InlineData("/api/v1/knowledge-entries/{id}", "get", "#/components/schemas/KnowledgeEntryResponse")]
     [InlineData("/api/v1/knowledge-entries/{id}", "put", "#/components/schemas/KnowledgeEntryResponse")]
+    [InlineData("/api/v1/lookups/{category}", "get", "#/components/schemas/LookupListResponse")]
+    [InlineData("/api/v1/lookups/{category}", "put", "#/components/schemas/LookupListResponse")]
+    [InlineData("/api/v1/settings", "get", "#/components/schemas/SettingsResponse")]
+    [InlineData("/api/v1/settings", "put", "#/components/schemas/SettingsResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -114,6 +118,10 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/links", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/links", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/links/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/lookups/{category}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/lookups/{category}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/settings", "get", new[] { "401", "403" })]
+    [InlineData("/api/v1/settings", "put", new[] { "400", "401", "403", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -234,6 +242,9 @@ public class BuildTimeDocumentTests
     [InlineData("CreateKnowledgeEntryRequest", new[] { "title", "solution" })]
     [InlineData("UpdateKnowledgeEntryRequest", new[] { "title", "symptoms", "cause", "solution", "tags", "concurrencyStamp" })]
     [InlineData("CreateLinkRequest", new[] { "toRecordId", "linkTypeCode" })]
+    [InlineData("ReplaceLookupsRequest", new[] { "values", "expectedVersion" })]
+    [InlineData("LookupValueRequest", new[] { "code", "label", "sortOrder", "isActive", "reviewCycleDays", "inverseLabel" })]
+    [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "expectedVersion" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
