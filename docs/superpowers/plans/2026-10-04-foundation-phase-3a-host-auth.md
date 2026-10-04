@@ -5856,3 +5856,32 @@ Phase 3b should know the following.
 - **Phase 5:** reference-data and sample-data seeding go in `StartupWork.InitializeVitalsAsync` after migrations and the roles. The SpaProxy start must be skipped under `BuildTimeDocument.IsGenerating` too. The Angular client calls `GET auth/antiforgery` at startup and after sign-in and sign-out, and its `openapi-typescript` script reads `artifacts/openapi/Vitals.Api.json`.
 - **Deployment (before the first server install):** persist data protection keys (`AddDataProtection().PersistKeysTo…`) so sign-in cookies survive a restart, configure forwarded headers behind a reverse proxy (the rate limiter and HTTPS redirection need the client's address and scheme), and note that SQL Server 2016 or later is required.
 - **Sub-project 6 (SSO):** `Auth:Mode` `Sso` and `Hybrid` replace the startup error; SSO users become `VitalsUser` rows (with logins in `AspNetUserLogins`) mapped to the same roles.
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 423, Data 294, Api 176, with 0 warnings.
+- **Changes after review:**
+  - An endpoint-protection test enforces the `/api/v1` group marker plus CanRead/CanEdit/CanAdminister on every route (only three anonymous routes are allowed).
+  - 413 and 429 use `TryWriteAsync`. Preferences with a duplicate key at any depth return 400 (stored rows fall back to defaults) and are stored with relaxed escaping.
+  - Sign-in timing uses a dummy hash. The seed tolerates two first starts at once.
+  - Passwords need at least 12 characters (Decision 12 is superseded). Echoed role values are truncated.
+  - Migration failures are logged as Critical. A warning appears outside Development when the server has no HTTPS address.
+  - A model test checks that foreign keys outside the AspNet tables are Restrict.
+  - Typed OpenAPI responses with the `DocumentProblems` convention and a `VITALS.Auth` cookie security scheme.
+  - Production EF command logging is at Warning (Decision 6 is superseded).
+  - README: the https curl flow, deployment notes, signing in through Scalar.
+- **Decisions 17 and 41, updated:** unknown names are timed by the dummy hash. What remains is the "locked" title after 5 failed guesses, which reveals that the account exists. This is accepted.
+
+### More notes for Phase 3b
+- **OpenAPI convention:**
+  - Every endpoint declares its success type and status (`.Produces<T>(status)`), plus `ProducesValidationProblem` and `ProducesProblem(404/409)` where possible.
+  - `DocumentProblems` adds 401/403, plus 400 for antiforgery and 429 on unsafe methods.
+  - Extend `BuildTimeDocumentTests` for new endpoints.
+- **Query integers:** `page` and `pageSize` are documented as `integer | string` (the framework's default). Add a schema transformer so the generated TypeScript client gets plain numbers, before Phase 5 generates it.
+- **Accepted, recorded in the design log:**
+  - an administrator can take over an account by resetting its password, until Phase 4 audit
+  - user edits are last-write-wins
+  - an attacker can keep a single administrator locked out
+- **Deployment, deferred:**
+  - security headers such as `X-Content-Type-Options: nosniff`, with Phase 5 when the SPA is served
+  - forwarded headers restricted to `KnownProxies`/`KnownNetworks`, and data protection key persistence

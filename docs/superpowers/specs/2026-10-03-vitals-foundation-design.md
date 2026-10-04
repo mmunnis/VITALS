@@ -406,3 +406,10 @@ Code review during Phase 1 settled the following points. They take precedence ov
 | Stale knowledge-entry save | 409 carrying the current stamp |
 | Placing a component under an archived parent component | 400 at `placement.parentComponentId` |
 | Creating a component under an archived system | 409 |
+
+**API and sign-in (Phase 3a)**
+- **Antiforgery:** login and logout responses carry a fresh token. Calling `GET auth/antiforgery` again also works.
+- **Access:** every `/api/v1` endpoint needs at least the Reader role, including `me`, `me/preferences` and `auth/logout`, except health, `auth/antiforgery` and `auth/login`.
+- **Cookies:** Secure everywhere except Development. Not persistent. Checked against the database on every request.
+- **Passwords:** at least 12 characters.
+- **Conflicts:** a 409 for a stale save carries `currentConcurrencyStamp`.
