@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Vitals.Api.Http;
 using Vitals.Core.Fields;
 using Vitals.Core.Templates;
@@ -34,24 +35,68 @@ public sealed record TemplateResponse(
     bool IsArchived,
     DateTime UpdatedAt,
     string UpdatedBy,
-    IReadOnlyList<SectionDefinition> Sections,
-    IReadOnlyList<FieldDefinition> Fields)
+    IReadOnlyList<SectionDefinitionResponse> Sections,
+    IReadOnlyList<FieldDefinitionResponse> Fields)
 {
     public static TemplateResponse From(TemplateDetails t) =>
-        new(t.Id, t.Name, t.AppliesTo, t.Description, t.CurrentVersion, t.IsArchived, t.UpdatedAt, t.UpdatedBy, t.Definition.Sections, t.Definition.Fields);
+        new(
+            t.Id,
+            t.Name,
+            t.AppliesTo,
+            t.Description,
+            t.CurrentVersion,
+            t.IsArchived,
+            t.UpdatedAt,
+            t.UpdatedBy,
+            t.Definition.Sections.Select(SectionDefinitionResponse.From).ToList(),
+            t.Definition.Fields.Select(FieldDefinitionResponse.From).ToList());
+}
+
+/// <summary>
+/// A section as the server sends it: every member is always present. (A request may leave <c>order</c> out, which is why
+/// the request side is <see cref="SectionDefinition"/> itself.)
+/// </summary>
+public sealed record SectionDefinitionResponse(string Key, string Title, int Order)
+{
+    public static SectionDefinitionResponse From(SectionDefinition s) => new(s.Key, s.Title, s.Order);
+}
+
+/// <summary>
+/// A field as the server sends it: <c>required</c>, <c>order</c> and <c>pinned</c> are always present. (A request may
+/// leave them out, which is why the request side is <see cref="FieldDefinition"/> itself.)
+/// </summary>
+public sealed record FieldDefinitionResponse(
+    string Key,
+    string Section,
+    string Label,
+    string Type,
+    JsonObject? Settings,
+    string? Help,
+    bool Required,
+    int Order,
+    bool Pinned)
+{
+    public static FieldDefinitionResponse From(FieldDefinition f) =>
+        new(f.Key, f.Section, f.Label, f.Type, f.Settings, f.Help, f.Required, f.Order, f.Pinned);
 }
 
 /// <summary>One immutable version of a template's definition.</summary>
 public sealed record TemplateVersionResponse(
     Guid TemplateId,
     int Version,
-    IReadOnlyList<SectionDefinition> Sections,
-    IReadOnlyList<FieldDefinition> Fields,
+    IReadOnlyList<SectionDefinitionResponse> Sections,
+    IReadOnlyList<FieldDefinitionResponse> Fields,
     DateTime CreatedAt,
     string CreatedBy)
 {
     public static TemplateVersionResponse From(TemplateVersionDetails v) =>
-        new(v.TemplateId, v.Version, v.Definition.Sections, v.Definition.Fields, v.CreatedAt, v.CreatedBy);
+        new(
+            v.TemplateId,
+            v.Version,
+            v.Definition.Sections.Select(SectionDefinitionResponse.From).ToList(),
+            v.Definition.Fields.Select(FieldDefinitionResponse.From).ToList(),
+            v.CreatedAt,
+            v.CreatedBy);
 }
 
 /// <summary>

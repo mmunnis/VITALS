@@ -1,8 +1,10 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Vitals.Api.Auth;
+using Vitals.Core.Fields;
 
 namespace Vitals.Api.Http;
 
@@ -18,11 +20,21 @@ namespace Vitals.Api.Http;
 /// <item>Numbers are plain numbers. The API's JSON options read numbers from strings too, so the framework documents
 /// every integer as <c>integer | string</c> with a digits pattern; <see cref="PlainNumbers"/> drops the string, so the
 /// generated TypeScript client sends and receives numbers (query parameters such as <c>page</c> included).</item>
+/// <item>Free-form JSON (<see cref="JsonObject"/>: record values, field settings, preferences) allows properties of any
+/// type; without that the generated client types it as an object with no properties at all.</item>
+/// <item>Every 409 is a <c>ConflictProblem</c>: a problem that may carry <c>currentConcurrencyStamp</c> (a stale record or
+/// knowledge entry) or <c>currentVersion</c> (a stale lookup category, settings or template). Problem schemas allow the
+/// extra members the framework adds (<c>traceId</c>).</item>
+/// <item>Enums are strings (the API's JSON options write them as names). Responses use their own field and section
+/// types (<c>FieldDefinitionResponse</c>, <c>SectionDefinitionResponse</c>) so the members the server always sends are
+/// required for the client, while a request may still leave them out.</item>
 /// </list>
 /// </summary>
 public static class OpenApiSetup
 {
     public const string CookieScheme = "VITALS.Auth";
+
+    public const string ConflictProblemSchema = "ConflictProblem";
 
     public static IServiceCollection AddVitalsOpenApi(this IServiceCollection services) =>
         services.AddOpenApi(options =>
@@ -38,12 +50,15 @@ public static class OpenApiSetup
                     Name = AuthSetup.AuthCookieName,
                     Description = "The sign-in cookie set by POST /api/v1/auth/login. Send the XSRF-TOKEN cookie's value in an X-XSRF-TOKEN header on every POST, PUT and DELETE.",
                 };
+                document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
+                document.Components.Schemas[ConflictProblemSchema] = ConflictProblem();
                 return Task.CompletedTask;
             });
 
-            options.AddSchemaTransformer((schema, _, _) =>
+            options.AddSchemaTransformer((schema, context, _) =>
             {
                 PlainNumbers(schema);
+                Describe(schema, context.JsonTypeInfo.Type);
                 return Task.CompletedTask;
             });
 
@@ -56,9 +71,54 @@ public static class OpenApiSetup
                     operation.Security.Add(new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(CookieScheme, context.Document)] = [] });
                 }
 
+                if (operation.Responses?.TryGetValue("409", out var conflict) == true
+                    && conflict.Content?.TryGetValue("application/problem+json", out var problem) == true)
+                {
+                    problem.Schema = new OpenApiSchemaReference(ConflictProblemSchema, context.Document);
+                }
+
                 return Task.CompletedTask;
             });
         });
+
+    /// <summary>What the document says about a few specific types, beyond what the framework generates.</summary>
+    private static void Describe(OpenApiSchema schema, Type type)
+    {
+        if (type == typeof(JsonObject))
+        {
+            schema.AdditionalPropertiesAllowed = true;
+            schema.AdditionalProperties = new OpenApiSchema();
+        }
+        else if (type == typeof(ProblemDetails) || type == typeof(HttpValidationProblemDetails))
+        {
+            schema.AdditionalPropertiesAllowed = true;
+            schema.AdditionalProperties = new OpenApiSchema();
+        }
+
+        // The API writes enums as names, so the document says string (the framework leaves the type out).
+        if (schema.Type is null && schema.Enum is { Count: > 0 } && schema.Enum.All(v => v?.GetValueKind() == System.Text.Json.JsonValueKind.String))
+        {
+            schema.Type = JsonSchemaType.String;
+        }
+    }
+
+    /// <summary>A problem response for a 409: the problem members, and the stamp or version the client should reload to.</summary>
+    private static OpenApiSchema ConflictProblem() => new()
+    {
+        Type = JsonSchemaType.Object,
+        AdditionalPropertiesAllowed = true,
+        AdditionalProperties = new OpenApiSchema(),
+        Properties = new Dictionary<string, IOpenApiSchema>
+        {
+            ["type"] = new OpenApiSchema { Type = JsonSchemaType.Null | JsonSchemaType.String },
+            ["title"] = new OpenApiSchema { Type = JsonSchemaType.Null | JsonSchemaType.String },
+            ["status"] = new OpenApiSchema { Type = JsonSchemaType.Null | JsonSchemaType.Integer, Format = "int32" },
+            ["detail"] = new OpenApiSchema { Type = JsonSchemaType.Null | JsonSchemaType.String },
+            ["instance"] = new OpenApiSchema { Type = JsonSchemaType.Null | JsonSchemaType.String },
+            [ApiResults.CurrentStampExtension] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid", Description = "A stale record or knowledge entry: the stamp it has now." },
+            [ApiResults.CurrentVersionExtension] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Description = "A stale lookup category, settings or template: the version stored now." },
+        },
+    };
 
     /// <summary>
     /// An <c>integer | string</c> (or <c>number | string</c>) schema becomes a plain integer (or number), and no

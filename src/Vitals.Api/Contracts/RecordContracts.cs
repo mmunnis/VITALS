@@ -59,10 +59,10 @@ public sealed record RecordResponse
     public required JsonObject Values { get; init; }
 
     /// <summary>Sections added to this record only.</summary>
-    public required IReadOnlyList<SectionDefinition> ExtraSections { get; init; }
+    public required IReadOnlyList<SectionDefinitionResponse> ExtraSections { get; init; }
 
     /// <summary>Fields added to this record only.</summary>
-    public required IReadOnlyList<FieldDefinition> ExtraFields { get; init; }
+    public required IReadOnlyList<FieldDefinitionResponse> ExtraFields { get; init; }
 
     /// <summary>Keys of the pinned fields, in layout order, for the record's header.</summary>
     public required IReadOnlyList<string> PinnedFields { get; init; }
@@ -124,8 +124,8 @@ public sealed record RecordResponse
         TemplateCurrentVersion = record.TemplateCurrentVersion,
         Layout = record.Layout.Sections.Select(LayoutSectionResponse.From).ToList(),
         Values = record.Document.Values,
-        ExtraSections = record.Document.ExtraSections,
-        ExtraFields = record.Document.ExtraFields,
+        ExtraSections = record.Document.ExtraSections.Select(SectionDefinitionResponse.From).ToList(),
+        ExtraFields = record.Document.ExtraFields.Select(FieldDefinitionResponse.From).ToList(),
         PinnedFields = record.Layout.AllFields.Where(f => f.Definition.Pinned).Select(f => f.Definition.Key).ToList(),
         MissingRequired = record.MissingRequired,
         LastReviewedAt = record.LastReviewedAt,

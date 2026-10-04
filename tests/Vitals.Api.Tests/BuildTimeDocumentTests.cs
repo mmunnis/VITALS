@@ -137,7 +137,99 @@ public class BuildTimeDocumentTests
             Response("/api/v1/users", "post", "400")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
         Assert.Equal(
             "#/components/schemas/ProblemDetails",
-            Response("/api/v1/users", "post", "409")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+            Response("/api/v1/users/{id}", "get", "404")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("/api/v1/systems/{id}", "put")]
+    [InlineData("/api/v1/lookups/{category}", "put")]
+    [InlineData("/api/v1/settings", "put")]
+    [InlineData("/api/v1/templates/{id}", "put")]
+    [InlineData("/api/v1/users", "post")]
+    public void Every_409_uses_the_conflict_problem_schema(string path, string method)
+    {
+        Assert.Equal(
+            "#/components/schemas/ConflictProblem",
+            Response(path, method, "409")["content"]!["application/problem+json"]!["schema"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void No_409_anywhere_uses_another_schema()
+    {
+        var others = new List<string>();
+        foreach (var (path, item) in Document()["paths"]!.AsObject())
+        {
+            foreach (var (method, operation) in item!.AsObject())
+            {
+                var schema = operation!["responses"]?["409"]?["content"]?["application/problem+json"]?["schema"]?["$ref"]?.GetValue<string>();
+                if (operation["responses"]?["409"] is not null && schema != "#/components/schemas/ConflictProblem")
+                {
+                    others.Add($"{method} {path}");
+                }
+            }
+        }
+
+        Assert.Empty(others);
+    }
+
+    [Fact]
+    public void The_conflict_problem_has_the_problem_members_and_the_optional_stamp_and_version()
+    {
+        var conflict = Schema("ConflictProblem");
+        var properties = conflict["properties"]!.AsObject();
+
+        Assert.All(new[] { "type", "title", "status", "detail", "instance" }, member => Assert.True(properties.ContainsKey(member), member));
+        Assert.Equal("uuid", properties["currentConcurrencyStamp"]!["format"]!.GetValue<string>());
+        Assert.Equal("string", properties["currentConcurrencyStamp"]!["type"]!.GetValue<string>());
+        Assert.Equal("integer", properties["currentVersion"]!["type"]!.GetValue<string>());
+        Assert.Equal("int64", properties["currentVersion"]!["format"]!.GetValue<string>());
+        Assert.Null(conflict["required"]);
+        Assert.True(conflict["additionalProperties"] is not null);
+    }
+
+    [Theory]
+    [InlineData("ProblemDetails")]
+    [InlineData("HttpValidationProblemDetails")]
+    public void Problem_schemas_allow_the_extra_members_the_framework_adds(string schema)
+    {
+        var additional = Schema(schema)["additionalProperties"];
+
+        Assert.NotNull(additional);
+        Assert.False(additional is JsonValue value && value.TryGetValue<bool>(out var allowed) && !allowed, $"{schema} forbids extra members.");
+    }
+
+    [Fact]
+    public void Free_form_json_objects_allow_properties_of_any_type()
+    {
+        var jsonObject = Schema("JsonObject");
+
+        Assert.Equal("object", jsonObject["type"]!.GetValue<string>());
+        var additional = jsonObject["additionalProperties"];
+        Assert.NotNull(additional);
+        Assert.Empty(additional!.AsObject());
+    }
+
+    [Fact]
+    public void Every_enum_schema_declares_type_string()
+    {
+        var enums = Document()["components"]!["schemas"]!.AsObject().Where(s => s.Value!["enum"] is not null).ToList();
+
+        Assert.NotEmpty(enums);
+        Assert.All(enums, s => Assert.Equal("string", s.Value!["type"]?.ToString()));
+    }
+
+    [Fact]
+    public void Definition_members_the_server_always_sends_are_required_in_responses_and_optional_in_requests()
+    {
+        string[] Required(string schema) => Schema(schema)["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
+
+        Assert.Equal(new[] { "key", "section", "label", "type", "settings", "help", "required", "order", "pinned" }.Order(), Required("FieldDefinitionResponse").Order());
+        Assert.Equal(new[] { "key", "title", "order" }.Order(), Required("SectionDefinitionResponse").Order());
+        Assert.Equal(new[] { "key", "section", "label", "type" }.Order(), Required("FieldDefinition").Order());
+        Assert.Equal(new[] { "key", "title" }.Order(), Required("SectionDefinition").Order());
+        Assert.Equal("#/components/schemas/FieldDefinitionResponse", Schema("TemplateResponse")["properties"]!["fields"]!["items"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/FieldDefinitionResponse", Schema("RecordResponse")["properties"]!["extraFields"]!["items"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/FieldDefinition", Schema("UpdateTemplateRequest")["properties"]!["fields"]!["items"]!["$ref"]!.GetValue<string>());
     }
 
     [Fact]
