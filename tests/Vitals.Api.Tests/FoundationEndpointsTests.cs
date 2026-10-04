@@ -1,23 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
-using Vitals.Api.Hosting;
 using Vitals.Api.Tests.Support;
 
 namespace Vitals.Api.Tests;
 
 public class FoundationEndpointsTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
-    /// <summary>Development, with an in-memory database instead of the developer's file.</summary>
-    private WebApplicationFactory<Program> Development => factory.WithWebHostBuilder(builder =>
-    {
-        builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString());
-    });
-
     [Fact]
     public async Task Health_reports_ok_to_anyone()
     {
@@ -55,24 +45,6 @@ public class FoundationEndpointsTests(VitalsApiFactory factory) : IClassFixture<
             Assert.Equal("object", t.SettingsSchema["type"]?.GetValue<string>());
             Assert.False(t.SettingsSchema["additionalProperties"]!.GetValue<bool>());
         });
-    }
-
-    [Fact]
-    public async Task OpenApi_document_is_published_in_development()
-    {
-        var response = await Development.CreateClient().GetAsync("/openapi/v1.json");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var document = await response.Content.ReadAsStringAsync();
-        Assert.Contains("/api/v1/field-types", document, StringComparison.Ordinal);
-        Assert.Contains("\"System\"", document, StringComparison.Ordinal);
-        Assert.Contains("\"Fields\"", document, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Scalar_reference_is_served_in_development()
-    {
-        var response = await Development.CreateClient().GetAsync("/scalar/");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

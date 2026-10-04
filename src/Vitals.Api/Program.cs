@@ -1,7 +1,7 @@
-using Scalar.AspNetCore;
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
 using Vitals.Api.Hosting;
+using Vitals.Api.Http;
 using Vitals.Api.Users;
 using Vitals.Core;
 
@@ -30,14 +30,10 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseApiReferenceGate();
 app.UseAuthorization();
 
-// Task 10 opens these to Administrators outside Development (spec section 3).
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-}
+app.MapApiReference();
 
 // Every endpoint needs at least CanRead and, for POST, PUT and DELETE, the antiforgery token. Health, the token
 // itself and login are open to anonymous users.

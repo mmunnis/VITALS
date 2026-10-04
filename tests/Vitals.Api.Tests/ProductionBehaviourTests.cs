@@ -15,35 +15,55 @@ public class ProductionBehaviourTests(VitalsApiFactory factory) : IClassFixture<
     private const string SecretDetail = "very-secret-internal-detail";
 
     /// <summary>Production, with an in-memory database and keys, since a test has no real ones.</summary>
-    private WebApplicationFactory<Program> Production() => factory.WithWebHostBuilder(builder =>
-    {
-        builder.UseEnvironment("Production");
-        builder.UseSetting("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString());
-        builder.ConfigureTestServices(services =>
+    private WebApplicationFactory<Program> Production(params (string Key, string? Value)[] settings) => factory
+        .With(settings)
+        .WithWebHostBuilder(builder =>
         {
-            services.AddDataProtection().UseEphemeralDataProtectionProvider();
-            services.AddSingleton<IStartupFilter, ThrowingEndpointStartupFilter>();
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString());
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddDataProtection().UseEphemeralDataProtectionProvider();
+                services.AddSingleton<IStartupFilter, ThrowingEndpointStartupFilter>();
+            });
         });
-    });
 
-    [Fact]
-    public async Task The_openapi_document_is_not_published()
+    [Theory]
+    [InlineData("/openapi/v1.json")]
+    [InlineData("/scalar/")]
+    public async Task The_api_reference_is_hidden_from_anonymous_users(string path)
     {
-        var response = await Production().CreateClient().GetAsync("/openapi/v1.json");
+        var response = await new ApiSession(Production()).Client.GetAsync(path);
+
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
-    public async Task The_scalar_reference_is_not_served()
+    [Theory]
+    [InlineData("/openapi/v1.json")]
+    [InlineData("/scalar/")]
+    public async Task Administrators_can_read_the_api_reference(string path)
     {
-        var response = await Production().CreateClient().GetAsync("/scalar/");
+        var admin = await ApiSession.AdminAsync(Production());
+
+        var response = await admin.Client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Nobody_can_read_the_api_reference_when_it_is_switched_off()
+    {
+        var admin = await ApiSession.AdminAsync(Production(("Api:PublishReference", "Nobody")));
+
+        var response = await admin.Client.GetAsync("/openapi/v1.json");
+
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task An_unhandled_exception_returns_a_problem_details_500_without_the_message()
     {
-        var response = await Production().CreateClient().GetAsync("/__test/throw");
+        var response = await new ApiSession(Production()).Client.GetAsync("/__test/throw");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
