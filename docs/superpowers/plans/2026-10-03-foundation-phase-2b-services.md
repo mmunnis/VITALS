@@ -6719,3 +6719,25 @@ Phase 3 should know the following.
 - **Sub-project 5 (dashboard and reminders):**
   - The nightly reminder job also runs `ReviewScheduleService.RecomputeAllAsync` as a backstop for systems an earlier recompute skipped.
   - The "incomplete" list flags systems without an owner (decision 6), since reminders go to `OwnerEmail`.
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 420, Data 262 or more, Api 10, with 0 warnings. The plan's 229 rose with the review fixes in `cb65b90`, `04fddee`, `d984068` and the final fix.
+- **What changed after review:**
+  - The parallel numbering test really runs in parallel (`Task.Run`).
+  - Recomputes after a committed save are never cancelled. They detach each saved batch, use fresh rows after a class change (`ChangeTracker.Clear`), and log an Information line when a run completes.
+  - Class and link-type lookups survive codes that differ only by case.
+  - Paging can't overflow. The component tree shows orphaned components at the top level.
+  - An upgrade with structural errors is Invalid and saves nothing.
+  - An update with no document is Invalid.
+  - Placement errors on a save are reported under `placement.`.
+
+### Corrections to the Phase 3 notes
+- **Error paths:**
+  - On a save, placement errors are `placement.parentComponentId`. `MoveAsync` reports `parentComponentId`.
+  - Also expect `shortDescription`, `ownerName`, `document` (update with no document), `page`/`pageSize`, and the review's `note`.
+- **409 titles:** use the service's `Message` as the ProblemDetails title. Knowledge-entry conflicts carry `CurrentStamp` too, so a single "Someone else changed this record" title would be wrong.
+- **Required fields:** the DTOs must make `concurrencyStamp` (and `document` on PUT) required. A missing stamp otherwise binds to `Guid.Empty` and becomes a 409 instead of a 400.
+- **Reviews and links have no get-by-id route.** Return 201 with the body and no meaningful `Location`, or 200.
+- **Archived systems:** the UI shows them through the read model (`GetAsync`). `ListComponentsAsync(includeArchived: false)` returns nothing for an archived system.
+- **Recompute after a committed save:** already handled inside the services. Phase 3 has nothing to do here.

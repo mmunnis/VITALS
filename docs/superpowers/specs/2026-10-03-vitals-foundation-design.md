@@ -388,3 +388,21 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - `LookupValues` has `InverseLabel`. It is required for `LinkType` values (for example "Required by" for "Depends on") and not allowed in other categories.
 - Lookup categories and settings are versioned through `Counters` rows (`Lookup:{Category}`, `Settings`). Reads return the version, and a save must send back the version it read. A stale save is a 409 rather than last-writer-wins.
 - Inactive Environment and LinkType codes are accepted inside documents, because a document can't tell an old value from a new one. Forms only offer active codes.
+
+**Services (Phase 2b)**
+- **Moving components:** `POST components/{id}/move` (parent component id, sort order, concurrency stamp) moves a component without re-validating its document. In the whole-record PUT, placement is an optional nested `placement` object; leaving it out keeps the component where it is. Placement errors on a save are reported under `placement.parentComponentId`.
+- **Owner:** optional on systems. This departs from the §4.1 table. The dashboard flags systems without an owner, because reminders need `OwnerEmail`.
+- **Knowledge entries:** `includeComponents` also includes a component's own sub-components.
+- **Archived records:** an archived record is read-only. Edits, moves, reviews and knowledge-entry changes return 409. Links can be created or deleted while at least one end is active. Restore brings back exactly the components archived together with the record.
+- **Upgrade:** upgrading to an archived template is allowed; only creating a record on one is refused. An upgrade saves value errors and returns them for the editor to fix. Structural errors make it 400, and nothing is saved.
+- **Review dates:** recomputes run per system after the triggering change commits. They are never cancelled by the client, and failures are logged. The nightly reminder job repairs anything left behind.
+
+**Additions to §10**
+
+| Situation | Behaviour |
+|---|---|
+| Edit, move, review or knowledge-entry change on an archived record | 409 "This record is archived. Restore it to make changes." |
+| Link create or delete where both ends are archived | 409 |
+| Stale knowledge-entry save | 409 carrying the current stamp |
+| Placing a component under an archived parent component | 400 at `placement.parentComponentId` |
+| Creating a component under an archived system | 409 |

@@ -120,3 +120,14 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Owner is optional on systems.** This departs from the spec's table. The dashboard's incomplete list (sub-project 5) should flag systems without an owner, because reminders need `OwnerEmail`. *Why:* the guide says users may leave baseline fields blank.
 
 **Knowledge-entry numbers are never reused.** Deleting an entry is permanent. If the counter row is missing, numbering continues from the highest stored number. *Why:* KB numbers are cited in tickets and conversation, so an old number must never point at a different entry.
+
+**More accepted races and limits (Phase 2b):**
+- Two records created, renamed or restored at the same moment with the same name can both succeed. As with templates, there is no portable unique index.
+- An editor's save and an administrator's cycle change can interleave, leaving one record with a date from the old cycle until its next save or review, or the nightly backstop.
+- "Is it archived?" checks are read-then-write. A component, knowledge entry, review or link added at the very moment its record is archived is still saved.
+- Two people moving components under each other at the same moment can create a parent loop. The component tree then shows such orphans at the top level so they stay visible, and one move repairs it.
+- On SQL Server, a deadlock during knowledge-entry numbering can hide the original exception. It is still an exception, never a wrong or duplicate number.
+
+*Why:* each is rare at this scale, none loses data silently, and preventing them portably would need heavy locking.
+
+**Archived records are read-only.** Edits, reviews and knowledge-entry changes on an archived record return 409. Links can still change while at least one end is active. *Why:* an archive is a frozen snapshot, but other systems still need to say they replaced a retired one.
