@@ -1,4 +1,5 @@
 using Vitals.Data.Entities;
+using Vitals.Data.Lookups;
 
 namespace Vitals.Data.Tests.Support;
 
@@ -52,6 +53,34 @@ internal static class TestData
         CreatedBy = "Test",
         UpdatedAt = Now,
         UpdatedBy = "Test",
+    };
+
+    /// <summary>The reference data spec section 4.5 seeds (seeding itself arrives in Phase 5).</summary>
+    public static async Task AddDefaultLookupsAsync(VitalsDbContext db)
+    {
+        db.LookupValues.AddRange(
+            Lookup(LookupCategories.SystemType, "Vended", 10),
+            Lookup(LookupCategories.SystemType, "Developed", 20),
+            Lookup(LookupCategories.SystemClass, "A", 10, 90),
+            Lookup(LookupCategories.SystemClass, "B", 20, 180),
+            Lookup(LookupCategories.SystemClass, "C", 30, 365),
+            Lookup(LookupCategories.SystemClass, "D", 40, 365),
+            Lookup(LookupCategories.Environment, "Development", 10),
+            Lookup(LookupCategories.Environment, "Integration", 20),
+            Lookup(LookupCategories.Environment, "Production", 30),
+            Lookup(LookupCategories.LinkType, "depends-on", 10, label: "Depends on"),
+            Lookup(LookupCategories.LinkType, "integrates-with", 20, label: "Integrates with"),
+            Lookup(LookupCategories.LinkType, "replaced-by", 30, label: "Replaced by"));
+        await db.SaveChangesAsync();
+    }
+
+    public static LookupValueEntity Lookup(string category, string code, int sortOrder, int? reviewCycleDays = null, string? label = null) => new()
+    {
+        Category = category,
+        Code = code,
+        Label = label ?? code,
+        SortOrder = sortOrder,
+        ReviewCycleDays = reviewCycleDays,
     };
 
     /// <summary>Adds a template (version 1) and a system that uses it, and saves.</summary>

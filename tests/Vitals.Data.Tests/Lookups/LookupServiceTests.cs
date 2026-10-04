@@ -1,0 +1,273 @@
+using Microsoft.EntityFrameworkCore;
+using Vitals.Core.Fields;
+using Vitals.Data.Entities;
+using Vitals.Data.Lookups;
+using Vitals.Data.Tests.Support;
+
+namespace Vitals.Data.Tests.Lookups;
+
+public sealed class LookupServiceTests : IAsyncLifetime
+{
+    private readonly TestDatabase _database = new();
+
+    public async Task InitializeAsync()
+    {
+        await using var db = _database.CreateContext();
+        await TestData.AddDefaultLookupsAsync(db);
+    }
+
+    public Task DisposeAsync()
+    {
+        _database.Dispose();
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Lists_active_values_in_sort_order_unless_inactive_ones_are_asked_for()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            (await db.LookupValues.SingleAsync(l => l.Code == "Integration")).IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = _database.CreateContext();
+        var service = new LookupService(read);
+        var active = await service.ListAsync(LookupCategories.Environment);
+        var all = await service.ListAsync(LookupCategories.Environment, includeInactive: true);
+
+        Assert.Equal(["Development", "Production"], active.Value!.Select(v => v.Code));
+        Assert.Equal(["Development", "Integration", "Production"], all.Value!.Select(v => v.Code));
+    }
+
+    [Fact]
+    public async Task Category_names_ignore_case()
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await new LookupService(db).ListAsync("environment");
+
+        Assert.True(result.IsOk);
+        Assert.Equal(3, result.Value.Count);
+    }
+
+    [Fact]
+    public async Task An_unknown_category_is_not_found()
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await new LookupService(db).ListAsync("Colour");
+
+        Assert.Equal(OperationStatus.NotFound, result.Status);
+        Assert.Equal("There is no lookup category named 'Colour'.", result.Message);
+    }
+
+    [Fact]
+    public async Task Find_ignores_the_case_of_codes()
+    {
+        await using var db = _database.CreateContext();
+
+        var value = await new LookupService(db).FindAsync(LookupCategories.LinkType, "DEPENDS-ON");
+
+        Assert.Equal(new LookupValue("depends-on", "Depends on", 10), value);
+    }
+
+    [Fact]
+    public async Task Review_cycle_days_come_from_the_system_class()
+    {
+        await using var db = _database.CreateContext();
+        var service = new LookupService(db);
+
+        Assert.Equal(180, await service.GetReviewCycleDaysAsync("b"));
+        Assert.Null(await service.GetReviewCycleDaysAsync("Z"));
+        Assert.Null(await service.GetReviewCycleDaysAsync(null));
+    }
+
+    [Fact]
+    public async Task Replacing_a_category_adds_updates_and_deletes_unused_codes()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var result = await new LookupService(db).ReplaceCategoryAsync(
+                LookupCategories.SystemType,
+                [new LookupValue(" Vended ", " Vended product ", 10), new LookupValue("SaaS", "Software as a service", 30)]);
+
+            Assert.True(result.IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        var values = (await new LookupService(read).ListAsync(LookupCategories.SystemType, includeInactive: true)).Value!;
+        Assert.Equal(
+            [new LookupValue("Vended", "Vended product", 10), new LookupValue("SaaS", "Software as a service", 30)],
+            values);
+    }
+
+    [Fact]
+    public async Task Replacing_keeps_the_stored_spelling_of_a_code()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var result = await new LookupService(db).ReplaceCategoryAsync(
+                LookupCategories.Environment,
+                [new LookupValue("development", "Dev", 10), new LookupValue("integration", "Test", 20), new LookupValue("PRODUCTION", "Live", 30)]);
+            Assert.True(result.IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        var values = (await new LookupService(read).ListAsync(LookupCategories.Environment)).Value!;
+        Assert.Equal(["Development", "Integration", "Production"], values.Select(v => v.Code));
+        Assert.Equal(["Dev", "Test", "Live"], values.Select(v => v.Label));
+    }
+
+    [Fact]
+    public async Task Invalid_values_are_reported_at_their_paths_and_nothing_is_saved()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var result = await new LookupService(db).ReplaceCategoryAsync(
+                LookupCategories.SystemClass,
+                [
+                    new LookupValue(" ", "Blank", 10),
+                    new LookupValue("A", " ", 20, ReviewCycleDays: 90),
+                    new LookupValue("a", "Again", 30, ReviewCycleDays: 90),
+                    new LookupValue("E", "E", 40, ReviewCycleDays: 0),
+                    new LookupValue("F", "F", 50, ReviewCycleDays: 3651),
+                    new LookupValue(new string('x', 101), "Long", 60),
+                ]);
+
+            Assert.Equal(OperationStatus.Invalid, result.Status);
+            Assert.Equal(
+                [
+                    new FieldError("values[0].code", "Enter a code."),
+                    new FieldError("values[1].label", "Enter a label."),
+                    new FieldError("values[2].code", "Two values share this code."),
+                    new FieldError("values[3].reviewCycleDays", "Use a number of days from 1 to 3650."),
+                    new FieldError("values[4].reviewCycleDays", "Use a number of days from 1 to 3650."),
+                    new FieldError("values[5].code", "Use at most 100 characters."),
+                ],
+                result.Errors);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(4, await read.LookupValues.CountAsync(l => l.Category == LookupCategories.SystemClass));
+    }
+
+    [Fact]
+    public async Task Only_system_classes_have_a_review_cycle()
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Production", "Production", 10, ReviewCycleDays: 30)]);
+
+        Assert.Equal(new FieldError("values[0].reviewCycleDays", "Only system classes have a review cycle."), Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public async Task A_system_type_in_use_cannot_be_deleted()
+    {
+        await using var db = _database.CreateContext();
+        await TestData.AddSystemAsync(db);
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.SystemType, [new LookupValue("Developed", "Developed", 20)]);
+
+        Assert.Equal(OperationStatus.Conflict, result.Status);
+        Assert.Equal("Vended is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+        await using var read = _database.CreateContext();
+        Assert.Equal(2, await read.LookupValues.CountAsync(l => l.Category == LookupCategories.SystemType));
+    }
+
+    [Fact]
+    public async Task Several_codes_in_use_are_named_together()
+    {
+        await using var db = _database.CreateContext();
+        var system = await TestData.AddSystemAsync(db);
+        var component = TestData.Component(system);
+        component.TypeCode = "developed";
+        db.Add(component);
+        await db.SaveChangesAsync();
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.SystemType, []);
+
+        Assert.Equal("Developed, Vended are in use, so they can't be deleted. Deactivate them instead.", result.Message);
+    }
+
+    [Fact]
+    public async Task A_system_class_in_use_cannot_be_deleted_even_by_an_archived_system()
+    {
+        await using var db = _database.CreateContext();
+        var system = await TestData.AddSystemAsync(db);
+        system.IsArchived = true;
+        await db.SaveChangesAsync();
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(
+            LookupCategories.SystemClass,
+            [new LookupValue("B", "B", 20, ReviewCycleDays: 180), new LookupValue("C", "C", 30, ReviewCycleDays: 365), new LookupValue("D", "D", 40, ReviewCycleDays: 365)]);
+
+        Assert.Equal("A is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+    }
+
+    [Fact]
+    public async Task An_environment_in_use_by_a_server_cannot_be_deleted()
+    {
+        await using var db = _database.CreateContext();
+        var system = await TestData.AddSystemAsync(db);
+        db.Add(new FieldIndexEntity { RecordId = system.Id, SystemId = system.Id, FieldKey = "environments", TermKind = IndexTermKind.Environment, Value = "production" });
+        await db.SaveChangesAsync();
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(
+            LookupCategories.Environment,
+            [new LookupValue("Development", "Development", 10), new LookupValue("Integration", "Integration", 20)]);
+
+        Assert.Equal("Production is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+    }
+
+    [Fact]
+    public async Task A_link_type_in_use_cannot_be_deleted()
+    {
+        await using var db = _database.CreateContext();
+        var harbor = await TestData.AddSystemAsync(db);
+        var erp = TestData.System(await db.Templates.SingleAsync(), "Riverton ERP");
+        db.Add(erp);
+        db.Add(new RecordLinkEntity { FromRecordId = harbor.Id, ToRecordId = erp.Id, LinkTypeCode = "depends-on" });
+        await db.SaveChangesAsync();
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(
+            LookupCategories.LinkType,
+            [new LookupValue("integrates-with", "Integrates with", 20), new LookupValue("replaced-by", "Replaced by", 30)]);
+
+        Assert.Equal("depends-on is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+    }
+
+    [Fact]
+    public async Task A_link_type_used_inside_a_record_document_cannot_be_deleted()
+    {
+        await using var db = _database.CreateContext();
+        var system = await TestData.AddSystemAsync(db);
+        db.Add(new FieldIndexEntity { RecordId = system.Id, SystemId = system.Id, FieldKey = "upstream", TermKind = IndexTermKind.LinkType, Value = "integrates-with" });
+        await db.SaveChangesAsync();
+
+        var result = await new LookupService(db).ReplaceCategoryAsync(
+            LookupCategories.LinkType,
+            [new LookupValue("depends-on", "Depends on", 10), new LookupValue("replaced-by", "Replaced by", 30)]);
+
+        Assert.Equal("integrates-with is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+    }
+
+    [Fact]
+    public async Task A_code_in_use_can_be_deactivated()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            await TestData.AddSystemAsync(db);
+
+            var result = await new LookupService(db).ReplaceCategoryAsync(
+                LookupCategories.SystemType,
+                [new LookupValue("Vended", "Vended", 10, IsActive: false), new LookupValue("Developed", "Developed", 20)]);
+
+            Assert.True(result.IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.False((await new LookupService(read).FindAsync(LookupCategories.SystemType, "Vended"))!.IsActive);
+    }
+}
