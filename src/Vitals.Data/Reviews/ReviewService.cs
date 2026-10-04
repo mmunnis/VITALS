@@ -11,7 +11,8 @@ public sealed record AddedReview(ReviewDetails Review, DateTime LastReviewedAt, 
 /// <summary>
 /// "Mark as reviewed" (spec 4.5). A review sets the record's <c>LastReviewed*</c> and <c>NextReviewDue</c>, which are
 /// server-owned: the stamp is left alone, so a review never makes someone's open edit fail. A collision with an
-/// editor's save is reloaded and retried once. Archived records cannot be reviewed.
+/// editor's save is reloaded and retried once. Archived records cannot be reviewed. The new review and the record's
+/// new dates are audited as Review.
 /// </summary>
 public sealed class ReviewService(VitalsDbContext db, ReviewScheduleService reviewSchedule, TimeProvider clock, ICurrentUser user)
 {
@@ -57,6 +58,8 @@ public sealed class ReviewService(VitalsDbContext db, ReviewScheduleService revi
             record.NextReviewDue = cycles.NextReviewDue(record, await reviewSchedule.SystemClassAsync(record, cancellationToken));
             var review = new ReviewEntity { RecordId = recordId, ReviewedAt = now, ReviewedBy = by, Note = trimmed };
             db.Reviews.Add(review);
+            db.Audit.Label(review, AuditAction.Review);
+            db.Audit.Label(record, AuditAction.Review);
             if (await ServerWrites.TrySaveAsync(db, cancellationToken))
             {
                 return OperationResult<AddedReview>.Ok(new AddedReview(ToDetails(review), now, record.NextReviewDue));

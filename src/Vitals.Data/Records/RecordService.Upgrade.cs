@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Entities;
 
 namespace Vitals.Data.Records;
 
@@ -22,7 +23,7 @@ public sealed partial class RecordService
     /// projections are rebuilt. A record already on the newest version is left as it is. The template may have been
     /// archived since: a record that follows it may still move to its newest version (only new records are refused).
     /// Errors in values are returned with the saved record; an error anywhere else in the document (a broken
-    /// record-only section or field) makes the result Invalid and nothing is saved.
+    /// record-only section or field) makes the result Invalid and nothing is saved. The change is audited as UpgradeTemplate.
     /// </summary>
     public async Task<OperationResult<UpgradeOutcome>> UpgradeTemplateAsync(Guid id, Guid concurrencyStamp, CancellationToken cancellationToken = default)
     {
@@ -72,6 +73,7 @@ public sealed partial class RecordService
         record.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         record.UpdatedBy = UserStamp.Name(user);
         record.ConcurrencyStamp = Guid.NewGuid();
+        db.Audit.Label(record, AuditAction.UpgradeTemplate);
         if (await SaveEditAsync(id, concurrencyStamp, cancellationToken) is { } current)
         {
             return OperationResult<UpgradeOutcome>.Conflict(StaleMessage, current);

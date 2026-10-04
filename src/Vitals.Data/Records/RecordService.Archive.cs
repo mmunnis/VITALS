@@ -12,7 +12,8 @@ public sealed partial class RecordService
     /// Every record archived here gets a new stamp, so an open edit of any of them fails, and they all get one new
     /// <see cref="RecordEntity.ArchiveBatchId"/>, which is how <see cref="RestoreAsync"/> knows they were archived
     /// together. Records archived earlier keep their own batch. Projection rows are kept; readers leave archived records
-    /// out. Archiving an archived record changes nothing. A collision with an editor's save is retried once.
+    /// out. Archiving an archived record changes nothing. A collision with an editor's save is retried once. Each record's
+    /// change is audited as Archive.
     /// </summary>
     public async Task<OperationResult<RecordDetails>> ArchiveAsync(Guid id, RecordKind? kind = null, CancellationToken cancellationToken = default)
     {
@@ -37,6 +38,7 @@ public sealed partial class RecordService
                 target.IsArchived = true;
                 target.ArchiveBatchId = batch;
                 Touch(target, now, by);
+                db.Audit.Label(target, AuditAction.Archive);
             }
 
             if (await ServerWrites.TrySaveAsync(db, cancellationToken))
@@ -52,7 +54,7 @@ public sealed partial class RecordService
     /// Restores an archived record and the components archived together with it (same
     /// <see cref="RecordEntity.ArchiveBatchId"/>, which is then cleared); components archived on their own before stay
     /// archived. The name rule is checked again (Conflict, nothing restored). A component comes back only under an
-    /// active system and parent. Restoring an active record changes nothing.
+    /// active system and parent. Restoring an active record changes nothing. Each record's change is audited as Restore.
     /// </summary>
     public async Task<OperationResult<RecordDetails>> RestoreAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -92,6 +94,7 @@ public sealed partial class RecordService
                 target.IsArchived = false;
                 target.ArchiveBatchId = null;
                 Touch(target, now, by);
+                db.Audit.Label(target, AuditAction.Restore);
             }
 
             if (await ServerWrites.TrySaveAsync(db, cancellationToken))
