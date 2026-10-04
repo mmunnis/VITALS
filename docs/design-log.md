@@ -67,3 +67,17 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **API wiring (startup migrations, connection strings) waits for Phase 3.** *Why:* Phase 2 is a tested library. The host changes once, together with authentication.
 
 **Each provider's migrations have a design-time factory.** *Why:* `dotnet ef` never runs the API's startup, so making migrations never needs a database or a secret key.
+
+**No cascading deletes. Every foreign key is Restrict.** *Why:* records are only ever soft-deleted (archived). SQL Server also rejects multiple cascade paths, and `RecordLinks` has two keys pointing at `Records`.
+
+**A record points at an exact template version, with the key (TemplateId, TemplateVersion).** *Why:* a record can never refer to a version that doesn't exist.
+
+**Links are unique per (from, to, link type), and a record can't link to itself.** *Why:* duplicate links carry no meaning, and adding a unique index is only cheap before data exists.
+
+**A lookup code is "in use" wherever it appears: on records, in record links, or inside record content through the field index.** *Why:* deleting a link type or environment that a document still uses would make every later save of that record fail.
+
+**Lookup codes keep the stored spelling, and records store the lookup's spelling** (from Phase 2b). *Why:* SQLite compares text case-sensitively and SQL Server doesn't by default. Storing the canonical spelling makes both behave the same.
+
+**User names written to `CreatedBy`/`UpdatedBy` go through one helper that trims them and cuts them to 200 characters.** *Why:* SQLite ignores column lengths, so tests can't catch an over-long name. SQL Server would fail at runtime, which matters once SSO supplies display names.
+
+**Key sizes are checked against SQL Server's limits in a test, without a database.** *Why:* SQL Server isn't available on the Mac where the code is built. Index keys must stay under 1,700 bytes (900 for clustered keys).
