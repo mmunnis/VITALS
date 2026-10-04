@@ -38,8 +38,8 @@ public static class AuthSetup
     }
 
     /// <summary>
-    /// Local accounts with ASP.NET Core Identity, the sign-in cookie, the roles' policies and the signed-in
-    /// <see cref="ICurrentUser"/> (spec 6). Call before <see cref="DatabaseSetup.AddVitalsDatabase"/>.
+    /// Local accounts with ASP.NET Core Identity, the sign-in cookie, the roles' policies, antiforgery and the signed-in
+    /// <see cref="ICurrentUser"/> (spec 5 and 6). Call before <see cref="DatabaseSetup.AddVitalsDatabase"/>.
     /// </summary>
     public static WebApplicationBuilder AddVitalsAuth(this WebApplicationBuilder builder)
     {
@@ -95,6 +95,14 @@ public static class AuthSetup
             .AddPolicy(Policies.CanRead, policy => policy.RequireRole(Roles.Reader, Roles.Editor, Roles.Administrator))
             .AddPolicy(Policies.CanEdit, policy => policy.RequireRole(Roles.Editor, Roles.Administrator))
             .AddPolicy(Policies.CanAdminister, policy => policy.RequireRole(Roles.Administrator));
+
+        services.AddAntiforgery(options =>
+        {
+            options.HeaderName = AntiforgeryTokens.HeaderName;
+            options.Cookie.Name = AntiforgeryCookieName;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = secure;
+        });
 
         // Tests never write keys to the developer's profile.
         if (builder.Environment.IsEnvironment(DatabaseSetup.TestingEnvironment))
