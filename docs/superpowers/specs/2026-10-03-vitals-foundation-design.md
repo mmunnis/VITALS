@@ -415,3 +415,8 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - **Conflicts:** a 409 for a stale save carries `currentConcurrencyStamp`.
 - **Version conflicts:** a stale save of a template, lookup category or settings is a 409 carrying `currentVersion`. Other 409s carry neither extension.
 - **Component sort order:** must be 0 or more (`placement.sortOrder` on a save, `sortOrder` on a move).
+
+**Secrets, audit and tests (Phase 4a)**
+- **Tests and user-secrets:** API tests redirect user-secrets to a temporary folder for the whole run and supply their own key. The developer's store is never read or written.
+- **Reveal answers:** 200 with the value, 404 when the secret isn't in the saved document, and 409 when the value can't be read (its key is missing, or the stored bytes were changed). Reveal responses are never cached.
+- **Audit endpoints:** `GET records/{id}/audit` (Reader) shows the record's own events, and links that start from it. `GET audit` (Administrator) filters by entity type, entity id, user, action and date range.

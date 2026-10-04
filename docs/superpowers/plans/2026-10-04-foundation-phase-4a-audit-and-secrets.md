@@ -5935,3 +5935,14 @@ Phase 4b (`docs/superpowers/plans/2026-10-04-foundation-phase-4b-attachments.md`
 **Deployment (before the first server install; carried from 3b):**
 - Set `Secrets__ActiveKeyId` and `Secrets__Keys__<id>` outside the repository, and back the key up with the database.
 - Persist the data protection keys, handle forwarded headers behind a reverse proxy (restricted to known proxies), add security headers such as `X-Content-Type-Options: nosniff` when Phase 5 serves the SPA, and use SQL Server 2016 or later.
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 429, Data 396, Api 518, with 0 warnings.
+- **Changes after review:**
+  - **Crypto and secrets:** wrong-length nonce or tag gives a 409; known-answer, tamper and audit-failure tests added; strict UTF-8; key buffers zeroed; the active key id value is no longer echoed.
+  - **Startup key handling:** IO and permission failures are logged as Critical; comments are tolerated in `secrets.json`; the file is flushed before the move.
+  - **Audit:** `SecretsAndAudit` regenerated with an `(EntityId, At)` index; the audit `changes` shape is documented in OpenAPI, with enum filters.
+  - **Reveal:** documents its 409.
+  - **Test isolation:** API tests redirect `APPDATA` and `HOME` to a per-run temporary folder. `SecretKeySetup` refuses the real store when `VITALS_TEST_RUN` is set.
+- **Incident:** during one fix round, a test wrote a Development key into the developer's real user-secrets store before the isolation existed. The file holds only an unused dev key, and the isolation above prevents a repeat.

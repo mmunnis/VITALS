@@ -248,3 +248,5 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 *Why:* each is rare, none exposes a value, and preventing them would need locking across services.
 
 **The audit log is indexed by (entity type, entity id) and by (entity id, time).** *Why:* the log is never pruned, so filtering by item must not scan the table.
+
+**Tests never read or write the developer's user-secrets store.** The API test project redirects the user-secrets location to a temporary folder for the whole run (`APPDATA`), and the key setup refuses to fall back to the real store during a test run (`VITALS_TEST_RUN`). *Why:* a test once wrote a development key into the real store by accident, and tests in the Development environment were still reading it. The store holds real credentials, so isolation has to be structural, not a matter of care.
