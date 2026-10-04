@@ -2828,3 +2828,13 @@ Phase 5 should know the following.
 **Sub-project 5 (reminders):** settings that hold secrets (the SMTP password) must be redacted in the audit rules or kept out of `AppSettings` (Phase 4a "Next").
 
 **Sub-project 6 (SSO and the history view):** the history view reads `GET audit` with its filters; SSO users write audit events under their own ids like local ones; linking an external login to an account must be audited before SSO ships (Phase 4a "Next").
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 429, Data 512, Api 555, with 0 warnings.
+- **Changes after review:**
+  - **ZIP checks:** a Zip64 marker of any kind is refused (Decision 4 is updated). Office packages containing `vbaProject.bin` are refused. Plain `.zip` uploads get the same directory size guard.
+  - **File names:** Unicode format characters are dropped, and trailing dots and spaces are trimmed until stable.
+  - **Storage:** `FileShare.Delete` on reads, for Windows. Clean-up failures are logged instead of hiding the original error.
+  - **Upload responses:** a chunked upload over the limit gets the same 413 title. 415 is documented.
+  - **README:** `ASPNETCORE_TEMP` and free-space notes.
