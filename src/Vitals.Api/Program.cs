@@ -52,6 +52,7 @@ api.MapSystemEndpoints();
 api.MapAuthEndpoints();
 api.MapUserEndpoints();
 api.MapSystemRecordEndpoints();
+api.MapRecordEndpoints();
 
 app.Run();
 

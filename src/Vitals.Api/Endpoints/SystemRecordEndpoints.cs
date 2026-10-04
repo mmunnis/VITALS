@@ -49,6 +49,27 @@ public static class SystemRecordEndpoints
             .WithName("CreateSystem")
             .WithSummary("Creates a system on its template's current version. Empty required fields are allowed and reported in missingRequired.");
 
+        systems.MapPut("/{id:guid}", async (Guid id, UpdateSystemRequest request, RecordService records, CancellationToken cancellationToken) =>
+                request.Problems() is { Count: > 0 } problems
+                    ? ApiResults.ValidationProblem(problems)
+                    : ApiResults.Ok(await records.UpdateAsync(id, request.ToInput(), RecordKind.System, cancellationToken), RecordResponse.From))
+            .RequireAuthorization(Policies.CanEdit)
+            .Produces<RecordResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("UpdateSystem")
+            .WithSummary("Saves the whole system. A stale concurrencyStamp is a 409 carrying currentConcurrencyStamp, and nothing is saved.");
+
+        systems.MapDelete("/{id:guid}", async (Guid id, RecordService records, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await records.ArchiveAsync(id, RecordKind.System, cancellationToken), RecordResponse.From))
+            .RequireAuthorization(Policies.CanEdit)
+            .Produces<RecordResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("ArchiveSystem")
+            .WithSummary("Archives a system with its components and returns it. Archived records are read-only until restored.");
+
         return api;
     }
 }

@@ -44,6 +44,9 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/health", "get", "#/components/schemas/HealthResponse")]
     [InlineData("/api/v1/systems", "get", "#/components/schemas/PagedResultOfSystemListItemResponse")]
     [InlineData("/api/v1/systems/{id}", "get", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/systems/{id}", "put", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/systems/{id}", "delete", "#/components/schemas/RecordResponse")]
+    [InlineData("/api/v1/records/{id}/restore", "post", "#/components/schemas/RecordResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -72,6 +75,9 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/systems", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/systems", "post", new[] { "400", "401", "403", "409", "429" })]
     [InlineData("/api/v1/systems/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/systems/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/systems/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{id}/restore", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -171,6 +177,7 @@ public class BuildTimeDocumentTests
     [InlineData("CreateSystemRequest", new[] { "name", "templateId" })]
     [InlineData("FieldDefinition", new[] { "key", "section", "label", "type" })]
     [InlineData("SectionDefinition", new[] { "key", "title" })]
+    [InlineData("UpdateSystemRequest", new[] { "name", "shortDescription", "aliases", "typeCode", "classCode", "ownerName", "ownerEmail", "values", "extraSections", "extraFields", "concurrencyStamp" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
