@@ -53,3 +53,17 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Table columns have no "required" setting.** *Why:* it was accepted but had no effect. Nothing had shipped, so removing it was free.
 
 **A null for an unknown value key is treated as absent.** *Why:* clients often null out fields that were removed.
+
+## 2026-10-03: Phase 2 (persistence)
+
+**Domain services live in `Vitals.Data`.** Saving, numbering, review dates and projections run in services such as `RecordService` and `TemplateService` that take the `DbContext`. The API calls these services. *Why:* a separate application project would add ceremony for a small team. Core stays pure, so the services are the only place that sees both EF and Core.
+
+**Services return an `OperationResult<T>`, not exceptions.** Its status is Ok, Invalid, NotFound or Conflict, and it carries path-keyed errors. *Why:* Phase 3 maps each status straight to 200, 400, 404 or 409, and expected outcomes don't belong in exceptions.
+
+**Time comes from `TimeProvider`, and the acting user from `ICurrentUser`.** *Why:* tests can control both. Phase 3 supplies the signed-in user.
+
+**The attachment metadata table arrives in Phase 2, and upload and storage in Phase 4.** *Why:* the validation snapshot has to answer "does this attachment belong to this record?" correctly from the start.
+
+**API wiring (startup migrations, connection strings) waits for Phase 3.** *Why:* Phase 2 is a tested library. The host changes once, together with authentication.
+
+**Each provider's migrations have a design-time factory.** *Why:* `dotnet ef` never runs the API's startup, so making migrations never needs a database or a secret key.
