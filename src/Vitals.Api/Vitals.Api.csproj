@@ -5,5 +5,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
+    <ProjectReference Include="..\Vitals.Data\Vitals.Data.csproj" />
+    <!-- EF loads the migrations assembly by name at runtime, so both must ship with the API. -->
+    <ProjectReference Include="..\Vitals.Data.Sqlite\Vitals.Data.Sqlite.csproj" />
+    <ProjectReference Include="..\Vitals.Data.SqlServer\Vitals.Data.SqlServer.csproj" />
   </ItemGroup>
 </Project>

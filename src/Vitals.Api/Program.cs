@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Scalar.AspNetCore;
 using Vitals.Api.Contracts;
+using Vitals.Api.Hosting;
 using Vitals.Core.Fields;
 
 // Settings are never null in a field definition's schema, so the root is a plain "object".
@@ -9,11 +10,13 @@ var schemaOptions = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNulla
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddVitalsDatabase();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(FieldTypeRegistry.CreateDefault());
 
 var app = builder.Build();
+
+await app.InitializeVitalsAsync();
 
 // Development gets the developer exception page; everywhere else unhandled errors become ProblemDetails without details.
 if (!app.Environment.IsDevelopment())
