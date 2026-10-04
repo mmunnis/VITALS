@@ -8,18 +8,25 @@ namespace Vitals.Api.Tests.Support;
 
 /// <summary>
 /// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
-/// <see cref="AdminPassword"/>, and a rate limit high enough never to get in a test's way.
+/// <see cref="AdminPassword"/>, an in-memory secret key (never user-secrets), and a rate limit high enough never to get
+/// in a test's way.
 /// </summary>
 public sealed class VitalsApiFactory : WebApplicationFactory<Program>
 {
     public const string AdminPassword = "Test-Admin-Pass1";
     public const string UserPassword = "Test-User-Pass1";
+    public const string SecretKeyId = "test";
+
+    /// <summary>A fixed 32-byte key, so every test host can read what another one stored in a shared file database.</summary>
+    public static readonly string SecretKey = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)(i * 7)).ToArray());
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
+        builder.UseSetting("Secrets:ActiveKeyId", SecretKeyId);
+        builder.UseSetting($"Secrets:Keys:{SecretKeyId}", SecretKey);
     }
 }
 

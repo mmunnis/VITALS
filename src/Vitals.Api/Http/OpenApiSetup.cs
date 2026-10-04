@@ -1,9 +1,13 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Vitals.Api.Auth;
+using Vitals.Api.Endpoints;
+using Vitals.Data.Audit;
+using Vitals.Data.Entities;
 using Vitals.Core.Fields;
 
 namespace Vitals.Api.Http;
@@ -77,9 +81,36 @@ public static class OpenApiSetup
                     problem.Schema = new OpenApiSchemaReference(ConflictProblemSchema, context.Document);
                 }
 
+                ListAuditFilters(operation, metadata);
                 return Task.CompletedTask;
             });
         });
+
+    /// <summary>
+    /// The audit log's <c>action</c> and <c>entityType</c> filters list the names they accept. They stay strings in the
+    /// handler, so a wrong name still gets a 400 that says what to use.
+    /// </summary>
+    private static void ListAuditFilters(OpenApiOperation operation, IEnumerable<object> metadata)
+    {
+        if (metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName != AuditEndpoints.SearchAuditName || operation.Parameters is null)
+        {
+            return;
+        }
+
+        foreach (var parameter in operation.Parameters.OfType<OpenApiParameter>())
+        {
+            var names = parameter.Name switch
+            {
+                "action" => Enum.GetNames<AuditAction>().Select(JsonNamingPolicy.CamelCase.ConvertName),
+                "entityType" => AuditService.EntityTypes,
+                _ => null,
+            };
+            if (names is not null)
+            {
+                parameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. names.Select(n => (JsonNode)JsonValue.Create(n)!)] };
+            }
+        }
+    }
 
     /// <summary>What the document says about a few specific types, beyond what the framework generates.</summary>
     private static void Describe(OpenApiSchema schema, Type type)

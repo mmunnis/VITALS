@@ -257,6 +257,7 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
             template.IsArchived = true;
             template.UpdatedAt = clock.GetUtcNow().UtcDateTime;
             template.UpdatedBy = UserStamp.Name(user);
+            db.Audit.Label(template, AuditAction.Archive);
             try
             {
                 await db.SaveChangesAsync(cancellationToken);

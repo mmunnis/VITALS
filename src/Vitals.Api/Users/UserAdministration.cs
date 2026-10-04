@@ -11,7 +11,8 @@ namespace Vitals.Api.Users;
 
 /// <summary>
 /// Administrators manage local accounts (spec 5, Users). Users are never deleted, only deactivated, and VITALS always
-/// keeps at least one active Administrator. Each change runs in one transaction, and updates run one at a time.
+/// keeps at least one active Administrator. Each change runs in one transaction, and updates run one at a time. The
+/// audit interceptor records every change to an account and its roles, never a password or its hash.
 /// </summary>
 public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbContext db, TimeProvider time)
 {
@@ -196,7 +197,10 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         return OperationResult<UserSummary>.Ok(Summary(user, roles));
     }
 
-    /// <summary>Sets a new password, ends the user's sessions and clears any lockout.</summary>
+    /// <summary>
+    /// Sets a new password, ends the user's sessions and clears any lockout. An administrator can take over an account
+    /// this way, so every reset is audited as PasswordReset (without the password or its hash).
+    /// </summary>
     public async Task<OperationResult<Guid>> ResetPasswordAsync(Guid id, string? newPassword, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(newPassword))
@@ -217,6 +221,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         }
 
         var token = await users.GeneratePasswordResetTokenAsync(user);
+        db.Audit.Label(user, AuditAction.PasswordReset);
         var reset = await users.ResetPasswordAsync(user, token, newPassword);
         if (!reset.Succeeded)
         {

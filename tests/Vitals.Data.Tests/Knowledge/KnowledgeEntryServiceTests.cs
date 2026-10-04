@@ -104,6 +104,36 @@ public sealed class KnowledgeEntryServiceTests : RecordTestBase
     }
 
     [Fact]
+    public async Task A_number_clash_retry_writes_one_audit_event_with_the_final_number()
+    {
+        var system = await CreateSystemAsync();
+        foreach (var number in new long[] { 1, 2, 3 })
+        {
+            await AddStoredEntryAsync(system.Id, number);
+        }
+
+        await using (var db = Database.CreateContext())
+        {
+            db.Counters.Add(new CounterEntity { Name = KnowledgeEntryService.CounterName, Value = 0 });
+            await db.SaveChangesAsync();
+        }
+
+        KnowledgeEntryDetails entry;
+        await using (var db = Context())
+        {
+            var created = await Service(db).CreateAsync(system.Id, Entry("Retried entry"));
+            Assert.True(created.IsOk, Describe(created));
+            entry = created.Value!;
+        }
+
+        Assert.Equal(4, entry.Number);
+        var events = (await AuditEventsAsync()).Where(e => e.EntityType == "KnowledgeEntry" && e.EntityId == entry.Id.ToString()).ToList();
+        var written = Assert.Single(events);
+        Assert.Equal(AuditAction.Create, written.Action);
+        Assert.Equal(4, System.Text.Json.Nodes.JsonNode.Parse(written.Changes)!["number"]!["new"]!.GetValue<long>());
+    }
+
+    [Fact]
     public async Task A_database_error_that_is_not_a_number_clash_is_rethrown_and_nothing_is_kept()
     {
         var system = await CreateSystemAsync();

@@ -55,6 +55,11 @@ public sealed partial class RecordService
         names[record.Id] = record.Name;
         var ids = names.Keys.ToList();
         var watches = await db.ExpiryWatches.AsNoTracking().Where(w => ids.Contains(w.RecordId)).ToListAsync(cancellationToken);
+        var stored = await db.SecretValues
+            .AsNoTracking()
+            .Where(s => s.RecordId == record.Id)
+            .Select(s => new { s.FieldKey, s.ItemId })
+            .ToListAsync(cancellationToken);
         var ownEntries = await db.KnowledgeEntries.CountAsync(k => k.RecordId == record.Id, cancellationToken);
         var componentEntries = belowIds.Count == 0 ? 0 : await db.KnowledgeEntries.CountAsync(k => belowIds.Contains(k.RecordId), cancellationToken);
 
@@ -78,6 +83,7 @@ public sealed partial class RecordService
             TemplateVersion = record.TemplateVersion,
             TemplateCurrentVersion = template.CurrentVersion,
             Document = document,
+            ReadValues = SecretSlots.WithStoredState(document.Values, layout, registry, stored.Select(s => new SecretSlot(s.FieldKey, s.ItemId)).ToHashSet()),
             Layout = layout,
             MissingRequired = MissingRequired(layout, document),
             LastReviewedAt = record.LastReviewedAt,

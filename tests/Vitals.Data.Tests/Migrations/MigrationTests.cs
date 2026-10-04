@@ -11,10 +11,10 @@ public class MigrationTests
 {
     private static readonly string[] Tables =
     [
-        "AppSettings", "Attachments", "Counters", "ExpiryWatches", "FieldIndex", "KnowledgeEntries",
+        "AppSettings", "Attachments", "AuditEvents", "Counters", "ExpiryWatches", "FieldIndex", "KnowledgeEntries",
         "LookupValues", "RecordLinks", "Records", "Reviews", "TemplateVersions", "Templates",
         "AspNetRoleClaims", "AspNetRoles", "AspNetUserClaims", "AspNetUserLogins", "AspNetUserRoles", "AspNetUserTokens",
-        "AspNetUsers", "UserPreferences",
+        "AspNetUsers", "SecretValues", "UserPreferences",
     ];
 
     [Fact]
@@ -39,7 +39,7 @@ public class MigrationTests
         await using var connection = new SqliteConnection("DataSource=:memory:");
         await using var db = SqliteContext(connection);
 
-        Assert.Equal(["Initial", "ArchiveBatch", "Identity"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
+        Assert.Equal(["Initial", "ArchiveBatch", "Identity", "SecretsAndAudit"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
@@ -49,7 +49,7 @@ public class MigrationTests
         var guard = new NoConnectionInterceptor();
         using var db = SqlServerContext(guard);
 
-        Assert.Equal(["Initial", "ArchiveBatch", "Identity"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
+        Assert.Equal(["Initial", "ArchiveBatch", "Identity", "SecretsAndAudit"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.False(guard.Attempted);
     }

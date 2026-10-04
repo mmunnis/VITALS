@@ -2,6 +2,8 @@
   <PropertyGroup>
     <!-- Build-time OpenAPI document (spec 3), for client type generation without a running API. -->
     <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../artifacts/openapi</OpenApiDocumentsDirectory>
+    <!-- Development keeps its secret key here (spec 4.7); it is created on the first run. -->
+    <UserSecretsId>d2930d78-3c30-4f3e-8d5e-ff201e34f9f6</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

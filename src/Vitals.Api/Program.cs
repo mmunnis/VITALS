@@ -60,6 +60,8 @@ api.MapKnowledgeEndpoints();
 api.MapReviewEndpoints();
 api.MapLinkEndpoints();
 api.MapReferenceDataEndpoints();
+api.MapSecretEndpoints();
+api.MapAuditEndpoints();
 
 app.Run();
 

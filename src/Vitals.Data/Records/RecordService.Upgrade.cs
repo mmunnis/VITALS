@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Entities;
 
 namespace Vitals.Data.Records;
 
@@ -22,7 +23,7 @@ public sealed partial class RecordService
     /// projections are rebuilt. A record already on the newest version is left as it is. The template may have been
     /// archived since: a record that follows it may still move to its newest version (only new records are refused).
     /// Errors in values are returned with the saved record; an error anywhere else in the document (a broken
-    /// record-only section or field) makes the result Invalid and nothing is saved.
+    /// record-only section or field) makes the result Invalid and nothing is saved. The change is audited as UpgradeTemplate.
     /// </summary>
     public async Task<OperationResult<UpgradeOutcome>> UpgradeTemplateAsync(Guid id, Guid concurrencyStamp, CancellationToken cancellationToken = default)
     {
@@ -52,9 +53,6 @@ public sealed partial class RecordService
         var to = await DefinitionAsync(record.TemplateId, template.CurrentVersion, cancellationToken);
         var upgraded = TemplateUpgrader.Upgrade(RecordDocument.FromJson(record.Document), from, to);
 
-        // Phase 4: SecretValues rows of the fields in upgraded.RenamedKeys (old key → new key) are re-keyed here, in
-        // this same SaveChanges (spec 4.3). Until then no secret values are stored, so nothing needs re-keying.
-
         // The upgraded document is also the "previous" one: values this build cannot understand are carried forward
         // from it, including any the upgrader moved to a renamed record-only field.
         var (processed, context) = await ProcessAsync(record, isNew: false, upgraded.Document, to, upgraded.Document, cancellationToken);
@@ -67,16 +65,38 @@ public sealed partial class RecordService
             return OperationResult<UpgradeOutcome>.Invalid(structural);
         }
 
+        // Stored secret values follow their secrets to the fields the upgrade renamed (spec 4.3), before the document is
+        // stored, so the values of renamed secrets are not taken for values whose secrets disappeared.
+        await RekeySecretsAsync(record.Id, upgraded.RenamedKeys, cancellationToken);
         record.TemplateVersion = template.CurrentVersion;
         await StoreDocumentAsync(record, processed.Document, to, context, cancellationToken);
         record.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         record.UpdatedBy = UserStamp.Name(user);
         record.ConcurrencyStamp = Guid.NewGuid();
+        db.Audit.Label(record, AuditAction.UpgradeTemplate);
         if (await SaveEditAsync(id, concurrencyStamp, cancellationToken) is { } current)
         {
             return OperationResult<UpgradeOutcome>.Conflict(StaleMessage, current);
         }
 
         return OperationResult<UpgradeOutcome>.Ok(new UpgradeOutcome(await DetailsAsync(id, cancellationToken), processed.Errors));
+    }
+
+    /// <summary>Moves the stored values of renamed fields to their new keys, in the same SaveChanges as the record.</summary>
+    private async Task RekeySecretsAsync(Guid recordId, IReadOnlyDictionary<string, string> renamedKeys, CancellationToken cancellationToken)
+    {
+        if (renamedKeys.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var value in await db.SecretValues.Where(s => s.RecordId == recordId).ToListAsync(cancellationToken))
+        {
+            if (renamedKeys.TryGetValue(value.FieldKey, out var newKey))
+            {
+                value.FieldKey = newKey;
+                db.Audit.Label(value, AuditAction.UpgradeTemplate);
+            }
+        }
     }
 }

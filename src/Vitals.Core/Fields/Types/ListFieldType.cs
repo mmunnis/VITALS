@@ -83,6 +83,9 @@ public sealed class ListFieldType(FieldTypeRegistry registry) : FieldTypeBase<Li
 
     public override bool HasValue(JsonNode? value, FieldDefinition definition) => value is JsonArray { Count: > 0 };
 
+    /// <summary>The type of the list's items, or null when it is missing, unknown to this build, or not allowed in a list.</summary>
+    public IFieldType? ItemTypeOf(FieldDefinition definition) => Item(definition)?.Type;
+
     /// <summary>An unregistered item type makes the list read-only; a missing, list or table item type is a configuration error instead.</summary>
     public override bool Understands(FieldDefinition definition) => !HasUnknownItemType(definition);
 

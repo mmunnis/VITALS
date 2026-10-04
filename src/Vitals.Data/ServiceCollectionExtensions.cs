@@ -4,11 +4,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Audit;
 using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
+using Vitals.Data.Secrets;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
@@ -20,6 +22,9 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers the DbContext (provider from Database:Provider, connection string ConnectionStrings:Vitals),
     /// the Core services, the domain services, <see cref="TimeProvider.System"/> and <see cref="SystemUser"/> as the acting user.
+    /// Every context gets the <see cref="AuditInterceptor"/>, so every audited change writes its audit event. The secret
+    /// keys are read from configuration (Secrets:ActiveKeyId, Secrets:Keys) when they are first needed; the API resolves
+    /// <see cref="SecretKeyRing"/> at startup, so a missing or malformed key stops it there.
     /// Configuration is read when the first DbContext is created, so values added after this call still apply.
     /// Register your own FieldTypeRegistry, TimeProvider or ICurrentUser before calling this to replace the defaults.
     /// Domain services are scoped, so the services of one request share one DbContext. Logging is added if the host has
@@ -27,10 +32,11 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddVitalsData(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<VitalsDbContext>(options => VitalsDbOptions.Configure(
-            options,
-            VitalsDbOptions.ReadProvider(configuration),
-            VitalsDbOptions.ReadConnectionString(configuration)));
+        services.AddDbContext<VitalsDbContext>((provider, options) => VitalsDbOptions.Configure(
+                options,
+                VitalsDbOptions.ReadProvider(configuration),
+                VitalsDbOptions.ReadConnectionString(configuration))
+            .AddInterceptors(provider.GetRequiredService<AuditInterceptor>()));
 
         services.TryAddSingleton(_ => FieldTypeRegistry.CreateDefault());
         services.TryAddSingleton<TemplateDefinitionValidator>();
@@ -38,6 +44,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<RecordProjector>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ICurrentUser>(SystemUser.Instance);
+        services.TryAddSingleton<AuditInterceptor>();
+        services.TryAddSingleton(_ => SecretKeyRing.FromConfiguration(configuration));
+        services.TryAddSingleton<SecretProtector>();
         services.AddLogging();
 
         services.TryAddScoped<ReviewScheduleService>();
@@ -49,6 +58,8 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<ReviewService>();
         services.TryAddScoped<LinkService>();
         services.TryAddScoped<UserPreferencesService>();
+        services.TryAddScoped<SecretValueService>();
+        services.TryAddScoped<AuditService>();
         return services;
     }
 }

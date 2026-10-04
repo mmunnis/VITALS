@@ -12,14 +12,16 @@ public static class StartupWork
     public const string LoggerName = "Vitals.Api.Startup";
 
     /// <summary>
-    /// The startup order of spec 3, as far as this phase goes: the database (kept alive when in memory, its folder
-    /// created when it is a SQLite file), migrations, the roles, then the admin account. The secret key (Phase 4) and
-    /// reference and sample data (Phase 5) join here later.
+    /// The startup order of spec 3, as far as this phase goes: the secret key (created in Development when there is
+    /// none), the database (kept alive when in memory, its folder created when it is a SQLite file), migrations, the
+    /// roles, the admin account, then a warning about stored secret values whose key is gone. Reference and sample data
+    /// (Phase 5) join here later.
     /// </summary>
     public static async Task InitializeVitalsAsync(this WebApplication app)
     {
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LoggerName);
         WarnWhenNotServedOverHttps(app, logger);
+        SecretKeySetup.Resolve(app, logger);
 
         app.Services.GetRequiredService<SqliteKeepAlive>().Open();
         CreateDatabaseFolder(app.Configuration);
@@ -41,6 +43,7 @@ public static class StartupWork
 
         await IdentitySeeding.EnsureRolesAsync(services);
         await IdentitySeeding.SeedAdminAsync(services, app.Configuration);
+        await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
     }
 
     /// <summary>

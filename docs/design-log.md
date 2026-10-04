@@ -192,3 +192,61 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - Numbers sent as strings are still accepted.
 - `GET systems` filters in memory, which is fine at a few hundred systems.
 - Lookup sort orders and template `order` values may be negative; only component placement is checked.
+
+## 2026-10-04: Phase 4 (audit, secrets, attachments)
+
+**Every audited change writes its audit event in the same save, through a SaveChanges interceptor.** Old and new values are recorded per property; for a record's document, only the changed field keys. Passwords, password hashes, security stamps and secret values are never written, and neither are key ids or storage file names. Tests fail when a new entity or property hasn't been classified for audit. *Why:* history can't drift from the data, and nothing sensitive ends up in it.
+
+**Domain actions (Archive, Restore, Review, UpgradeTemplate, Reveal, PasswordReset) label the event they cause rather than writing a second one.** *Why:* one event per change keeps history readable.
+
+**The audit log has no retention limit and no foreign keys yet.** *Why:* events must outlive what they describe. Retention is a later operational decision.
+
+**Record history:** a record shows its own events. A link appears in the history of the record it starts from, and a system's history doesn't include its components' events. *Why:* simple, predictable queries. Wider history views can come with the UI.
+
+**Secret keys:**
+- Development creates a key in user-secrets on first run. The file is written in one step, owner-only from the start, and locked against a second process.
+- Testing uses a key from configuration.
+- Everywhere else a missing key stops startup.
+- A warning names stored values whose key is gone.
+
+*Why:* there should never be a silent fallback to an unprotected value.
+
+**Readers can't reveal secrets. Editors and administrators can, even on archived records,** and every reveal is audited before the value is returned. An unreadable value is a 409, with the reason logged. *Why:* recovering a credential from a retired system is a legitimate need, and the audit trail covers it.
+
+**Re-encrypting stored values when the active key changes is left open.** *Why:* reading with old key ids already works. A re-encryption job can come later.
+
+**Attachments:**
+- An upload over the limit is a 413 rather than the spec's 400. Both name the limit.
+- Allowed types can be extended (bmp, tif, tiff, doc, xls, ppt, msg, log, md). SVG, HTML and other active content can never be allowed.
+- Office files with an oversized ZIP directory are refused.
+- Downloads are always `no-store`.
+- `GET records/{id}/attachments` lists a record's files.
+
+*Why:* safe defaults that an administrator can't accidentally make unsafe.
+
+**The upload endpoint reads the antiforgery token from the header only, never from the form body.** *Why:* multipart forms would otherwise let a forged form carry its own token.
+
+**Left open for later phases:**
+- Settings that hold secrets (the SMTP password) must be redacted before sub-project 5.
+- External-login linking must be audited before SSO (sub-project 6).
+- Checking images inside rich text against the record's attachments.
+- A disk quota for attachments.
+
+**Secret format:**
+- Each encrypted value is bound to its record and item through associated data (`vitals-secret-v1:{recordId}:{itemId}`).
+- The field key is deliberately left out, so an upgrade can rename the field without re-encrypting.
+- A fixed known-answer test pins the format, so a change can't make stored values unreadable.
+
+*Accepted:* someone with direct database write access could swap two ciphertexts between fields of the same record that share an item id. That access already allows far worse.
+
+**More accepted races and limits (Phase 4a):**
+- A clear that races a record save can give a confusing 409 that carries the client's own stamp; retrying works.
+- A set that races a save can leave a value whose secret was just removed. It can't be revealed, and the next save deletes it.
+- Failed reveal attempts (an unreadable value) are logged but not audited.
+- If Identity ever re-hashes a password at sign-in, that shows up as an update by the user with the password redacted. It is not a password change.
+
+*Why:* each is rare, none exposes a value, and preventing them would need locking across services.
+
+**The audit log is indexed by (entity type, entity id) and by (entity id, time).** *Why:* the log is never pruned, so filtering by item must not scan the table.
+
+**Tests never read or write the developer's user-secrets store.** The API test project redirects the user-secrets location to a temporary folder for the whole run (`APPDATA`), and the key setup refuses to fall back to the real store during a test run (`VITALS_TEST_RUN`). *Why:* a test once wrote a development key into the real store by accident, and tests in the Development environment were still reading it. The store holds real credentials, so isolation has to be structural, not a matter of care.
