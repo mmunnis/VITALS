@@ -55,7 +55,10 @@ public sealed record RecordResponse
     /// <summary>Sections in display order, each with its fields in display order.</summary>
     public required IReadOnlyList<LayoutSectionResponse> Layout { get; init; }
 
-    /// <summary>Values keyed by field key.</summary>
+    /// <summary>
+    /// Values keyed by field key. Each secret value carries <c>hasStoredValue</c> (true when a value is stored for it);
+    /// the server ignores it when a save sends it back.
+    /// </summary>
     public required JsonObject Values { get; init; }
 
     /// <summary>Sections added to this record only.</summary>
@@ -123,7 +126,7 @@ public sealed record RecordResponse
         TemplateVersion = record.TemplateVersion,
         TemplateCurrentVersion = record.TemplateCurrentVersion,
         Layout = record.Layout.Sections.Select(LayoutSectionResponse.From).ToList(),
-        Values = record.Document.Values,
+        Values = record.ReadValues,
         ExtraSections = record.Document.ExtraSections.Select(SectionDefinitionResponse.From).ToList(),
         ExtraFields = record.Document.ExtraFields.Select(FieldDefinitionResponse.From).ToList(),
         PinnedFields = record.Layout.AllFields.Where(f => f.Definition.Pinned).Select(f => f.Definition.Key).ToList(),

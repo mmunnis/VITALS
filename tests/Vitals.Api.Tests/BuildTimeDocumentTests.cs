@@ -29,6 +29,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/auth/antiforgery", "get", "204")]
     [InlineData("/api/v1/knowledge-entries/{id}", "delete", "204")]
     [InlineData("/api/v1/links/{id}", "delete", "204")]
+    [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "put", "204")]
+    [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "delete", "204")]
     public void Operations_without_a_body_answer_204(string path, string method, string status)
     {
         var responses = Responses(path, method);
@@ -64,6 +66,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/lookups/{category}", "put", "#/components/schemas/LookupListResponse")]
     [InlineData("/api/v1/settings", "get", "#/components/schemas/SettingsResponse")]
     [InlineData("/api/v1/settings", "put", "#/components/schemas/SettingsResponse")]
+    [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", "#/components/schemas/RevealedSecretResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -122,6 +125,9 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/lookups/{category}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/settings", "get", new[] { "401", "403" })]
     [InlineData("/api/v1/settings", "put", new[] { "400", "401", "403", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", new[] { "400", "401", "403", "404", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -372,6 +378,7 @@ public class BuildTimeDocumentTests
     [InlineData("ReplaceLookupsRequest", new[] { "values", "expectedVersion" })]
     [InlineData("LookupValueRequest", new[] { "code", "label", "sortOrder", "isActive", "reviewCycleDays", "inverseLabel" })]
     [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "expectedVersion" })]
+    [InlineData("SetSecretValueRequest", new[] { "value" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
