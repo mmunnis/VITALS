@@ -54,6 +54,13 @@ curl -s -c jar -b jar http://localhost:5180/api/v1/me
 
 Passwords need at least 12 characters, with a digit, a lower-case letter, an upper-case letter and a symbol (ASP.NET Core Identity's defaults, with a longer minimum). Five failed sign-ins lock an account for 15 minutes; an administrator's password reset unlocks it.
 
+## Deployment notes
+
+- Never deploy the Development environment. It has an administrator password committed to the repository, cookies that are not HTTPS-only and the developer exception page.
+- Outside Development the API must see HTTPS: serve it directly over HTTPS or run it in-process in IIS. Sign-in and every change need it, and the API logs a warning at startup when it is not listening on an HTTPS address. A proxy that terminates TLS does not work yet, because forwarded headers are not supported.
+- Keep at least two active administrators. If the only administrator is locked out after failed sign-ins, only a change in the database can undo it.
+- SQLite: if a process is killed in the middle of a migration, a leftover row in the `__EFMigrationsLock` table can stop the next start. Delete that row.
+
 ## Test
 
 ```bash
