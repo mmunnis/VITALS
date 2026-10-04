@@ -55,6 +55,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/templates/{id}", "put", "#/components/schemas/TemplateResponse")]
     [InlineData("/api/v1/templates/{id}", "delete", "#/components/schemas/TemplateSummaryResponse")]
     [InlineData("/api/v1/templates/{id}/versions/{version}", "get", "#/components/schemas/TemplateVersionResponse")]
+    [InlineData("/api/v1/records/{id}/upgrade-template", "post", "#/components/schemas/UpgradeTemplateResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -98,6 +99,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/templates/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/templates/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/templates/{id}/versions/{version}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{id}/upgrade-template", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -208,6 +210,7 @@ public class BuildTimeDocumentTests
     [InlineData("MoveComponentRequest", new[] { "parentComponentId", "sortOrder", "concurrencyStamp" })]
     [InlineData("CreateTemplateRequest", new[] { "name", "appliesTo" })]
     [InlineData("UpdateTemplateRequest", new[] { "expectedVersion", "sections", "fields" })]
+    [InlineData("UpgradeTemplateRequest", new[] { "concurrencyStamp" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
