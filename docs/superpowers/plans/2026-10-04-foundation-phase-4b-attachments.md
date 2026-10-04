@@ -26,7 +26,7 @@
 - `docs/superpowers/plans/2026-10-03-foundation-phase-2b-services.md`: "Notes for later phases"
 - `docs/superpowers/plans/2026-10-04-foundation-phase-3a-host-auth.md`: Decision 33, "Later phases"
 - `docs/superpowers/plans/2026-10-04-foundation-phase-3b-endpoints.md`: "Next: Phase 4", "Notes for Phase 4 and Phase 5"
-- `docs/superpowers/plans/2026-10-04-foundation-phase-4a-audit-and-secrets.md`: "Next: Phase 4b"
+- `docs/superpowers/plans/2026-10-04-foundation-phase-4a-audit-and-secrets.md`: "Next: Phase 4b" and "Status at merge"
 
 **Out of scope:**
 - The attachment UI and drag-and-drop (sub-project 2), search over attachment content (sub-project 4), exports that embed images (sub-project 3)
@@ -52,6 +52,7 @@
 | OpenAPI convention, `ApiResults`, `BuildTimeDocumentTests` rows (3a; 3b) | Task 5 (the upload is documented as a form with one binary `file`, the download as binary) |
 | Antiforgery is checked before the body is read (3b) | Task 5: the middleware runs before form binding, and the token is read from the header only, never from the form (Decision 7) |
 | Test hosts keep attachments in a temporary folder deleted with the factory (4a "Next") | Task 4 (`VitalsApiFactory.AttachmentsPath`) |
+| No test touches the developer's user-secrets store or profile: `TestRunIsolation` points `APPDATA` and `HOME` at a per-run temporary folder and sets `VITALS_TEST_RUN` (4a "Status at merge") | Unchanged and relied on. Every file this phase's tests write goes under the temporary folder (`Path.GetTempPath()`): the stores of the Data tests, each factory's attachments folder, and the unwritable folder of `StorageSetupTests`; `A_relative_folder_is_resolved_against_the_content_root` builds the options without starting a host, so it creates no folder in the repository |
 | Persist data protection keys, forwarded headers, security headers for the SPA (3a; 3b) | Not in this phase; carried forward in "Next" |
 | The first SQL Server run on a Windows machine (2a; 3a; 3b; 4a) | Still open; carried in the exit criteria |
 
@@ -73,14 +74,14 @@ Log these in `docs/design-log.md` when the phase is merged.
 
 ## Conventions for every task
 
-- Run all commands from the repo root `/Users/blackmetallic/Development/VITALS`, on branch `feature/foundation-phase-4b`, made from `main` after Phase 4a is merged.
+- Run all commands from the repo root `/Users/blackmetallic/Development/VITALS`, on branch `feature/foundation-phase-4b`, made from `main` after Phase 4a was merged (PR #6, `778b5c5`).
 - Start every shell with `export PATH="$HOME/.dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1`. The command blocks below assume it.
 - `TreatWarningsAsErrors` is on. A warning fails the build, so fix it; never suppress it.
 - Commit with `git add` and explicit file paths. Never use `git add -A` or `git add .`.
 - Commit messages end with the trailer line `Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>`.
 - No migrations in this phase: the `Attachments` table exists since Phase 2a. Never edit an existing migration.
 - Namespaces: `Vitals.Data.Attachments`; API code in `Vitals.Api.Endpoints`, `Vitals.Api.Contracts`, `Vitals.Api.Hosting`, `Vitals.Api.Http`; tests in `Vitals.Data.Tests.Attachments` and `Vitals.Api.Tests`.
-- Expected test counts per project. At the start: `Vitals.Core.Tests` 429, `Vitals.Data.Tests` 368, `Vitals.Api.Tests` 501. Core does not change in this phase.
+- Expected test counts per project. At the start: `Vitals.Core.Tests` 429, `Vitals.Data.Tests` 396, `Vitals.Api.Tests` 518 (Phase 4a's counts at merge). Core does not change in this phase.
 - When a step says "replace", the text to find occurs exactly once in the file.
 
 ## File map (created or changed in this phase)
@@ -632,7 +633,7 @@ public static class FileTypes
 - [ ] **Step 4: Run the tests**
 
 Run: `dotnet test tests/Vitals.Data.Tests`
-Expected: `Passed: 433, Skipped: 0, Total: 433`.
+Expected: `Passed: 461, Skipped: 0, Total: 461`.
 
 - [ ] **Step 5: Commit**
 
@@ -885,7 +886,7 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
 - [ ] **Step 4: Run the tests**
 
 Run: `dotnet test tests/Vitals.Data.Tests`
-Expected: `Passed: 442, Skipped: 0, Total: 442`.
+Expected: `Passed: 470, Skipped: 0, Total: 470`.
 
 The tests leave no folder behind:
 
@@ -1558,7 +1559,7 @@ with:
 - [ ] **Step 4: Run the tests**
 
 Run: `dotnet test tests/Vitals.Data.Tests`
-Expected: `Passed: 460, Skipped: 0, Total: 460`.
+Expected: `Passed: 488, Skipped: 0, Total: 488`.
 
 - [ ] **Step 5: Commit**
 
@@ -1993,7 +1994,7 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 - [ ] **Step 4: Run the tests**
 
 Run: `dotnet test tests/Vitals.Api.Tests`
-Expected: `Passed: 509, Skipped: 0, Total: 509`.
+Expected: `Passed: 526, Skipped: 0, Total: 526`.
 
 Every factory's folder is gone after the run:
 
@@ -2375,7 +2376,7 @@ with:
 - [ ] **Step 2: Run the tests and see them fail**
 
 Run: `dotnet test tests/Vitals.Api.Tests`
-Expected: `Failed: 25, Passed: 509, Skipped: 0, Total: 534`: the thirteen `AttachmentEndpointsTests`, the four new policy rows and eight new `BuildTimeDocumentTests` rows and facts.
+Expected: `Failed: 25, Passed: 526, Skipped: 0, Total: 551`: the thirteen `AttachmentEndpointsTests`, the four new policy rows and eight new `BuildTimeDocumentTests` rows and facts.
 
 - [ ] **Step 3: Add the contract and the endpoints, and read the antiforgery token from the header only**
 
@@ -2562,7 +2563,7 @@ app.Run();
 - [ ] **Step 4: Run the tests**
 
 Run: `dotnet test tests/Vitals.Api.Tests`
-Expected: `Passed: 534, Skipped: 0, Total: 534`.
+Expected: `Passed: 551, Skipped: 0, Total: 551`.
 
 Run: `ls "${TMPDIR:-/tmp}" | grep -c vitals-test || true`
 Expected: `0`
@@ -2590,7 +2591,7 @@ The README shows how to upload and download from a script, lists the Storage set
 In `README.md`, replace:
 
 ```markdown
-Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`. Events are kept for good: there is no retention period yet.
+Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
 
 ## Configuration
 ```
@@ -2598,7 +2599,7 @@ Every change to records, templates, knowledge entries, reviews, links, secret va
 with:
 
 ````markdown
-Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`. Events are kept for good: there is no retention period yet.
+Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
 
 ## Attachments
 
@@ -2641,7 +2642,7 @@ In `README.md`, replace:
 ```markdown
 - SQLite: if a process is killed in the middle of a migration, a leftover row in the `__EFMigrationsLock` table can stop the next start. Delete that row.
 - Set the secret key as environment variables or in a secret store, never in a file in the repository. Make a key with `openssl rand -base64 32`, then set `Secrets__ActiveKeyId=k1` and `Secrets__Keys__k1=<the key>`. Back the key up with the database backups: secret values cannot be read without it.
-- To rotate the key, add a new one (`Secrets__Keys__k2`) and make it the active one (`Secrets__ActiveKeyId=k2`). New values use the new key; values stored before stay readable while the old key is configured, and the API warns at startup about stored values whose key is missing. Re-encrypting old values with the new key is not available yet, so keep old keys.
+- To rotate the key, add a new one (`Secrets__Keys__k2`) and make it the active one (`Secrets__ActiveKeyId=k2`). New values use the new key; values stored before stay readable while the old key is configured, and the API warns at startup about stored values whose key is missing. Re-encrypting old values with the new key is not available yet, so keep old keys. Revealing a value whose key is no longer configured (or whose stored bytes were changed) answers 409; the reason is in the API's log. Key ids ignore case: `K1` and `k1` are the same key.
 ```
 
 with:
@@ -2651,7 +2652,7 @@ with:
 - Set the secret key as environment variables or in a secret store, never in a file in the repository. Make a key with `openssl rand -base64 32`, then set `Secrets__ActiveKeyId=k1` and `Secrets__Keys__k1=<the key>`. Back the key up with the database backups: secret values cannot be read without it.
 - Set `Storage:AttachmentsPath` to an absolute folder outside the application folder, so a redeployment that replaces the application folder cannot delete the attachments, and outside any folder a web server publishes. The API creates the folder if needed and does not start when it cannot write there. Back it up with the database: the database holds each file's name and hash, the folder holds its content. Watch its free space: nothing limits how much the editors upload in total.
 - Behind IIS, raise the request filtering limit (`maxAllowedContentLength` in `web.config`, 30 MB by default) to at least `Storage:MaxAttachmentBytes` plus 64 KB, or larger uploads are refused before they reach VITALS.
-- To rotate the key, add a new one (`Secrets__Keys__k2`) and make it the active one (`Secrets__ActiveKeyId=k2`). New values use the new key; values stored before stay readable while the old key is configured, and the API warns at startup about stored values whose key is missing. Re-encrypting old values with the new key is not available yet, so keep old keys.
+- To rotate the key, add a new one (`Secrets__Keys__k2`) and make it the active one (`Secrets__ActiveKeyId=k2`). New values use the new key; values stored before stay readable while the old key is configured, and the API warns at startup about stored values whose key is missing. Re-encrypting old values with the new key is not available yet, so keep old keys. Revealing a value whose key is no longer configured (or whose stored bytes were changed) answers 409; the reason is in the API's log. Key ids ignore case: `K1` and `k1` are the same key.
 ```
 
 In `README.md`, replace:
@@ -2684,7 +2685,7 @@ Run: `dotnet build Vitals.slnx`
 Expected: `Build succeeded.`, `0 Warning(s)` and `0 Error(s)`
 
 Run: `dotnet test Vitals.slnx`
-Expected: `Passed: 429, Skipped: 0, Total: 429`, `Passed: 460, Skipped: 0, Total: 460` and `Passed: 534, Skipped: 0, Total: 534` for `Vitals.Core.Tests` (unchanged), `Vitals.Data.Tests` (368 at the start) and `Vitals.Api.Tests` (501).
+Expected: `Passed: 429, Skipped: 0, Total: 429`, `Passed: 488, Skipped: 0, Total: 488` and `Passed: 551, Skipped: 0, Total: 551` for `Vitals.Core.Tests` (unchanged), `Vitals.Data.Tests` (396 at the start) and `Vitals.Api.Tests` (518).
 
 No database files, test folders or attachments are left behind by the build or the tests:
 
@@ -2791,7 +2792,7 @@ Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 
 ## Phase 4b exit criteria
 
-- `dotnet build Vitals.slnx` reports 0 warnings, and `dotnet test Vitals.slnx` is all green: 429 Core, 460 Data and 534 Api tests.
+- `dotnet build Vitals.slnx` reports 0 warnings, and `dotnet test Vitals.slnx` is all green: 429 Core, 488 Data and 551 Api tests.
 - No schema change in this phase: no new migration.
 - **Endpoints** (under `/api/v1`, inside the group): `GET records/{recordId}/attachments` and `GET attachments/{id}` (CanRead), `POST records/{recordId}/attachments` and `DELETE attachments/{id}` (CanEdit).
 - **Uploads:** one multipart part `file`, up to `Storage:MaxAttachmentBytes` (25 MB by default; 413 above it with the limit named, before the body is read); an allowed extension that VITALS can check; content that matches the extension; never SVG or HTML; stored under a generated name with its size and SHA-256; the antiforgery token read from the header only.
