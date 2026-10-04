@@ -1,0 +1,234 @@
+using Microsoft.EntityFrameworkCore;
+using Vitals.Core.Fields;
+using Vitals.Core.Records;
+using Vitals.Data.Entities;
+using Vitals.Data.Tests.Support;
+
+namespace Vitals.Data.Tests.Model;
+
+public sealed class ModelTests : IDisposable
+{
+    private readonly TestDatabase _database = new();
+
+    public void Dispose() => _database.Dispose();
+
+    [Fact]
+    public void Ids_are_version_7_guids_assigned_in_code()
+    {
+        Assert.Equal(7, TestData.Template().Id.Version);
+        Assert.Equal(7, new ReviewEntity { ReviewedBy = "Test" }.Id.Version);
+    }
+
+    [Fact]
+    public async Task Timestamps_read_back_as_utc()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var system = await TestData.AddSystemAsync(db);
+            system.LastReviewedAt = TestData.Now.AddDays(-3);
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = _database.CreateContext();
+        var stored = await read.Records.SingleAsync();
+        Assert.Equal(DateTimeKind.Utc, stored.CreatedAt.Kind);
+        Assert.Equal(TestData.Now, stored.CreatedAt);
+        Assert.Equal(DateTimeKind.Utc, stored.LastReviewedAt!.Value.Kind);
+        Assert.Equal(TestData.Now.AddDays(-3), stored.LastReviewedAt);
+    }
+
+    [Fact]
+    public async Task Calendar_dates_round_trip()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            await TestData.AddSystemAsync(db);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(new DateOnly(2027, 1, 1), (await read.Records.SingleAsync()).NextReviewDue);
+    }
+
+    [Fact]
+    public async Task Aliases_are_stored_as_a_json_array_and_changes_are_detected()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var template = TestData.Template();
+            var system = TestData.System(template);
+            system.Aliases = ["Harbor", "HHR"];
+            db.AddRange(template, TestData.Version(template), system);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            var stored = await db.Records.SingleAsync();
+            Assert.Equal(["Harbor", "HHR"], stored.Aliases);
+            stored.Aliases.Add("Payroll");
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = _database.CreateContext();
+        var raw = await read.Database.SqlQueryRaw<string>("""SELECT "Aliases" AS "Value" FROM "Records" """).SingleAsync();
+        Assert.Equal("""["Harbor","HHR","Payroll"]""", raw);
+    }
+
+    [Fact]
+    public async Task Enums_are_stored_as_strings()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var system = await TestData.AddSystemAsync(db);
+            var template = TestData.Template("Interface", TemplateAppliesTo.Component);
+            db.AddRange(template, ExpiryWatchEntity.Create(system.Id, system.Id, new WatchedDate("certificates", null, WatchKind.Certificate, "harbor.riverton.gov", new DateOnly(2026, 11, 1))));
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = _database.CreateContext();
+        var appliesTo = await read.Database.SqlQueryRaw<string>("""SELECT "AppliesTo" AS "Value" FROM "Templates" ORDER BY "AppliesTo" """).ToListAsync();
+        Assert.Equal(["Component", "System"], appliesTo);
+        Assert.Equal("Certificate", await read.Database.SqlQueryRaw<string>("""SELECT "Kind" AS "Value" FROM "ExpiryWatches" """).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Systems_and_components_share_the_records_table()
+    {
+        Guid systemId;
+        await using (var db = _database.CreateContext())
+        {
+            var system = await TestData.AddSystemAsync(db);
+            systemId = system.Id;
+            db.Add(TestData.Component(system));
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = _database.CreateContext();
+        var kinds = await read.Database.SqlQueryRaw<string>("""SELECT "Kind" AS "Value" FROM "Records" ORDER BY "Kind" """).ToListAsync();
+        Assert.Equal(["Component", "System"], kinds);
+        Assert.Equal(systemId, (await read.Records.OfType<ComponentRecord>().SingleAsync()).SystemId);
+        Assert.Equal("A", (await read.Records.OfType<SystemRecord>().SingleAsync()).ClassCode);
+    }
+
+    [Fact]
+    public async Task A_stale_record_concurrency_stamp_is_rejected()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            await TestData.AddSystemAsync(db);
+        }
+
+        await using var first = _database.CreateContext();
+        await using var second = _database.CreateContext();
+        var a = await first.Records.SingleAsync();
+        var b = await second.Records.SingleAsync();
+
+        a.Name = "Harbor HR Cloud";
+        a.ConcurrencyStamp = Guid.NewGuid();
+        await first.SaveChangesAsync();
+
+        b.Name = "Harbor";
+        b.ConcurrencyStamp = Guid.NewGuid();
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task A_template_current_version_is_a_concurrency_token()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var template = TestData.Template();
+            db.AddRange(template, TestData.Version(template));
+            await db.SaveChangesAsync();
+        }
+
+        await using var first = _database.CreateContext();
+        await using var second = _database.CreateContext();
+        var a = await first.Templates.SingleAsync();
+        var b = await second.Templates.SingleAsync();
+
+        a.CurrentVersion = 2;
+        await first.SaveChangesAsync();
+
+        b.CurrentVersion = 2;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Knowledge_entry_numbers_are_unique()
+    {
+        await using var db = _database.CreateContext();
+        var system = await TestData.AddSystemAsync(db);
+        db.AddRange(Entry(system.Id, 31), Entry(system.Id, 31));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task A_record_link_of_the_same_type_between_the_same_records_is_unique()
+    {
+        await using var db = _database.CreateContext();
+        var harbor = await TestData.AddSystemAsync(db);
+        var erp = TestData.System(await db.Templates.SingleAsync(), "Riverton ERP");
+        db.Add(erp);
+        db.AddRange(
+            new RecordLinkEntity { FromRecordId = harbor.Id, ToRecordId = erp.Id, LinkTypeCode = "depends-on" },
+            new RecordLinkEntity { FromRecordId = harbor.Id, ToRecordId = erp.Id, LinkTypeCode = "integrates-with" });
+        await db.SaveChangesAsync();
+
+        db.Add(new RecordLinkEntity { FromRecordId = harbor.Id, ToRecordId = erp.Id, LinkTypeCode = "depends-on" });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Expiry_watches_may_repeat_a_record_field_and_item()
+    {
+        await using var db = _database.CreateContext();
+        var system = await TestData.AddSystemAsync(db);
+        var itemId = Guid.NewGuid();
+        var watched = new WatchedDate("renewals", itemId, WatchKind.Date, "Renewal", new DateOnly(2027, 6, 30));
+        db.AddRange(ExpiryWatchEntity.Create(system.Id, system.Id, watched), ExpiryWatchEntity.Create(system.Id, system.Id, watched));
+
+        await db.SaveChangesAsync();
+
+        Assert.Equal(2, await db.ExpiryWatches.CountAsync());
+    }
+
+    [Fact]
+    public void Expiry_watch_names_are_truncated_to_the_column_length()
+    {
+        var watched = new WatchedDate("certificates", null, WatchKind.Certificate, new string('x', 600), new DateOnly(2026, 11, 1));
+
+        var watch = ExpiryWatchEntity.Create(Guid.NewGuid(), Guid.NewGuid(), watched);
+
+        Assert.Equal(ColumnLengths.ExpiryWatchName, watch.Name.Length);
+    }
+
+    [Fact]
+    public void Field_index_rows_come_from_projected_terms()
+    {
+        var recordId = Guid.NewGuid();
+        var systemId = Guid.NewGuid();
+
+        var row = FieldIndexEntity.Create(recordId, systemId, new FieldIndexTerm("environments", IndexTermKind.Host, "hrapp-p01.corp.riverton.gov"));
+
+        Assert.Equal(recordId, row.RecordId);
+        Assert.Equal(systemId, row.SystemId);
+        Assert.Equal("environments", row.FieldKey);
+        Assert.Equal(IndexTermKind.Host, row.TermKind);
+        Assert.Equal("hrapp-p01.corp.riverton.gov", row.Value);
+    }
+
+    private static KnowledgeEntryEntity Entry(Guid recordId, int number) => new()
+    {
+        Number = number,
+        RecordId = recordId,
+        Title = "Payroll export fails after password change",
+        Solution = "<p>Update the stored credential.</p>",
+        CreatedAt = TestData.Now,
+        CreatedBy = "Test",
+        UpdatedAt = TestData.Now,
+        UpdatedBy = "Test",
+    };
+}
