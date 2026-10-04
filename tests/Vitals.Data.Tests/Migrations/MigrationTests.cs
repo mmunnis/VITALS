@@ -37,7 +37,7 @@ public class MigrationTests
         await using var connection = new SqliteConnection("DataSource=:memory:");
         await using var db = SqliteContext(connection);
 
-        Assert.EndsWith("_Initial", db.Database.GetMigrations().First());
+        Assert.Equal(["Initial", "ArchiveBatch"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
@@ -47,7 +47,7 @@ public class MigrationTests
         var guard = new NoConnectionInterceptor();
         using var db = SqlServerContext(guard);
 
-        Assert.EndsWith("_Initial", db.Database.GetMigrations().First());
+        Assert.Equal(["Initial", "ArchiveBatch"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.False(guard.Attempted);
     }
