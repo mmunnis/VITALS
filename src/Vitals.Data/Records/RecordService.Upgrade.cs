@@ -1,0 +1,69 @@
+using Microsoft.EntityFrameworkCore;
+using Vitals.Core.Fields;
+using Vitals.Core.Records;
+using Vitals.Core.Templates;
+
+namespace Vitals.Data.Records;
+
+/// <summary>
+/// The record on its new template version, and the errors of values it carried over that fail the new version's
+/// stricter settings. The record is saved all the same; the editor fixes the values in the next save (spec 11).
+/// </summary>
+public sealed record UpgradeOutcome(RecordDetails Record, IReadOnlyList<FieldError> Errors);
+
+public sealed partial class RecordService
+{
+    /// <summary>
+    /// <c>POST records/{id}/upgrade-template</c>: moves the record to its template's newest version when an editor
+    /// accepts it (spec 4.3). The stamp must be the one the editor read. <see cref="TemplateUpgrader"/> keeps every
+    /// value (removed fields become record-only fields), the document is processed against the new version, and the
+    /// projections are rebuilt. A record already on the newest version is left as it is. The template may have been
+    /// archived since: a record that follows it may still move to its newest version (only new records are refused).
+    /// </summary>
+    public async Task<OperationResult<UpgradeOutcome>> UpgradeTemplateAsync(Guid id, Guid concurrencyStamp, CancellationToken cancellationToken = default)
+    {
+        var record = await FindAsync(id, null, tracked: true, cancellationToken);
+        if (record is null)
+        {
+            return OperationResult<UpgradeOutcome>.NotFound(MissingMessage(null));
+        }
+
+        if (record.ConcurrencyStamp != concurrencyStamp)
+        {
+            return OperationResult<UpgradeOutcome>.Conflict(StaleMessage, record.ConcurrencyStamp);
+        }
+
+        if (record.IsArchived)
+        {
+            return OperationResult<UpgradeOutcome>.Conflict(ArchivedMessage);
+        }
+
+        var template = await db.Templates.AsNoTracking().SingleAsync(t => t.Id == record.TemplateId, cancellationToken);
+        if (record.TemplateVersion == template.CurrentVersion)
+        {
+            return OperationResult<UpgradeOutcome>.Ok(new UpgradeOutcome(await DetailsAsync(id, cancellationToken), []));
+        }
+
+        var from = await DefinitionAsync(record.TemplateId, record.TemplateVersion, cancellationToken);
+        var to = await DefinitionAsync(record.TemplateId, template.CurrentVersion, cancellationToken);
+        var upgraded = TemplateUpgrader.Upgrade(RecordDocument.FromJson(record.Document), from, to);
+
+        // Phase 4: SecretValues rows of the fields in upgraded.RenamedKeys (old key → new key) are re-keyed here, in
+        // this same SaveChanges (spec 4.3). Until then no secret values are stored, so nothing needs re-keying.
+
+        // The upgraded document is also the "previous" one: values this build cannot understand are carried forward
+        // from it, including any the upgrader moved to a renamed record-only field.
+        var (processed, context) = await ProcessAsync(record, isNew: false, upgraded.Document, to, upgraded.Document, cancellationToken);
+        record.TemplateVersion = template.CurrentVersion;
+        await StoreDocumentAsync(record, processed.Document, to, context, cancellationToken);
+        record.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        record.UpdatedBy = UserStamp.Name(user);
+        record.ConcurrencyStamp = Guid.NewGuid();
+        if (await SaveEditAsync(id, concurrencyStamp, cancellationToken) is { } current)
+        {
+            return OperationResult<UpgradeOutcome>.Conflict(StaleMessage, current);
+        }
+
+        return OperationResult<UpgradeOutcome>.Ok(new UpgradeOutcome(await DetailsAsync(id, cancellationToken), processed.Errors));
+    }
+}
