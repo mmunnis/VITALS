@@ -18,12 +18,13 @@ public enum OperationStatus
 public sealed class OperationResult<T>
     where T : notnull
 {
-    private OperationResult(OperationStatus status, T? value, IReadOnlyList<FieldError> errors, string? message)
+    private OperationResult(OperationStatus status, T? value, IReadOnlyList<FieldError> errors, string? message, Guid? currentStamp = null)
     {
         Status = status;
         Value = value;
         Errors = errors;
         Message = message;
+        CurrentStamp = currentStamp;
     }
 
     public OperationStatus Status { get; }
@@ -36,6 +37,12 @@ public sealed class OperationResult<T>
 
     /// <summary>A sentence for the user, for NotFound and Conflict (and optionally Invalid).</summary>
     public string? Message { get; }
+
+    /// <summary>
+    /// Set only on a Conflict caused by a stale <c>ConcurrencyStamp</c>: the stamp the record (or knowledge entry) has now.
+    /// Phase 3 returns it in the 409 ProblemDetails (spec section 5).
+    /// </summary>
+    public Guid? CurrentStamp { get; }
 
     [MemberNotNullWhen(true, nameof(Value))]
     public bool IsOk => Status == OperationStatus.Ok;
@@ -57,4 +64,7 @@ public sealed class OperationResult<T>
     public static OperationResult<T> NotFound(string message) => new(OperationStatus.NotFound, default, [], message);
 
     public static OperationResult<T> Conflict(string message) => new(OperationStatus.Conflict, default, [], message);
+
+    /// <summary>A stale save: someone else saved since the caller read <paramref name="currentStamp"/>'s predecessor.</summary>
+    public static OperationResult<T> Conflict(string message, Guid currentStamp) => new(OperationStatus.Conflict, default, [], message, currentStamp);
 }
