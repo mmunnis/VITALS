@@ -4,7 +4,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Knowledge;
+using Vitals.Data.Links;
 using Vitals.Data.Lookups;
+using Vitals.Data.Records;
 using Vitals.Data.Reviews;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
@@ -18,6 +21,8 @@ public static class ServiceCollectionExtensions
     /// the Core services, the domain services, <see cref="TimeProvider.System"/> and <see cref="SystemUser"/> as the acting user.
     /// Configuration is read when the first DbContext is created, so values added after this call still apply.
     /// Register your own FieldTypeRegistry, TimeProvider or ICurrentUser before calling this to replace the defaults.
+    /// Domain services are scoped, so the services of one request share one DbContext. Logging is added if the host has
+    /// not added it (the review recompute logs what it could not update).
     /// </summary>
     public static IServiceCollection AddVitalsData(this IServiceCollection services, IConfiguration configuration)
     {
@@ -38,6 +43,10 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<LookupService>();
         services.TryAddScoped<SettingsService>();
         services.TryAddScoped<TemplateService>();
+        services.TryAddScoped<RecordService>();
+        services.TryAddScoped<KnowledgeEntryService>();
+        services.TryAddScoped<ReviewService>();
+        services.TryAddScoped<LinkService>();
         return services;
     }
 }
