@@ -102,3 +102,21 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Unreadable stored settings fall back to their defaults.** *Why:* the app keeps working even if a row is hand-edited badly.
 
 **Inactive codes are accepted inside documents.** *Why:* documents can't tell old values from new ones. Only forms filter to active codes.
+
+## 2026-10-03: Phase 2b (record services)
+
+**A stale save gets a 409 that carries the current stamp.** Server-owned writes (reviews, review-date recomputes) retry once after a collision. *Why:* the editor can reload without guessing, and quick actions never break an open edit.
+
+**Review dates are recomputed one system at a time.** Failures are logged and listed, and never thrown from the save that triggered them. The nightly reminder job (sub-project 5) re-runs the full recompute as a backstop. *Why:* "nothing goes stale quietly". One busy record must not leave every other record's due date stale.
+
+**Placement is optional in a record save, and moving has its own operation.** Leaving placement out keeps the component where it is. `MoveAsync` checks the stamp but doesn't re-validate the document. *Why:* a form or script that leaves the fields out must never move a component by accident. Reordering must work even when a record holds values that fail newer template settings.
+
+**Archive stamps a batch id; restore brings back exactly that batch.** This is a new `ArchiveBatch` migration. *Why:* matching on timestamps would silently break the first time any later code touches an archived record.
+
+**Archived records are read-only, but links to them are allowed.** Creating or deleting a link is refused only when both ends are archived. *Why:* "replaced by PeopleTrack (retired 2022)" has to be recordable.
+
+**Upgrading to an archived template is allowed; only creating a record on one is refused.** *Why:* a restored record must be able to reach its template's newest version.
+
+**Owner is optional on systems.** This departs from the spec's table. The dashboard's incomplete list (sub-project 5) should flag systems without an owner, because reminders need `OwnerEmail`. *Why:* the guide says users may leave baseline fields blank.
+
+**Knowledge-entry numbers are never reused.** Deleting an entry is permanent. If the counter row is missing, numbering continues from the highest stored number. *Why:* KB numbers are cited in tickets and conversation, so an old number must never point at a different entry.
