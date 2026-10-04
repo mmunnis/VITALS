@@ -53,7 +53,7 @@ public static class TemplateEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UpdateTemplate")
-            .WithSummary("Saves the definition as the template's next version. expectedVersion must be the current version, or the save is a 409.");
+            .WithSummary("Saves the definition as the template's next version. expectedVersion must be the current version, or the save is a 409 carrying currentVersion.");
 
         templates.MapDelete("/{id:guid}", async (Guid id, TemplateService service, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await service.ArchiveAsync(id, cancellationToken), TemplateSummaryResponse.From))

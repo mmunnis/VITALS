@@ -35,7 +35,7 @@ public static class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("ReplaceLookups")
-            .WithSummary("Replaces every value of a category. expectedVersion must be the version read; a code left out is deleted, unless it is in use (409: deactivate it instead).");
+            .WithSummary("Replaces every value of a category. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. A code left out is deleted, unless it is in use (a 409 without currentVersion: deactivate it instead).");
 
         var settings = api.MapGroup("/settings").WithTags("Settings");
 
@@ -52,7 +52,7 @@ public static class ReferenceDataEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UpdateSettings")
-            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409.");
+            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion.");
 
         return api;
     }

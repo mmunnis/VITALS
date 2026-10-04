@@ -44,7 +44,9 @@ public class LookupEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
 
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Equal(read["version"]!.GetValue<long>() + 1, (await saved.JsonAsync())["version"]!.GetValue<long>());
-        Assert.Equal("Someone else changed these values. Reload them and try again.", await stale.ProblemTitleAsync(HttpStatusCode.Conflict));
+        var problem = await stale.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal("Someone else changed these values. Reload them and try again.", problem["title"]!.GetValue<string>());
+        Assert.Equal(read["version"]!.GetValue<long>() + 1, problem["currentVersion"]!.GetValue<long>());
     }
 
     [Fact]
@@ -58,7 +60,9 @@ public class LookupEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
 
         var response = await admin.Client.PutAsJsonAsync("/api/v1/lookups/SystemType", new { values = withoutVended, expectedVersion = read["version"]!.GetValue<long>() });
 
-        Assert.Equal("Vended is in use, so it can't be deleted. Deactivate it instead.", await response.ProblemTitleAsync(HttpStatusCode.Conflict));
+        var problem = await response.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal("Vended is in use, so it can't be deleted. Deactivate it instead.", problem["title"]!.GetValue<string>());
+        Assert.False(problem.ContainsKey("currentVersion"));
         Assert.Equal(read.ToJsonString(), (await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/lookups/SystemType"))!.ToJsonString());
     }
 

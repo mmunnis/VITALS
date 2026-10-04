@@ -80,7 +80,7 @@ public sealed record CreateTemplateRequest
 
 /// <summary>
 /// A template's next version: the whole definition, and the version it was edited from. If someone else saved a version
-/// since, the save is a 409 and nothing is written.
+/// since, the save is a 409 carrying <c>currentVersion</c> and nothing is written.
 /// </summary>
 public sealed record UpdateTemplateRequest
 {

@@ -74,7 +74,9 @@ public class TemplateEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Equal(2, (await saved.JsonAsync())["currentVersion"]!.GetValue<int>());
-        Assert.Equal("Someone else saved version 2 of this template. Reload it and make your changes again.", await stale.ProblemTitleAsync(HttpStatusCode.Conflict));
+        var problem = await stale.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal("Someone else saved version 2 of this template. Reload it and make your changes again.", problem["title"]!.GetValue<string>());
+        Assert.Equal(2, problem["currentVersion"]!.GetValue<long>());
         var first = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{template.Id()}/versions/1");
         Assert.Single(first!["fields"]!.AsArray());
     }

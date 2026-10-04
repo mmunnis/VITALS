@@ -36,7 +36,9 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
         Assert.Equal(
             $$"""{"defaultReviewCycleDays":400,"expiryReminderWindows":[60,14],"version":{{read["version"]!.GetValue<long>() + 1}}}""",
             await saved.Content.ReadAsStringAsync());
-        Assert.Equal("Someone else changed the settings. Reload them and try again.", await stale.ProblemTitleAsync(HttpStatusCode.Conflict));
+        var problem = await stale.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal("Someone else changed the settings. Reload them and try again.", problem["title"]!.GetValue<string>());
+        Assert.Equal(read["version"]!.GetValue<long>() + 1, problem["currentVersion"]!.GetValue<long>());
     }
 
     [Fact]

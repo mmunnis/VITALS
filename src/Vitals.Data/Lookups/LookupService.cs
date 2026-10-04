@@ -154,7 +154,7 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
         var versionName = Versions.Lookup(canonical);
         if (await Versions.CheckAsync(db, versionName, expectedVersion, cancellationToken) is not { } counter)
         {
-            return OperationResult<LookupList>.Conflict(ChangedMessage);
+            return OperationResult<LookupList>.Conflict(ChangedMessage, await Versions.ReadAsync(db, versionName, cancellationToken));
         }
 
         var existing = await db.LookupValues.Where(l => l.Category == canonical).ToListAsync(cancellationToken);
@@ -205,7 +205,7 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
         Versions.Bump(db, counter);
         if (!await Versions.SaveAsync(db, versionName, expectedVersion, cancellationToken))
         {
-            return OperationResult<LookupList>.Conflict(ChangedMessage);
+            return OperationResult<LookupList>.Conflict(ChangedMessage, await Versions.ReadAsync(db, versionName, cancellationToken));
         }
 
         if (cyclesChanged)

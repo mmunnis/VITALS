@@ -181,7 +181,7 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
 
         if (template.CurrentVersion != expectedVersion)
         {
-            return OperationResult<TemplateDetails>.Conflict(StaleMessage(template.CurrentVersion));
+            return OperationResult<TemplateDetails>.Conflict(StaleMessage(template.CurrentVersion), template.CurrentVersion);
         }
 
         var earlier = await db.TemplateVersions
@@ -227,7 +227,7 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
                 .SingleAsync(cancellationToken);
             if (current != expectedVersion)
             {
-                return OperationResult<TemplateDetails>.Conflict(StaleMessage(current));
+                return OperationResult<TemplateDetails>.Conflict(StaleMessage(current), current);
             }
 
             throw;

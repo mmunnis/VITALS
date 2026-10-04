@@ -62,6 +62,13 @@ public static class RecordApi
         return (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors;
     }
 
+    /// <summary>A problem response with the expected status, as JSON (title, status and any extensions).</summary>
+    public static async Task<JsonObject> ProblemAsync(this HttpResponseMessage response, HttpStatusCode status)
+    {
+        Assert.Equal(status, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonObject>())!;
+    }
+
     /// <summary>The title of a problem response with the expected status.</summary>
     public static async Task<string> ProblemTitleAsync(this HttpResponseMessage response, HttpStatusCode status)
     {

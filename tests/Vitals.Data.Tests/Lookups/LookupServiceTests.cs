@@ -172,6 +172,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Vended is in use, so it can't be deleted. Deactivate it instead.", result.Message);
+        Assert.Null(result.CurrentVersion);
         await using var read = _database.CreateContext();
         Assert.Equal(2, await read.LookupValues.CountAsync(l => l.Category == LookupCategories.SystemType));
     }
@@ -291,6 +292,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
             Assert.Equal("Someone else changed these values. Reload them and try again.", result.Message);
+            Assert.Equal(1, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();
@@ -338,6 +340,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Someone else changed these values. Reload them and try again.", result.Message);
+        Assert.Equal(1, result.CurrentVersion);
         Assert.Equal(["Integration", "Production"], (await new LookupService(db, TestServices.ReviewSchedule(db)).ListAsync(LookupCategories.Environment)).Value!.Values.Select(v => v.Code));
     }
 
@@ -360,6 +363,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
             var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Integration", "Integration", 10)], 1);
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
+            Assert.Equal(2, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();

@@ -42,7 +42,7 @@ public sealed record LookupValueRequest
 
 /// <summary>
 /// Replaces every value of a category. Start from the list GET returns, which includes inactive values: a code left
-/// out is deleted, or refused (409) while in use. Errors are keyed <c>values[i].code</c> and so on.
+/// out is deleted, or refused (409) while in use. A stale version is also a 409, carrying <c>currentVersion</c>. Errors are keyed <c>values[i].code</c> and so on.
 /// </summary>
 public sealed record ReplaceLookupsRequest
 {

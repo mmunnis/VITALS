@@ -143,6 +143,7 @@ public sealed class SettingsServiceTests : IDisposable
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
             Assert.Equal("Someone else changed the settings. Reload them and try again.", result.Message);
+            Assert.Equal(1, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();
@@ -180,6 +181,7 @@ public sealed class SettingsServiceTests : IDisposable
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Someone else changed the settings. Reload them and try again.", result.Message);
+        Assert.Equal(1, result.CurrentVersion);
         Assert.Equal(180, (await new SettingsService(db, TestServices.ReviewSchedule(db)).GetAsync()).Values.DefaultReviewCycleDays);
     }
 
@@ -202,6 +204,7 @@ public sealed class SettingsServiceTests : IDisposable
             var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30]), 1);
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
+            Assert.Equal(2, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();

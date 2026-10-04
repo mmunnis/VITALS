@@ -128,6 +128,16 @@ public class ProblemMappingTests
     }
 
     [Fact]
+    public void A_stale_version_conflict_carries_the_current_version()
+    {
+        var result = Assert.IsType<ProblemHttpResult>(ApiResults.Ok(OperationResult<string>.Conflict("Someone else changed these values. Reload them and try again.", currentVersion: 4)));
+
+        Assert.Equal(StatusCodes.Status409Conflict, result.StatusCode);
+        Assert.Equal(4L, result.ProblemDetails.Extensions[ApiResults.CurrentVersionExtension]);
+        Assert.False(result.ProblemDetails.Extensions.ContainsKey(ApiResults.CurrentStampExtension));
+    }
+
+    [Fact]
     public void An_ok_result_is_not_a_problem()
     {
         Assert.Throws<ArgumentException>(() => ApiResults.Problem(OperationResult<string>.Ok("Harbor HR")));

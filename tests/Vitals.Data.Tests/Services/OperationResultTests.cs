@@ -48,6 +48,17 @@ public class OperationResultTests
     }
 
     [Fact]
+    public void A_stale_version_conflict_carries_the_current_version()
+    {
+        var stale = OperationResult<string>.Conflict("Someone else changed these values.", currentVersion: 7);
+
+        Assert.Equal(OperationStatus.Conflict, stale.Status);
+        Assert.Equal(7, stale.CurrentVersion);
+        Assert.Null(stale.CurrentStamp);
+        Assert.Null(OperationResult<string>.Conflict("In use.").CurrentVersion);
+    }
+
+    [Fact]
     public void A_stale_stamp_conflict_carries_the_current_stamp()
     {
         var current = Guid.NewGuid();

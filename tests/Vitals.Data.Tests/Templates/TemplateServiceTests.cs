@@ -158,6 +158,7 @@ public sealed class TemplateServiceTests : IDisposable
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Someone else saved version 2 of this template. Reload it and make your changes again.", result.Message);
+        Assert.Equal(2, result.CurrentVersion);
     }
 
     [Fact]
@@ -193,6 +194,7 @@ public sealed class TemplateServiceTests : IDisposable
         var result = await Service(db).SaveNewVersionAsync(id, 1, Vendor());
 
         Assert.Equal("This template is archived, so it can't be changed.", result.Message);
+        Assert.Null(result.CurrentVersion);
     }
 
     [Fact]
@@ -209,6 +211,7 @@ public sealed class TemplateServiceTests : IDisposable
         {
             var result = await Service(db).SaveNewVersionAsync(id, 1, Vendor(Field("vendorName", "text"), Field("mine", "text")));
             Assert.Equal("Someone else saved version 2 of this template. Reload it and make your changes again.", result.Message);
+            Assert.Equal(2, result.CurrentVersion);
         }
 
         await using var read = _database.CreateContext();
