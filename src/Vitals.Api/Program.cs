@@ -2,6 +2,7 @@ using Scalar.AspNetCore;
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
 using Vitals.Api.Hosting;
+using Vitals.Api.Users;
 using Vitals.Core;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,7 @@ builder.AddVitalsDatabase();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(VitalsJson.CreateEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddScoped<UserAdministration>();
 
 var app = builder.Build();
 
@@ -45,6 +47,7 @@ var api = app.MapGroup("/api/v1")
 
 api.MapSystemEndpoints();
 api.MapAuthEndpoints();
+api.MapUserEndpoints();
 
 app.Run();
 

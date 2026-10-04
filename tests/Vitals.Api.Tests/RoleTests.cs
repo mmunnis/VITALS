@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Vitals.Api.Auth;
 using Vitals.Api.Tests.Support;
 
@@ -10,12 +11,27 @@ public class RoleTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
     [InlineData("/api/v1/me")]
     [InlineData("/api/v1/me/preferences")]
     [InlineData("/api/v1/field-types")]
+    [InlineData("/api/v1/users")]
     public async Task Anonymous_requests_get_401(string path)
     {
         var response = await new ApiSession(factory).Client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData(Roles.Reader)]
+    [InlineData(Roles.Editor)]
+    public async Task Only_administrators_manage_users(string role)
+    {
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName(role), role);
+        var session = await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await session.Client.GetAsync("/api/v1/users")).StatusCode);
+        var create = await session.Client.PostAsJsonAsync("/api/v1/users", new { userName = "x", displayName = "X", password = "Xx-12345", roles = new[] { "Reader" } });
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
     }
 
     [Fact]
