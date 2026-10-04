@@ -5307,3 +5307,19 @@ Phase 4 should know the following.
 **Sub-project 5 (dashboard and reminders):** the nightly job also runs `ReviewScheduleService.RecomputeAllAsync` as a backstop, and the "incomplete" list flags systems without an owner (reminders go to `OwnerEmail`).
 
 **Sub-project 6 (SSO):** `Auth:Mode` `Sso` and `Hybrid` replace the startup error; SSO users become `VitalsUser` rows (with logins in `AspNetUserLogins`) mapped to the same roles through a configured group-to-role table.
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 423, Data 299, Api 437 or more, with 0 warnings. Data changed in this phase: the clean-up added version-conflict and sort-order tests.
+- **Changes after review:**
+  - `OperationResult.CurrentVersion` and the 409 `currentVersion` for stale template, lookup and settings saves. This supersedes the part of Decision 11 that said those 409s carry nothing.
+  - Negative component sort orders are refused. No integer schema has a pattern.
+  - `LookupList.Category`, plus wording fixes.
+  - Test gaps filled.
+  - OpenAPI: open `JsonObject`, a `ConflictProblem` schema, string enums, and `FieldDefinitionResponse`/`SectionDefinitionResponse` so always-sent members are required in responses without changing what requests must send.
+  - Antiforgery moved ahead of body binding. `ReplaceLookupsRequest.Problems()`.
+
+### Notes for Phase 4 and Phase 5
+- **Generating the client (Phase 5):** run `openapi-typescript` against `artifacts/openapi/Vitals.Api.json`. Check that `values` and `settings` come out as open objects and that 409s expose `currentConcurrencyStamp` and `currentVersion`.
+- **Telling 409s apart:** reload when `currentConcurrencyStamp` or `currentVersion` is present. Otherwise show the message and keep the user's edits.
+- **Endpoint protection (Phase 4):** keep the `EndpointProtectionTests` policy table current. It fails for any unlisted endpoint.
