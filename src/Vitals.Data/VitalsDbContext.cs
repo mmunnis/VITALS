@@ -40,6 +40,10 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
 
     public DbSet<UserPreferencesEntity> UserPreferences => Set<UserPreferencesEntity>();
 
+    public DbSet<SecretValueEntity> SecretValues => Set<SecretValueEntity>();
+
+    public DbSet<AuditEventEntity> AuditEvents => Set<AuditEventEntity>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();

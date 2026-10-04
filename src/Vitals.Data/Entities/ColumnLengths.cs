@@ -27,6 +27,11 @@ public static class ColumnLengths
     public const int CounterName = 100;
     public const int Discriminator = 20;
     public const int Enum = 32;
+    public const int SecretKeyId = 64;
+    public const int AuditEntityType = 50;
+
+    /// <summary>A Guid, a setting key (up to <see cref="SettingKey"/>) or a composite key joined with '/'.</summary>
+    public const int AuditEntityId = 200;
 
     /// <summary>Identity's login-provider and token-name key columns (IdentityOptions.Stores.MaxLengthForKeys).</summary>
     public const int IdentityKey = 128;
