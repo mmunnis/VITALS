@@ -55,6 +55,7 @@ api.MapSystemRecordEndpoints();
 api.MapRecordEndpoints();
 api.MapComponentEndpoints();
 api.MapTemplateEndpoints();
+api.MapKnowledgeEndpoints();
 
 app.Run();
 

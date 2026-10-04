@@ -27,6 +27,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/users/{id}/reset-password", "post", "204")]
     [InlineData("/api/v1/auth/logout", "post", "204")]
     [InlineData("/api/v1/auth/antiforgery", "get", "204")]
+    [InlineData("/api/v1/knowledge-entries/{id}", "delete", "204")]
     public void Operations_without_a_body_answer_204(string path, string method, string status)
     {
         var responses = Responses(path, method);
@@ -56,6 +57,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/templates/{id}", "delete", "#/components/schemas/TemplateSummaryResponse")]
     [InlineData("/api/v1/templates/{id}/versions/{version}", "get", "#/components/schemas/TemplateVersionResponse")]
     [InlineData("/api/v1/records/{id}/upgrade-template", "post", "#/components/schemas/UpgradeTemplateResponse")]
+    [InlineData("/api/v1/knowledge-entries/{id}", "get", "#/components/schemas/KnowledgeEntryResponse")]
+    [InlineData("/api/v1/knowledge-entries/{id}", "put", "#/components/schemas/KnowledgeEntryResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -100,6 +103,11 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/templates/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/templates/{id}/versions/{version}", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/records/{id}/upgrade-template", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/knowledge-entries/{id}", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/knowledge-entries/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/knowledge-entries/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -178,6 +186,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/systems", "post", "RecordResponse")]
     [InlineData("/api/v1/systems/{systemId}/components", "post", "RecordResponse")]
     [InlineData("/api/v1/templates", "post", "TemplateResponse")]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "post", "KnowledgeEntryResponse")]
     public void Creates_answer_201_with_their_schema(string path, string method, string schema)
     {
         var created = Response(path, method, "201");
@@ -190,6 +199,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/field-types", "get", "FieldTypeSummary")]
     [InlineData("/api/v1/systems/{systemId}/components", "get", "ComponentNodeResponse")]
     [InlineData("/api/v1/templates", "get", "TemplateSummaryResponse")]
+    [InlineData("/api/v1/records/{recordId}/knowledge-entries", "get", "KnowledgeEntryResponse")]
     public void Lists_name_their_item_schema(string path, string method, string schema)
     {
         var list = Response(path, method, "200")["content"]!["application/json"]!["schema"]!;
@@ -211,6 +221,8 @@ public class BuildTimeDocumentTests
     [InlineData("CreateTemplateRequest", new[] { "name", "appliesTo" })]
     [InlineData("UpdateTemplateRequest", new[] { "expectedVersion", "sections", "fields" })]
     [InlineData("UpgradeTemplateRequest", new[] { "concurrencyStamp" })]
+    [InlineData("CreateKnowledgeEntryRequest", new[] { "title", "solution" })]
+    [InlineData("UpdateKnowledgeEntryRequest", new[] { "title", "symptoms", "cause", "solution", "tags", "concurrencyStamp" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
