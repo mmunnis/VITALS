@@ -231,3 +231,20 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - External-login linking must be audited before SSO (sub-project 6).
 - Checking images inside rich text against the record's attachments.
 - A disk quota for attachments.
+
+**Secret format:**
+- Each encrypted value is bound to its record and item through associated data (`vitals-secret-v1:{recordId}:{itemId}`).
+- The field key is deliberately left out, so an upgrade can rename the field without re-encrypting.
+- A fixed known-answer test pins the format, so a change can't make stored values unreadable.
+
+*Accepted:* someone with direct database write access could swap two ciphertexts between fields of the same record that share an item id. That access already allows far worse.
+
+**More accepted races and limits (Phase 4a):**
+- A clear that races a record save can give a confusing 409 that carries the client's own stamp; retrying works.
+- A set that races a save can leave a value whose secret was just removed. It can't be revealed, and the next save deletes it.
+- Failed reveal attempts (an unreadable value) are logged but not audited.
+- If Identity ever re-hashes a password at sign-in, that shows up as an update by the user with the password redacted. It is not a password change.
+
+*Why:* each is rare, none exposes a value, and preventing them would need locking across services.
+
+**The audit log is indexed by (entity type, entity id) and by (entity id, time).** *Why:* the log is never pruned, so filtering by item must not scan the table.
