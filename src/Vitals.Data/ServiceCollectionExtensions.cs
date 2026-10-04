@@ -59,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<LinkService>();
         services.TryAddScoped<UserPreferencesService>();
         services.TryAddScoped<SecretValueService>();
+        services.TryAddScoped<AuditService>();
         return services;
     }
 }

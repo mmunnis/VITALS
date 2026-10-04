@@ -67,6 +67,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/settings", "get", "#/components/schemas/SettingsResponse")]
     [InlineData("/api/v1/settings", "put", "#/components/schemas/SettingsResponse")]
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", "#/components/schemas/RevealedSecretResponse")]
+    [InlineData("/api/v1/records/{recordId}/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
+    [InlineData("/api/v1/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -128,6 +130,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", new[] { "400", "401", "403", "404", "429" })]
+    [InlineData("/api/v1/records/{recordId}/audit", "get", new[] { "400", "401", "403", "404" })]
+    [InlineData("/api/v1/audit", "get", new[] { "400", "401", "403" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -273,6 +277,8 @@ public class BuildTimeDocumentTests
     [Theory]
     [InlineData("/api/v1/users")]
     [InlineData("/api/v1/systems")]
+    [InlineData("/api/v1/audit")]
+    [InlineData("/api/v1/records/{recordId}/audit")]
     public void Paging_parameters_are_plain_integers(string path)
     {
         var paging = Document()["paths"]![path]!["get"]!["parameters"]!.AsArray()
@@ -392,6 +398,7 @@ public class BuildTimeDocumentTests
     [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
     [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
     [InlineData("LinkDirection", new[] { "outgoing", "incoming" })]
+    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset" })]
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
