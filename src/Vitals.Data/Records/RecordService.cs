@@ -191,6 +191,7 @@ public sealed partial class RecordService(
     /// <summary>
     /// Stores a processed document and rebuilds the record's projection rows. The old rows are deleted and the new
     /// ones added through the change tracker, so they are written in the same SaveChanges (one transaction) as the record.
+    /// A stored secret value whose secret is no longer in the document is deleted with them (spec 4.4).
     /// </summary>
     private async Task StoreDocumentAsync(
         RecordEntity record,
@@ -208,6 +209,10 @@ public sealed partial class RecordService(
         var projection = projector.Project(document, definition);
         db.ExpiryWatches.AddRange(projection.WatchedDates.Select(w => ExpiryWatchEntity.Create(record.Id, systemId, w)));
         db.FieldIndex.AddRange(projection.IndexTerms.Select(t => FieldIndexEntity.Create(record.Id, systemId, t)));
+
+        var secrets = SecretSlots.Find(document, EffectiveLayout.Build(definition, document), registry).ToHashSet();
+        var values = await db.SecretValues.Where(s => s.RecordId == record.Id).ToListAsync(cancellationToken);
+        db.SecretValues.RemoveRange(values.Where(v => !secrets.Contains(new SecretSlot(v.FieldKey, v.ItemId))));
     }
 
     private sealed record RecordColumns(

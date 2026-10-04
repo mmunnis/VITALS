@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 
@@ -119,7 +120,14 @@ public sealed record RecordDetails
     /// <summary>The template's newest version. When it is higher than <see cref="TemplateVersion"/>, the editor may upgrade.</summary>
     public required int TemplateCurrentVersion { get; init; }
 
+    /// <summary>The stored document. Save it back as it is: it never holds <c>hasStoredValue</c>.</summary>
     public required RecordDocument Document { get; init; }
+
+    /// <summary>
+    /// <see cref="RecordDocument.Values"/> as readers see them: every secret value carries <c>hasStoredValue</c>, true
+    /// when a value is stored for it (spec 4.4). For read models only.
+    /// </summary>
+    public required JsonObject ReadValues { get; init; }
 
     public required EffectiveLayout Layout { get; init; }
 
