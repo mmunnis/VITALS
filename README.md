@@ -31,14 +31,16 @@ The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.
 
 ## Sign in from a script
 
-Every POST, PUT and DELETE needs the antiforgery token, sign-in included. Fetch it first, send it back in the `X-XSRF-TOKEN` header, and use the new token that sign-in and sign-out return:
+Every POST, PUT and DELETE needs the antiforgery token, sign-in included. Fetch it first, send it back in the `X-XSRF-TOKEN` header, and use the new token that sign-in and sign-out return. With the default `dotnet run` the API listens on https://localhost:7180, and the development certificate is self-signed, so `curl` needs `-k` (trust the certificate with `dotnet dev-certs https --trust`, shown above, and you can drop it):
 
 ```bash
-curl -s -c jar -b jar http://localhost:5180/api/v1/auth/antiforgery
-curl -s -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' jar)" \
-  -d '{"userName":"admin","password":"Vitals-Admin-1"}' http://localhost:5180/api/v1/auth/login
-curl -s -c jar -b jar http://localhost:5180/api/v1/me
+curl -sk -c jar -b jar https://localhost:7180/api/v1/auth/antiforgery
+curl -sk -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' jar)" \
+  -d '{"userName":"admin","password":"Vitals-Admin-1"}' https://localhost:7180/api/v1/auth/login
+curl -sk -c jar -b jar https://localhost:7180/api/v1/me
 ```
+
+To sign in through the API reference (Scalar) instead, call `GET /api/v1/auth/antiforgery` first, then copy the value of the `XSRF-TOKEN` cookie (the browser's developer tools show it) into an `X-XSRF-TOKEN` header for `POST /api/v1/auth/login`; the browser keeps the sign-in cookie.
 
 ## Configuration
 
@@ -58,7 +60,8 @@ Passwords need at least 12 characters, with a digit, a lower-case letter, an upp
 
 - Never deploy the Development environment. It has an administrator password committed to the repository, cookies that are not HTTPS-only and the developer exception page.
 - Outside Development the API must see HTTPS: serve it directly over HTTPS or run it in-process in IIS. Sign-in and every change need it, and the API logs a warning at startup when it is not listening on an HTTPS address. A proxy that terminates TLS does not work yet, because forwarded headers are not supported.
-- Keep at least two active administrators. If the only administrator is locked out after failed sign-ins, only a change in the database can undo it.
+- Keep at least two active administrators. A lockout ends by itself after 15 minutes, but anyone who knows the user name can keep a single administrator locked out with five wrong guesses every 15 minutes. With two administrators, the other one can reset the password and clear the lockout.
+- Persist the ASP.NET Core data protection keys (for example in a shared folder or in the database). Without that, every restart, and every second instance, signs everyone out and invalidates antiforgery tokens.
 - SQLite: if a process is killed in the middle of a migration, a leftover row in the `__EFMigrationsLock` table can stop the next start. Delete that row.
 
 ## Test
