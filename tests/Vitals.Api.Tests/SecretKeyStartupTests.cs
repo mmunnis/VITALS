@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -158,6 +159,109 @@ public class SecretKeyStartupTests(VitalsApiFactory factory) : IClassFixture<Vit
     }
 
     [Fact]
+    public void A_user_secrets_file_with_comments_and_trailing_commas_is_accepted()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}");
+        var file = Path.Combine(folder, "secrets.json");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(file, """
+                {
+                  // my own connection string
+                  "ConnectionStrings:Vitals": "Data Source=mine.db",
+                }
+                """);
+
+            var (settings, created) = SecretKeySetup.EnsureDevelopmentKey(file, TimeProvider.System);
+
+            Assert.True(created);
+            var stored = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            Assert.Equal("Data Source=mine.db", stored["ConnectionStrings:Vitals"]!.GetValue<string>());
+            Assert.Equal(settings[SecretKeyRing.ActiveKeyIdKey], stored[SecretKeyRing.ActiveKeyIdKey]!.GetValue<string>());
+            Assert.Equal(["secrets.json"], Directory.GetFiles(folder).Select(Path.GetFileName));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_file_system_problem_creating_the_development_key_is_logged_naming_the_file_and_stops_startup()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var notAFolder = Path.Combine(folder, "blocker");
+            File.WriteAllText(notAFolder, "a file where a folder should be");
+            var file = Path.Combine(notAFolder, "secrets.json");
+            var logs = new LogCollector();
+
+            Assert.ThrowsAny<IOException>(() => SecretKeySetup.Resolve(DevelopmentApp(), logs.CreateLogger("test"), file));
+
+            var critical = Assert.Single(logs.Entries, e => e.Level == LogLevel.Critical);
+            Assert.Contains(file, critical.Message, StringComparison.Ordinal);
+            Assert.Contains("cannot start", critical.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_user_secrets_folder_that_cannot_be_written_is_logged_naming_the_file_and_stops_startup()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            return;
+        }
+
+        var folder = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}");
+        var file = Path.Combine(folder, "secrets.json");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            var logs = new LogCollector();
+
+            Assert.Throws<UnauthorizedAccessException>(() => SecretKeySetup.Resolve(DevelopmentApp(), logs.CreateLogger("test"), file));
+
+            var critical = Assert.Single(logs.Entries, e => e.Level == LogLevel.Critical);
+            Assert.Contains(file, critical.Message, StringComparison.Ordinal);
+            Assert.Contains("cannot start", critical.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>A Development host with no secret key settings, never started.</summary>
+    private static WebApplication DevelopmentApp()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddSingleton(TimeProvider.System);
+        return builder.Build();
+    }
+
+    [Theory]
+    [InlineData(1, 1, "1 stored secret value was encrypted with a key that is not configured (a). It cannot be revealed until that key is configured again under Secrets:Keys.")]
+    [InlineData(3, 1, "3 stored secret values were encrypted with a key that is not configured (a). They cannot be revealed until that key is configured again under Secrets:Keys.")]
+    [InlineData(2, 2, "2 stored secret values were encrypted with keys that are not configured (a, b). They cannot be revealed until those keys are configured again under Secrets:Keys.")]
+    public void The_unreadable_values_warning_reads_correctly_in_singular_and_plural(int values, int keys, string expected)
+    {
+        var counts = keys == 1
+            ? new Dictionary<string, int> { ["a"] = values }
+            : new Dictionary<string, int> { ["a"] = 1, ["b"] = values - 1 };
+
+        Assert.Equal(expected, SecretKeySetup.UnreadableValuesWarning(counts));
+    }
+
+    [Fact]
     public void The_api_keeps_its_development_key_in_its_own_user_secrets()
     {
         var file = SecretKeySetup.UserSecretsFile();
@@ -183,10 +287,10 @@ public class SecretKeyStartupTests(VitalsApiFactory factory) : IClassFixture<Vit
                 .WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(logs)));
             _ = after.Services;
 
-            var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("secret values", StringComparison.Ordinal));
+            var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("stored secret value", StringComparison.Ordinal));
             Assert.Equal(StartupWork.LoggerName, warning.Category);
             Assert.Equal(
-                "1 stored secret values were encrypted with keys that are not configured (test). They cannot be revealed until those keys are configured again under Secrets:Keys.",
+                "1 stored secret value was encrypted with a key that is not configured (test). It cannot be revealed until that key is configured again under Secrets:Keys.",
                 warning.Message);
         }
         finally

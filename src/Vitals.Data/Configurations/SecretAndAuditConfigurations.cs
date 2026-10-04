@@ -44,6 +44,7 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
         builder.HasIndex(a => a.At);
         builder.HasIndex(a => new { a.RecordId, a.At });
         builder.HasIndex(a => new { a.EntityType, a.EntityId });
+        builder.HasIndex(a => new { a.EntityId, a.At });
         builder.HasIndex(a => a.UserId);
     }
 }

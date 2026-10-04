@@ -252,6 +252,8 @@ namespace Vitals.Data.Sqlite.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("EntityId", "At");
+
                     b.HasIndex("EntityType", "EntityId");
 
                     b.HasIndex("RecordId", "At");

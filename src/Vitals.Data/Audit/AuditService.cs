@@ -43,7 +43,8 @@ public sealed class AuditService(VitalsDbContext db)
 {
     public const int MaxPageSize = 200;
 
-    private static readonly string[] EntityTypes =
+    /// <summary>The entity type names audit events use, and the audit log can be filtered by.</summary>
+    public static IReadOnlyList<string> EntityTypes { get; } =
     [
         AuditEntityTypes.System, AuditEntityTypes.Component, AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion,
         AuditEntityTypes.KnowledgeEntry, AuditEntityTypes.Review, AuditEntityTypes.Link, AuditEntityTypes.Attachment,

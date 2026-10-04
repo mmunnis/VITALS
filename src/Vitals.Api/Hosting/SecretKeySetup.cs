@@ -28,15 +28,17 @@ public static class SecretKeySetup
 
     /// <summary>
     /// Creates the development key when <see cref="ShouldCreateDevelopmentKey"/> says so, then reads and checks the keys.
-    /// A problem is logged as Critical and stops startup.
+    /// A problem is logged as Critical and stops startup. <paramref name="userSecretsFile"/> is for tests; the app uses
+    /// <see cref="UserSecretsFile"/>.
     /// </summary>
-    public static SecretKeyRing Resolve(WebApplication app, ILogger logger)
+    public static SecretKeyRing Resolve(WebApplication app, ILogger logger, string? userSecretsFile = null)
     {
+        var file = userSecretsFile;
         try
         {
             if (ShouldCreateDevelopmentKey(app.Environment, app.Configuration))
             {
-                var file = UserSecretsFile();
+                file ??= UserSecretsFile();
                 var (settings, created) = EnsureDevelopmentKey(file, app.Services.GetRequiredService<TimeProvider>());
                 ((IConfigurationBuilder)app.Configuration).AddInMemoryCollection(settings);
                 logger.LogInformation(
@@ -52,6 +54,15 @@ public static class SecretKeySetup
         catch (InvalidOperationException ex)
         {
             logger.LogCritical(ex, "The secret key is not configured correctly, so VITALS cannot start. {Problem}", ex.Message);
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogCritical(
+                ex,
+                "The development secret key could not be created in the user-secrets file {File}, so VITALS cannot start. {Problem} Fix the file's access, or configure Secrets:ActiveKeyId and Secrets:Keys instead.",
+                file,
+                ex.Message);
             throw;
         }
     }
@@ -105,6 +116,7 @@ public static class SecretKeySetup
             using (var stream = new FileStream(written, options))
             {
                 stream.Write(JsonSerializer.SerializeToUtf8Bytes(secrets, new JsonSerializerOptions { WriteIndented = true }));
+                stream.Flush(flushToDisk: true);
             }
 
             File.Move(written, file, overwrite: true);
@@ -129,7 +141,7 @@ public static class SecretKeySetup
     {
         try
         {
-            return File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? throw new JsonException("Not a JSON object.") : [];
+            return File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject ?? throw new JsonException("Not a JSON object.") : [];
         }
         catch (JsonException ex)
         {
@@ -163,16 +175,24 @@ public static class SecretKeySetup
         }
     }
 
+    /// <summary>The warning for stored values whose keys are not configured: <paramref name="counts"/> is how many values each key id has.</summary>
+    public static string UnreadableValuesWarning(IReadOnlyDictionary<string, int> counts)
+    {
+        var values = counts.Values.Sum();
+        var oneValue = values == 1;
+        var oneKey = counts.Count == 1;
+        return $"{values} stored secret {(oneValue ? "value was" : "values were")} encrypted with {(oneKey ? "a key that is" : "keys that are")} not configured "
+            + $"({string.Join(", ", counts.Keys.Order(StringComparer.Ordinal))}). "
+            + $"{(oneValue ? "It cannot" : "They cannot")} be revealed until {(oneKey ? "that key is" : "those keys are")} configured again under {SecretKeyRing.KeysSection}.";
+    }
+
     /// <summary>Warns about stored values that were encrypted with a key that is no longer configured.</summary>
     public static async Task WarnAboutUnreadableValuesAsync(IServiceProvider services, ILogger logger)
     {
         var unreadable = await services.GetRequiredService<SecretValueService>().UnreadableKeysAsync();
         if (unreadable.Count > 0)
         {
-            logger.LogWarning(
-                "{Count} stored secret values were encrypted with keys that are not configured ({KeyIds}). They cannot be revealed until those keys are configured again under Secrets:Keys.",
-                unreadable.Values.Sum(),
-                string.Join(", ", unreadable.Keys.Order(StringComparer.Ordinal)));
+            logger.LogWarning("{Problem}", UnreadableValuesWarning(unreadable));
         }
     }
 }

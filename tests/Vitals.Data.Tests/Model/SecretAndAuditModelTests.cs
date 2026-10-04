@@ -11,6 +11,26 @@ public sealed class SecretAndAuditModelTests : IDisposable
     public void Dispose() => _database.Dispose();
 
     [Fact]
+    public async Task Audit_events_are_indexed_by_time_record_user_and_entity()
+    {
+        await using var db = _database.CreateContext();
+
+        var indexes = db.Model.FindEntityType(typeof(AuditEventEntity))!.GetIndexes()
+            .Select(i => string.Join(",", i.Properties.Select(p => p.Name)))
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            [
+                nameof(AuditEventEntity.At),
+                $"{nameof(AuditEventEntity.EntityId)},{nameof(AuditEventEntity.At)}",
+                $"{nameof(AuditEventEntity.EntityType)},{nameof(AuditEventEntity.EntityId)}",
+                $"{nameof(AuditEventEntity.RecordId)},{nameof(AuditEventEntity.At)}",
+                nameof(AuditEventEntity.UserId),
+            ],
+            indexes);
+    }
+
+    [Fact]
     public async Task A_record_holds_one_stored_value_per_field_and_item()
     {
         await using var db = _database.CreateContext();

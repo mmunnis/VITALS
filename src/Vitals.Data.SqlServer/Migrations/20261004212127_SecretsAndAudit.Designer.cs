@@ -12,7 +12,7 @@ using Vitals.Data;
 namespace Vitals.Data.SqlServer.Migrations
 {
     [DbContext(typeof(VitalsDbContext))]
-    [Migration("20261004210619_SecretsAndAudit")]
+    [Migration("20261004212127_SecretsAndAudit")]
     partial class SecretsAndAudit
     {
         /// <inheritdoc />
@@ -264,6 +264,8 @@ namespace Vitals.Data.SqlServer.Migrations
                     b.HasIndex("At");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("EntityId", "At");
 
                     b.HasIndex("EntityType", "EntityId");
 

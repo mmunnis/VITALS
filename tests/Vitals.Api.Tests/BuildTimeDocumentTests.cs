@@ -208,6 +208,34 @@ public class BuildTimeDocumentTests
         Assert.False(additional is JsonValue value && value.TryGetValue<bool>(out var allowed) && !allowed, $"{schema} forbids extra members.");
     }
 
+    [Theory]
+    [InlineData("/api/v1/audit")]
+    [InlineData("/api/v1/records/{recordId}/audit")]
+    public void The_audit_endpoints_describe_the_shape_of_changes(string path)
+    {
+        var description = Document()["paths"]![path]!["get"]!["description"]!.GetValue<string>();
+
+        Assert.All(
+            new[] { "changes", "old", "new", "{redacted:true}", "document", "values", "extraFields", "extraSections", "fieldKey", "itemId", "name" },
+            term => Assert.Contains(term, description, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_audit_filters_list_the_values_they_accept()
+    {
+        Assert.Equal(
+            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset" },
+            QueryParameter("action")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal(
+            new[] { "System", "Component", "Template", "TemplateVersion", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole" },
+            QueryParameter("entityType")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal("string", QueryParameter("action")["schema"]!["type"]!.GetValue<string>());
+        Assert.Equal("string", QueryParameter("entityType")["schema"]!["type"]!.GetValue<string>());
+    }
+
+    private static JsonNode QueryParameter(string name) =>
+        Document()["paths"]!["/api/v1/audit"]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == name)!;
+
     [Fact]
     public void Free_form_json_objects_allow_properties_of_any_type()
     {

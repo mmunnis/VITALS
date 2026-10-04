@@ -11,7 +11,7 @@ using Vitals.Data;
 namespace Vitals.Data.Sqlite.Migrations
 {
     [DbContext(typeof(VitalsDbContext))]
-    [Migration("20261004210617_SecretsAndAudit")]
+    [Migration("20261004212126_SecretsAndAudit")]
     partial class SecretsAndAudit
     {
         /// <inheritdoc />
@@ -254,6 +254,8 @@ namespace Vitals.Data.Sqlite.Migrations
                     b.HasIndex("At");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("EntityId", "At");
 
                     b.HasIndex("EntityType", "EntityId");
 

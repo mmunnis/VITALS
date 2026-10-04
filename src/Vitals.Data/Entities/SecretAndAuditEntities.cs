@@ -3,8 +3,8 @@ namespace Vitals.Data.Entities;
 /// <summary>
 /// The stored value of a secret (spec 4.7), encrypted with AES-256-GCM. The record document holds only the secret's
 /// description (name, used by, location, owner, expiry); the value lives here, keyed by the record, the field and the
-/// secret's own id (<see cref="ItemId"/>, the value id of spec 4.3). Never returned by record reads, never indexed,
-/// never logged, never audited.
+/// secret's own id (<see cref="ItemId"/>, the value id of spec 4.3). Never returned by record reads and never indexed;
+/// its value is never logged or audited.
 /// </summary>
 public sealed class SecretValueEntity
 {
