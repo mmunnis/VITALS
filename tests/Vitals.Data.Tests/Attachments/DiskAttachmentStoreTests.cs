@@ -67,6 +67,46 @@ public sealed class DiskAttachmentStoreTests : IDisposable
         Assert.Null(new DiskAttachmentStore(Options.Create(new StorageOptions { AttachmentsPath = _root + "-missing" })).OpenRead(stored.StoragePath));
     }
 
+    [Fact]
+    public async Task A_file_can_be_deleted_while_a_download_has_it_open()
+    {
+        var stored = (await _store.SaveAsync(new MemoryStream("diagram"u8.ToArray()), maxBytes: 100))!;
+        await using var read = _store.OpenRead(stored.StoragePath)!;
+
+        _store.Delete(stored.StoragePath);
+
+        Assert.Null(_store.OpenRead(stored.StoragePath));
+    }
+
+    [Fact]
+    public async Task A_clean_up_that_fails_does_not_replace_the_error_that_caused_it()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            return;
+        }
+
+        try
+        {
+            // The folder becomes read-only in the middle of the upload, so the half-written file cannot be removed.
+            var broken = new BrokenStream(() =>
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                }
+            });
+
+            var error = await Assert.ThrowsAsync<IOException>(() => _store.SaveAsync(broken, maxBytes: 1_000_000));
+
+            Assert.Equal("The client went away.", error.Message);
+        }
+        finally
+        {
+            File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     [Theory]
     [InlineData("../vitals.dev.db")]
     [InlineData("/etc/passwd")]
@@ -80,7 +120,7 @@ public sealed class DiskAttachmentStoreTests : IDisposable
     }
 
     /// <summary>Gives some bytes, then fails, like a client that disconnects in the middle of an upload.</summary>
-    private sealed class BrokenStream : MemoryStream
+    private sealed class BrokenStream(Action? beforeFailing = null) : MemoryStream
     {
         private bool _sent;
 
@@ -88,6 +128,7 @@ public sealed class DiskAttachmentStoreTests : IDisposable
         {
             if (_sent)
             {
+                beforeFailing?.Invoke();
                 throw new IOException("The client went away.");
             }
 

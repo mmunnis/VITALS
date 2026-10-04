@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 
@@ -64,9 +65,10 @@ public static class FileTypes
     public static bool IsForbidden(string extension) => Forbidden.Contains(extension.ToLowerInvariant(), StringComparer.Ordinal);
 
     /// <summary>
-    /// The name a browser may be given: the last segment of the uploaded name, without control or bidirectional
-    /// formatting characters (which can disguise an extension), trimmed, and at most 255 characters with its extension
-    /// kept. Null when nothing is left.
+    /// The name a browser may be given: the last segment of the uploaded name, without control characters or any
+    /// invisible formatting character (bidirectional controls, zero-width characters, byte order marks, soft hyphens: all
+    /// can disguise an extension), trimmed of spaces and dots, and at most 255 characters with its extension kept. Null
+    /// when nothing is left.
     /// </summary>
     public static string? CleanFileName(string? name)
     {
@@ -77,15 +79,24 @@ public static class FileTypes
 
         var last = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
         var kept = new StringBuilder(last.Length);
-        foreach (var c in last)
+        foreach (var rune in last.EnumerateRunes())
         {
-            if (!char.IsControl(c) && !IsBidiFormatting(c))
+            if (!Rune.IsControl(rune) && Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format)
             {
-                kept.Append(c);
+                kept.Append(rune.ToString());
             }
         }
 
-        var clean = kept.ToString().Trim().TrimEnd('.').Trim();
+        // Trimming one thing can uncover another ("evil.png. ." ends in a dot only after the space is gone).
+        var clean = kept.ToString();
+        string previous;
+        do
+        {
+            previous = clean;
+            clean = clean.Trim().TrimEnd('.');
+        }
+        while (clean != previous);
+
         if (clean.Length == 0)
         {
             return null;
@@ -103,8 +114,6 @@ public static class FileTypes
 
     /// <summary>The extension of a cleaned file name, lower case and without the dot ("" when there is none).</summary>
     public static string ExtensionOf(string fileName) => Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
-
-    private static bool IsBidiFormatting(char c) => c is >= '‪' and <= '‮' or >= '⁦' and <= '⁩' or '‎' or '‏' or '؜';
 
     private static bool StartsWith(Stream stream, ReadOnlySpan<byte> expected, int offset = 0)
     {
@@ -124,7 +133,9 @@ public static class FileTypes
 
     /// <summary>
     /// Reads the end-of-central-directory record (the last 22 bytes, or before a comment of up to 65,535 bytes) and checks
-    /// the entry count and the directory's size. A Zip64 archive (count 0xFFFF) is refused: no Office file needs one.
+    /// the entry count and the directory's size, and that the directory lies in this file. A Zip64 archive is refused
+    /// (whichever of its end-record fields point at the Zip64 records: the count, the offset or the disk number): no
+    /// Office file needs one.
     /// </summary>
     private static bool HasSmallDirectory(Stream stream)
     {
@@ -142,9 +153,16 @@ public static class FileTypes
         {
             if (buffer.AsSpan(i, 4).SequenceEqual(ZipEnd))
             {
+                var disk = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(i + 4));
                 var entries = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(i + 10));
                 var size = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(i + 12));
-                return entries <= MaxPackageEntries && size <= MaxPackageDirectoryBytes;
+                var offset = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(i + 16));
+                var position = stream.Length - tail + i;
+
+                // The directory must lie, in full, before this record in this one file: an offset of 0xFFFFFFFF (or a
+                // disk number of 0xFFFF) sends the reader to Zip64 records that were never measured.
+                return disk == 0 && entries <= MaxPackageEntries && size <= MaxPackageDirectoryBytes
+                    && offset != uint.MaxValue && (long)offset + size <= position;
             }
         }
 
@@ -169,8 +187,8 @@ public static class FileTypes
 
     /// <summary>
     /// A ZIP archive whose central directory can be read; for an Office package, one that holds [Content_Types].xml and
-    /// parts under <paramref name="folder"/>, and whose directory is of a plausible size (it is read entry by entry).
-    /// Only the directory is read; nothing is decompressed.
+    /// parts under <paramref name="folder"/>, no macro project (<c>vbaProject.bin</c>), and whose directory is of a
+    /// plausible size (it is read entry by entry). Only the directory is read; nothing is decompressed.
     /// </summary>
     private static bool IsPackage(Stream stream, string? folder)
     {
@@ -190,7 +208,8 @@ public static class FileTypes
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
             return folder is null
                 || (zip.Entries.Any(e => e.FullName == "[Content_Types].xml")
-                    && zip.Entries.Any(e => e.FullName.StartsWith(folder, StringComparison.Ordinal)));
+                    && zip.Entries.Any(e => e.FullName.StartsWith(folder, StringComparison.Ordinal))
+                    && !zip.Entries.Any(e => e.FullName.EndsWith("vbaProject.bin", StringComparison.OrdinalIgnoreCase)));
         }
         catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException)
         {

@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace Vitals.Data.Attachments;
@@ -28,9 +30,11 @@ public interface IAttachmentStore
 /// version 7 Guid (32 hex digits, no extension). Only names of that shape are ever opened or deleted, so a changed
 /// <c>StoragePath</c> in the database cannot reach another file.
 /// </summary>
-public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options) : IAttachmentStore
+public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options, ILogger<DiskAttachmentStore>? logger = null) : IAttachmentStore
 {
     private const int BufferBytes = 81920;
+
+    private readonly ILogger log = logger ?? NullLogger<DiskAttachmentStore>.Instance;
 
     /// <summary>The folder, as an absolute path.</summary>
     public string Root => Path.GetFullPath(options.Value.AttachmentsPath);
@@ -73,16 +77,26 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
         }
         catch
         {
-            File.Delete(path);
+            // Whatever stops the upload is the error to report, not a failure to clean up after it.
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                log.LogWarning(ex, "The partly written attachment file {StoragePath} could not be deleted.", name);
+            }
+
             throw;
         }
     }
 
     public Stream? OpenRead(string storagePath)
     {
+        // FileShare.Delete: on Windows a delete (or a replaced attachment's clean-up) must not fail because a download has the file open.
         try
         {
-            return new FileStream(PathOf(storagePath), FileMode.Open, FileAccess.Read, FileShare.Read, BufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            return new FileStream(PathOf(storagePath), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, BufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {

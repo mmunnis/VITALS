@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using Vitals.Data.Attachments;
@@ -70,6 +71,28 @@ public class FileTypesTests
         Assert.True(FileTypes.Find("zip")!.Matches(new MemoryStream(Package(names))));
     }
 
+    [Fact]
+    public void A_zip64_package_is_refused_even_with_a_small_entry_count()
+    {
+        // The end record keeps the real entry count and size but marks the directory offset as 0xFFFFFFFF, so the
+        // reader takes the real offset from the Zip64 records: it would read a directory these checks never measured.
+        var zip64 = Zip64Package("[Content_Types].xml", "word/document.xml");
+
+        Assert.False(FileTypes.Find("docx")!.Matches(new MemoryStream(zip64)));
+        Assert.True(FileTypes.Find("docx")!.Matches(new MemoryStream(Package("[Content_Types].xml", "word/document.xml"))));
+    }
+
+    [Theory]
+    [InlineData("docx", "word/document.xml", "word/vbaProject.bin")]
+    [InlineData("xlsx", "xl/workbook.xml", "xl/vbaProject.bin")]
+    [InlineData("pptx", "ppt/presentation.xml", "ppt/VBAPROJECT.BIN")]
+    [InlineData("vsdx", "visio/document.xml", "visio/vbaProject.bin")]
+    public void An_office_package_with_a_macro_project_is_refused(string extension, string part, string macros)
+    {
+        Assert.True(FileTypes.Find(extension)!.Matches(new MemoryStream(Package("[Content_Types].xml", part))));
+        Assert.False(FileTypes.Find(extension)!.Matches(new MemoryStream(Package("[Content_Types].xml", part, macros))));
+    }
+
     [Theory]
     [InlineData("png", "image/png", true)]
     [InlineData("JPG", "image/jpeg", true)]
@@ -105,6 +128,15 @@ public class FileTypesTests
     [InlineData("invoice\u202Efdp.exe", "invoicefdp.exe")]
     [InlineData("line\r\nbreak.txt", "linebreak.txt")]
     [InlineData("  report.pdf. ", "report.pdf")]
+    [InlineData("evil.png. .", "evil.png")]
+    [InlineData("evil.png . . ", "evil.png")]
+    [InlineData("a.png\u200B", "a.png")]
+    [InlineData("a.p\u200Cn\u200Dg", "a.png")]
+    [InlineData("a.png\u2060", "a.png")]
+    [InlineData("\uFEFFa.png", "a.png")]
+    [InlineData("soft\u00ADhyphen.txt", "softhyphen.txt")]
+    [InlineData("tagged.png\U000E0067\U000E007F", "tagged.png")]
+    [InlineData("\u200B\u200B.", null)]
     [InlineData("   ", null)]
     [InlineData("folder/", null)]
     [InlineData(null, null)]
@@ -122,6 +154,43 @@ public class FileTypesTests
         Assert.EndsWith("n.pdf", clean, StringComparison.Ordinal);
         Assert.Equal("pdf", FileTypes.ExtensionOf(clean));
         Assert.Equal(string.Empty, FileTypes.ExtensionOf("README"));
+    }
+
+    /// <summary>
+    /// A package as <see cref="Package"/> builds it, but with Zip64 end records (short ones, with the real values) before
+    /// an end record whose directory offset is 0xFFFFFFFF, the way a large archive is written.
+    /// </summary>
+    private static byte[] Zip64Package(params string[] entries)
+    {
+        var zip = Package(entries);
+        var end = zip.Length - 22;
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(zip.AsSpan(end + 10));
+        var size = BinaryPrimitives.ReadUInt32LittleEndian(zip.AsSpan(end + 12));
+        var offset = BinaryPrimitives.ReadUInt32LittleEndian(zip.AsSpan(end + 16));
+        using var result = new MemoryStream();
+        using (var writer = new BinaryWriter(result))
+        {
+            writer.Write(zip.AsSpan(0, end));
+            writer.Write(0x06064b50u);
+            writer.Write(44ul);
+            writer.Write((ushort)45);
+            writer.Write((ushort)45);
+            writer.Write(0u);
+            writer.Write(0u);
+            writer.Write((ulong)count);
+            writer.Write((ulong)count);
+            writer.Write((ulong)size);
+            writer.Write((ulong)offset);
+            writer.Write(0x07064b50u);
+            writer.Write(0u);
+            writer.Write((ulong)end);
+            writer.Write(1u);
+            var record = zip.AsSpan(end, 22).ToArray();
+            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(16), uint.MaxValue);
+            writer.Write(record);
+        }
+
+        return result.ToArray();
     }
 
     private static byte[] Package(params string[] entries)

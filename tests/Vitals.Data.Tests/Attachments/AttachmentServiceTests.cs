@@ -1,5 +1,7 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Vitals.Core.Fields;
@@ -85,6 +87,24 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         Assert.Empty(StoredFiles());
     }
 
+    [Fact]
+    public async Task The_audit_events_never_contain_the_generated_name_of_the_stored_file()
+    {
+        var system = await CreateSystemAsync();
+        var attachment = await UploadPngAsync(system.Id);
+        var storedName = Path.GetFileName(Assert.Single(StoredFiles()));
+        await using (var db = Context())
+        {
+            Assert.True((await Attachments(db).DeleteAsync(attachment.Id)).IsOk);
+        }
+
+        var events = (await AuditEventsAsync()).Where(e => e.EntityType == "Attachment").ToList();
+
+        Assert.Equal(2, events.Count);
+        Assert.All(events, e => Assert.DoesNotContain(storedName, e.Changes ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+        Assert.All(events, e => Assert.Contains("harbor-architecture.png", e.Changes ?? string.Empty, StringComparison.Ordinal));
+    }
+
     public static readonly TheoryData<string?, byte[], string> Refused = new()
     {
         { "diagram.svg", "<svg onload=\"alert(1)\"/>"u8.ToArray(), ".svg files are not allowed. Allowed types: png, jpg, jpeg, gif, webp, pdf, docx, xlsx, pptx, txt, csv, vsdx, zip." },
@@ -122,6 +142,70 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         await Assert.ThrowsAsync<IOException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes)));
 
         Assert.Empty(StoredFiles());
+    }
+
+    [Fact]
+    public async Task A_clean_up_that_fails_does_not_replace_the_error_that_caused_it_and_is_logged()
+    {
+        var system = await CreateSystemAsync();
+        Storage.AttachmentsPath = _root;
+        var log = new TestLogger<AttachmentService>();
+        await using var db = Context();
+        var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { FailToRead = true, FailToDelete = true };
+        var service = new AttachmentService(db, store, Options.Create(Storage), Clock, User, log);
+
+        var error = await Assert.ThrowsAsync<IOException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes)));
+
+        Assert.Equal("The disk went away.", error.Message);
+        Assert.Single(log.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("could not be deleted", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_refusal_is_still_reported_when_the_refused_file_cannot_be_deleted()
+    {
+        var system = await CreateSystemAsync();
+        Storage.AttachmentsPath = _root;
+        var log = new TestLogger<AttachmentService>();
+        await using var db = Context();
+        var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { FailToDelete = true };
+        var service = new AttachmentService(db, store, Options.Create(Storage), Clock, User, log);
+
+        var result = await service.UploadAsync(system.Id, "contract.pdf", new MemoryStream(PngBytes));
+
+        Assert.Equal(new FieldError("file", "The file's content is not a .pdf file."), Assert.Single(result.Errors));
+        Assert.Single(log.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("could not be deleted", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_upload_cancelled_while_the_file_is_being_written_leaves_no_file()
+    {
+        var system = await CreateSystemAsync();
+        using var cancel = new CancellationTokenSource();
+        await using var db = Context();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Attachments(db).UploadAsync(system.Id, "harbor-architecture.png", new CancellingStream(PngBytes, cancel), cancel.Token));
+
+        Assert.Empty(StoredFiles());
+        await using var read = Database.CreateContext();
+        Assert.Empty(await read.Attachments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task An_upload_cancelled_after_the_file_was_stored_removes_it_again()
+    {
+        var system = await CreateSystemAsync();
+        Storage.AttachmentsPath = _root;
+        using var cancel = new CancellationTokenSource();
+        await using var db = Context();
+        var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { OnRead = cancel.Cancel };
+        var service = new AttachmentService(db, store, Options.Create(Storage), Clock, User, NullLogger<AttachmentService>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes), cancel.Token));
+
+        Assert.Empty(StoredFiles());
+        await using var read = Database.CreateContext();
+        Assert.Empty(await read.Attachments.ToListAsync());
     }
 
     [Fact]
@@ -242,6 +326,44 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
     }
 
     [Fact]
+    public async Task An_attachment_used_in_a_list_or_named_in_a_table_cell_cannot_be_deleted_but_an_unused_one_can()
+    {
+        var system = await CreateSystemAsync();
+        var scan = await UploadPngAsync(system.Id, "scan.png");
+        var cell = await UploadPngAsync(system.Id, "cell.png");
+        var unused = await UploadPngAsync(system.Id, "unused.png");
+        await using (var db = Context())
+        {
+            var edit = Edit(system) with
+            {
+                Document = new()
+                {
+                    Values = Doc($$$"""
+                        {
+                          "scans":[{"attachmentIds":["{{{scan.Id}}}"]}],
+                          "ports":[{"label":"Diagram: attachment:{{{cell.Id}}}"}]
+                        }
+                        """).Values,
+                    ExtraFields =
+                    [
+                        new FieldDefinition { Key = "scans", Section = "overview", Label = "Scans", Type = "list", Settings = Settings("""{"itemType":"attachment"}""") },
+                        new FieldDefinition { Key = "ports", Section = "overview", Label = "Ports", Type = "table", Settings = Settings("""{"columns":[{"key":"label","label":"Label","type":"text"}]}""") },
+                    ],
+                },
+            };
+            var saved = await Records(db).UpdateAsync(system.Id, edit);
+            Assert.True(saved.IsOk, Describe(saved));
+        }
+
+        await using var other = Context();
+        Assert.Equal(OperationStatus.Conflict, (await Attachments(other).DeleteAsync(scan.Id)).Status);
+        Assert.Equal(OperationStatus.Conflict, (await Attachments(other).DeleteAsync(cell.Id)).Status);
+        Assert.True((await Attachments(other).DeleteAsync(unused.Id)).IsOk);
+        Assert.Equal(2, StoredFiles().Length);
+        Assert.Equal(["cell.png", "scan.png"], (await Attachments(other).ListAsync(system.Id)).Value!.Select(a => a.FileName).Order());
+    }
+
+    [Fact]
     public async Task A_record_can_only_use_its_own_attachments()
     {
         var harbor = await CreateSystemAsync();
@@ -260,6 +382,53 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         var result = await Records(db).UpdateAsync(harbor.Id, edit);
 
         Assert.Equal(new FieldError("values.diagrams.attachmentIds[0]", "This attachment does not belong to this record."), Assert.Single(result.Errors));
+    }
+
+    private static JsonObject Settings(string json) => JsonNode.Parse(json)!.AsObject();
+
+    /// <summary>Gives the bytes of a file, then cancels the upload and refuses to read more, like a client that gives up.</summary>
+    private sealed class CancellingStream(byte[] content, CancellationTokenSource cancel) : MemoryStream(content)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await base.ReadAsync(buffer, cancellationToken);
+            if (read > 0)
+            {
+                await cancel.CancelAsync();
+                return read;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return read;
+        }
+    }
+
+    /// <summary>A disk store that can fail to read back what it stored, or to delete it.</summary>
+    private sealed class FlakyStore(IAttachmentStore inner) : IAttachmentStore
+    {
+        public bool FailToRead { get; init; }
+
+        public bool FailToDelete { get; init; }
+
+        public Action? OnRead { get; init; }
+
+        public Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default) => inner.SaveAsync(content, maxBytes, cancellationToken);
+
+        public Stream? OpenRead(string storagePath)
+        {
+            OnRead?.Invoke();
+            return FailToRead ? throw new IOException("The disk went away.") : inner.OpenRead(storagePath);
+        }
+
+        public void Delete(string storagePath)
+        {
+            if (FailToDelete)
+            {
+                throw new IOException("The file is locked.");
+            }
+
+            inner.Delete(storagePath);
+        }
     }
 
     /// <summary>Stores files, but cannot read them back, like a disk that fails after the write.</summary>

@@ -89,7 +89,7 @@ public sealed class AttachmentService(
         {
             if (Refusal(stored, type) is { } refusal)
             {
-                store.Delete(stored.StoragePath);
+                DeleteQuietly(stored.StoragePath);
                 return OperationResult<AttachmentDetails>.Invalid(FilePath, refusal);
             }
 
@@ -109,7 +109,7 @@ public sealed class AttachmentService(
         }
         catch
         {
-            store.Delete(stored.StoragePath);
+            DeleteQuietly(stored.StoragePath);
             throw;
         }
 
@@ -196,6 +196,22 @@ public sealed class AttachmentService(
         }
 
         return OperationResult<Guid>.Ok(id);
+    }
+
+    /// <summary>
+    /// Removes a file that must not be kept. A failure is logged and swallowed: it must not replace the refusal or the
+    /// error that made the file unwanted.
+    /// </summary>
+    private void DeleteQuietly(string storagePath)
+    {
+        try
+        {
+            store.Delete(storagePath);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "The file {StoragePath} of a refused upload could not be deleted.", storagePath);
+        }
     }
 
     /// <summary>Why a stored upload cannot be kept, or null.</summary>
