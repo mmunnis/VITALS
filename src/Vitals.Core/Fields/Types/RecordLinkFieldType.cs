@@ -69,4 +69,12 @@ public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
 
     public override bool HasValue(JsonNode? value, FieldDefinition definition) =>
         value is JsonObject link && JsonRead.Guid(link["recordId"]) is not null;
+
+    public override IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition definition)
+    {
+        if (ObjectValue.Str(value, "linkType") is { } linkType && !string.IsNullOrWhiteSpace(linkType))
+        {
+            yield return IndexTerm.Of(IndexTermKind.LinkType, linkType);
+        }
+    }
 }

@@ -2,9 +2,13 @@
   <Folder Name="/src/">
     <Project Path="src/Vitals.Api/Vitals.Api.csproj" />
     <Project Path="src/Vitals.Core/Vitals.Core.csproj" />
+    <Project Path="src/Vitals.Data.Sqlite/Vitals.Data.Sqlite.csproj" />
+    <Project Path="src/Vitals.Data.SqlServer/Vitals.Data.SqlServer.csproj" />
+    <Project Path="src/Vitals.Data/Vitals.Data.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Vitals.Api.Tests/Vitals.Api.Tests.csproj" />
     <Project Path="tests/Vitals.Core.Tests/Vitals.Core.Tests.csproj" />
+    <Project Path="tests/Vitals.Data.Tests/Vitals.Data.Tests.csproj" />
   </Folder>
 </Solution>

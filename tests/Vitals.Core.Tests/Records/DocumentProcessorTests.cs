@@ -335,6 +335,83 @@ public class DocumentProcessorTests
         Assert.False(result.Document.Values.ContainsKey("things"));
     }
 
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_stored_record_only_field_this_build_cannot_fully_understand_does_not_block_saving(string type, string settings, string stored)
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = type, Settings = F.Obj(settings) }];
+        var previous = Doc($$"""{"legacy":{{stored}}}""", extra);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", extra), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(stored, result.Document.Values["legacy"]!.ToJsonString());
+    }
+
+    [Theory]
+    [MemberData(nameof(PartlyUnknownFields))]
+    public void A_new_record_only_field_this_build_cannot_fully_understand_is_rejected(string type, string settings, string stored)
+    {
+        _ = stored;
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = type, Settings = F.Obj(settings) }];
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", extra), new TemplateDefinition(), FakeContext.Default);
+
+        Assert.StartsWith("extraFields[0].settings", Assert.Single(result.Errors).Path);
+    }
+
+    [Fact]
+    public void A_stored_record_only_field_this_build_understands_still_has_its_settings_checked()
+    {
+        List<FieldDefinition> extra = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "text", Settings = F.Obj("""{"bogus":1}""") }];
+        var previous = Doc("""{"legacy":"kept"}""", extra);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("""{"legacy":"kept"}""", extra), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.Equal("extraFields[0].settings.bogus", Assert.Single(result.Errors).Path);
+    }
+
+    [Fact]
+    public void Adding_an_unknown_column_type_and_bad_settings_to_an_understood_stored_table_is_rejected()
+    {
+        List<FieldDefinition> before = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj("""{"columns":[{"key":"port","label":"Port","type":"number"}]}""") }];
+        List<FieldDefinition> after = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj("""{"columns":[{"key":"port","label":"","type":"number"},{"key":"shape","label":"Shape","type":"hologram"}]}""") }];
+        var previous = Doc("""{"legacy":[{"id":"6f1c7a52-0c2a-4f55-9f43-0b9d6f0d2a11","port":443}]}""", before);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", after), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.False(result.IsValid);
+        Assert.All(result.Errors, e => Assert.StartsWith("extraFields[0].settings", e.Path));
+    }
+
+    [Theory]
+    [InlineData("list", HologramList, """{"itemType":"hologram"}""", StoredList)]
+    [InlineData("table", HologramTable, """{"columns":[{"type":"number","label":"Port","key":"port"},{"type":"hologram","label":"Shape","key":"shape"}]}""", StoredTable)]
+    public void Resending_unchanged_settings_with_properties_in_another_order_is_accepted(string type, string stored, string reordered, string value)
+    {
+        List<FieldDefinition> before = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = type, Settings = F.Obj(stored) }];
+        List<FieldDefinition> after = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = type, Settings = F.Obj(reordered) }];
+        var previous = Doc($$"""{"legacy":{{value}}}""", before);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", after), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(value, result.Document.Values["legacy"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void Changing_a_known_column_of_a_stored_table_with_an_unknown_column_is_rejected()
+    {
+        List<FieldDefinition> before = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj(HologramTable) }];
+        List<FieldDefinition> after = [new() { Key = "legacy", Section = "overview", Label = "Legacy", Type = "table", Settings = F.Obj("""{"columns":[{"key":"port","label":"Port number","type":"number"},{"key":"shape","label":"Shape","type":"hologram"}]}""") }];
+        var previous = Doc($$"""{"legacy":{{StoredTable}}}""", before);
+
+        var result = ProcessorWithoutHolograms().Process(Doc("{}", after), new TemplateDefinition(), FakeContext.Default, previous);
+
+        Assert.False(result.IsValid);
+        Assert.StartsWith("extraFields[0].settings", result.Errors[0].Path);
+    }
+
     [Fact]
     public void A_list_with_a_known_item_type_still_takes_the_client_value()
     {

@@ -24,6 +24,9 @@ public enum IndexTermKind
     Ip,
     Environment,
     ExternalId,
+
+    /// <summary>The link type of a recordLink value, so a LinkType code used inside documents counts as in use.</summary>
+    LinkType,
 }
 
 public sealed record IndexTerm(IndexTermKind Kind, string Value)

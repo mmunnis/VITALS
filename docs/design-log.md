@@ -53,3 +53,52 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Table columns have no "required" setting.** *Why:* it was accepted but had no effect. Nothing had shipped, so removing it was free.
 
 **A null for an unknown value key is treated as absent.** *Why:* clients often null out fields that were removed.
+
+## 2026-10-03: Phase 2 (persistence)
+
+**Domain services live in `Vitals.Data`.** Saving, numbering, review dates and projections run in services such as `RecordService` and `TemplateService` that take the `DbContext`. The API calls these services. *Why:* a separate application project would add ceremony for a small team. Core stays pure, so the services are the only place that sees both EF and Core.
+
+**Services return an `OperationResult<T>`, not exceptions.** Its status is Ok, Invalid, NotFound or Conflict, and it carries path-keyed errors. *Why:* Phase 3 maps each status straight to 200, 400, 404 or 409, and expected outcomes don't belong in exceptions.
+
+**Time comes from `TimeProvider`, and the acting user from `ICurrentUser`.** *Why:* tests can control both. Phase 3 supplies the signed-in user.
+
+**The attachment metadata table arrives in Phase 2, and upload and storage in Phase 4.** *Why:* the validation snapshot has to answer "does this attachment belong to this record?" correctly from the start.
+
+**API wiring (startup migrations, connection strings) waits for Phase 3.** *Why:* Phase 2 is a tested library. The host changes once, together with authentication.
+
+**Each provider's migrations have a design-time factory.** *Why:* `dotnet ef` never runs the API's startup, so making migrations never needs a database or a secret key.
+
+**No cascading deletes. Every foreign key is Restrict.** *Why:* records are only ever soft-deleted (archived). SQL Server also rejects multiple cascade paths, and `RecordLinks` has two keys pointing at `Records`.
+
+**A record points at an exact template version, with the key (TemplateId, TemplateVersion).** *Why:* a record can never refer to a version that doesn't exist.
+
+**Links are unique per (from, to, link type), and a record can't link to itself.** *Why:* duplicate links carry no meaning, and adding a unique index is only cheap before data exists.
+
+**A lookup code is "in use" wherever it appears: on records, in record links, or inside record content through the field index.** *Why:* deleting a link type or environment that a document still uses would make every later save of that record fail.
+
+**Lookup codes keep the stored spelling, and records store the lookup's spelling** (from Phase 2b). *Why:* SQLite compares text case-sensitively and SQL Server doesn't by default. Storing the canonical spelling makes both behave the same.
+
+**User names written to `CreatedBy`/`UpdatedBy` go through one helper that trims them and cuts them to 200 characters.** *Why:* SQLite ignores column lengths, so tests can't catch an over-long name. SQL Server would fail at runtime, which matters once SSO supplies display names.
+
+**Key sizes are checked against SQL Server's limits in a test, without a database.** *Why:* SQL Server isn't available on the Mac where the code is built. Index keys must stay under 1,700 bytes (900 for clustered keys).
+
+**A stored definition this build can't fully understand is accepted only if its settings come back unchanged.** *Why:* otherwise a client could add an unknown column to an existing table and slip invalid settings in with it. That would lock the table read-only for good. (A link inside a list whose item type is unknown reports no link-type term. This is accepted as an extreme edge case.)
+
+**Saves report a conflict only when someone else really changed the data.** A concurrency failure, or a database error after which the version has moved, is a 409. Every other database error is raised as a genuine error. *Why:* deadlocks, timeouts and truncation must not be disguised as "someone else changed this". The shared `Versions.SaveAsync` helper is the pattern Phase 2b follows.
+
+**Lookup categories and settings carry a version.** *Why:* an administrator saving an out-of-date list must not silently erase another administrator's changes.
+
+**Link types store their inverse label** (for example "Required by" for "Depends on"). *Why:* administrators can add link types, and each needs a label for the other side of the link.
+
+**SQLite compares lookup codes case-insensitively (NOCASE, ASCII only); SQL Server keeps its default case-insensitive collation.** *Why:* this is a safety net under the service's own case-insensitive check.
+
+**Accepted races:**
+- two templates created at the same moment with the same name
+- a code deleted while a record that uses it is being saved
+- a template getting a new version while it is being archived
+
+*Why:* all three are rare at this scale, and there is no portable way to prevent them without heavy locking.
+
+**Unreadable stored settings fall back to their defaults.** *Why:* the app keeps working even if a row is hand-edited badly.
+
+**Inactive codes are accepted inside documents.** *Why:* documents can't tell old values from new ones. Only forms filter to active codes.
