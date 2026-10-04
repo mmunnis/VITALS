@@ -14,6 +14,7 @@ builder.AddVitalsDatabase();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(VitalsJson.CreateEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddVitalsRequestLimits();
 builder.Services.AddScoped<UserAdministration>();
 
 var app = builder.Build();
@@ -31,6 +32,7 @@ app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseApiReferenceGate();
+app.UseVitalsRequestLimits();
 app.UseAuthorization();
 
 app.MapApiReference();

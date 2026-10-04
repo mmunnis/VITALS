@@ -7,8 +7,8 @@ using Vitals.Data.Entities;
 namespace Vitals.Api.Tests.Support;
 
 /// <summary>
-/// The API in the Testing environment: its own in-memory SQLite database and an admin account seeded with
-/// <see cref="AdminPassword"/>.
+/// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
+/// <see cref="AdminPassword"/>, and a rate limit high enough never to get in a test's way.
 /// </summary>
 public sealed class VitalsApiFactory : WebApplicationFactory<Program>
 {
@@ -19,6 +19,7 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
+        builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
     }
 }
 
