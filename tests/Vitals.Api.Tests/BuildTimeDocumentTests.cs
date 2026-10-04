@@ -28,6 +28,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/auth/logout", "post", "204")]
     [InlineData("/api/v1/auth/antiforgery", "get", "204")]
     [InlineData("/api/v1/knowledge-entries/{id}", "delete", "204")]
+    [InlineData("/api/v1/links/{id}", "delete", "204")]
     public void Operations_without_a_body_answer_204(string path, string method, string status)
     {
         var responses = Responses(path, method);
@@ -108,6 +109,11 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/knowledge-entries/{id}", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/knowledge-entries/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/knowledge-entries/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/reviews", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/reviews", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/records/{recordId}/links", "get", new[] { "401", "403", "404" })]
+    [InlineData("/api/v1/records/{recordId}/links", "post", new[] { "400", "401", "403", "404", "409", "429" })]
+    [InlineData("/api/v1/links/{id}", "delete", new[] { "400", "401", "403", "404", "409", "429" })]
     public void Operations_list_the_problems_they_can_answer(string path, string method, string[] statuses)
     {
         var responses = Responses(path, method);
@@ -187,6 +193,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/systems/{systemId}/components", "post", "RecordResponse")]
     [InlineData("/api/v1/templates", "post", "TemplateResponse")]
     [InlineData("/api/v1/records/{recordId}/knowledge-entries", "post", "KnowledgeEntryResponse")]
+    [InlineData("/api/v1/records/{recordId}/reviews", "post", "AddedReviewResponse")]
+    [InlineData("/api/v1/records/{recordId}/links", "post", "RecordLinkResponse")]
     public void Creates_answer_201_with_their_schema(string path, string method, string schema)
     {
         var created = Response(path, method, "201");
@@ -200,6 +208,8 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/systems/{systemId}/components", "get", "ComponentNodeResponse")]
     [InlineData("/api/v1/templates", "get", "TemplateSummaryResponse")]
     [InlineData("/api/v1/records/{recordId}/knowledge-entries", "get", "KnowledgeEntryResponse")]
+    [InlineData("/api/v1/records/{recordId}/reviews", "get", "ReviewResponse")]
+    [InlineData("/api/v1/records/{recordId}/links", "get", "RecordLinkResponse")]
     public void Lists_name_their_item_schema(string path, string method, string schema)
     {
         var list = Response(path, method, "200")["content"]!["application/json"]!["schema"]!;
@@ -223,6 +233,7 @@ public class BuildTimeDocumentTests
     [InlineData("UpgradeTemplateRequest", new[] { "concurrencyStamp" })]
     [InlineData("CreateKnowledgeEntryRequest", new[] { "title", "solution" })]
     [InlineData("UpdateKnowledgeEntryRequest", new[] { "title", "symptoms", "cause", "solution", "tags", "concurrencyStamp" })]
+    [InlineData("CreateLinkRequest", new[] { "toRecordId", "linkTypeCode" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {
         var required = Schema(schema)["required"]!.AsArray().Select(m => m!.GetValue<string>());
@@ -235,6 +246,7 @@ public class BuildTimeDocumentTests
     [InlineData("FieldSource", new[] { "template", "record" })]
     [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
     [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
+    [InlineData("LinkDirection", new[] { "outgoing", "incoming" })]
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
