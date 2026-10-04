@@ -5,6 +5,7 @@ using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
 using Vitals.Data.Lookups;
+using Vitals.Data.Reviews;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 
@@ -31,7 +32,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<RecordProjector>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ICurrentUser>(SystemUser.Instance);
+        services.AddLogging();
 
+        services.TryAddScoped<ReviewScheduleService>();
         services.TryAddScoped<LookupService>();
         services.TryAddScoped<SettingsService>();
         services.TryAddScoped<TemplateService>();
