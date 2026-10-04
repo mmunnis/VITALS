@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Data.Entities;
+using Vitals.Data.Reviews;
 
 namespace Vitals.Data.Lookups;
 
@@ -20,7 +21,7 @@ public sealed record LookupList(IReadOnlyList<LookupValue> Values, long Version)
 /// Administrator-edited reference data (spec 4.5). Codes are compared ignoring case (OrdinalIgnoreCase) everywhere,
 /// so "production" and "Production" are the same code, and a code keeps the spelling it was created with.
 /// </summary>
-public sealed class LookupService(VitalsDbContext db)
+public sealed class LookupService(VitalsDbContext db, ReviewScheduleService reviewSchedule)
 {
     public const int MinReviewCycleDays = 1;
     public const int MaxReviewCycleDays = 3650;
@@ -62,8 +63,8 @@ public sealed class LookupService(VitalsDbContext db)
     /// Replaces every value in a category. Codes missing from <paramref name="values"/> are deleted, unless they are
     /// in use (Conflict: deactivate them instead). <paramref name="expectedVersion"/> is the <see cref="LookupList.Version"/>
     /// the administrator edited; if the category changed since, the result is Conflict and nothing is written.
-    /// Link types need an inverse label; other categories may not have one. Changing a class's review cycle does not recompute NextReviewDue here;
-    /// the review recompute service (Phase 2b) does that.
+    /// Link types need an inverse label; other categories may not have one. When a class's review cycle changes, every
+    /// record's NextReviewDue is recomputed right after the save (<see cref="ReviewScheduleService.RecomputeAllAsync"/>).
     /// </summary>
     public async Task<OperationResult<LookupList>> ReplaceCategoryAsync(
         string category,
@@ -172,6 +173,8 @@ public sealed class LookupService(VitalsDbContext db)
             }
         }
 
+        // Only a changed cycle on an existing class can move a due date: added classes and deleted ones are not in use.
+        var cyclesChanged = false;
         foreach (var value in cleaned)
         {
             var row = existing.FirstOrDefault(r => string.Equals(r.Code, value.Code, StringComparison.OrdinalIgnoreCase));
@@ -190,6 +193,7 @@ public sealed class LookupService(VitalsDbContext db)
                 continue;
             }
 
+            cyclesChanged |= row.ReviewCycleDays != value.ReviewCycleDays;
             row.Label = value.Label;
             row.SortOrder = value.SortOrder;
             row.IsActive = value.IsActive;
@@ -202,6 +206,14 @@ public sealed class LookupService(VitalsDbContext db)
         if (!await Versions.SaveAsync(db, versionName, expectedVersion, cancellationToken))
         {
             return OperationResult<LookupList>.Conflict(ChangedMessage);
+        }
+
+        if (cyclesChanged)
+        {
+            // After the save, not in it: a collision with an editor's record save must not undo the administrator's change.
+            // The recompute logs any system it could not update and never throws; it ignores the caller's token,
+            // because the change it follows is already stored and must not be left half applied.
+            await reviewSchedule.RecomputeAllAsync("a system class's review cycle changed", CancellationToken.None);
         }
 
         return OperationResult<LookupList>.Ok(new LookupList(await LoadAsync(canonical, includeInactive: true, cancellationToken), counter.Value));

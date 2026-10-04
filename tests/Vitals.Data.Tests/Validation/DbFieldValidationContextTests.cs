@@ -43,6 +43,22 @@ public sealed class DbFieldValidationContextTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Codes_report_their_stored_spelling()
+    {
+        await using var db = _database.CreateContext();
+        (await db.LookupValues.SingleAsync(l => l.Code == "Integration")).IsActive = false;
+        await db.SaveChangesAsync();
+
+        var context = await DbFieldValidationContext.CreateAsync(db, null, new RecordDocument());
+
+        Assert.Equal("Production", context.CanonicalEnvironment(" production "));
+        Assert.Equal("Integration", context.CanonicalEnvironment("INTEGRATION"));
+        Assert.Null(context.CanonicalEnvironment("Staging"));
+        Assert.Equal("depends-on", context.CanonicalLinkType("Depends-On"));
+        Assert.Null(context.CanonicalLinkType("Production"));
+    }
+
+    [Fact]
     public async Task Link_type_codes_ignore_case_and_include_inactive_ones()
     {
         await using var db = _database.CreateContext();

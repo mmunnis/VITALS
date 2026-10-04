@@ -32,7 +32,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         }
 
         await using var read = _database.CreateContext();
-        var service = new LookupService(read);
+        var service = new LookupService(read, TestServices.ReviewSchedule(read));
         var active = await service.ListAsync(LookupCategories.Environment);
         var all = await service.ListAsync(LookupCategories.Environment, includeInactive: true);
 
@@ -45,7 +45,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using var db = _database.CreateContext();
 
-        var result = await new LookupService(db).ListAsync("environment");
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ListAsync("environment");
 
         Assert.True(result.IsOk);
         Assert.Equal(3, result.Value!.Values.Count);
@@ -56,7 +56,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using var db = _database.CreateContext();
 
-        var result = await new LookupService(db).ListAsync("Colour");
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ListAsync("Colour");
 
         Assert.Equal(OperationStatus.NotFound, result.Status);
         Assert.Equal("There is no lookup category named 'Colour'.", result.Message);
@@ -67,7 +67,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using var db = _database.CreateContext();
 
-        var value = await new LookupService(db).FindAsync(LookupCategories.LinkType, "DEPENDS-ON");
+        var value = await new LookupService(db, TestServices.ReviewSchedule(db)).FindAsync(LookupCategories.LinkType, "DEPENDS-ON");
 
         Assert.Equal(new LookupValue("depends-on", "Depends on", 10, InverseLabel: "Required by"), value);
     }
@@ -76,7 +76,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     public async Task Review_cycle_days_come_from_the_system_class()
     {
         await using var db = _database.CreateContext();
-        var service = new LookupService(db);
+        var service = new LookupService(db, TestServices.ReviewSchedule(db));
 
         Assert.Equal(180, await service.GetReviewCycleDaysAsync("b"));
         Assert.Null(await service.GetReviewCycleDaysAsync("Z"));
@@ -88,7 +88,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using (var db = _database.CreateContext())
         {
-            var result = await new LookupService(db).ReplaceCategoryAsync(
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
                 LookupCategories.SystemType,
                 [new LookupValue(" Vended ", " Vended product ", 10), new LookupValue("SaaS", "Software as a service", 30)], 0);
 
@@ -96,7 +96,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         }
 
         await using var read = _database.CreateContext();
-        var values = (await new LookupService(read).ListAsync(LookupCategories.SystemType, includeInactive: true)).Value!.Values;
+        var values = (await new LookupService(read, TestServices.ReviewSchedule(read)).ListAsync(LookupCategories.SystemType, includeInactive: true)).Value!.Values;
         Assert.Equal(
             [new LookupValue("Vended", "Vended product", 10), new LookupValue("SaaS", "Software as a service", 30)],
             values);
@@ -107,14 +107,14 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using (var db = _database.CreateContext())
         {
-            var result = await new LookupService(db).ReplaceCategoryAsync(
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
                 LookupCategories.Environment,
                 [new LookupValue("development", "Dev", 10), new LookupValue("integration", "Test", 20), new LookupValue("PRODUCTION", "Live", 30)], 0);
             Assert.True(result.IsOk);
         }
 
         await using var read = _database.CreateContext();
-        var values = (await new LookupService(read).ListAsync(LookupCategories.Environment)).Value!.Values;
+        var values = (await new LookupService(read, TestServices.ReviewSchedule(read)).ListAsync(LookupCategories.Environment)).Value!.Values;
         Assert.Equal(["Development", "Integration", "Production"], values.Select(v => v.Code));
         Assert.Equal(["Dev", "Test", "Live"], values.Select(v => v.Label));
     }
@@ -124,7 +124,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using (var db = _database.CreateContext())
         {
-            var result = await new LookupService(db).ReplaceCategoryAsync(
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
                 LookupCategories.SystemClass,
                 [
                     new LookupValue(" ", "Blank", 10),
@@ -157,7 +157,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using var db = _database.CreateContext();
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Production", "Production", 10, ReviewCycleDays: 30)], 0);
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Production", "Production", 10, ReviewCycleDays: 30)], 0);
 
         Assert.Equal(new FieldError("values[0].reviewCycleDays", "Only system classes have a review cycle."), Assert.Single(result.Errors));
     }
@@ -168,7 +168,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         await using var db = _database.CreateContext();
         await TestData.AddSystemAsync(db);
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.SystemType, [new LookupValue("Developed", "Developed", 20)], 0);
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.SystemType, [new LookupValue("Developed", "Developed", 20)], 0);
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Vended is in use, so it can't be deleted. Deactivate it instead.", result.Message);
@@ -186,7 +186,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         db.Add(component);
         await db.SaveChangesAsync();
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.SystemType, [], 0);
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.SystemType, [], 0);
 
         Assert.Equal("Developed, Vended are in use, so they can't be deleted. Deactivate them instead.", result.Message);
     }
@@ -199,7 +199,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         system.IsArchived = true;
         await db.SaveChangesAsync();
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
             LookupCategories.SystemClass,
             [new LookupValue("B", "B", 20, ReviewCycleDays: 180), new LookupValue("C", "C", 30, ReviewCycleDays: 365), new LookupValue("D", "D", 40, ReviewCycleDays: 365)], 0);
 
@@ -214,7 +214,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         db.Add(new FieldIndexEntity { RecordId = system.Id, SystemId = system.Id, FieldKey = "environments", TermKind = IndexTermKind.Environment, Value = "production" });
         await db.SaveChangesAsync();
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
             LookupCategories.Environment,
             [new LookupValue("Development", "Development", 10), new LookupValue("Integration", "Integration", 20)], 0);
 
@@ -231,7 +231,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         db.Add(new RecordLinkEntity { FromRecordId = harbor.Id, ToRecordId = erp.Id, LinkTypeCode = "depends-on" });
         await db.SaveChangesAsync();
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
             LookupCategories.LinkType,
             [new LookupValue("integrates-with", "Integrates with", 20, InverseLabel: "Integrates with"), new LookupValue("replaced-by", "Replaced by", 30, InverseLabel: "Replaces")], 0);
 
@@ -246,7 +246,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         db.Add(new FieldIndexEntity { RecordId = system.Id, SystemId = system.Id, FieldKey = "upstream", TermKind = IndexTermKind.LinkType, Value = "integrates-with" });
         await db.SaveChangesAsync();
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
             LookupCategories.LinkType,
             [new LookupValue("depends-on", "Depends on", 10, InverseLabel: "Required by"), new LookupValue("replaced-by", "Replaced by", 30, InverseLabel: "Replaces")], 0);
 
@@ -260,7 +260,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         {
             await TestData.AddSystemAsync(db);
 
-            var result = await new LookupService(db).ReplaceCategoryAsync(
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
                 LookupCategories.SystemType,
                 [new LookupValue("Vended", "Vended", 10, IsActive: false), new LookupValue("Developed", "Developed", 20)], 0);
 
@@ -268,7 +268,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         }
 
         await using var read = _database.CreateContext();
-        Assert.False((await new LookupService(read).FindAsync(LookupCategories.SystemType, "Vended"))!.IsActive);
+        Assert.False((await new LookupService(read, TestServices.ReviewSchedule(read)).FindAsync(LookupCategories.SystemType, "Vended"))!.IsActive);
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         var rival = new BeforeFirstSave(async () =>
         {
             await using var other = _database.CreateContext();
-            var result = await new LookupService(other).ReplaceCategoryAsync(
+            var result = await new LookupService(other, TestServices.ReviewSchedule(other)).ReplaceCategoryAsync(
                 LookupCategories.Environment,
                 [new LookupValue("Integration", "Integration", 10), new LookupValue("Production", "Production", 20)], 0);
             Assert.True(result.IsOk);
@@ -285,7 +285,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
 
         await using (var db = _database.CreateContext(rival))
         {
-            var result = await new LookupService(db).ReplaceCategoryAsync(
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
                 LookupCategories.Environment,
                 [new LookupValue("Development", "Dev", 10), new LookupValue("Integration", "Integration", 20), new LookupValue("Production", "Production", 30)], 0);
 
@@ -294,7 +294,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
         }
 
         await using var read = _database.CreateContext();
-        var stored = await new LookupService(read).ListAsync(LookupCategories.Environment, includeInactive: true);
+        var stored = await new LookupService(read, TestServices.ReviewSchedule(read)).ListAsync(LookupCategories.Environment, includeInactive: true);
         Assert.Equal(["Integration", "Production"], stored.Value!.Values.Select(v => v.Code));
     }
 
@@ -303,7 +303,7 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using var db = _database.CreateContext();
 
-        Assert.Null(await new LookupService(db).FindAsync(LookupCategories.Environment, null));
+        Assert.Null(await new LookupService(db, TestServices.ReviewSchedule(db)).FindAsync(LookupCategories.Environment, null));
     }
 
     private static readonly LookupValue[] Environments =
@@ -314,12 +314,12 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using (var db = _database.CreateContext())
         {
-            Assert.Equal(0, (await new LookupService(db).ListAsync(LookupCategories.Environment)).Value!.Version);
-            Assert.Equal(1, (await new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0)).Value!.Version);
+            Assert.Equal(0, (await new LookupService(db, TestServices.ReviewSchedule(db)).ListAsync(LookupCategories.Environment)).Value!.Version);
+            Assert.Equal(1, (await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0)).Value!.Version);
         }
 
         await using var read = _database.CreateContext();
-        var service = new LookupService(read);
+        var service = new LookupService(read, TestServices.ReviewSchedule(read));
         Assert.Equal(1, (await service.ListAsync(LookupCategories.Environment)).Value!.Version);
         Assert.Equal(0, (await service.ListAsync(LookupCategories.LinkType)).Value!.Version);
         Assert.Equal("Lookup:Environment", (await read.Counters.SingleAsync()).Name);
@@ -329,16 +329,16 @@ public sealed class LookupServiceTests : IAsyncLifetime
     public async Task A_stale_expected_version_is_a_conflict_and_nothing_is_saved()
     {
         await using var db = _database.CreateContext();
-        Assert.True((await new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0)).IsOk);
+        Assert.True((await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0)).IsOk);
 
-        var result = await new LookupService(db).ReplaceCategoryAsync(
+        var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
             LookupCategories.Environment,
             [new LookupValue("Staging", "Staging", 10)],
             0);
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Someone else changed these values. Reload them and try again.", result.Message);
-        Assert.Equal(["Integration", "Production"], (await new LookupService(db).ListAsync(LookupCategories.Environment)).Value!.Values.Select(v => v.Code));
+        Assert.Equal(["Integration", "Production"], (await new LookupService(db, TestServices.ReviewSchedule(db)).ListAsync(LookupCategories.Environment)).Value!.Values.Select(v => v.Code));
     }
 
     [Fact]
@@ -346,24 +346,24 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using (var db = _database.CreateContext())
         {
-            Assert.True((await new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0)).IsOk);
+            Assert.True((await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0)).IsOk);
         }
 
         var rival = new BeforeFirstSave(async () =>
         {
             await using var other = _database.CreateContext();
-            Assert.True((await new LookupService(other).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Production", "Production", 10)], 1)).IsOk);
+            Assert.True((await new LookupService(other, TestServices.ReviewSchedule(other)).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Production", "Production", 10)], 1)).IsOk);
         });
 
         await using (var db = _database.CreateContext(rival))
         {
-            var result = await new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Integration", "Integration", 10)], 1);
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, [new LookupValue("Integration", "Integration", 10)], 1);
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
         }
 
         await using var read = _database.CreateContext();
-        var stored = (await new LookupService(read).ListAsync(LookupCategories.Environment)).Value!;
+        var stored = (await new LookupService(read, TestServices.ReviewSchedule(read)).ListAsync(LookupCategories.Environment)).Value!;
         Assert.Equal(2, stored.Version);
         Assert.Equal(["Production"], stored.Values.Select(v => v.Code));
     }
@@ -373,14 +373,14 @@ public sealed class LookupServiceTests : IAsyncLifetime
     {
         await using var db = _database.CreateContext(new ThrowOnSave());
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => new LookupService(db).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0));
+        await Assert.ThrowsAsync<DbUpdateException>(() => new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(LookupCategories.Environment, Environments, 0));
     }
 
     [Fact]
     public async Task Link_types_need_an_inverse_label_and_other_categories_may_not_have_one()
     {
         await using var db = _database.CreateContext();
-        var service = new LookupService(db);
+        var service = new LookupService(db, TestServices.ReviewSchedule(db));
 
         var linkTypes = await service.ReplaceCategoryAsync(
             LookupCategories.LinkType,
@@ -402,11 +402,66 @@ public sealed class LookupServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Changing_a_class_review_cycle_recomputes_the_review_dates_without_touching_stamps()
+    {
+        SystemRecord system;
+        ComponentRecord component;
+        await using (var db = _database.CreateContext())
+        {
+            system = await TestData.AddSystemAsync(db);
+            component = TestData.Component(system);
+            db.Records.Add(component);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            var service = new LookupService(db, TestServices.ReviewSchedule(db));
+            var classes = (await service.ListAsync(LookupCategories.SystemClass, includeInactive: true)).Value!;
+            var changed = classes.Values.Select(v => v.Code == "A" ? v with { ReviewCycleDays = 30 } : v).ToList();
+
+            Assert.True((await service.ReplaceCategoryAsync(LookupCategories.SystemClass, changed, classes.Version)).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        var today = DateOnly.FromDateTime(TestData.Now);
+        var storedSystem = await read.Records.SingleAsync(r => r.Id == system.Id);
+        var storedComponent = await read.Records.SingleAsync(r => r.Id == component.Id);
+        Assert.Equal((today.AddDays(30), system.ConcurrencyStamp), (storedSystem.NextReviewDue, storedSystem.ConcurrencyStamp));
+        Assert.Equal((today.AddDays(30), component.ConcurrencyStamp), (storedComponent.NextReviewDue, storedComponent.ConcurrencyStamp));
+    }
+
+    [Fact]
+    public async Task Changing_a_class_label_leaves_the_review_dates_alone()
+    {
+        Guid systemId;
+        await using (var db = _database.CreateContext())
+        {
+            var system = await TestData.AddSystemAsync(db);
+            system.NextReviewDue = new DateOnly(2030, 1, 1); // a recompute would change this
+            await db.SaveChangesAsync();
+            systemId = system.Id;
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            var service = new LookupService(db, TestServices.ReviewSchedule(db));
+            var classes = (await service.ListAsync(LookupCategories.SystemClass, includeInactive: true)).Value!;
+            var relabelled = classes.Values.Select(v => v with { Label = $"Class {v.Code}" }).ToList();
+
+            Assert.True((await service.ReplaceCategoryAsync(LookupCategories.SystemClass, relabelled, classes.Version)).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(new DateOnly(2030, 1, 1), (await read.Records.SingleAsync(r => r.Id == systemId)).NextReviewDue);
+    }
+
+    [Fact]
     public async Task The_inverse_label_is_trimmed_and_stored()
     {
         await using (var db = _database.CreateContext())
         {
-            var result = await new LookupService(db).ReplaceCategoryAsync(
+            var result = await new LookupService(db, TestServices.ReviewSchedule(db)).ReplaceCategoryAsync(
                 LookupCategories.LinkType,
                 [new LookupValue("depends-on", "Depends on", 10, InverseLabel: " Required by ")],
                 0);
@@ -414,6 +469,31 @@ public sealed class LookupServiceTests : IAsyncLifetime
         }
 
         await using var read = _database.CreateContext();
-        Assert.Equal("Required by", (await new LookupService(read).FindAsync(LookupCategories.LinkType, "depends-on"))!.InverseLabel);
+        Assert.Equal("Required by", (await new LookupService(read, TestServices.ReviewSchedule(read)).FindAsync(LookupCategories.LinkType, "depends-on"))!.InverseLabel);
+    }
+
+    [Fact]
+    public async Task A_cancellation_after_the_save_does_not_stop_the_recompute()
+    {
+        SystemRecord system;
+        await using (var db = _database.CreateContext())
+        {
+            system = await TestData.AddSystemAsync(db);
+        }
+
+        using var cancel = new CancellationTokenSource();
+        await using (var db = _database.CreateContext(new CancelAfterSave(cancel)))
+        {
+            var service = new LookupService(db, TestServices.ReviewSchedule(db));
+            var classes = (await service.ListAsync(LookupCategories.SystemClass, includeInactive: true)).Value!;
+            var changed = classes.Values.Select(v => v.Code == "A" ? v with { ReviewCycleDays = 30 } : v).ToList();
+
+            // The caller's token is cancelled once the lookups are stored; the later read may throw, but the recompute must not be skipped.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => service.ReplaceCategoryAsync(LookupCategories.SystemClass, changed, classes.Version, cancel.Token));
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(DateOnly.FromDateTime(TestData.Now).AddDays(30), (await read.Records.SingleAsync(r => r.Id == system.Id)).NextReviewDue);
     }
 }

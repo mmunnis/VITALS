@@ -48,6 +48,21 @@ public class OperationResultTests
     }
 
     [Fact]
+    public void A_stale_stamp_conflict_carries_the_current_stamp()
+    {
+        var current = Guid.NewGuid();
+
+        var stale = OperationResult<string>.Conflict("Someone else changed this record.", current);
+
+        Assert.Equal(OperationStatus.Conflict, stale.Status);
+        Assert.Equal("Someone else changed this record.", stale.Message);
+        Assert.Equal(current, stale.CurrentStamp);
+        Assert.Null(stale.Value);
+        Assert.Null(OperationResult<string>.Conflict("A template named Vended System already exists.").CurrentStamp);
+        Assert.Null(OperationResult<string>.Ok("Harbor HR").CurrentStamp);
+    }
+
+    [Fact]
     public void The_system_user_has_no_user_id()
     {
         Assert.Null(SystemUser.Instance.UserId);

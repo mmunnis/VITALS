@@ -38,6 +38,12 @@ public abstract class RecordEntity
 
     public bool IsArchived { get; set; }
 
+    /// <summary>
+    /// Set by an archive on the record and on every component it archives with it, so a restore brings back exactly
+    /// those. Null while the record is active.
+    /// </summary>
+    public Guid? ArchiveBatchId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public required string CreatedBy { get; set; }

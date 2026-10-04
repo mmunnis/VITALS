@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Data.Entities;
 using Vitals.Data.Lookups;
+using Vitals.Data.Reviews;
 
 namespace Vitals.Data.Settings;
 
@@ -17,7 +18,7 @@ public sealed record SettingsSnapshot(AppSettingsValues Values, long Version);
 /// (those starting with "Seed:", used by seeding in Phase 5) are never returned or writable.
 /// A stored value that cannot be read, or breaks the rules, falls back to its default.
 /// </summary>
-public sealed class SettingsService(VitalsDbContext db)
+public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService reviewSchedule)
 {
     public const string DefaultReviewCycleDaysKey = "DefaultReviewCycleDays";
     public const string ExpiryReminderWindowsKey = "ExpiryReminderWindows";
@@ -35,6 +36,15 @@ public sealed class SettingsService(VitalsDbContext db)
     {
         // The version is read first: if a save lands in between, the next update is refused instead of overwriting it.
         var version = await Versions.ReadAsync(db, Versions.Settings, cancellationToken);
+        return new SettingsSnapshot(await ReadValuesAsync(db, cancellationToken), version);
+    }
+
+    /// <summary>
+    /// The stored settings, each falling back to its default when missing or unreadable. Static so the review recompute,
+    /// which this service calls when the default cycle changes, can read them without a dependency cycle.
+    /// </summary>
+    internal static async Task<AppSettingsValues> ReadValuesAsync(VitalsDbContext db, CancellationToken cancellationToken)
+    {
         var stored = await db.AppSettings
             .AsNoTracking()
             .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey)
@@ -46,7 +56,7 @@ public sealed class SettingsService(VitalsDbContext db)
         var windows = TryRead<int[]>(stored, ExpiryReminderWindowsKey, out var storedWindows) && WindowErrors(storedWindows).Count == 0
             ? storedWindows
             : Defaults.ExpiryReminderWindows;
-        return new SettingsSnapshot(new AppSettingsValues(days, windows), version);
+        return new AppSettingsValues(days, windows);
     }
 
     public async Task<int> GetDefaultReviewCycleDaysAsync(CancellationToken cancellationToken = default) =>
@@ -54,8 +64,9 @@ public sealed class SettingsService(VitalsDbContext db)
 
     /// <summary>
     /// Validates and stores every setting. <paramref name="expectedVersion"/> is the <see cref="SettingsSnapshot.Version"/>
-    /// the administrator edited; if the settings changed since, the result is Conflict and nothing is written. A changed default review cycle does not recompute NextReviewDue here;
-    /// the review recompute service (Phase 2b) does that.
+    /// the administrator edited; if the settings changed since, the result is Conflict and nothing is written. When the
+    /// default review cycle changes, every record's NextReviewDue is recomputed right after the save
+    /// (<see cref="ReviewScheduleService.RecomputeAllAsync"/>).
     /// </summary>
     public async Task<OperationResult<SettingsSnapshot>> UpdateAsync(AppSettingsValues values, long expectedVersion, CancellationToken cancellationToken = default)
     {
@@ -71,12 +82,21 @@ public sealed class SettingsService(VitalsDbContext db)
             return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage);
         }
 
+        var before = await ReadValuesAsync(db, cancellationToken);
         await UpsertAsync(DefaultReviewCycleDaysKey, JsonSerializer.Serialize(values.DefaultReviewCycleDays), cancellationToken);
         await UpsertAsync(ExpiryReminderWindowsKey, JsonSerializer.Serialize(values.ExpiryReminderWindows), cancellationToken);
         Versions.Bump(db, counter);
         if (!await Versions.SaveAsync(db, Versions.Settings, expectedVersion, cancellationToken))
         {
             return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage);
+        }
+
+        if (before.DefaultReviewCycleDays != values.DefaultReviewCycleDays)
+        {
+            // After the save, not in it: a collision with an editor's record save must not undo the administrator's change.
+            // The recompute logs any system it could not update and never throws; it ignores the caller's token,
+            // because the change it follows is already stored and must not be left half applied.
+            await reviewSchedule.RecomputeAllAsync("the default review cycle changed", CancellationToken.None);
         }
 
         return OperationResult<SettingsSnapshot>.Ok(await GetAsync(cancellationToken));

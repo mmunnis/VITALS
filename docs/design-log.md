@@ -102,3 +102,32 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Unreadable stored settings fall back to their defaults.** *Why:* the app keeps working even if a row is hand-edited badly.
 
 **Inactive codes are accepted inside documents.** *Why:* documents can't tell old values from new ones. Only forms filter to active codes.
+
+## 2026-10-03: Phase 2b (record services)
+
+**A stale save gets a 409 that carries the current stamp.** Server-owned writes (reviews, review-date recomputes) retry once after a collision. *Why:* the editor can reload without guessing, and quick actions never break an open edit.
+
+**Review dates are recomputed one system at a time.** Failures are logged and listed, and never thrown from the save that triggered them. The nightly reminder job (sub-project 5) re-runs the full recompute as a backstop. *Why:* "nothing goes stale quietly". One busy record must not leave every other record's due date stale.
+
+**Placement is optional in a record save, and moving has its own operation.** Leaving placement out keeps the component where it is. `MoveAsync` checks the stamp but doesn't re-validate the document. *Why:* a form or script that leaves the fields out must never move a component by accident. Reordering must work even when a record holds values that fail newer template settings.
+
+**Archive stamps a batch id; restore brings back exactly that batch.** This is a new `ArchiveBatch` migration. *Why:* matching on timestamps would silently break the first time any later code touches an archived record.
+
+**Archived records are read-only, but links to them are allowed.** Creating or deleting a link is refused only when both ends are archived. *Why:* "replaced by PeopleTrack (retired 2022)" has to be recordable.
+
+**Upgrading to an archived template is allowed; only creating a record on one is refused.** *Why:* a restored record must be able to reach its template's newest version.
+
+**Owner is optional on systems.** This departs from the spec's table. The dashboard's incomplete list (sub-project 5) should flag systems without an owner, because reminders need `OwnerEmail`. *Why:* the guide says users may leave baseline fields blank.
+
+**Knowledge-entry numbers are never reused.** Deleting an entry is permanent. If the counter row is missing, numbering continues from the highest stored number. *Why:* KB numbers are cited in tickets and conversation, so an old number must never point at a different entry.
+
+**More accepted races and limits (Phase 2b):**
+- Two records created, renamed or restored at the same moment with the same name can both succeed. As with templates, there is no portable unique index.
+- An editor's save and an administrator's cycle change can interleave, leaving one record with a date from the old cycle until its next save or review, or the nightly backstop.
+- "Is it archived?" checks are read-then-write. A component, knowledge entry, review or link added at the very moment its record is archived is still saved.
+- Two people moving components under each other at the same moment can create a parent loop. The component tree then shows such orphans at the top level so they stay visible, and one move repairs it.
+- On SQL Server, a deadlock during knowledge-entry numbering can hide the original exception. It is still an exception, never a wrong or duplicate number.
+
+*Why:* each is rare at this scale, none loses data silently, and preventing them portably would need heavy locking.
+
+**Archived records are read-only.** Edits, reviews and knowledge-entry changes on an archived record return 409. Links can still change while at least one end is active. *Why:* an archive is a frozen snapshot, but other systems still need to say they replaced a retired one.

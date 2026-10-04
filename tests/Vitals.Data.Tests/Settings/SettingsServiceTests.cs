@@ -17,11 +17,11 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using var db = _database.CreateContext();
 
-        var settings = await new SettingsService(db).GetAsync();
+        var settings = await new SettingsService(db, TestServices.ReviewSchedule(db)).GetAsync();
 
         Assert.Equal(365, settings.Values.DefaultReviewCycleDays);
         Assert.Equal([90, 30, 7], settings.Values.ExpiryReminderWindows);
-        Assert.Equal(365, await new SettingsService(db).GetDefaultReviewCycleDaysAsync());
+        Assert.Equal(365, await new SettingsService(db, TestServices.ReviewSchedule(db)).GetDefaultReviewCycleDaysAsync());
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using (var db = _database.CreateContext())
         {
-            var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]), 0);
+            var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]), 0);
             Assert.True(result.IsOk);
         }
 
@@ -37,7 +37,7 @@ public sealed class SettingsServiceTests : IDisposable
         var rows = await read.AppSettings.OrderBy(s => s.Key).ToListAsync();
         Assert.Equal(["DefaultReviewCycleDays", "ExpiryReminderWindows"], rows.Select(r => r.Key));
         Assert.Equal(["180", "[60,14,1]"], rows.Select(r => r.Value));
-        var settings = await new SettingsService(read).GetAsync();
+        var settings = await new SettingsService(read, TestServices.ReviewSchedule(read)).GetAsync();
         Assert.Equal(180, settings.Values.DefaultReviewCycleDays);
         Assert.Equal([60, 14, 1], settings.Values.ExpiryReminderWindows);
     }
@@ -49,7 +49,7 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using var db = _database.CreateContext();
 
-        var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(days, [90, 30, 7]), 0);
+        var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(days, [90, 30, 7]), 0);
 
         Assert.Equal(new FieldError("defaultReviewCycleDays", "Use a number of days from 1 to 3650."), Assert.Single(result.Errors));
         Assert.Empty(await db.AppSettings.ToListAsync());
@@ -70,7 +70,7 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using var db = _database.CreateContext();
 
-        var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(365, windows), 0);
+        var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(365, windows), 0);
 
         Assert.Equal(new FieldError(path, message), Assert.Single(result.Errors));
     }
@@ -84,7 +84,7 @@ public sealed class SettingsServiceTests : IDisposable
             new AppSettingEntity { Key = SettingsService.ExpiryReminderWindowsKey, Value = "[5,5]" });
         await db.SaveChangesAsync();
 
-        var settings = await new SettingsService(db).GetAsync();
+        var settings = await new SettingsService(db, TestServices.ReviewSchedule(db)).GetAsync();
 
         Assert.Equal(SettingsService.Defaults.DefaultReviewCycleDays, settings.Values.DefaultReviewCycleDays);
         Assert.Equal(SettingsService.Defaults.ExpiryReminderWindows, settings.Values.ExpiryReminderWindows);
@@ -97,7 +97,7 @@ public sealed class SettingsServiceTests : IDisposable
         {
             db.AppSettings.Add(new AppSettingEntity { Key = "Seed:ReferenceDataVersion", Value = "3" });
             await db.SaveChangesAsync();
-            Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(200, [30]), 0)).IsOk);
+            Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(200, [30]), 0)).IsOk);
         }
 
         await using var read = _database.CreateContext();
@@ -112,18 +112,18 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using (var db = _database.CreateContext())
         {
-            Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]), 0)).IsOk);
+            Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]), 0)).IsOk);
         }
 
         await using (var db = _database.CreateContext())
         {
-            Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30, 5]), 1)).IsOk);
+            Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30, 5]), 1)).IsOk);
         }
 
         await using var read = _database.CreateContext();
         var rows = await read.AppSettings.OrderBy(s => s.Key).ToListAsync();
         Assert.Equal(["90", "[30,5]"], rows.Select(r => r.Value));
-        var settings = await new SettingsService(read).GetAsync();
+        var settings = await new SettingsService(read, TestServices.ReviewSchedule(read)).GetAsync();
         Assert.Equal(90, settings.Values.DefaultReviewCycleDays);
         Assert.Equal([30, 5], settings.Values.ExpiryReminderWindows);
     }
@@ -134,19 +134,19 @@ public sealed class SettingsServiceTests : IDisposable
         var rival = new BeforeFirstSave(async () =>
         {
             await using var other = _database.CreateContext();
-            Assert.True((await new SettingsService(other).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]), 0)).IsOk);
+            Assert.True((await new SettingsService(other, TestServices.ReviewSchedule(other)).UpdateAsync(new AppSettingsValues(180, [60, 14, 1]), 0)).IsOk);
         });
 
         await using (var db = _database.CreateContext(rival))
         {
-            var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30, 5]), 0);
+            var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30, 5]), 0);
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
             Assert.Equal("Someone else changed the settings. Reload them and try again.", result.Message);
         }
 
         await using var read = _database.CreateContext();
-        Assert.Equal(180, (await new SettingsService(read).GetAsync()).Values.DefaultReviewCycleDays);
+        Assert.Equal(180, (await new SettingsService(read, TestServices.ReviewSchedule(read)).GetAsync()).Values.DefaultReviewCycleDays);
     }
 
     [Fact]
@@ -160,13 +160,13 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using (var db = _database.CreateContext())
         {
-            Assert.Equal(0, (await new SettingsService(db).GetAsync()).Version);
-            Assert.Equal(1, (await new SettingsService(db).UpdateAsync(new AppSettingsValues(180, [60]), 0)).Value!.Version);
-            Assert.Equal(2, (await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30]), 1)).Value!.Version);
+            Assert.Equal(0, (await new SettingsService(db, TestServices.ReviewSchedule(db)).GetAsync()).Version);
+            Assert.Equal(1, (await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [60]), 0)).Value!.Version);
+            Assert.Equal(2, (await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30]), 1)).Value!.Version);
         }
 
         await using var read = _database.CreateContext();
-        Assert.Equal(2, (await new SettingsService(read).GetAsync()).Version);
+        Assert.Equal(2, (await new SettingsService(read, TestServices.ReviewSchedule(read)).GetAsync()).Version);
         Assert.Equal("Settings", (await read.Counters.SingleAsync()).Name);
     }
 
@@ -174,13 +174,13 @@ public sealed class SettingsServiceTests : IDisposable
     public async Task A_stale_expected_version_is_a_conflict_and_nothing_is_saved()
     {
         await using var db = _database.CreateContext();
-        Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(180, [60]), 0)).IsOk);
+        Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [60]), 0)).IsOk);
 
-        var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30]), 0);
+        var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30]), 0);
 
         Assert.Equal(OperationStatus.Conflict, result.Status);
         Assert.Equal("Someone else changed the settings. Reload them and try again.", result.Message);
-        Assert.Equal(180, (await new SettingsService(db).GetAsync()).Values.DefaultReviewCycleDays);
+        Assert.Equal(180, (await new SettingsService(db, TestServices.ReviewSchedule(db)).GetAsync()).Values.DefaultReviewCycleDays);
     }
 
     [Fact]
@@ -188,25 +188,65 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using (var db = _database.CreateContext())
         {
-            Assert.True((await new SettingsService(db).UpdateAsync(new AppSettingsValues(180, [60]), 0)).IsOk);
+            Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [60]), 0)).IsOk);
         }
 
         var rival = new BeforeFirstSave(async () =>
         {
             await using var other = _database.CreateContext();
-            Assert.True((await new SettingsService(other).UpdateAsync(new AppSettingsValues(120, [45]), 1)).IsOk);
+            Assert.True((await new SettingsService(other, TestServices.ReviewSchedule(other)).UpdateAsync(new AppSettingsValues(120, [45]), 1)).IsOk);
         });
 
         await using (var db = _database.CreateContext(rival))
         {
-            var result = await new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30]), 1);
+            var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30]), 1);
 
             Assert.Equal(OperationStatus.Conflict, result.Status);
         }
 
         await using var read = _database.CreateContext();
-        var stored = await new SettingsService(read).GetAsync();
+        var stored = await new SettingsService(read, TestServices.ReviewSchedule(read)).GetAsync();
         Assert.Equal((2, 120), (stored.Version, stored.Values.DefaultReviewCycleDays));
+    }
+
+    [Fact]
+    public async Task Changing_the_default_cycle_recomputes_the_review_dates_of_records_without_a_class_cycle()
+    {
+        SystemRecord system;
+        await using (var db = _database.CreateContext())
+        {
+            system = await TestData.AddSystemAsync(db); // class A, but no SystemClass lookups exist here, so the default applies
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [30]), 0)).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        var stored = await read.Records.SingleAsync(r => r.Id == system.Id);
+        Assert.Equal((DateOnly.FromDateTime(TestData.Now).AddDays(180), system.ConcurrencyStamp), (stored.NextReviewDue, stored.ConcurrencyStamp));
+    }
+
+    [Fact]
+    public async Task Saving_the_same_default_cycle_leaves_the_review_dates_alone()
+    {
+        Guid systemId;
+        await using (var db = _database.CreateContext())
+        {
+            var system = await TestData.AddSystemAsync(db);
+            system.NextReviewDue = new DateOnly(2030, 1, 1); // a recompute would change this
+            await db.SaveChangesAsync();
+            systemId = system.Id;
+        }
+
+        await using (var db = _database.CreateContext())
+        {
+            Assert.True((await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(365, [60, 30]), 0)).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(new DateOnly(2030, 1, 1), (await read.Records.SingleAsync(r => r.Id == systemId)).NextReviewDue);
     }
 
     [Fact]
@@ -214,6 +254,27 @@ public sealed class SettingsServiceTests : IDisposable
     {
         await using var db = _database.CreateContext(new ThrowOnSave());
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => new SettingsService(db).UpdateAsync(new AppSettingsValues(90, [30]), 0));
+        await Assert.ThrowsAsync<DbUpdateException>(() => new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(90, [30]), 0));
+    }
+
+    [Fact]
+    public async Task A_cancellation_after_the_save_does_not_stop_the_recompute()
+    {
+        SystemRecord system;
+        await using (var db = _database.CreateContext())
+        {
+            system = await TestData.AddSystemAsync(db);
+        }
+
+        using var cancel = new CancellationTokenSource();
+        await using (var db = _database.CreateContext(new CancelAfterSave(cancel)))
+        {
+            // The caller's token is cancelled once the settings are stored; the later read may throw, but the recompute must not be skipped.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(180, [30]), 0, cancel.Token));
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal(DateOnly.FromDateTime(TestData.Now).AddDays(180), (await read.Records.SingleAsync(r => r.Id == system.Id)).NextReviewDue);
     }
 }

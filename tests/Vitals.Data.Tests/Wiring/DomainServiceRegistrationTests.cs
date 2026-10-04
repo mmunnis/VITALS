@@ -1,6 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Vitals.Data.Knowledge;
+using Vitals.Data.Links;
 using Vitals.Data.Lookups;
+using Vitals.Data.Records;
+using Vitals.Data.Reviews;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 
@@ -8,21 +12,41 @@ namespace Vitals.Data.Tests.Wiring;
 
 public class DomainServiceRegistrationTests
 {
-    [Fact]
-    public void Domain_services_resolve_per_scope()
+    private static ServiceProvider BuildProvider()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Vitals"] = "Data Source=:memory:" })
             .Build();
-        using var provider = new ServiceCollection()
+        return new ServiceCollection()
             .AddVitalsData(configuration)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+
+    [Fact]
+    public void Domain_services_resolve_per_scope()
+    {
+        using var provider = BuildProvider();
         using var first = provider.CreateScope();
         using var second = provider.CreateScope();
 
         Assert.NotNull(first.ServiceProvider.GetRequiredService<LookupService>());
         Assert.NotNull(first.ServiceProvider.GetRequiredService<SettingsService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<ReviewScheduleService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<TemplateService>(), first.ServiceProvider.GetRequiredService<TemplateService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<TemplateService>(), second.ServiceProvider.GetRequiredService<TemplateService>());
+    }
+
+    [Fact]
+    public void Record_services_resolve_per_scope()
+    {
+        using var provider = BuildProvider();
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<KnowledgeEntryService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<ReviewService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<LinkService>());
+        Assert.Same(first.ServiceProvider.GetRequiredService<RecordService>(), first.ServiceProvider.GetRequiredService<RecordService>());
+        Assert.NotSame(first.ServiceProvider.GetRequiredService<RecordService>(), second.ServiceProvider.GetRequiredService<RecordService>());
     }
 }
