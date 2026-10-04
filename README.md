@@ -75,7 +75,7 @@ curl -sk -b jar $B/records/$ID/audit | jq '.items[] | {at, userName, action, ent
 
 Record reads show `hasStoredValue` on each secret, never the value. Editors and administrators set, clear and reveal values; readers cannot. Every reveal is recorded in the audit log with who, when, the record and the secret.
 
-Every change to records, templates, knowledge entries, reviews, links, secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
+Every change to records, templates, knowledge entries, reviews, links, attachments (uploads and deletes, never the stored file name), secret values (never the values), lookups, settings, users and their roles (never passwords) is recorded in the audit log, in the same transaction as the change. `GET records/{id}/audit` is a record's history, for every reader. `GET audit` is the whole log, for administrators, filtered by `entityType`, `entityId`, `recordId`, `userId`, `action`, `from` and `to`; `GET /api/v1/audit?action=passwordReset` finds every password reset (who reset it is `userId`, whose password is `entityId`). Events are kept for good: there is no retention period yet.
 
 ## Attachments
 
@@ -87,7 +87,7 @@ curl -sk -b jar $B/records/$ID/attachments | jq '.[] | {fileName, contentType, s
 curl -sk -b jar -o downloaded.png $B/attachments/$ATTACHMENT
 ```
 
-The extension must be allowed (`Storage:AllowedExtensions`) and the content must match it: a PNG must really be a PNG. SVG and HTML are never allowed, and neither are Office files that contain a macro project (`vbaProject.bin`). The content type always comes from the extension. Downloads are sent with `X-Content-Type-Options: nosniff` and a Content-Security-Policy that runs nothing; PNG, JPEG, GIF and WebP images are shown inline and everything else downloads. An attachment that the record still uses cannot be deleted, and archived records keep their attachments readable but take no changes.
+The extension must be allowed (`Storage:AllowedExtensions`) and the content must match it: a PNG must really be a PNG. SVG and HTML are never allowed, and neither are `docx`, `xlsx`, `pptx` and `vsdx` files that contain a macro project (`vbaProject.bin`). The legacy `doc`, `xls` and `ppt` formats can carry macros too and are not in the default list; if an administrator allows them, only their signature is checked, so allow them only if that is acceptable. The content type always comes from the extension. Downloads are sent with `X-Content-Type-Options: nosniff` and a Content-Security-Policy that runs nothing; PNG, JPEG, GIF and WebP images are shown inline and everything else downloads. An attachment that the record still uses cannot be deleted, and archived records keep their attachments readable but take no changes.
 
 ## Configuration
 

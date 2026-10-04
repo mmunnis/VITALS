@@ -37,6 +37,7 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal("nosniff", Assert.Single(download.Headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("default-src 'none'; style-src 'unsafe-inline'; sandbox", Assert.Single(download.Headers.GetValues("Content-Security-Policy")));
         Assert.True(download.Headers.CacheControl!.NoStore);
+        Assert.Equal("same-origin", Assert.Single(download.Headers.GetValues("Cross-Origin-Resource-Policy")));
     }
 
     [Fact]
@@ -51,6 +52,7 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
         Assert.Equal("Vertrag für Q3 (Entwurf).pdf", download.Content.Headers.ContentDisposition?.FileNameStar);
         Assert.Equal("nosniff", Assert.Single(download.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("same-origin", Assert.Single(download.Headers.GetValues("Cross-Origin-Resource-Policy")));
     }
 
     [Theory]
@@ -76,6 +78,26 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         var errors = await (await editor.Client.PostAsync(Url(system), form)).ErrorsAsync();
 
         Assert.Equal(["Choose a file to upload."], errors["file"]);
+    }
+
+    [Theory]
+    [InlineData(1, 20_000)]
+    [InlineData(17, 10)]
+    public async Task A_form_with_too_many_or_too_long_extra_values_is_refused_and_nothing_is_stored(int extraValues, int valueLength)
+    {
+        var (editor, system) = await SystemAsync();
+        var filesBefore = Directory.Exists(factory.AttachmentsPath) ? Directory.GetFiles(factory.AttachmentsPath).Length : 0;
+        using var form = Form("harbor-architecture.png", PngBytes);
+        for (var i = 0; i < extraValues; i++)
+        {
+            form.Add(new StringContent(new string('x', valueLength)), $"note{i}");
+        }
+
+        var response = await editor.Client.PostAsync(Url(system), form);
+
+        Assert.Equal(["The upload may hold only the file and a few short values."], (await response.ErrorsAsync())["file"]);
+        Assert.Empty((await editor.Client.GetFromJsonAsync<JsonArray>(Url(system)))!);
+        Assert.Equal(filesBefore, Directory.GetFiles(factory.AttachmentsPath).Length);
     }
 
     [Fact]

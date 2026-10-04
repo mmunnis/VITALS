@@ -107,6 +107,33 @@ public sealed class DiskAttachmentStoreTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_file_over_the_limit_is_still_refused_when_it_cannot_be_deleted()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            return;
+        }
+
+        try
+        {
+            // The folder becomes read-only once the file exists, so the file that turns out too large cannot be removed.
+            var oversized = new OversizedStream(() =>
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                }
+            });
+
+            Assert.Null(await _store.SaveAsync(oversized, maxBytes: 5));
+        }
+        finally
+        {
+            File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     [Theory]
     [InlineData("../vitals.dev.db")]
     [InlineData("/etc/passwd")]
@@ -133,6 +160,17 @@ public sealed class DiskAttachmentStoreTests : IDisposable
             }
 
             _sent = true;
+            buffer.Span[..10].Fill(1);
+            return ValueTask.FromResult(10);
+        }
+    }
+
+    /// <summary>Gives more bytes than any limit in these tests allows, after running a hook.</summary>
+    private sealed class OversizedStream(Action beforeReading) : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            beforeReading();
             buffer.Span[..10].Fill(1);
             return ValueTask.FromResult(10);
         }

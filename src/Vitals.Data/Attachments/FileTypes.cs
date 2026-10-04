@@ -207,6 +207,10 @@ public static class FileTypes
         {
             stream.Position = 0;
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+
+            // The directory is read when the entries are first asked for: a plain zip must be read too, or any bytes
+            // that start with the right signature and end with an end record would pass.
+            _ = zip.Entries.Count;
             return folder is null
                 || (zip.Entries.Any(e => e.FullName == "[Content_Types].xml")
                     && zip.Entries.Any(e => e.FullName.StartsWith(folder, StringComparison.Ordinal))

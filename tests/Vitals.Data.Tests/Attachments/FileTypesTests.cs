@@ -89,6 +89,19 @@ public class FileTypesTests
     }
 
     [Fact]
+    public void A_zip_whose_directory_is_not_there_is_refused_whatever_its_first_bytes_say()
+    {
+        // A local file header's signature, then HTML, then an end record that claims one entry in a directory of no size.
+        var end = new byte[22];
+        "PK\u0005\u0006"u8.CopyTo(end);
+        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(10), 1);
+        var fake = Encoding.UTF8.GetBytes("PK\u0003\u0004<html><script>alert(1)</script></html>").Concat(end).ToArray();
+
+        Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(fake)));
+    }
+
+    [Fact]
     public void A_zip64_zip_is_refused()
     {
         Assert.False(FileTypes.Find("zip")!.Matches(new MemoryStream(Zip64Package("notes/readme.txt"))));

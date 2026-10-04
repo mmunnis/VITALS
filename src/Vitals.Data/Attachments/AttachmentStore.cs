@@ -69,7 +69,8 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
 
             if (total > maxBytes)
             {
-                File.Delete(path);
+                // The refusal for the size is the answer, whether or not the file can be removed.
+                DeleteQuietly(path, name);
                 return null;
             }
 
@@ -78,16 +79,20 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
         catch
         {
             // Whatever stops the upload is the error to report, not a failure to clean up after it.
-            try
-            {
-                File.Delete(path);
-            }
-            catch (Exception ex)
-            {
-                log.LogWarning(ex, "The partly written attachment file {StoragePath} could not be deleted.", name);
-            }
-
+            DeleteQuietly(path, name);
             throw;
+        }
+    }
+
+    private void DeleteQuietly(string path, string name)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "The unwanted attachment file {StoragePath} could not be deleted.", name);
         }
     }
 
