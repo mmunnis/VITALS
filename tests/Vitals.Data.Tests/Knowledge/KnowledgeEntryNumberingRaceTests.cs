@@ -19,15 +19,18 @@ public sealed class KnowledgeEntryNumberingRaceTests() : RecordTestBase(TestData
     {
         var system = await CreateSystemAsync();
 
-        var numbers = await Task.WhenAll(Enumerable.Range(1, 8).Select(async i =>
+        // Microsoft.Data.Sqlite completes its async methods synchronously, so without Task.Run each create would finish
+        // before the next one starts and nothing would compete.
+        const int Creates = 16;
+        var numbers = await Task.WhenAll(Enumerable.Range(1, Creates).Select(i => Task.Run(async () =>
         {
             await using var db = Database.CreateContext();
             var result = await Service(db).CreateAsync(system.Id, Entry($"Entry {i}"));
             Assert.True(result.IsOk, Describe(result));
             return result.Value!.Number;
-        }));
+        })));
 
-        Assert.Equal(Enumerable.Range(1, 8).Select(n => (long)n), numbers.Order());
+        Assert.Equal(Enumerable.Range(1, Creates).Select(n => (long)n), numbers.Order());
     }
 
     [Fact]

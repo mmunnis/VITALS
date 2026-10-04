@@ -33,7 +33,11 @@ public sealed class TestDatabase : IDisposable
         Migrate();
     }
 
-    /// <summary>A temporary file database, deleted on Dispose. Pooling is off so no connection outlives its context.</summary>
+    /// <summary>
+    /// A temporary file database, deleted on Dispose. Pooling is off so no connection outlives its context. Rivals only
+    /// compete if they run on separate threads (<c>Task.Run</c>): the SQLite provider's async methods complete
+    /// synchronously, so tasks started on one thread run one after another.
+    /// </summary>
     public static TestDatabase OnFile() => new(Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}.db"));
 
     /// <summary>A new context. Use one context per unit of work, as the app does.</summary>
