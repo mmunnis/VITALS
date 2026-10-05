@@ -261,3 +261,7 @@
 .rrow__name a::after { content: ""; position: absolute; inset: 0; }
 .rrow__name a:focus-visible { outline: none; }
 .rrow__name a:focus-visible::after { outline: var(--line-2) solid var(--c-focus); outline-offset: calc(-1 * var(--line-2)); }
+.krow { position: relative; }
+.krow__title a::after { content: ""; position: absolute; inset: 0; }
+.krow__title a:focus-visible { outline: none; }
+.krow__title a:focus-visible::after { outline: var(--line-2) solid var(--c-focus); outline-offset: calc(-1 * var(--line-2)); }

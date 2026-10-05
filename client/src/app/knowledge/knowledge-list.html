@@ -1,0 +1,146 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">VITALS</p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Knowledge</h1>
+      <p class="page-sub">Every problem and fix recorded in VITALS, newest first. Entries are added on the page of the system or component they belong to.</p>
+    </div>
+  </div>
+
+  <section class="reg kreg" aria-labelledby="reg-title">
+    <div class="reg__strip" aria-hidden="true">
+      <span>VITALS · Knowledge index</span>
+      <span>Every entry on every record</span>
+      <span>
+        @if (allCount() !== null) {
+          {{ allCount() === 1 ? '1 entry' : allCount() + ' entries' }} · newest first
+        }
+      </span>
+    </div>
+    <h2 class="sr-only" id="reg-title">Knowledge entries</h2>
+
+    <form class="reg__filters" role="search" aria-label="Filter knowledge entries" [hidden]="empty()" (submit)="$event.preventDefault()">
+      <div class="fcell">
+        <label class="label" for="f-q">Number or title</label>
+        <div class="qbox">
+          <app-icon name="search" />
+          <input #q class="input input--sm" id="f-q" type="search" placeholder="KB-0031, 31 or words from the title" autocomplete="off" spellcheck="false" maxlength="100" aria-describedby="reading" [value]="query()" (input)="setQuery($event)" />
+          @if (query()) {
+            <button class="qbox__clear" type="button" aria-label="Clear the filter" (click)="clear(q)"><app-icon name="x" size="xs" /></button>
+          }
+        </div>
+        <p class="reading" id="reading">
+          @if (!query().trim()) {
+            Numbers match exactly. Titles match any part.
+          } @else if (number() !== null) {
+            Looking for <span class="kbtag"><span>KB</span><span>{{ padded() }}</span></span> and titles that contain “{{ query().trim() }}”.
+          } @else {
+            Looking for titles that contain “{{ query().trim() }}”.
+          }
+        </p>
+      </div>
+    </form>
+
+    <div class="reg__status" [hidden]="empty()">
+      <p role="status">
+        @if (failure()) {
+          Nothing to show.
+        } @else if (!shown()) {
+          Loading entries…
+        } @else if (query().trim()) {
+          <strong>{{ shown()!.total }}</strong> of {{ allCount() ?? '…' }} entries match.
+        } @else {
+          <strong>{{ shown()!.total }}</strong> {{ shown()!.total === 1 ? 'entry' : 'entries' }} across all systems, newest first.
+        }
+      </p>
+      @if (query().trim()) {
+        <button class="linkbtn" type="button" (click)="clear(q)">Clear filter</button>
+      }
+    </div>
+
+    @if (failure(); as failure) {
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h3>The knowledge list didn’t load</h3>
+          <p>{{ failure }} Your filter is kept.</p>
+          <div class="actions"><button class="btn" type="button" (click)="list.reload(); all.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    } @else if (empty()) {
+      <div class="regmsg">
+        <span class="kbslot" aria-hidden="true"><span>KB</span><span>0001</span></span>
+        <div class="regmsg__body">
+          <h3>No knowledge entries yet</h3>
+          <p>When someone fixes a problem, they record it on the system or component where it happened: the symptoms, the cause and the fix. Every entry then shows up here, newest first, and the first one is KB-0001.</p>
+          <ol class="steps">
+            <li>Open a system from Systems.</li>
+            <li>Record the problem on its page. (Adding entries in VITALS comes in a later version.)</li>
+          </ol>
+          <div class="actions"><a class="btn btn--primary" routerLink="/systems"><app-icon name="systems" />Go to Systems</a></div>
+        </div>
+      </div>
+    } @else if (shown()?.total === 0) {
+      <div class="regmsg">
+        <span class="kbslot" aria-hidden="true"><span>KB</span><span>????</span></span>
+        <div class="regmsg__body">
+          <h3>No entries match “{{ query().trim() }}”</h3>
+          <p>Numbers match exactly: try <strong>KB-0031</strong> or <strong>31</strong>. Titles match any part, so a shorter word finds more.</p>
+          <div class="actions"><button class="btn" type="button" (click)="clear(q)">Clear filter</button></div>
+        </div>
+      </div>
+    } @else if (shown(); as current) {
+      <table class="ktab" [attr.aria-busy]="list.isLoading()">
+        <caption class="sr-only">Knowledge entries, newest first</caption>
+        <colgroup><col class="c-kb" /><col /><col class="c-where" /><col class="c-date" /></colgroup>
+        <thead><tr><th scope="col">Number</th><th scope="col">Problem</th><th scope="col">Where</th><th scope="col">Added</th></tr></thead>
+        <tbody>
+          @for (row of rows(); track row.entry.id) {
+            <tr class="krow">
+              <td class="krow__no">
+                <span class="kbtag kbtag--lg" aria-hidden="true"><span>KB</span><span>@if (row.numberMatched) {<mark>{{ row.number }}</mark>} @else {{{ row.number }}}</span></span>
+              </td>
+              <th scope="row" class="krow__title">
+                <a [routerLink]="row.link" [fragment]="row.fragment"><span class="sr-only">{{ row.entry.displayNumber }} </span>@for (s of row.title; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
+                @if (row.entry.tags.length > 0) {
+                  <span class="krow__tags">
+                    @for (tag of row.entry.tags; track tag) {
+                      <span class="tagchip">{{ tag }}</span>
+                    }
+                  </span>
+                }
+              </th>
+              <td class="col-where">
+                <span class="where">
+                  @if (row.entry.recordKind === 'component') {
+                    <app-icon name="layers" size="xs" />
+                    <span><span class="where__sys">{{ row.entry.systemName }}</span><span class="where__sep" aria-hidden="true">›</span><span class="sr-only">, component </span>{{ row.entry.recordName }}</span>
+                  } @else {
+                    <app-icon name="systems" size="xs" />
+                    <span><span class="where__sys">{{ row.entry.recordName }}</span></span>
+                  }
+                </span>
+              </td>
+              <td class="col-date"><span class="date">{{ row.date }}</span><span class="cell-sub">{{ row.ago }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [page]="page()" [pageSize]="pageSize()" [total]="current.total" (pageChange)="page.set($event)" (pageSizeChange)="setPageSize($event)" />
+    } @else {
+      <table class="ktab" aria-busy="true">
+        <caption class="sr-only">Knowledge entries, loading</caption>
+        <tbody>
+          @for (width of ['62%', '48%', '70%', '55%']; track $index) {
+            <tr aria-hidden="true">
+              <td class="krow__no"><span class="skel" style="width: 70%"></span></td>
+              <td><span class="skel" [style.width]="width"></span><span class="skel skel--sm" style="width: 30%"></span></td>
+              <td><span class="skel" style="width: 60%"></span></td>
+              <td><span class="skel" style="width: 50%"></span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+</section>

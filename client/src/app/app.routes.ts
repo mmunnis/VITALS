@@ -25,7 +25,12 @@ export const routes: Routes = [
       { path: 'systems', loadComponent: () => import('./systems/systems-list').then((m) => m.SystemsList), title: 'Systems' },
       { path: 'systems/:id', loadComponent: recordPage, data: { kind: 'system' }, title: 'System' },
       { path: 'components/:id', loadComponent: recordPage, data: { kind: 'component' }, title: 'Component' },
-      { path: 'knowledge', component: Placeholder, data: { heading: 'Knowledge' }, title: 'Knowledge' },
+      { path: 'knowledge', loadComponent: () => import('./knowledge/knowledge-list').then((m) => m.KnowledgeList), title: 'Knowledge' },
+      {
+        path: 'knowledge/:id',
+        loadComponent: () => import('./knowledge/knowledge-entry-link').then((m) => m.KnowledgeEntryLink),
+        title: 'Knowledge entry',
+      },
       { path: 'search', component: Placeholder, data: { heading: 'Search' }, title: 'Search' },
     ],
   },
