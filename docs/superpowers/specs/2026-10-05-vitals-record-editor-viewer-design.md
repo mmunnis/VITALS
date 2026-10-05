@@ -28,6 +28,7 @@ Sub-project 2 covers the reading, recording and editing parts. The dashboard (su
 | Finding a system before search exists | **The Systems list filters by name and aliases** (a small API addition). |
 | Delivery order | **Read first, then edit:** 2a reading, 2b editing, 2c the rest (section 3). |
 | Knowledge list in 2a | **Yes:** every knowledge entry, newest first, filtered by number or title (a small API addition). |
+| The 2a samples (`docs/design-samples/sub-project-2a/`) | **Approved.** A component shows its own support contacts and owner when it has them, and its system's otherwise, marked "from <system>". The organization name in the samples ("Riverton County IT") is left out until there is a setting for it. The Systems list shows which alias matched, and colors each expiring count by its soonest date. |
 
 ## 3. Phases and screens
 
@@ -36,11 +37,10 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
 ### 2a. Reading
 
 - **The rail:** Systems and Knowledge work. Dashboard and Search stay placeholders until sub-projects 5 and 4. The start page is the Systems list until the dashboard exists.
-- **Systems list** (`/systems`):
+- **Systems list** (`/systems`), as in the approved sample `systems-list.html`:
   - **Filters:** part of the name or an alias, type, class, part of the owner's name or email, and an "Archived" switch.
-  - **Rows:** class letter, name (with short description), type, owner, last review (age, marked when overdue), and how many certificates and secrets have expired or expire within 30 days.
+  - **Rows:** class letter with its review cycle, name (with short description, or "Also known as <alias>" when the filter matched an alias), type, owner, last review (age; "Overdue" and "Due in" tags), and how many certificates and secrets have expired or expire within 30 days. The count takes the severity color of its soonest date (up to 7 days critical, up to 30 warning).
   - **Paging:** the page size is a per-user preference (`pageSizes.systems`).
-  - *Sample needed.*
 - **System page** (`/systems/:id`): the sample's record page, which includes:
   - the data plate header (class letter, name, type, owner, last review and next review due, pinned fields such as the ServiceNow CI);
   - the section outline with `#section` anchors;
@@ -52,7 +52,7 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
     - **Top problems:** the three newest knowledge entries.
     - **Watch:** certificates and secrets that have expired or expire within 30 days, from the record's `expiring` list.
     - **Not in 2a:** the sample's "Export on-call summary" belongs to exports (sub-project 3). A vendor status line appears only if the template has such a field; no special rule is added for it.
-- **Component page** (`/components/:id`): the same layout, with "Part of <system>" in the header and its own components if it has any (two levels at most). *Sample needed (a variation of the record page).*
+- **Component page** (`/components/:id`), as in the approved sample `component-page.html`: the same layout, with "Part of <system>" in the header, the class letter labelled "Set by <system>", and its own components if it has any (two levels at most). The owner and the on-call panel's "Who to call" use the component's own owner and support contacts when it has them, and otherwise the system's, marked "from <system>".
 - **Revealing a secret value** (Editors and Administrators):
   - "Reveal value" shows the value with a copy button and a countdown, and hides it after 30 seconds.
   - Every reveal is audited by the API.
@@ -62,7 +62,7 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
   - **Contents:** every knowledge entry, newest first. Each row has its number, title, record (system › component) and date.
   - **Filter:** by number ("KB-0031" or "31") or part of the title. Paged, with a per-user page size (`pageSizes.knowledge`).
   - **Opening an entry:** `/knowledge/:id` opens the entry on its record's page, scrolled to it and expanded.
-  - *Sample needed.*
+  - As in the approved sample `knowledge-list.html`, the filter says how it read the input ("Looking for KB-0031 and titles that contain '31'").
 - **Theme switcher:** System / Light / Dark in the shell, saved to `me/preferences` (`theme`) so it follows the user across browsers. It is applied as `<html data-theme>` as soon as the session is known: at startup when the user is already signed in, and after sign-in.
 - **Stale antiforgery token** (open since 5b): a 400 whose problem title is exactly `AntiforgeryMiddleware.Title` ("The antiforgery token is missing or out of date. …", `src/Vitals.Api/Auth/Antiforgery.cs`) makes the client fetch a fresh token (`GET auth/antiforgery`) and retry the request once. This applies to unsafe methods only. A second failure is shown as an error. The title is the contract; a test on each side pins it.
 
@@ -130,7 +130,7 @@ All three are in 2a. They are documented in OpenAPI by the existing conventions 
 1. **`GET systems?q=`:** matches part of a system's name or any alias, ignoring case.
    - **Filtered in memory:** `RecordService.ListSystemsAsync` already reads the list's summary columns into memory and filters there; the owner filter works this way. Adding `Aliases` to that read lets `q` match names and aliases in C#. Nothing queries inside JSON in the database (spec 1 §3), and no new column or migration is needed.
    - **Limits:** `q` is trimmed, and its length is capped. At the size of a department's catalogue (hundreds of systems), an in-memory filter is fine; search (sub-project 4) takes over beyond that.
-2. **`expiringSoon` on each systems-list item:** the number of certificates and secrets that have expired or expire within 30 days (`ExpiresOn <= today + 30`, where today is the UTC day, as for review dates), for the system and its components, read from `ExpiryWatches`. Archived components are left out of an active system's count. In the Archived view, an archived system counts its own items and those of the components archived with it.
+2. **`aliases`, `expiringSoon` and `soonestExpiry` on each systems-list item.** `aliases` lets the list say which alias matched. `soonestExpiry` is the earliest `ExpiresOn` among the counted items, or null, and colors the count. **`expiringSoon`:** the number of certificates and secrets that have expired or expire within 30 days (`ExpiresOn <= today + 30`, where today is the UTC day, as for review dates), for the system and its components, read from `ExpiryWatches`. Archived components are left out of an active system's count. In the Archived view, an archived system counts its own items and those of the components archived with it.
 3. **`GET knowledge-entries?q=&page=&pageSize=`:** knowledge entries across all records, newest first. It is added to the existing `/knowledge-entries` group, which fits the API's conventions.
    - `q` matches a number ("KB-0031", "kb-31" or "31") exactly, or part of a title ignoring case.
    - Each item has its id, number, title, the record's id, name and kind, the parent system's name for a component, and the entry's `createdAt`. "Newest first" means by `createdAt`, then by number.
@@ -161,7 +161,7 @@ Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. 
   - the filters and paging;
   - aliases matched ignoring case;
   - knowledge numbers in every accepted form;
-  - `expiringSoon` at the 30-day boundary, with already-expired items, components and archived records;
+  - `expiringSoon` and `soonestExpiry` at the 30-day boundary, with already-expired items, components and archived records;
   - roles.
 - **Client unit tests (Vitest):**
   - each field type's display (and editor in 2b): empty, normal and edge values;
