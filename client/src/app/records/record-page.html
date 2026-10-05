@@ -1,0 +1,149 @@
+@if (notFound()) {
+  <section class="screen" aria-labelledby="missing-title">
+    <div class="reg">
+      <div class="regmsg">
+        <span class="slot" aria-hidden="true">?</span>
+        <div class="regmsg__body">
+          <h1 class="page-title" id="missing-title" tabindex="-1" data-focus>This record doesn’t exist or was deleted</h1>
+          <p>Check the link, or find the {{ kind() }} on the Systems list.</p>
+          <div class="actions"><a class="btn btn--primary" routerLink="/systems"><app-icon name="systems" />Go to Systems</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+} @else if (failure(); as failure) {
+  <section class="screen" aria-labelledby="failed-title">
+    <div class="reg">
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h1 class="page-title" id="failed-title" tabindex="-1" data-focus>This {{ kind() }} didn’t load</h1>
+          <p>{{ failure }}</p>
+          <div class="actions"><button class="btn" type="button" (click)="record.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+} @else if (loaded(); as r) {
+  <section class="screen" aria-labelledby="rec-title">
+    <div class="toolbar">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a routerLink="/systems">Systems</a>
+        @if (r.kind === 'component' && r.systemId) {
+          <app-icon name="chev" size="xs" /><a [routerLink]="['/systems', r.systemId]">{{ r.systemName }}</a>
+        }
+        <app-icon name="chev" size="xs" /><span aria-current="page">{{ r.name }}</span>
+      </nav>
+      <div class="actions">
+        @if (canEdit() && !r.isArchived) {
+          <button class="btn" type="button" [disabled]="reviewedToday()" (click)="reviewDialog.open()">
+            <app-icon name="check" /><span>{{ reviewedToday() ? 'Reviewed today' : 'Mark reviewed' }}</span>
+          </button>
+        }
+      </div>
+    </div>
+    <app-review-dialog #reviewDialog [recordId]="r.id" [name]="r.name" [cycleDays]="cycleDays()" (reviewed)="reviewed($event)" />
+
+    @if (lookups.failed()) {
+      <div class="note note--err" role="alert">
+        <app-icon class="ico" name="alert" size="xs" />
+        <p>Some labels and review cycles didn’t load, so codes show instead. <button class="linkbtn" type="button" (click)="lookups.reload()">Try again</button></p>
+      </div>
+    }
+
+    @if (r.isArchived) {
+      <div class="arch" role="region" aria-labelledby="arch-title">
+        <div class="arch__k hatch" aria-hidden="true"><span>Archived</span></div>
+        <div class="arch__txt">
+          <strong id="arch-title">This {{ r.kind }} is archived</strong>
+          <p>It reads as before, but nothing on it can change until it is restored. Its certificates and secrets no longer count toward expiry reminders.</p>
+        </div>
+      </div>
+    }
+
+    <app-record-plate [record]="r" [system]="parentSystem()" />
+
+    <div class="record">
+      <div class="record__main">
+        <nav class="secnav" [attr.aria-label]="'Sections in this ' + r.kind">
+          @for (item of outline(); track item.id) {
+            <a [routerLink]="[]" [fragment]="item.id" [attr.aria-current]="current() === item.id ? 'true' : null">
+              {{ item.label }}
+              @if (item.count > 0) {
+                <span class="count">{{ item.count }}</span>
+              }
+            </a>
+          }
+        </nav>
+
+        @for (section of sections(); track section.key; let i = $index) {
+          <app-record-section [section]="section" [number]="pad(i)" />
+        }
+
+        @if (r.components.length > 0) {
+          <section class="rsec" id="sec-panel-components" aria-labelledby="h-panel-components">
+            <div class="rsec__head">
+              <span class="rsec__no">{{ number(1) }}</span>
+              <h2 class="rsec__title" id="h-panel-components" tabindex="-1">{{ r.kind === 'system' ? 'Components' : 'Its components' }}</h2>
+              <span class="rsec__end">Each component has its own record</span>
+            </div>
+            <div class="rsec__body rsec__body--flush">
+              <app-components-table [components]="r.components" [entries]="entryList()" />
+            </div>
+          </section>
+        }
+
+        @if (hasLinks()) {
+          <section class="rsec" id="sec-panel-links" aria-labelledby="h-panel-links">
+            <div class="rsec__head">
+              <span class="rsec__no">{{ number(r.components.length > 0 ? 2 : 1) }}</span>
+              <h2 class="rsec__title" id="h-panel-links" tabindex="-1">Links</h2>
+            </div>
+            <div class="rsec__body rsec__body--flush">
+              @if (links.error()) {
+                <p class="rsec__group">The links didn’t load. <button class="linkbtn" type="button" (click)="links.reload()">Try again</button></p>
+              }
+              <app-links-list [links]="linkList()" [partOf]="r.kind === 'component' ? parentSystem() : undefined" [recordId]="r.id" />
+            </div>
+          </section>
+        }
+
+        @if (attachments().length > 0) {
+          <section class="rsec" id="sec-panel-attachments" aria-labelledby="h-panel-attachments">
+            <div class="rsec__head">
+              <span class="rsec__no">{{ number(1 + (r.components.length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0)) }}</span>
+              <h2 class="rsec__title" id="h-panel-attachments" tabindex="-1">Attachments</h2>
+            </div>
+            <div class="rsec__body">
+              <app-attachments-list [attachments]="attachments()" />
+            </div>
+          </section>
+        }
+
+        @if (entryList().length > 0 || entries.error()) {
+          <section class="rsec" id="sec-panel-knowledge" aria-labelledby="h-panel-knowledge">
+            <div class="rsec__head">
+              <span class="rsec__no">{{ number(1 + (r.components.length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0) + (attachments().length > 0 ? 1 : 0)) }}</span>
+              <h2 class="rsec__title" id="h-panel-knowledge" tabindex="-1">Common problems and solutions</h2>
+              <span class="rsec__end">Newest first</span>
+            </div>
+            <div class="rsec__body rsec__body--flush">
+              @if (entries.error()) {
+                <p class="rsec__group">The knowledge entries didn’t load. <button class="linkbtn" type="button" (click)="entries.reload()">Try again</button></p>
+              } @else {
+                <app-knowledge-entries [entries]="entryList()" [recordId]="r.id" />
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <app-on-call [record]="r" [system]="parentSystem()" [entries]="entryList()" />
+    </div>
+  </section>
+} @else {
+  <section class="screen" aria-labelledby="loading-title">
+    <h1 class="sr-only" id="loading-title" tabindex="-1" data-focus (focus)="loadingFocused = true">Loading the {{ kind() }}</h1>
+    <p class="muted" role="status">Loading…</p>
+  </section>
+}

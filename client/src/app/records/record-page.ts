@@ -1,0 +1,259 @@
+import { DOCUMENT } from '@angular/common';
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, NavigationSkipped, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
+import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse } from '../api/types';
+import { AuthService } from '../auth/auth.service';
+import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
+import { RecordContext } from '../fields/record-context';
+import { formatDay } from '../shared/dates';
+import { Icon } from '../shared/icon';
+import { LookupsService } from '../shared/lookups.service';
+import { isNotFound, loadFailure } from '../shared/problems';
+import { ToastService } from '../shared/toast.service';
+import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
+import { OnCall } from './on-call';
+import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
+import { RecordPlate } from './record-plate';
+import { readingLayout } from './record-layout';
+import { RecordSection } from './record-section';
+import { ReviewDialog } from './review-dialog';
+
+export type RecordKind = 'system' | 'component';
+
+/** An entry in the section outline. */
+interface OutlineItem {
+  readonly id: string;
+  readonly label: string;
+  readonly count: number;
+}
+
+/**
+ * A system's page (/systems/:id) or a component's (/components/:id): the sample's record page and the approved
+ * component sample. The data plate, the section outline with #section anchors, every section and field of the template
+ * and the record shown by type (empty ones set aside), then components, links, attachments and knowledge entries. An
+ * address ending in #kb-0031 opens that entry and scrolls to it. The field displays share the record's id and
+ * attachments through RecordContext. The template's sections are `sec-<key>`; the page's own are `sec-panel-…`, which
+ * no section key can produce (keys have no hyphen).
+ */
+@Component({
+  selector: 'app-record-page',
+  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
+  providers: [{ provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './record-page.html',
+})
+export class RecordPage implements RecordContext {
+  private readonly document = inject(DOCUMENT);
+  private readonly title = inject(Title);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly fragment = toSignal(inject(ActivatedRoute).fragment);
+  protected readonly lookups = inject(LookupsService);
+  private readonly types = inject(FIELD_TYPE_REGISTRY);
+  private readonly knowledge = viewChild(KnowledgeEntries);
+  private readonly auth = inject(AuthService);
+  private readonly toasts = inject(ToastService);
+  private readonly injector = inject(Injector);
+
+  /** From the route: the record's id, and whether it is a system or a component. */
+  readonly id = input.required<string>();
+  readonly kind = input.required<RecordKind>();
+
+  protected readonly record = httpResource<RecordResponse>(() => `${apiBase}/${this.kind() === 'system' ? 'systems' : 'components'}/${encodeURIComponent(this.id())}`);
+
+  /** A component's system: its class, and its owner and contacts when the component has none. */
+  protected readonly system = httpResource<RecordResponse>(() => {
+    const record = this.record.hasValue() ? this.record.value() : undefined;
+    return record?.kind === 'component' && record.systemId ? `${apiBase}/systems/${record.systemId}` : undefined;
+  });
+
+  protected readonly entries = httpResource<KnowledgeEntry[]>(() => ({
+    url: `${apiBase}/records/${encodeURIComponent(this.id())}/knowledge-entries`,
+    params: { includeComponents: true },
+  }));
+
+  protected readonly links = httpResource<RecordLink[]>(() => `${apiBase}/records/${encodeURIComponent(this.id())}/links`);
+  protected readonly files = httpResource<Attachment[]>(() => `${apiBase}/records/${encodeURIComponent(this.id())}/attachments`);
+
+  readonly recordId = computed(() => this.id());
+  readonly attachments = computed(() => (this.files.hasValue() ? this.files.value() : []));
+
+  protected readonly loaded = computed(() => (this.record.hasValue() ? this.record.value() : undefined));
+  protected readonly parentSystem = computed(() => (this.system.hasValue() ? this.system.value() : undefined));
+  protected readonly notFound = computed(() => isNotFound(this.record.error()));
+  protected readonly failure = computed(() => (this.record.error() && !this.notFound() ? loadFailure(this.record.error()) : null));
+
+  protected readonly sections = computed(() => {
+    const record = this.loaded();
+    return record ? readingLayout(record, this.types) : [];
+  });
+
+  protected readonly entryList = computed(() => (this.entries.hasValue() ? this.entries.value() : []));
+  protected readonly linkList = computed(() => (this.links.hasValue() ? this.links.value() : []));
+  protected readonly hasLinks = computed(() => this.linkList().length > 0 || this.loaded()?.kind === 'component');
+
+  protected readonly outline = computed<OutlineItem[]>(() => {
+    const record = this.loaded();
+    if (!record) {
+      return [];
+    }
+
+    const items: OutlineItem[] = this.sections().map((s) => ({ id: `sec-${s.key}`, label: s.title, count: s.count }));
+    if (record.components.length > 0) {
+      items.push({ id: 'sec-panel-components', label: 'Components', count: record.components.reduce((n, c) => n + 1 + c.children.length, 0) });
+    }
+
+    if (this.hasLinks()) {
+      items.push({ id: 'sec-panel-links', label: 'Links', count: this.linkList().length + (record.kind === 'component' ? 1 : 0) });
+    }
+
+    if (this.attachments().length > 0) {
+      items.push({ id: 'sec-panel-attachments', label: 'Attachments', count: this.attachments().length });
+    }
+
+    if (this.entryList().length > 0) {
+      items.push({ id: 'sec-panel-knowledge', label: 'Problems', count: this.entryList().length });
+    }
+
+    return items;
+  });
+
+  /** Editors and Administrators may mark a record reviewed (the API decides each request). */
+  protected readonly canEdit = computed(() => {
+    const roles = this.auth.user()?.roles ?? [];
+    return roles.includes('Editor') || roles.includes('Administrator');
+  });
+
+  /** The review cycle that applies: the class's (a component's system's class). */
+  protected readonly cycleDays = computed(() => {
+    const record = this.loaded();
+    const classCode = record?.kind === 'system' ? record.classCode : this.parentSystem()?.classCode;
+    return this.lookups.find('SystemClass', classCode)?.reviewCycleDays ?? null;
+  });
+
+  /** Set once this page's record has been marked reviewed; another record starts afresh. */
+  protected readonly reviewedToday = linkedSignal({ source: () => this.id(), computation: () => false });
+
+  /** The outline entry of the section in view. */
+  protected readonly current = signal<string | null>(null);
+
+  /** Set when the loading heading had focus (the shell puts it there): the screen's heading gets it once it arrives. */
+  protected loadingFocused = false;
+
+  private handled: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const record = this.loaded();
+      if (record) {
+        this.title.setTitle(`${record.name}${record.kind === 'component' ? ` · ${record.systemName}` : ''} · VITALS`);
+      }
+    });
+
+    // When the record (or its absence) arrives, the heading that replaces the loading one takes its focus.
+    afterRenderEffect(() => {
+      const settled = this.loaded() !== undefined || this.notFound() || this.failure() !== null;
+      if (settled && this.loadingFocused) {
+        untracked(() => {
+          this.loadingFocused = false;
+          const active = this.document.activeElement;
+          if (active === null || active === this.document.body) {
+            this.host.nativeElement.querySelector<HTMLElement>('h1[data-focus]')?.focus({ preventScroll: true });
+          }
+        });
+      }
+    });
+
+    // An address with #sec-… or #kb-… goes to that section or entry once it is on the page. The outline is read so a
+    // section that arrives later (links, attachments, knowledge entries) is still reached.
+    afterRenderEffect(() => {
+      const fragment = this.fragment();
+      this.outline();
+      const ready = this.loaded() !== undefined && (!fragment?.startsWith('kb-') || this.entries.hasValue());
+      if (fragment && ready) {
+        untracked(() => this.goTo(fragment));
+      }
+    });
+
+    // Choosing the same #section again is a navigation the router skips: go there anyway.
+    const router = inject(Router);
+    router.events
+      .pipe(
+        filter((event): event is NavigationSkipped => event instanceof NavigationSkipped),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        const fragment = router.parseUrl(event.url).fragment;
+        if (fragment) {
+          this.handled = null;
+          this.goTo(fragment);
+        }
+      });
+
+    // The outline marks the section in view (where the browser can tell).
+    afterRenderEffect((onCleanup) => {
+      this.outline();
+      if (typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+
+      const observer = new IntersectionObserver(
+        (seen) => seen.filter((s) => s.isIntersecting).forEach((s) => this.current.set(s.target.id)),
+        { rootMargin: '-160px 0px -65% 0px' },
+      );
+      this.host.nativeElement.querySelectorAll('.record__main .rsec').forEach((section) => observer.observe(section));
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
+  /** A review was recorded: the plate shows the new dates at once, and focus returns to the record's name. */
+  protected reviewed(added: AddedReview): void {
+    this.record.update((record) =>
+      record ? { ...record, lastReviewedAt: added.lastReviewedAt, lastReviewedBy: added.review.reviewedBy, nextReviewDue: added.nextReviewDue } : record,
+    );
+    this.reviewedToday.set(true);
+    this.toasts.show(`Marked reviewed. Next review due ${formatDay(added.nextReviewDue)}.`);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#rec-title')?.focus(), { injector: this.injector });
+  }
+
+  /** The number of the next section after the template's: "07". */
+  protected number(offset: number): string {
+    return String(this.sections().length + offset).padStart(2, '0');
+  }
+
+  protected pad(index: number): string {
+    return String(index + 1).padStart(2, '0');
+  }
+
+  private goTo(fragment: string): void {
+    const key = `${this.id()}#${fragment}`;
+    if (this.handled === key) {
+      return;
+    }
+
+    const target = this.document.getElementById(fragment);
+    if (!target) {
+      return;
+    }
+
+    this.handled = key;
+    if (fragment.startsWith('kb-')) {
+      const entry = this.entryList().find((e) => entryAnchor(e) === fragment);
+      if (entry) {
+        this.knowledge()?.open(entry.id);
+      }
+
+      target.scrollIntoView?.({ block: 'start' });
+      target.classList.remove('flash');
+      void target.offsetWidth;
+      target.classList.add('flash');
+      target.querySelector<HTMLElement>('.kb__toggle')?.focus({ preventScroll: true });
+    } else {
+      target.scrollIntoView?.({ block: 'start' });
+      target.querySelector<HTMLElement>('.rsec__title')?.focus({ preventScroll: true });
+    }
+  }
+}

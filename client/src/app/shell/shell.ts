@@ -148,18 +148,25 @@ export class Shell {
 
   constructor() {
     // A screen change is silent for a screen reader user unless focus moves: put it on the new screen's heading
-    // (h1[data-focus], as the design sample does). Not on the page's first navigation, which the browser announces itself.
+    // (h1[data-focus], as the design sample does). Not on the page's first navigation, which the browser announces
+    // itself, and not when only the #fragment changes (a record page's outline): that is the same screen.
+    let screen = pathOf(this.router.url);
     this.router.events
       .pipe(
-        filter((event) => event instanceof NavigationEnd && event.id > 1),
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(inject(DestroyRef)),
       )
-      .subscribe(() =>
-        afterNextRender(
-          () => this.host.nativeElement.querySelector<HTMLElement>('h1[data-focus]')?.focus({ preventScroll: true }),
-          { injector: this.injector },
-        ),
-      );
+      .subscribe((event) => {
+        const path = pathOf(event.urlAfterRedirects);
+        const sameScreen = path === screen;
+        screen = path;
+        if (event.id > 1 && !sameScreen) {
+          afterNextRender(
+            () => this.host.nativeElement.querySelector<HTMLElement>('h1[data-focus]')?.focus({ preventScroll: true }),
+            { injector: this.injector },
+          );
+        }
+      });
   }
 
   /** "Marcus Lee" → "ML". */
@@ -197,4 +204,9 @@ export class Shell {
       this.signingOut.set(false);
     }
   }
+}
+
+/** A URL without its query and fragment: "/systems/42?x=1#sec-vendor" → "/systems/42". */
+function pathOf(url: string): string {
+  return url.split(/[?#]/)[0] ?? '';
 }

@@ -5912,12 +5912,19 @@ index.html has no inline scripts or event handlers.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _to be filled in: PR number, merge date._
-- **Final counts:** _Core, Data, Api, client unit tests, Playwright._
-- **Divergences from the plans:** _to be filled in._
-- **Screenshots:** _shown to Michael on <date>; accepted, or the changes asked for._
-- **Changes after review:** _the code and security reviews' findings and their fixes._
-- **Still open:** _to be filled in._
+- **Delivery:** executed by a second session (vitals-e8) on `feature/2a2-screens`; the PR was opened from session vitals-d6.
+- **Final counts:** Core 429, Data 588, Api 666, with 0 warnings. The client has 349 unit tests, lint is clean, `check:api` is up to date and the `index.html` check passes. Playwright passes 21 tests: the 2a flow, the knowledge flow, 12 axe checks, 3 keyboard and focus checks, and 4 screenshot runs. Playwright 1.63.0 and @axe-core/playwright 4.13.0 are pinned.
+- **Divergences from the plan:** adaptations to the 2a-1 review fixes:
+  - `readingLayout(record, types)` takes the field-type registry.
+  - The Systems and Knowledge lists clamp their page when the total shrinks.
+  - The record page shows a "Try again" note when lookups fail (`LookupsService.failed()` / `reload()`).
+  - The knowledge-number pattern uses `[0-9]`.
+- **Screenshots and reviews:** on 2026-10-05 Michael chose to drop both the screenshot sign-off and the independent review rounds from here on. The two exit-criteria items above for them were not done. The plan's own code was reviewed while it was written, with the reveal lifecycle, rich text, links, the retry and the new endpoints in focus. The built screens and side-by-side comparisons are in `client/e2e-screenshots/` (not committed) after `npm run e2e`.
+- **Still open:**
+  - The first run on Windows, with SQL Server and SpaProxy.
+  - The e2e suite has been checked on macOS only, and needs ports 5180 and 4200 free.
+  - The 401-on-first-navigation gap from 5b is untested.
+  - Deployment items carried from the Foundation.
 
 ## Next: 2b (editing)
 

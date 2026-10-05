@@ -92,7 +92,7 @@ The extension must be allowed (`Storage:AllowedExtensions`) and the content must
 
 ## The Angular client
 
-`client/` is the Angular app (Angular 22: standalone components, signals, zoneless, strict TypeScript, Vitest for unit tests). So far it has the sign-in page and the signed-in frame (the rail with Dashboard, Systems, Knowledge and Search, and the top bar with the user and "Sign out"); the screens themselves come with the record editor and viewer. Its look follows the approved design, Direction A (`docs/design-samples/direction-a-nameplate.html`): `client/src/styles/tokens.css` holds the design's tokens, in light and dark (dark follows the system, or `<html data-theme="dark">`), and the fonts (Barlow Condensed, Martian Mono and Public Sans, under the SIL Open Font License) are installed from npm and served by VITALS itself.
+`client/` is the Angular app (Angular 22: standalone components, signals, zoneless, strict TypeScript, Vitest for unit tests). It has the sign-in page, the signed-in frame (the rail, and the top bar with the theme switch, the user and "Sign out") and the reading screens: the Systems list (the start page), each system's and component's page with its on-call panel, revealing a secret value (Editors and Administrators), Mark reviewed, and the Knowledge list. Editing comes next (sub-project 2b); Dashboard and Search are placeholders until sub-projects 5 and 4. Its look follows the approved design, Direction A (`docs/design-samples/direction-a-nameplate.html`): `client/src/styles/tokens.css` holds the design's tokens, in light and dark (dark follows the system, or `<html data-theme="dark">`), and the fonts (Barlow Condensed, Martian Mono and Public Sans, under the SIL Open Font License) are installed from npm and served by VITALS itself.
 
 From `client/`:
 
@@ -104,6 +104,10 @@ From `client/`:
 | `npm run build` | A production build in `client/dist/vitals/browser`. |
 | `npm run generate:api` | Regenerates `src/app/api/schema.d.ts` from the OpenAPI document. |
 | `npm run check:api` | Fails when `src/app/api/schema.d.ts` is out of date with the API. |
+| `npm run e2e:install` | Installs the browser the end-to-end tests use (Chromium, for Playwright). Once per machine, and after Playwright is upgraded. |
+| `npm run e2e` | The end-to-end tests (Playwright): starts VITALS with `dotnet run` on data of its own, signs in as the development administrator and walks through the screens, with axe accessibility checks in light and dark. Pictures of every screen land in `client/e2e-screenshots/`. |
+
+The end-to-end tests need ports 5180 and 4200 free (stop your own `dotnet run` first). They never touch your database, attachments, user-secrets or `~/.aspnet`: `e2e/start-vitals.mjs` gives the run a new temporary folder with its own SQLite database, attachments folder, secret key and home folder, and removes it afterwards. The browser goes where Playwright keeps browsers (`PLAYWRIGHT_BROWSERS_PATH`, or its default cache folder).
 
 The client's types for the API are generated from the OpenAPI document that every `dotnet build` writes to `artifacts/openapi/Vitals.Api.json`, and the generated file is committed. After changing an endpoint or a contract, run `dotnet build Vitals.slnx`, then `npm run generate:api` in `client/`, and commit the result. `npm run check:api` (after a build) fails when someone forgot; a CI pipeline should run it.
 
@@ -159,9 +163,10 @@ Passwords need at least 12 characters, with a digit, a lower-case letter, an upp
 ```bash
 dotnet test Vitals.slnx
 cd client && npm ci && npm run lint && npm test && npm run check:api
+npm run e2e:install && npm run e2e
 ```
 
-The .NET tests need no Node.js and never start the Angular dev server. The client's commands need `npm ci` once.
+The .NET tests need no Node.js and never start the Angular dev server. The client's commands need `npm ci` once; the end-to-end tests need .NET and Node.js, and a browser installed once with `npm run e2e:install`.
 
 ## Database migrations
 
