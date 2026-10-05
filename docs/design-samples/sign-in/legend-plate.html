@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · VITALS</title>
+<script>
+  try {
+    var m = localStorage.getItem('vitals-sample-signin-theme');
+    if (m === 'light' || m === 'dark') document.documentElement.setAttribute('data-theme', m);
+  } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Martian+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   DESIGN TOKENS — Direction A, Nameplate
+   Every color, type size, space, radius and shadow used below lives here.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+
+  /* Color: light ("aluminum") */
+  --c-bg: #E6E9EC;
+  --c-panel: #F7F8F9;
+  --c-raised: #FFFFFF;
+  --c-ink: #111B27;
+  --c-steel: #5A6675;
+  --c-hairline: #C9CFD6;
+  --c-hairline-strong: #A9B2BC;
+  --c-plate-edge: #3B4756;
+  --c-amber: #F2A900;
+  --c-amber-line: #B88000;
+  --c-on-amber: #111B27;
+  --c-amber-soft: #FCF1D2;
+  --c-red: #C62D1F;
+  --c-on-red: #FFFFFF;
+  --c-red-soft: #FAE8E6;
+  --c-go: #1F7A5A;
+  --c-on-go: #FFFFFF;
+  --c-go-soft: #E1F1EA;
+  --c-link: #1D4E89;
+  --c-link-hover: #163C6B;
+  --c-on-link: #FFFFFF;
+  --c-link-soft: #E3EBF5;
+  --c-focus: #1D4E89;
+  --c-focus-soft: rgba(29, 78, 137, 0.22);
+  --c-block: #111B27;
+  --c-on-block: #F7F8F9;
+  --c-on-block-dim: #AEB8C4;
+  --c-rail: #111B27;
+  --c-rail-ink: #B4BDC8;
+  --c-rail-ink-strong: #FFFFFF;
+  --c-rail-active: #233041;
+  --c-rail-line: #26323F;
+  --c-rail-focus: #8AB4F0;
+  --c-row-hover: #F2F4F7;
+  --c-code-bg: #EEF1F4;
+  --c-mark-bg: #FFE7A0;
+  --c-mark-ink: #111B27;
+  --c-overlay: rgba(17, 27, 39, 0.48);
+
+  /* Type */
+  --f-label: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-3xs: 10.5px;
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 32px;
+  --fs-3xl: 46px;
+  --fs-plate: 112px;
+  --fs-plate-sm: 64px;
+  --fs-mono: 12px;
+  --fs-mono-sm: 11px;
+  --lh-tight: 1.15;
+  --lh-base: 1.5;
+  --tracking-label: 0.06em;
+  --tracking-wide: 0.12em;
+
+  /* Space */
+  --s-0: 2px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+
+  /* Lines, radii, shadows */
+  --line: 1px;
+  --line-2: 2px;
+  --line-3: 3px;
+  --r-1: 2px;
+  --r-2: 3px;
+  --r-3: 4px;
+  --sh-1: 0 1px 0 rgba(17, 27, 39, 0.05);
+  --sh-pop: 0 18px 40px rgba(17, 27, 39, 0.20), 0 2px 6px rgba(17, 27, 39, 0.10);
+  --ring: 0 0 0 3px var(--c-focus-soft);
+
+  /* Sizes */
+  --rail-w: 88px;
+  --topbar-h: 60px;
+  --rail-h-m: 58px;
+  --secnav-h: 46px;
+  --control-h: 36px;
+  --control-h-sm: 30px;
+  --control-h-lg: 48px;
+  --search-w: 560px;
+  --content-max: 1480px;
+  --dash-side: 384px;
+  --oncall-w: 324px;
+  --outline-w: 256px;
+  --filters-w: 248px;
+  --plate-block: 148px;
+  --dtag-w: 72px;
+  --cls-sm: 28px;
+  --cls-md: 40px;
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --logo: 38px;
+  --avatar: 32px;
+  --dialog-w: 660px;
+  --dialog-w-lg: 860px;
+  --drawer-w: 500px;
+  --toast-w: 420px;
+  --why-w: 220px;
+  --kb-label-w: 84px;
+  --stack-label-w: 96px;
+  --prose-w: 72ch;
+
+  /* Motion */
+  --dur: 140ms;
+  --dur-slow: 220ms;
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+/* Dark values, shared by System (when the OS is dark) and explicit Dark */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #14181D;
+    --c-panel: #1B2027;
+    --c-raised: #222831;
+    --c-ink: #E3E7EB;
+    --c-steel: #9AA5B1;
+    --c-hairline: #2E3640;
+    --c-hairline-strong: #46505C;
+    --c-plate-edge: #5E6B79;
+    --c-amber: #F2A900;
+    --c-amber-line: #F2A900;
+    --c-on-amber: #111B27;
+    --c-amber-soft: #2F2815;
+    --c-red: #FF6B5E;
+    --c-on-red: #1A0906;
+    --c-red-soft: #3A1F1D;
+    --c-go: #4CC79A;
+    --c-on-go: #0A1A13;
+    --c-go-soft: #16302A;
+    --c-link: #8AB4F0;
+    --c-link-hover: #A9C8F5;
+    --c-on-link: #0C1A2C;
+    --c-link-soft: #1F2C3D;
+    --c-focus: #8AB4F0;
+    --c-focus-soft: rgba(138, 180, 240, 0.25);
+    --c-block: #DDE2E7;
+    --c-on-block: #14181D;
+    --c-on-block-dim: #4A5562;
+    --c-rail: #0E1115;
+    --c-rail-ink: #9AA5B1;
+    --c-rail-ink-strong: #E3E7EB;
+    --c-rail-active: #1D232B;
+    --c-rail-line: #222932;
+    --c-rail-focus: #8AB4F0;
+    --c-row-hover: #262D36;
+    --c-code-bg: #1A1F26;
+    --c-mark-bg: #4D3B08;
+    --c-mark-ink: #FFE9A8;
+    --c-overlay: rgba(0, 0, 0, 0.62);
+    --sh-1: 0 1px 0 rgba(0, 0, 0, 0.3);
+    --sh-pop: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #14181D;
+  --c-panel: #1B2027;
+  --c-raised: #222831;
+  --c-ink: #E3E7EB;
+  --c-steel: #9AA5B1;
+  --c-hairline: #2E3640;
+  --c-hairline-strong: #46505C;
+  --c-plate-edge: #5E6B79;
+  --c-amber: #F2A900;
+  --c-amber-line: #F2A900;
+  --c-on-amber: #111B27;
+  --c-amber-soft: #2F2815;
+  --c-red: #FF6B5E;
+  --c-on-red: #1A0906;
+  --c-red-soft: #3A1F1D;
+  --c-go: #4CC79A;
+  --c-on-go: #0A1A13;
+  --c-go-soft: #16302A;
+  --c-link: #8AB4F0;
+  --c-link-hover: #A9C8F5;
+  --c-on-link: #0C1A2C;
+  --c-link-soft: #1F2C3D;
+  --c-focus: #8AB4F0;
+  --c-focus-soft: rgba(138, 180, 240, 0.25);
+  --c-block: #DDE2E7;
+  --c-on-block: #14181D;
+  --c-on-block-dim: #4A5562;
+  --c-rail: #0E1115;
+  --c-rail-ink: #9AA5B1;
+  --c-rail-ink-strong: #E3E7EB;
+  --c-rail-active: #1D232B;
+  --c-rail-line: #222932;
+  --c-rail-focus: #8AB4F0;
+  --c-row-hover: #262D36;
+  --c-code-bg: #1A1F26;
+  --c-mark-bg: #4D3B08;
+  --c-mark-ink: #FFE9A8;
+  --c-overlay: rgba(0, 0, 0, 0.62);
+  --sh-1: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --sh-pop: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Sign-in sizes (added for these samples; nothing above is changed) */
+:root {
+  --tape-h: 34px;
+  --tape-stripe: 10px;
+  --pw-btn-w: 76px;
+  --signin-form-w: 380px;
+  --legend-w: 42%;
+  --legend-w-min: 480px;
+  --fs-legend: clamp(64px, 10.6vh, 112px);
+  --fs-legend-sm: 34px;
+  --legend-cell-sm: 58px;
+}
+
+/* =====================================================================
+   BASE (as in Direction A)
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--c-bg); color: var(--c-ink);
+  font-family: var(--f-body); font-size: var(--fs-base); line-height: var(--lh-base);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--c-link); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+a:hover { color: var(--c-link-hover); }
+h1, h2, h3, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+/* Focus: a real outline everywhere, so it survives Windows forced-colors mode */
+:focus-visible { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+svg { flex: none; }
+.ico { width: var(--icon-sm); height: var(--icon-sm); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ico--xs { width: var(--icon-xs); height: var(--icon-xs); }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.label {
+  font-family: var(--f-label); font-weight: 600; font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel);
+  line-height: var(--lh-tight);
+}
+.mono { font-family: var(--f-mono); font-size: var(--fs-mono); letter-spacing: 0; }
+
+/* =====================================================================
+   SAMPLE CHROME (not part of the design)
+   ===================================================================== */
+.chrome {
+  position: relative; z-index: 40;
+  display: flex; align-items: center; gap: var(--s-2) var(--s-4); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-4);
+  background: var(--c-panel); border-bottom: var(--line) dashed var(--c-hairline-strong);
+  font-size: var(--fs-xs); color: var(--c-steel);
+}
+.chrome__more { display: none; }
+.chrome__body { display: contents; }
+.chrome__grp { display: inline-flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.chrome__k { font: 600 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.chrome__end { margin-left: auto; }
+.sample-tag {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  font: 500 var(--fs-xs)/1.2 var(--f-body); color: var(--c-steel); text-decoration: none; white-space: nowrap;
+  border: var(--line) dashed var(--c-hairline-strong); border-radius: var(--r-1);
+  padding: var(--s-1) var(--s-2);
+}
+.sample-tag:hover { color: var(--c-ink); border-color: var(--c-steel); }
+.seg {
+  display: inline-flex; flex-wrap: wrap; gap: var(--s-0); padding: var(--s-0);
+  background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-2);
+}
+.seg button, .tgl {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  height: var(--control-h-sm); padding: 0 var(--s-2);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-steel);
+  font-size: var(--fs-xs); font-weight: 500; white-space: nowrap;
+}
+.seg button:hover, .tgl:hover { color: var(--c-ink); }
+.seg button[aria-pressed="true"] { background: var(--c-block); color: var(--c-on-block); }
+.tgl { border: var(--line) solid var(--c-hairline-strong); background: var(--c-raised); }
+.tgl::before {
+  content: ""; width: var(--s-3); height: var(--s-3); border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+}
+.tgl[aria-pressed="true"] { color: var(--c-ink); border-color: var(--c-steel); }
+.tgl[aria-pressed="true"]::before { background: var(--c-ink); box-shadow: inset 0 0 0 var(--line-2) var(--c-raised); }
+
+/* =====================================================================
+   DEVELOPMENT TAPE (shown only on a development server)
+   ===================================================================== */
+.devtape {
+  display: flex; align-items: stretch; min-height: var(--tape-h);
+  background: var(--c-amber); color: var(--c-on-amber);
+  border-bottom: var(--line-2) solid var(--c-on-amber);
+}
+.devtape__hz {
+  flex: 1 1 0; min-width: var(--s-6);
+  background: repeating-linear-gradient(-45deg, var(--c-on-amber) 0 var(--tape-stripe), var(--c-amber) var(--tape-stripe) calc(var(--tape-stripe) * 2));
+}
+.devtape__txt {
+  flex: none; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4);
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.devtape__word { font: 700 var(--fs-lg)/1 var(--f-label); letter-spacing: var(--tracking-wide); }
+
+/* =====================================================================
+   FORM CONTROLS (shared by every concept)
+   Control borders use --c-steel: 5.85:1 on --c-raised (light), 5.93:1 (dark).
+   ===================================================================== */
+.fld { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.flabel {
+  font: 600 var(--fs-sm)/1.2 var(--f-label); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--c-ink);
+}
+.input {
+  width: 100%; height: var(--control-h-lg); padding: 0 var(--s-3);
+  background: var(--c-raised); color: var(--c-ink);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  font-size: var(--fs-base);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.input:hover { border-color: var(--c-ink); }
+.input:focus { outline: var(--line-2) solid transparent; outline-offset: var(--s-0); border-color: var(--c-focus); box-shadow: 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.input[aria-invalid="true"] { border-color: var(--c-red); box-shadow: inset var(--line-3) 0 0 var(--c-red); }
+.input[aria-invalid="true"]:focus { box-shadow: inset var(--line-3) 0 0 var(--c-red), 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.input:disabled { background: var(--c-panel); color: var(--c-steel); cursor: not-allowed; }
+.pw { position: relative; display: flex; }
+.pw .input { padding-right: calc(var(--pw-btn-w) + var(--s-2)); }
+.pw__toggle {
+  position: absolute; top: var(--s-1); right: var(--s-1); bottom: var(--s-1);
+  width: var(--pw-btn-w); display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-link);
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.pw__toggle:hover { background: var(--c-link-soft); }
+.pw__toggle:disabled { color: var(--c-steel); background: transparent; cursor: not-allowed; }
+.caps {
+  display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start;
+  padding: var(--s-0) var(--s-2); margin-top: var(--s-1);
+  background: var(--c-amber-soft); border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--c-ink);
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  height: var(--control-h-lg); padding: 0 var(--s-5);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  background: var(--c-raised); color: var(--c-ink);
+  font-size: var(--fs-base); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.btn:hover { border-color: var(--c-ink); }
+.btn--primary { background: var(--c-link); border-color: var(--c-link); color: var(--c-on-link); }
+.btn--primary:hover { background: var(--c-link-hover); border-color: var(--c-link-hover); }
+.btn[aria-disabled="true"] { opacity: 0.7; cursor: progress; }
+.btn--block { width: 100%; }
+.btn:focus-visible { outline-offset: var(--line-2); }
+.ms { width: var(--icon-sm); height: var(--icon-sm); fill: currentColor; }
+
+/* Message (live region) */
+.msg:empty { display: none; }
+.note {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2); align-items: start;
+  padding: var(--s-2) var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-left-width: var(--line-3);
+  border-radius: var(--r-1); background: var(--c-raised); font-size: var(--fs-md); line-height: 1.45;
+}
+.note .ico { margin-top: var(--s-0); }
+.note strong { font-weight: 700; }
+.note__sub { display: block; color: var(--c-steel); font-size: var(--fs-sm); margin-top: var(--s-0); }
+.note--err { border-color: var(--c-red); background: var(--c-red-soft); }
+.note--err .ico { color: var(--c-red); }
+.note--info { border-color: var(--c-link); background: var(--c-link-soft); }
+.note--info .ico { color: var(--c-link); }
+.note--ok { border-color: var(--c-go); background: var(--c-go-soft); }
+.note--ok .ico { color: var(--c-go); }
+.trail { font-weight: 700; white-space: nowrap; }
+
+/* SSO divider */
+.or {
+  display: flex; align-items: center; gap: var(--s-3);
+  font: 600 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel);
+}
+.or::before, .or::after { content: ""; flex: 1 1 0; border-top: var(--line) solid var(--c-hairline-strong); }
+
+@media (forced-colors: active) {
+  .input:focus, .pw__toggle:focus-visible { outline-color: Highlight; }
+  .note { border-left-width: var(--line-3); }
+  .devtape__hz { forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* =====================================================================
+   LEGEND PLATE
+   ===================================================================== */
+body { display: flex; flex-direction: column; }
+.page { flex: 1 1 auto; display: grid; grid-template-columns: minmax(var(--legend-w-min), var(--legend-w)) minmax(0, 1fr); }
+
+/* The legend: VITALS spelled out, one stencil letter per row */
+.legend {
+  display: flex; flex-direction: column;
+  background: var(--c-rail); color: var(--c-rail-ink-strong);
+  border-right: var(--line-3) solid var(--c-amber);
+}
+.legend__strip, .legend__head, .legend__foot {
+  display: flex; justify-content: space-between; gap: var(--s-4);
+  font: 700 var(--fs-3xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+  color: var(--c-rail-ink);
+}
+.legend__strip { padding: var(--s-3) var(--s-5); border-bottom: var(--line) solid var(--c-rail-line); }
+.legend__head { display: grid; grid-template-columns: var(--plate-block) minmax(0, 1fr); padding: 0; border-bottom: var(--line-2) solid var(--c-rail-ink); }
+.legend__head span { padding: var(--s-2) var(--s-5); }
+.legend__head span:first-child { text-align: center; border-right: var(--line) solid var(--c-rail-line); }
+.legend__rows { flex: 1 1 auto; display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); }
+.legend__row { display: grid; grid-template-columns: var(--plate-block) minmax(0, 1fr); border-bottom: var(--line) solid var(--c-rail-line); min-height: 0; }
+.legend__row:last-child { border-bottom: 0; }
+.legend__g {
+  display: grid; place-items: center; border-right: var(--line) solid var(--c-rail-line);
+  font: 700 var(--fs-legend)/0.82 var(--f-label); color: var(--c-rail-ink-strong);
+}
+.legend__w { display: flex; flex-direction: column; justify-content: center; gap: var(--s-1); padding: 0 var(--s-5); min-width: 0; }
+.legend__word {
+  font: 600 var(--fs-2xl)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--c-rail-ink);
+}
+.legend__word b { font-weight: 700; color: var(--c-rail-ink-strong); }
+.legend__gloss { font-size: var(--fs-sm); color: var(--c-rail-ink); }
+.legend__foot { padding: var(--s-3) var(--s-5); border-top: var(--line-2) solid var(--c-rail-ink); font: 400 var(--fs-mono-sm)/1.4 var(--f-mono); letter-spacing: 0; text-transform: none; }
+
+/* The form side: quiet */
+.side { display: flex; flex-direction: column; background: var(--c-panel); min-width: 0; }
+.side__inner {
+  flex: 1 1 auto; width: 100%; max-width: calc(var(--signin-form-w) + var(--s-8) * 2);
+  margin: 0 auto; padding: var(--s-9) var(--s-8);
+  display: flex; flex-direction: column; justify-content: center; gap: var(--s-6);
+}
+.eyebrow { font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.head { display: flex; flex-direction: column; gap: var(--s-2); }
+.head h1 { font: 700 var(--fs-3xl)/0.95 var(--f-label); letter-spacing: 0.005em; }
+.head p.sub { color: var(--c-steel); font-size: var(--fs-md); }
+#signin { display: flex; flex-direction: column; gap: var(--s-5); }
+.sso { display: flex; flex-direction: column; gap: var(--s-5); }
+.need { font-size: var(--fs-sm); color: var(--c-steel); padding-top: var(--s-4); border-top: var(--line) solid var(--c-hairline); }
+.side__foot {
+  display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap;
+  padding: var(--s-3) var(--s-6); border-top: var(--line) solid var(--c-hairline);
+  font: 400 var(--fs-mono-sm)/1.4 var(--f-mono); color: var(--c-steel);
+}
+
+/* Tablet: drop the glosses */
+@media (max-width: 1080px) {
+  :root { --legend-w-min: 360px; --plate-block: 120px; }
+  .legend__gloss { display: none; }
+  .side__inner { padding: var(--s-8) var(--s-6); }
+}
+/* Mobile: the legend folds into a strip of six cells */
+@media (max-width: 760px) {
+  .chrome { padding: var(--s-2) var(--s-3); }
+  .chrome__more { display: inline-flex; margin-left: auto; }
+  .chrome__body { display: none; }
+  .chrome.is-open .chrome__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); width: 100%; }
+  .chrome__end { margin-left: 0; }
+  .devtape__txt { padding: 0 var(--s-3); font-size: var(--fs-xs); }
+  .devtape__txt span:last-child { display: none; }
+
+  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .legend { border-right: 0; border-bottom: var(--line-3) solid var(--c-amber); }
+  .legend__strip { padding: var(--s-2) var(--s-3); }
+  .legend__head, .legend__foot, .legend__gloss { display: none; }
+  .legend__rows { grid-template-rows: none; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .legend__row { grid-template-columns: minmax(0, 1fr); border-bottom: 0; border-right: var(--line) solid var(--c-rail-line); }
+  .legend__row:last-child { border-right: 0; }
+  .legend__g { font-size: var(--fs-legend-sm); border-right: 0; padding: var(--s-2) 0 var(--s-1); }
+  .legend__w { padding: 0 0 var(--s-2); align-items: center; }
+  .legend__word { font-size: var(--fs-3xs); font-weight: 600; letter-spacing: 0.02em; }
+  .legend__word b { font-weight: 600; }
+  .side__inner { padding: var(--s-6) var(--s-4) var(--s-7); justify-content: flex-start; gap: var(--s-5); }
+  .head h1 { font-size: var(--fs-2xl); }
+  .side__foot { padding: var(--s-3) var(--s-4); }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/></symbol>
+  <symbol id="i-capslock" viewBox="0 0 24 24"><path d="M12 4l-7 7h4v4h6v-4h4z"/><path d="M9 19h6"/></symbol>
+  <symbol id="i-ms" viewBox="0 0 24 24"><rect x="2" y="2" width="9.5" height="9.5"/><rect x="12.5" y="2" width="9.5" height="9.5"/><rect x="2" y="12.5" width="9.5" height="9.5"/><rect x="12.5" y="12.5" width="9.5" height="9.5"/></symbol>
+</svg>
+<div class="chrome" id="chrome" role="region" aria-label="Sample controls">
+  <a class="sample-tag" href="index.html">Design sample · Sign-in — Legend plate</a>
+  <button class="tgl chrome__more" type="button" id="chrome-more" aria-expanded="false" aria-controls="chrome-body">Sample controls</button>
+  <div class="chrome__body" id="chrome-body">
+    <div class="chrome__grp" role="group" aria-label="Page state">
+      <span class="chrome__k" aria-hidden="true">State</span>
+      <div class="seg">
+        <button type="button" data-state-set="ready" aria-pressed="false">Ready</button>
+        <button type="button" data-state-set="busy" aria-pressed="false">Signing in</button>
+        <button type="button" data-state-set="error" aria-pressed="false">Wrong credentials</button>
+        <button type="button" data-state-set="session" aria-pressed="false">Session ended</button>
+        <button type="button" data-state-set="signedout" aria-pressed="false">Signed out</button>
+      </div>
+    </div>
+    <div class="chrome__grp">
+      <button class="tgl" type="button" data-flag-set="sso" aria-pressed="false">SSO on</button>
+      <button class="tgl" type="button" data-flag-set="dev" aria-pressed="false">Development</button>
+    </div>
+    <div class="chrome__grp chrome__end" role="group" aria-label="Theme">
+      <span class="chrome__k" aria-hidden="true">Theme</span>
+      <div class="seg">
+        <button type="button" data-theme-set="system" aria-pressed="false">System</button>
+        <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="devtape" data-if="dev" hidden>
+  <span class="devtape__hz" aria-hidden="true"></span>
+  <p class="devtape__txt"><span class="devtape__word">DEVELOPMENT</span><span>Test server. Nothing here is production data.</span></p>
+  <span class="devtape__hz" aria-hidden="true"></span>
+</div>
+<div class="page">
+  <aside class="legend" aria-labelledby="legend-title">
+    <div class="legend__strip"><h2 id="legend-title" class="legend__title">VITALS · Name legend</h2><span aria-hidden="true">Riverton County IT</span></div>
+    <div class="legend__head" aria-hidden="true"><span>Letter</span><span>Stands for</span></div>
+    <ol class="legend__rows">
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">V</span><span class="legend__w"><span class="legend__word"><b>V</b>ended</span><span class="legend__gloss">Systems bought from a vendor</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">I</span><span class="legend__w"><span class="legend__word"><b>I</b>n-house</span><span class="legend__gloss">Systems Riverton builds and runs</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">T</span><span class="legend__w"><span class="legend__word"><b>T</b>echnology</span><span class="legend__gloss">Servers, services, integrations</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">A</span><span class="legend__w"><span class="legend__word"><b>A</b>sset</span><span class="legend__gloss">Each one with an owner and a review cycle</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">L</span><span class="legend__w"><span class="legend__word"><b>L</b>ibrary</span><span class="legend__gloss">Contacts, certificates, known fixes</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">S</span><span class="legend__w"><span class="legend__word"><b>S</b>ystem</span><span class="legend__gloss">One record per system</span></span></li>
+    </ol>
+    <div class="legend__foot"><span>vitals.riverton.example</span><span>1.0.0</span></div>
+  </aside>
+
+  <main class="side">
+    <div class="side__inner">
+      <div class="head">
+        <p class="eyebrow">Riverton County IT</p>
+        <h1>Sign in</h1>
+        <p class="sub" data-if="!sso">Use your VITALS account, not your Windows sign-in.</p>
+        <p class="sub" data-if="sso" hidden>Use your Riverton Microsoft account, or a VITALS account.</p>
+      </div>
+
+      <div class="msg" id="msg" aria-live="polite"></div>
+      <p class="sr-only" id="sr-status" role="status"></p>
+
+      <div class="sso" data-if="sso" hidden>
+        <button class="btn btn--block" type="button" data-sso-btn><svg class="ms" aria-hidden="true"><use href="#i-ms"/></svg>Sign in with Microsoft</button>
+        <p class="or">or use a VITALS account</p>
+      </div>
+
+      <form id="signin" novalidate>
+        <div class="fld">
+          <label class="flabel" for="user">User name</label>
+          <input class="input" id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="fld">
+          <label class="flabel" for="pw">Password</label>
+          <div class="pw">
+            <input class="input" id="pw" name="password" type="password" autocomplete="current-password" required>
+            <button class="pw__toggle" id="pw-toggle" type="button" aria-controls="pw" aria-label="Show password"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-eye"/></svg><span data-label>Show</span></button>
+          </div>
+          <p class="caps" id="caps" hidden><svg class="ico ico--xs" aria-hidden="true"><use href="#i-capslock"/></svg>Caps Lock is on.</p>
+        </div>
+        <button class="btn btn--primary btn--block" id="submit" type="submit"><span data-label>Sign in</span></button>
+      </form>
+
+      <p class="need">Need an account? Ask a VITALS administrator.</p>
+    </div>
+    <p class="side__foot"><span>Vended and In-house Technology Asset Library System</span></p>
+  </main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var body = document.body;
+  var THEME_KEY = 'vitals-sample-signin-theme';
+  function $(s, c) { return (c || document).querySelector(s); }
+  function $$(s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  /* Theme: System / Light / Dark, persisted */
+  function applyTheme(mode) {
+    if (mode === 'light' || mode === 'dark') root.setAttribute('data-theme', mode);
+    else root.removeAttribute('data-theme');
+    $$('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeSet === mode)); });
+  }
+  var mode = read(THEME_KEY) || 'system';
+  applyTheme(mode);
+  $$('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { mode = b.dataset.themeSet; store(THEME_KEY, mode); applyTheme(mode); });
+  });
+
+  /* Sample controls collapse on small screens */
+  var more = $('#chrome-more');
+  more.addEventListener('click', function () {
+    var open = !$('#chrome').classList.contains('is-open');
+    $('#chrome').classList.toggle('is-open', open);
+    more.setAttribute('aria-expanded', String(open));
+  });
+
+  /* The form */
+  var form = $('#signin');
+  var user = $('#user');
+  var pw = $('#pw');
+  var toggle = $('#pw-toggle');
+  var submit = $('#submit');
+  var msg = $('#msg');
+  var live = $('#sr-status');
+  var caps = $('#caps');
+  var timer = null;
+
+  var MESSAGES = {
+    error: '<div class="note note--err"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><p id="msg-text"><strong>The user name or password is incorrect.</strong> Check both and try again.<span class="note__sub">If it still fails, wait 15 minutes, then ask a VITALS administrator.</span></p></div>',
+    empty: '<div class="note note--err"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><p id="msg-text"><strong>Enter your user name and password.</strong></p></div>',
+    session: '<div class="note note--info"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><p id="msg-text"><strong>Your session ended.</strong> Sign in to go back to <span class="trail">Systems › Harbor HR</span>.<span class="note__sub">VITALS signs you out after 8 hours without activity.</span></p></div>',
+    signedout: '<div class="note note--ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><p id="msg-text"><strong>You’re signed out.</strong><span class="note__sub">On a shared computer, close the browser too.</span></p></div>'
+  };
+
+  var S = { state: 'ready', sso: false, dev: false };
+
+  function describe(el, ids) {
+    var list = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== 'msg-text' && x !== 'caps'; });
+    el.setAttribute('aria-describedby', list.concat(ids).join(' ').trim());
+    if (!el.getAttribute('aria-describedby')) el.removeAttribute('aria-describedby');
+  }
+
+  function render(opts) {
+    opts = opts || {};
+    var st = S.state;
+    body.dataset.state = st;
+    body.dataset.sso = String(S.sso);
+    body.dataset.dev = String(S.dev);
+    $$('[data-state-set]').forEach(function (b) {
+      var on = b.dataset.stateSet === st || (st === 'empty' && b.dataset.stateSet === 'error');
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $$('[data-flag-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!S[b.dataset.flagSet])); });
+    $$('[data-if]').forEach(function (el) {
+      var k = el.dataset.if, neg = k.charAt(0) === '!';
+      var v = !!S[neg ? k.slice(1) : k];
+      el.hidden = neg ? v : !v;
+    });
+    $$('[data-when]').forEach(function (el) { el.hidden = el.dataset.when.split(' ').indexOf(st) < 0; });
+
+    var busy = st === 'busy';
+    form.setAttribute('aria-busy', String(busy));
+    user.disabled = busy; pw.disabled = busy; toggle.disabled = busy;
+    $$('[data-sso-btn]').forEach(function (b) { b.disabled = busy; });
+    submit.setAttribute('aria-disabled', String(busy));
+    submit.querySelector('[data-label]').textContent = busy ? 'Signing in…' : 'Sign in';
+    live.textContent = busy ? 'Signing in…' : '';
+
+    msg.innerHTML = MESSAGES[st] || '';
+    user.removeAttribute('aria-invalid'); pw.removeAttribute('aria-invalid');
+    describe(user, []); describe(pw, caps.hidden ? [] : ['caps']);
+    if (st === 'error') {
+      pw.setAttribute('aria-invalid', 'true');
+      describe(pw, (caps.hidden ? [] : ['caps']).concat(['msg-text']));
+      if (opts.focus) pw.focus();
+    }
+    if (st === 'empty') {
+      var first = null;
+      [user, pw].forEach(function (f) {
+        if (!f.value.trim()) { f.setAttribute('aria-invalid', 'true'); describe(f, (f === pw && !caps.hidden ? ['caps'] : []).concat(['msg-text'])); first = first || f; }
+      });
+      if (opts.focus && first) first.focus();
+    }
+    if (typeof window.onSignInRender === 'function') window.onSignInRender(S);
+    var h = '#' + [st === 'empty' ? 'error' : st].concat(S.sso ? ['sso'] : [], S.dev ? ['dev'] : []).join('+');
+    if (location.hash !== h) history.replaceState(null, '', h);
+  }
+
+  function setState(st, opts) {
+    clearTimeout(timer);
+    S.state = st;
+    if (st === 'error' && opts && opts.demo) { user.value = user.value || 'mlee'; pw.value = ''; }
+    if (st === 'ready' && opts && opts.demo) { pw.value = ''; }
+    render(opts);
+  }
+
+  $$('[data-state-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setState(b.dataset.stateSet, { demo: true, focus: false }); });
+  });
+  $$('[data-flag-set]').forEach(function (b) {
+    b.addEventListener('click', function () { S[b.dataset.flagSet] = !S[b.dataset.flagSet]; render(); });
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (S.state === 'busy') return;
+    if (!user.value.trim() || !pw.value) { setState('empty', { focus: true }); return; }
+    setState('busy');
+    timer = setTimeout(function () { pw.value = ''; setState('error', { focus: true }); }, 1600);
+  });
+  [user, pw].forEach(function (f) {
+    f.addEventListener('input', function () {
+      if (f.getAttribute('aria-invalid') === 'true' && f.value) { f.removeAttribute('aria-invalid'); }
+    });
+  });
+  $$('[data-sso-btn]').forEach(function (b) {
+    b.addEventListener('click', function () { live.textContent = 'Microsoft sign-in is not part of this sample.'; });
+  });
+
+  /* Show / hide password */
+  toggle.addEventListener('click', function () {
+    var show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    toggle.querySelector('[data-label]').textContent = show ? 'Hide' : 'Show';
+    toggle.querySelector('use').setAttribute('href', show ? '#i-eyeoff' : '#i-eye');
+  });
+
+  /* Caps Lock, read from the real keyboard state */
+  function capsCheck(e) {
+    if (!e.getModifierState) return;
+    var on = e.getModifierState('CapsLock');
+    if (caps.hidden === !on) return;
+    caps.hidden = !on;
+    var ids = (pw.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== 'caps'; });
+    if (on) ids.unshift('caps');
+    if (ids.length) pw.setAttribute('aria-describedby', ids.join(' ')); else pw.removeAttribute('aria-describedby');
+  }
+  pw.addEventListener('keydown', capsCheck);
+  pw.addEventListener('keyup', capsCheck);
+  pw.addEventListener('blur', function () { capsCheck({ getModifierState: function () { return false; } }); });
+
+  /* Initial state from the URL hash, e.g. #error+sso+dev */
+  var parts = (location.hash || '').replace('#', '').split('+');
+  var init = ['ready', 'busy', 'error', 'session', 'signedout'].indexOf(parts[0]) >= 0 ? parts[0] : 'ready';
+  S.sso = parts.indexOf('sso') > 0 || parts[0] === 'sso';
+  S.dev = parts.indexOf('dev') > 0 || parts[0] === 'dev';
+  if (parts.indexOf('caps') > 0) caps.hidden = false;
+  setState(init, { demo: true, focus: false });
+})();
+</script>
+</body>
+</html>
