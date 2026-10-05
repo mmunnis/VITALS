@@ -6,7 +6,7 @@ Every design direction renders **the same screens with the same content**. The o
 
 VITALS (Vended and In-house Technology Asset Library System) is where a small IT department documents every system it runs. Technicians record what they know (servers, contacts, certificates, secrets, known problems and fixes) and readers find answers fast, often during an outage. The tone is calm, precise, and practical. It is a tool for people under time pressure, not a marketing site.
 
-Fictional organization: **Riverton County IT** (domain `riverton.gov`, internal `corp.riverton.gov`). Today's date in the samples: **Saturday, October 3, 2026**. Signed-in user: **Marcus Lee** (Editor).
+Fictional organization: **Riverton County IT** (domain `riverton.gov`, internal `corp.riverton.gov`). The seeded sample data uses `riverton.example` instead, so no sample address belongs to a real domain. Today's date in the samples: **Saturday, October 3, 2026**. Signed-in user: **Marcus Lee** (Editor).
 
 ## Required in every sample file
 
