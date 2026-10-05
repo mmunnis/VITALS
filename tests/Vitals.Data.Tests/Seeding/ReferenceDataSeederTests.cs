@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Core;
 using Vitals.Core.Records;
@@ -226,7 +228,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
 
         Assert.StartsWith("The setting Seed:ReferenceDataVersion holds '\"one\"', which is not a version number.", error.Message, StringComparison.Ordinal);
-        Assert.Empty(await LookupsAsync(LookupCategories.SystemType).ContinueWith(t => t.Result.Values));
+        Assert.Empty((await LookupsAsync(LookupCategories.SystemType)).Values);
     }
 
     [Fact]
@@ -295,13 +297,51 @@ public sealed class ReferenceDataSeederTests : IDisposable
     }
 
     [Fact]
+    public async Task A_version_that_fails_part_way_leaves_nothing_behind()
+    {
+        var broken = new ReferenceDataVersion(
+            1,
+            [new SeedLookup(LookupCategories.Environment, new LookupValue("Staging", "Staging", 40))],
+            [new SeedSetting(SettingsService.DefaultReviewCycleDaysKey, "365")],
+            ["SomeCounter"],
+            [new SeedTemplate(Guid.Parse("5eed0000-0000-7000-8000-0000000000f3"), "", TemplateAppliesTo.Component, "Has no name.", """{ "sections": [], "fields": [] }""")]);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync(broken));
+
+        Assert.StartsWith("The template  could not be added:", error.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            (0, 0, 0, 0, 0),
+            await _host.ReadAsync(async db => (
+                await db.LookupValues.CountAsync(),
+                await db.AppSettings.CountAsync(),
+                await db.Counters.CountAsync(),
+                await db.Templates.CountAsync(),
+                await db.AuditEvents.CountAsync())));
+    }
+
+    /// <summary>The options the templates are read with, but refusing a property the definition does not have.</summary>
+    private static readonly JsonSerializerOptions StrictOptions = new(VitalsJson.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+
+    [Fact]
     public void Seeded_template_definitions_read_back_as_written()
     {
         foreach (var template in ReferenceData.Version1.Templates)
         {
-            var definition = JsonSerializer.Deserialize<TemplateDefinition>(template.DefinitionJson, VitalsJson.Options)!;
+            var definition = JsonSerializer.Deserialize<TemplateDefinition>(template.DefinitionJson, StrictOptions)!;
+            var written = JsonNode.Parse(template.DefinitionJson)!;
 
-            Assert.Equal(definition.Fields.Count, JsonDocument.Parse(template.DefinitionJson).RootElement.GetProperty("fields").GetArrayLength());
+            Assert.Equal(written["fields"]!.AsArray().Count, definition.Fields.Count);
+            Assert.Equal(written["sections"]!.AsArray().Count, definition.Sections.Count);
+            Assert.Equal(
+                written["fields"]!.AsArray().Select(f => f!["key"]!.GetValue<string>()),
+                definition.Fields.Select(f => f.Key));
         }
+    }
+
+    [Fact]
+    public void The_strict_options_refuse_a_misspelled_property()
+    {
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<TemplateDefinition>("""{ "sections": [], "fields": [ { "key": "x", "type": "text", "label": "X", "section": "overview", "requird": true } ] }""", StrictOptions));
     }
 }

@@ -8,6 +8,7 @@ using Vitals.Data.Links;
 using Vitals.Data.Records;
 using Vitals.Data.Secrets;
 using Vitals.Data.Seeding;
+using Vitals.Data.Templates;
 using Vitals.Data.Tests.Support;
 
 namespace Vitals.Data.Tests.Seeding;
@@ -216,6 +217,22 @@ public sealed class SampleDataSeederTests : IDisposable
 
         Assert.StartsWith("The sample Harbor HR could not be added:", error.Message, StringComparison.Ordinal);
         Assert.Equal(0, await _host.ReadAsync(db => db.Records.CountAsync()));
+    }
+
+    [Fact]
+    public async Task A_failure_part_way_leaves_nothing_behind()
+    {
+        await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder => seeder.SeedAsync());
+        await _host.RunAsync<TemplateService, OperationResult<TemplateSummary>>(t => t.ArchiveAsync(SeededTemplates.IntegrationId));
+        var events = await _host.ReadAsync(db => db.AuditEvents.CountAsync());
+
+        // Harbor HR and two components are created before the SAML sign-in connector, which needs the archived template.
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _host.RunAsync<SampleDataSeeder, bool>(seeder => seeder.SeedAsync()));
+
+        Assert.StartsWith("The sample SAML sign-in connector could not be added:", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, await _host.ReadAsync(db => db.Records.CountAsync()));
+        Assert.Equal(events, await _host.ReadAsync(db => db.AuditEvents.CountAsync()));
+        Assert.Empty(Directory.Exists(_host.AttachmentsPath) ? Directory.GetFiles(_host.AttachmentsPath) : []);
     }
 
     private static string RecordValues(RecordEntity record) => RecordDocument.FromJson(record.Document).Values.ToJsonString();
