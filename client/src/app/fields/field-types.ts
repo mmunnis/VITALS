@@ -1,5 +1,6 @@
 import type { Provider } from '@angular/core';
 import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf } from './field-type';
+import { AttachmentDisplay } from './types/attachment';
 import { CheckboxDisplay } from './types/checkbox';
 import { DateDisplay } from './types/date';
 import { ExternalReferenceDisplay } from './types/external-reference';
@@ -7,12 +8,14 @@ import { HostNameDisplay } from './types/host-name';
 import { IpAddressDisplay } from './types/ip-address';
 import { NumberDisplay } from './types/number';
 import { RecordLinkDisplay } from './types/record-link';
+import { RichTextDisplay } from './types/rich-text';
 import { TextDisplay } from './types/text';
 import { UrlDisplay } from './types/url';
-import { member, settingsOf, text } from './values';
+import { asArray, asRecord, member, settingsOf, text } from './values';
 
 const blank = (value: unknown) => text(value) === null;
 const inline = (): FieldLayout => 'inline';
+const wide = (): FieldLayout => 'wide';
 
 /**
  * The client's field-type registry, keyed by the type keys of `GET field-types` (sub-project 2 spec 4). It mirrors the
@@ -25,6 +28,7 @@ export const FIELD_TYPES: FieldTypes = {
     isEmpty: blank,
     layout: (field) => (settingsOf(field)['multiline'] === true ? 'wide' : 'inline'),
   },
+  richText: { display: RichTextDisplay, isEmpty: blank, layout: wide },
   number: { display: NumberDisplay, isEmpty: (value) => typeof value !== 'number', layout: inline },
   date: { display: DateDisplay, isEmpty: blank, layout: inline },
   checkbox: { display: CheckboxDisplay, isEmpty: (value) => typeof value !== 'boolean', layout: inline },
@@ -33,6 +37,7 @@ export const FIELD_TYPES: FieldTypes = {
   hostName: { display: HostNameDisplay, isEmpty: blank, layout: inline },
   externalReference: { display: ExternalReferenceDisplay, isEmpty: (value) => member(value, 'externalId') === null, layout: inline },
   recordLink: { display: RecordLinkDisplay, isEmpty: (value) => member(value, 'recordId') === null, layout: inline },
+  attachment: { display: AttachmentDisplay, isEmpty: (value) => asArray(asRecord(value)?.['attachmentIds']).length === 0, layout: wide },
 };
 
 export { UNKNOWN_FIELD_TYPE };

@@ -39,6 +39,8 @@ describe('the field-type registry', () => {
     ['hostName', ' ', 'sftp.northwind.example'],
     ['externalReference', { source: 'ServiceNow CI' }, { externalId: 'CI0004127' }],
     ['recordLink', { linkType: 'depends-on' }, { recordId: 'r-1' }],
+    ['richText', '', '<p>Clock drift.</p>'],
+    ['attachment', { attachmentIds: [] }, { attachmentIds: ['0199b1a0-0000-7000-8000-00000000d1a6'] }],
     ['hologram', null, { anything: true }],
   ])('counts a %s as empty by the server’s rule', (type, empty, filled) => {
     const field = { key: 'f', label: 'F', type };
