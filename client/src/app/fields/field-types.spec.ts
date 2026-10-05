@@ -41,6 +41,12 @@ describe('the field-type registry', () => {
     ['recordLink', { linkType: 'depends-on' }, { recordId: 'r-1' }],
     ['richText', '', '<p>Clock drift.</p>'],
     ['attachment', { attachmentIds: [] }, { attachmentIds: ['0199b1a0-0000-7000-8000-00000000d1a6'] }],
+    ['contact', { role: 'Owner' }, { name: 'Dana Whitfield' }],
+    ['server', { ips: ['10.0.0.1'] }, { host: 'hrapp-p01' }],
+    ['certificate', { issuer: 'Sectigo' }, { subject: 'harbor.riverton.example' }],
+    ['secret', { location: 'kv/x' }, { name: 'svc_harbor_sftp' }],
+    ['list', [], [{ host: 'hrapp-p01' }]],
+    ['table', [], [{ id: 'r1' }]],
     ['hologram', null, { anything: true }],
   ])('counts a %s as empty by the server’s rule', (type, empty, filled) => {
     const field = { key: 'f', label: 'F', type };
@@ -48,6 +54,22 @@ describe('the field-type registry', () => {
     expect(isEmptyValue(field, empty)).toBe(true);
     expect(isEmptyValue(field, undefined)).toBe(true);
     expect(isEmptyValue(field, filled)).toBe(false);
+  });
+
+  it('gives servers, contacts, certificates, secrets, their lists and tables a block of their own', () => {
+    const list = (itemType: string) => ({ key: 'f', label: 'F', type: 'list', settings: { itemType } });
+
+    expect(['server', 'contact', 'certificate', 'secret'].map((itemType) => fieldType('list').layout(list(itemType)))).toEqual(['block', 'block', 'block', 'block']);
+    expect(['url', 'text', 'hologram'].map((itemType) => fieldType('list').layout(list(itemType)))).toEqual(['wide', 'wide', 'wide']);
+    expect(fieldType('table').layout({ key: 'f', label: 'F', type: 'table' })).toBe('block');
+    expect(fieldType('secret').layout({ key: 'f', label: 'F', type: 'secret' })).toBe('block');
+  });
+
+  it('knows all 17 field types of GET field-types', () => {
+    expect(Object.keys(FIELD_TYPES).sort()).toEqual([
+      'attachment', 'certificate', 'checkbox', 'contact', 'date', 'externalReference', 'hostName', 'ipAddress', 'list',
+      'number', 'recordLink', 'richText', 'secret', 'server', 'table', 'text', 'url',
+    ]);
   });
 
   it('puts multi-line text and unknown types across the grid, the rest in it', () => {

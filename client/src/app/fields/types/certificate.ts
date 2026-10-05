@@ -1,0 +1,88 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { CLOCK, daysFrom, formatDay } from '../../shared/dates';
+import { ExpiryTag } from '../../shared/expiry-tag';
+import { Icon } from '../../shared/icon';
+import type { FieldShape } from '../field-type';
+import { asArray, member } from '../values';
+
+/** "Oct 15, 2026 (12 days)", "Sep 30, 2026 (expired)". A malformed date is shown as it is. */
+export function expiresText(now: Date, day: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return day;
+  }
+
+  const days = daysFrom(now, day);
+  return `${formatDay(day)} (${days < 0 ? 'expired' : days === 1 ? '1 day' : `${days} days`})`;
+}
+
+interface CertificateCard {
+  readonly subject: string;
+  readonly issuer: string | null;
+  readonly thumbprint: string | null;
+  readonly installedOn: string | null;
+  readonly expiresOn: string | null;
+  readonly expires: string | null;
+  readonly renewalNotes: string | null;
+}
+
+/** Certificates as plates: subject, issuer, thumbprint, where installed, expiry with its days tag, renewal notes. */
+@Component({
+  selector: 'app-certificate-display',
+  imports: [ExpiryTag, Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @for (cert of cards(); track $index) {
+      <article class="cs">
+        <span class="cs__icon" aria-hidden="true"><app-icon name="cert" size="md" /></span>
+        <div>
+          <div class="cs__top"><span class="kind">Certificate</span><span class="cs__name">{{ cert.subject }}</span></div>
+          <dl class="cs__meta">
+            @if (cert.issuer) {
+              <div><dt class="label">Issuer</dt><dd>{{ cert.issuer }}</dd></div>
+            }
+            @if (cert.thumbprint) {
+              <div><dt class="label">Thumbprint</dt><dd class="mono">{{ cert.thumbprint }}</dd></div>
+            }
+            @if (cert.installedOn) {
+              <div><dt class="label">Installed on</dt><dd>{{ cert.installedOn }}</dd></div>
+            }
+            @if (cert.expires) {
+              <div><dt class="label">Expires</dt><dd>{{ cert.expires }}</dd></div>
+            }
+            @if (cert.renewalNotes) {
+              <div class="span-3"><dt class="label">Renewal</dt><dd class="pre-line">{{ cert.renewalNotes }}</dd></div>
+            }
+          </dl>
+        </div>
+        @if (cert.expiresOn) {
+          <span class="cs__tag"><app-expiry-tag [expiresOn]="cert.expiresOn" /></span>
+        }
+      </article>
+    }
+  `,
+  styles: `:host { display: block; }`,
+})
+export class CertificateDisplay {
+  private readonly now = inject(CLOCK);
+
+  /** One certificate, or a list's certificates. */
+  readonly value = input<unknown>();
+  readonly field = input.required<FieldShape>();
+
+  protected readonly cards = computed<CertificateCard[]>(() =>
+    (Array.isArray(this.value()) ? asArray(this.value()) : [this.value()])
+      .filter((item) => member(item, 'subject') !== null)
+      .map((item) => {
+        const expiresOn = member(item, 'expiresOn');
+        return {
+          subject: member(item, 'subject')!,
+          issuer: member(item, 'issuer'),
+          thumbprint: member(item, 'thumbprint'),
+          installedOn: member(item, 'installedOn'),
+          expiresOn: expiresOn && /^\d{4}-\d{2}-\d{2}$/.test(expiresOn) ? expiresOn : null,
+          expires: expiresOn ? expiresText(this.now(), expiresOn) : null,
+          renewalNotes: member(item, 'renewalNotes'),
+        };
+      }),
+  );
+}

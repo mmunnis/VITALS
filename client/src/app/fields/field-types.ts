@@ -1,14 +1,20 @@
 import type { Provider } from '@angular/core';
 import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf } from './field-type';
 import { AttachmentDisplay } from './types/attachment';
+import { CertificateDisplay } from './types/certificate';
 import { CheckboxDisplay } from './types/checkbox';
+import { ContactDisplay } from './types/contact';
 import { DateDisplay } from './types/date';
 import { ExternalReferenceDisplay } from './types/external-reference';
 import { HostNameDisplay } from './types/host-name';
 import { IpAddressDisplay } from './types/ip-address';
+import { ListDisplay, itemShape } from './types/list';
 import { NumberDisplay } from './types/number';
 import { RecordLinkDisplay } from './types/record-link';
 import { RichTextDisplay } from './types/rich-text';
+import { SecretDisplay } from './types/secret';
+import { ServerDisplay } from './types/server';
+import { TableDisplay } from './types/table';
 import { TextDisplay } from './types/text';
 import { UrlDisplay } from './types/url';
 import { asArray, asRecord, member, settingsOf, text } from './values';
@@ -16,6 +22,7 @@ import { asArray, asRecord, member, settingsOf, text } from './values';
 const blank = (value: unknown) => text(value) === null;
 const inline = (): FieldLayout => 'inline';
 const wide = (): FieldLayout => 'wide';
+const block = (): FieldLayout => 'block';
 
 /**
  * The client's field-type registry, keyed by the type keys of `GET field-types` (sub-project 2 spec 4). It mirrors the
@@ -38,6 +45,16 @@ export const FIELD_TYPES: FieldTypes = {
   externalReference: { display: ExternalReferenceDisplay, isEmpty: (value) => member(value, 'externalId') === null, layout: inline },
   recordLink: { display: RecordLinkDisplay, isEmpty: (value) => member(value, 'recordId') === null, layout: inline },
   attachment: { display: AttachmentDisplay, isEmpty: (value) => asArray(asRecord(value)?.['attachmentIds']).length === 0, layout: wide },
+  contact: { display: ContactDisplay, isEmpty: (value) => member(value, 'name') === null, layout: block },
+  server: { display: ServerDisplay, isEmpty: (value) => member(value, 'host') === null, layout: block },
+  certificate: { display: CertificateDisplay, isEmpty: (value) => member(value, 'subject') === null, layout: block },
+  secret: { display: SecretDisplay, isEmpty: (value) => member(value, 'name') === null, layout: block },
+  list: {
+    display: ListDisplay,
+    isEmpty: (value) => asArray(value).length === 0,
+    layout: (field) => (fieldType(itemShape(field).type).layout(itemShape(field)) === 'block' ? 'block' : 'wide'),
+  },
+  table: { display: TableDisplay, isEmpty: (value) => asArray(value).length === 0, layout: block },
 };
 
 export { UNKNOWN_FIELD_TYPE };
