@@ -5,7 +5,7 @@ Vended and In-house Technology Asset Library System: one home for what an IT dep
 ## Requirements
 
 - .NET 10 SDK (10.0.100 or later)
-- Node.js 22+ (from Phase 5 of the Foundation, for the Angular client)
+- Node.js 24.15 or later (or 22.22.3 or later), with npm, for the Angular client. `dotnet build` and `dotnet test` don't need it; `dotnet run` and `dotnet publish` do.
 
 ## Run
 
@@ -13,20 +13,17 @@ Vended and In-house Technology Asset Library System: one home for what an IT dep
 dotnet run --project src/Vitals.Api
 ```
 
+This one command starts the API on http://localhost:5180 and, through SpaProxy, the Angular dev server on http://localhost:4200. Open http://localhost:5180: it redirects to the dev server once that is up (a "Launching the SPA proxy" page shows until then). Sign in as `admin`. The dev server reloads the app when a client file changes and sends `/api` to the API, so the browser sees one origin and the sign-in cookie works as in production. Ctrl+C stops both. The first run also installs the client's packages (`npm ci` in `client/`), which takes a minute or two, and `dotnet run` installs them again whenever `client/package-lock.json` changes. Visual Studio and Rider don't run that step: run `npm ci` in `client/` once (and after the lockfile changes) before starting the API from an IDE.
+
 The first run creates a SQLite database at `src/Vitals.Api/App_Data/vitals.dev.db` (ignored by git), applies the migrations, adds the reference data and the sample data (below) and creates the account `admin` with the password `Vitals-Admin-1` (`Seed:AdminPassword` in `appsettings.Development.json`). To start again with a fresh database, stop the API and delete the `App_Data` folder.
 
 The first run also creates the key that secret values are encrypted with, and stores it in your user-secrets for this project (`dotnet user-secrets list --project src/Vitals.Api` shows it). The log says so once: `Created the development secret key 'dev-…' in user-secrets`. Secret values in the development database can only be read with that key, so keep it while you keep the database. `dotnet user-secrets list` prints the key in plain text, so don't paste its output anywhere.
 
-The API reference (Scalar) opens at https://localhost:7180/scalar. The first time you use HTTPS on a machine, trust the development certificate:
+The API reference (Scalar) is at http://localhost:5180/scalar. Development runs over plain HTTP and never redirects to HTTPS (every other environment does). The `https` launch profile also listens on https://localhost:7180; the first time you use HTTPS on a machine, trust the development certificate:
 
 ```bash
 dotnet dev-certs https --trust
-```
-
-To run over plain HTTP instead (no certificate needed), use the `http` launch profile. The API reference opens at http://localhost:5180/scalar:
-
-```bash
-dotnet run --project src/Vitals.Api --launch-profile http
+dotnet run --project src/Vitals.Api --launch-profile https
 ```
 
 The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.json`) are open to everyone in Development. In other environments only administrators see them; `Api:PublishReference` (`Everyone`, `Administrators` or `Nobody`) changes that. Every build also writes the OpenAPI document to `artifacts/openapi/Vitals.Api.json`, without running the API or touching a database.
@@ -39,13 +36,13 @@ In Development (`Seed:SampleData` is `true` in `appsettings.Development.json`, a
 
 ## Sign in from a script
 
-Every POST, PUT and DELETE needs the antiforgery token, sign-in included. Fetch it first, send it back in the `X-XSRF-TOKEN` header, and use the new token that sign-in and sign-out return. With the default `dotnet run` the API listens on https://localhost:7180, and the development certificate is self-signed, so `curl` needs `-k` (trust the certificate with `dotnet dev-certs https --trust`, shown above, and you can drop it):
+Every POST, PUT and DELETE needs the antiforgery token, sign-in included. Fetch it first, send it back in the `X-XSRF-TOKEN` header, and use the new token that sign-in and sign-out return. With the default `dotnet run` the API listens on http://localhost:5180:
 
 ```bash
-curl -sk -c jar -b jar https://localhost:7180/api/v1/auth/antiforgery
-curl -sk -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' jar)" \
-  -d '{"userName":"admin","password":"Vitals-Admin-1"}' https://localhost:7180/api/v1/auth/login
-curl -sk -c jar -b jar https://localhost:7180/api/v1/me
+curl -s -c jar -b jar http://localhost:5180/api/v1/auth/antiforgery
+curl -s -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' jar)" \
+  -d '{"userName":"admin","password":"Vitals-Admin-1"}' http://localhost:5180/api/v1/auth/login
+curl -s -c jar -b jar http://localhost:5180/api/v1/me
 ```
 
 To sign in through the API reference (Scalar) instead, call `GET /api/v1/auth/antiforgery` first, then copy the value of the `XSRF-TOKEN` cookie (the browser's developer tools show it) into an `X-XSRF-TOKEN` header for `POST /api/v1/auth/login`; the browser keeps the sign-in cookie.
@@ -55,11 +52,11 @@ To sign in through the API reference (Scalar) instead, call `GET /api/v1/auth/an
 After signing in as above, create a system with one of the seeded templates (`token` reads the antiforgery token from the cookie jar, and the script uses `jq`; install it if it isn't available: macOS 15 and later include it, and on Windows use `winget install jqlang.jq` or `choco install jq`):
 
 ```bash
-B=https://localhost:7180/api/v1
+B=http://localhost:5180/api/v1
 token() { awk '$6=="XSRF-TOKEN"{print $7}' jar; }
-send() { curl -sk -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(token)" "$@"; }
+send() { curl -s -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(token)" "$@"; }
 
-TEMPLATE=$(curl -sk -b jar $B/templates | jq -r '.[] | select(.name=="Vended System") | .id')
+TEMPLATE=$(curl -s -b jar $B/templates | jq -r '.[] | select(.name=="Vended System") | .id')
 send $B/systems -d "{\"name\":\"Fleetwise Maintenance\",\"typeCode\":\"Vended\",\"classCode\":\"C\",\"templateId\":\"$TEMPLATE\"}"
 ```
 
@@ -74,7 +71,7 @@ SYSTEM=$(send $B/systems -d "{\"name\":\"Payroll\",\"typeCode\":\"Vended\",\"cla
 ID=$(echo "$SYSTEM" | jq -r .id); SECRET=$(echo "$SYSTEM" | jq -r '.values.credentials[0].id')
 send -X PUT $B/records/$ID/secrets/credentials/$SECRET -d '{"value":"an example password"}'
 send -X POST $B/records/$ID/secrets/credentials/$SECRET/reveal
-curl -sk -b jar $B/records/$ID/audit | jq '.items[] | {at, userName, action, entityType}'
+curl -s -b jar $B/records/$ID/audit | jq '.items[] | {at, userName, action, entityType}'
 ```
 
 Record reads show `hasStoredValue` on each secret, never the value. Editors and administrators set, clear and reveal values; readers cannot. Every reveal is recorded in the audit log with who, when, the record and the secret.
@@ -86,12 +83,41 @@ Every change to records, templates, knowledge entries, reviews, links, attachmen
 Files are attached to a system or component one at a time, as a multipart form with one part named `file`, and refer to it by id from an attachment field, or as `attachment:{id}` in rich text. Continuing the scripts above:
 
 ```bash
-ATTACHMENT=$(curl -sk -c jar -b jar -H "X-XSRF-TOKEN: $(token)" -F "file=@harbor-architecture.png" $B/records/$ID/attachments | jq -r .id)
-curl -sk -b jar $B/records/$ID/attachments | jq '.[] | {fileName, contentType, sizeBytes}'
-curl -sk -b jar -o downloaded.png $B/attachments/$ATTACHMENT
+ATTACHMENT=$(curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(token)" -F "file=@harbor-architecture.png" $B/records/$ID/attachments | jq -r .id)
+curl -s -b jar $B/records/$ID/attachments | jq '.[] | {fileName, contentType, sizeBytes}'
+curl -s -b jar -o downloaded.png $B/attachments/$ATTACHMENT
 ```
 
 The extension must be allowed (`Storage:AllowedExtensions`) and the content must match it: a PNG must really be a PNG. SVG and HTML are never allowed, and neither are `docx`, `xlsx`, `pptx` and `vsdx` files that contain a macro project (`vbaProject.bin`). The legacy `doc`, `xls` and `ppt` formats can carry macros too and are not in the default list; if an administrator allows them, only their signature is checked, so allow them only if that is acceptable. The content type always comes from the extension. Downloads are sent with `X-Content-Type-Options: nosniff` and a Content-Security-Policy that runs nothing; PNG, JPEG, GIF and WebP images are shown inline and everything else downloads. An attachment that the record still uses cannot be deleted, and archived records keep their attachments readable but take no changes.
+
+## The Angular client
+
+`client/` is the Angular app (Angular 22: standalone components, signals, zoneless, strict TypeScript, Vitest for unit tests). So far it has the sign-in page and the signed-in frame (the rail with Dashboard, Systems, Knowledge and Search, and the top bar with the user and "Sign out"); the screens themselves come with the record editor and viewer. Its look follows the approved design, Direction A (`docs/design-samples/direction-a-nameplate.html`): `client/src/styles/tokens.css` holds the design's tokens, in light and dark (dark follows the system, or `<html data-theme="dark">`), and the fonts (Barlow Condensed, Martian Mono and Public Sans, under the SIL Open Font License) are installed from npm and served by VITALS itself.
+
+From `client/`:
+
+| Command | What it does |
+|---|---|
+| `npm start` | The dev server on http://localhost:4200, sending `/api` to the API on http://localhost:5180. `dotnet run` starts it for you. |
+| `npm test` | The unit tests (Vitest, in Node with jsdom; no browser needed). |
+| `npm run lint` | ESLint with the Angular rules. |
+| `npm run build` | A production build in `client/dist/vitals/browser`. |
+| `npm run generate:api` | Regenerates `src/app/api/schema.d.ts` from the OpenAPI document. |
+| `npm run check:api` | Fails when `src/app/api/schema.d.ts` is out of date with the API. |
+
+The client's types for the API are generated from the OpenAPI document that every `dotnet build` writes to `artifacts/openapi/Vitals.Api.json`, and the generated file is committed. After changing an endpoint or a contract, run `dotnet build Vitals.slnx`, then `npm run generate:api` in `client/`, and commit the result. `npm run check:api` (after a build) fails when someone forgot; a CI pipeline should run it.
+
+The client keeps no tokens of its own. The sign-in cookie is HttpOnly; Angular reads the `XSRF-TOKEN` cookie and sends it back as `X-XSRF-TOKEN` on every POST, PUT and DELETE, and the app fetches a new token at startup and after signing in and out. A 401 from the API sends the user to the sign-in page, which returns them where they were.
+
+## Publish
+
+```bash
+dotnet publish src/Vitals.Api -c Release -o out
+```
+
+Publishing builds the Angular client for production (`npm ci` if needed, then `npm run build`) and puts it in `out/wwwroot`. `appsettings.Development.json` is left out, so a server never gets the development administrator password or the sample data, whatever environment it is started in. `out/wwwroot/3rdpartylicenses.txt` lists the licences of the client's packages, the fonts' SIL Open Font License among them. The API serves the client's files and answers every other path without a file extension with `index.html`, so a link such as `/systems/…` opens the app there. Paths under `/api`, `/openapi` and `/scalar` never do: an unknown API route is still a 404 problem. `index.html` is never cached; files with the build's content hash in their names are cached for a year. Only GET and HEAD get the app.
+
+Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a Content-Security-Policy. The app's pages may load scripts, fonts, images and data only from VITALS itself (styles may be inline, because Angular adds component styles that way); `npm run build` fails if `index.html` ever gets an inline script, which that policy would block. API responses, the OpenAPI document included, may load nothing. The API reference (Scalar) may also run its own inline scripts and load its fonts from fonts.scalar.com, but still talks only to VITALS. Outside Development only administrators see it.
 
 ## Configuration
 
@@ -132,7 +158,10 @@ Passwords need at least 12 characters, with a digit, a lower-case letter, an upp
 
 ```bash
 dotnet test Vitals.slnx
+cd client && npm ci && npm run lint && npm test && npm run check:api
 ```
+
+The .NET tests need no Node.js and never start the Angular dev server. The client's commands need `npm ci` once.
 
 ## Database migrations
 
@@ -153,7 +182,8 @@ Neither command needs a database or runs the API. `dotnet test` fails if the mod
 | `src/Vitals.Core` | Field types, templates, record documents, validation. No database or web code. |
 | `src/Vitals.Data` | EF Core DbContext (with ASP.NET Core Identity), entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings, user preferences, secret values, attachments and the audit log). |
 | `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
-| `src/Vitals.Api` | ASP.NET Core host: sign-in, roles, antiforgery and the HTTP endpoints. |
+| `src/Vitals.Api` | ASP.NET Core host: sign-in, roles, antiforgery, the HTTP endpoints, and the published Angular client. |
+| `client/` | The Angular client. |
 | `tests/` | xUnit tests. |
 | `docs/` | Build guide, design log, specs, plans and design samples. |
 
