@@ -3299,3 +3299,26 @@ The Foundation is complete with this phase. Sub-project 2 should know the follow
 **Before the first server install (carried from 3a–4b):** persist the data protection keys; handle forwarded headers behind a reverse proxy, restricted to known proxies; SQL Server 2016 or later; the secret key and the attachments folder outside the application folder, backed up with the database.
 
 **Left open:** the Phase 4 list (re-encryption with a new key, audit retention, a link in the To record's history, checking `attachment:` images in rich text, a disk quota, orphaned files); Decision 13's two gaps; a theme switcher; the OpenAPI build writes a data-protection key to `~/.aspnet` (Phase 4b, "Known for later").
+
+## Status at merge (recorded after execution)
+
+- **Delivery:** Tasks 1–10 and the .NET review fixes were merged as PR #10. The client review fixes (two commits that missed that merge) followed in a separate PR.
+- **Final counts:** Core 429, Data 565, Api 655, with 0 warnings. The client has 60 tests, and lint is clean.
+- **Divergences:** the commit trailers name the model that wrote each commit. The live runs used a temporary `HOME` with `DOTNET_ROOT` set, so nothing touched `~/.aspnet` or user-secrets.
+- **Changes after review (.NET):**
+  - **HTTPS tests:** tests pin the HTTPS split (Testing redirects and sends HSTS; Development does neither).
+  - **One path classifier** (`RequestPaths`) is shared by the headers and the fallback. Encoded `%2F`/`%5C` and disguised first segments (`/api.`, `/api;x`, `//api`) never get the app.
+  - **Caching:** only the build's own hashed files are immutable.
+  - **New headers:** `Cross-Origin-Opener-Policy` and `Permissions-Policy` on every response.
+  - **Publish** reinstalls packages when the lockfile changed, and missing Node.js gives one clean error.
+- **Changes after review (client):**
+  - **Return URL:** `safeReturnUrl` now refuses control characters, spaces, backslashes and encoded slashes. `/<tab>/evil.com` used to pass and would have redirected off-site after sign-in.
+  - **401 handling:** the handler acts only on same-origin `/api/` requests.
+  - **Line endings:** `.gitattributes` keeps `schema.d.ts` LF, and the check ignores line endings.
+  - **Accessibility:** focus is visible in forced-colors mode; there are `aria-invalid` and `aria-describedby`, focus on the password after a refusal, and repeat errors announced. The shell has a skip link, moves focus to the heading on navigation, has no double announcement and guards sign-out.
+  - **Tests:** XSRF, session, guard and interceptor tests cover the failure paths.
+- **Publish smoke log:** an intermittent Kestrel `SslStream` "encryption operation failed (Bad address)" on macOS while closing an HTTP/2 connection. There is no VITALS code in the stack, and seven reruns were clean.
+- **Still open:**
+  - **The sign-in page's styling was not accepted.** Michael asked for a better design. Three Direction A options are being prepared in `docs/design-samples/sign-in/`, and the chosen one will replace the current page.
+  - **Contrast:** input and button borders (`--c-hairline-strong`) are below 3:1.
+  - **First run on Windows:** SQL Server, `dotnet run` and SpaProxy.
