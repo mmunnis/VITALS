@@ -1,0 +1,68 @@
+/*
+ * Form controls and messages, from the sign-in samples' FORM CONTROLS rules (docs/design-samples/sign-in/), which every
+ * form will share. Control borders use --c-steel, which reaches 3:1 against --c-raised in both themes (5.85:1 light,
+ * 5.93:1 dark). Focus keeps a transparent outline under the ring, so forced-colors mode still draws one.
+ */
+.fld { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.flabel {
+  font: 600 var(--fs-sm)/1.2 var(--f-label); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--c-ink);
+}
+.input {
+  width: 100%; height: var(--control-h-lg); padding: 0 var(--s-3);
+  background: var(--c-raised); color: var(--c-ink);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  font-size: var(--fs-base);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.input:hover { border-color: var(--c-ink); }
+.input:focus { outline: var(--line-2) solid transparent; outline-offset: var(--s-0); border-color: var(--c-focus); box-shadow: 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.input[aria-invalid="true"] { border-color: var(--c-red); box-shadow: inset var(--line-3) 0 0 var(--c-red); }
+.input[aria-invalid="true"]:focus { box-shadow: inset var(--line-3) 0 0 var(--c-red), 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.input:disabled { background: var(--c-panel); color: var(--c-steel); cursor: not-allowed; }
+
+/* A password field with its Show/Hide button inside */
+.pw { position: relative; display: flex; }
+.pw .input { padding-right: calc(var(--pw-btn-w) + var(--s-2)); }
+.pw__toggle {
+  position: absolute; top: var(--s-1); right: var(--s-1); bottom: var(--s-1);
+  width: var(--pw-btn-w); display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-link);
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.pw__toggle:hover { background: var(--c-link-soft); }
+.pw__toggle:disabled { color: var(--c-steel); background: transparent; cursor: not-allowed; }
+.caps {
+  display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start;
+  padding: var(--s-0) var(--s-2); margin-top: var(--s-1);
+  background: var(--c-amber-soft); border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--c-ink);
+}
+
+/* The form's own button: tall, and as wide as the fields. Busy is aria-disabled, so the button keeps focus. */
+.btn--lg { height: var(--control-h-lg); padding: 0 var(--s-5); font-size: var(--fs-base); }
+.btn--block { width: 100%; }
+.btn[aria-disabled="true"] { cursor: progress; }
+
+/* A message about the form: what went wrong (err), why the user is here (info) or what just happened (ok) */
+.msg:empty { display: none; }
+.note {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2); align-items: start;
+  padding: var(--s-2) var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-left-width: var(--line-3);
+  border-radius: var(--r-1); background: var(--c-raised); font-size: var(--fs-md); line-height: 1.45;
+}
+.note .ico { margin-top: var(--s-0); }
+.note strong { font-weight: 700; }
+.note__sub { display: block; color: var(--c-steel); font-size: var(--fs-sm); margin-top: var(--s-0); }
+.note--err { border-color: var(--c-red); background: var(--c-red-soft); }
+.note--err .ico { color: var(--c-red); }
+.note--info { border-color: var(--c-link); background: var(--c-link-soft); }
+.note--info .ico { color: var(--c-link); }
+.note--ok { border-color: var(--c-go); background: var(--c-go-soft); }
+.note--ok .ico { color: var(--c-go); }
+.trail { font-weight: 700; white-space: nowrap; }
+
+@media (forced-colors: active) {
+  .input:focus, .pw__toggle:focus-visible { outline-color: Highlight; }
+  .note { border-left-width: var(--line-3); }
+}

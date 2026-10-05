@@ -3,12 +3,13 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthService, SESSION_REQUEST } from './auth.service';
+import { signInReasons } from './sign-in-reason';
 
 /**
  * A 401 from the API means the session has ended (it timed out, or an administrator deactivated the account): forget
- * the user and go to the sign-in page, which returns here afterwards. The session's own requests (sign-in, startup)
- * handle their 401s themselves. Only requests to the API count: a 401 from another site or another path says nothing
- * about this session.
+ * the user and go to the sign-in page, which says the session ended (`reason=expired`) and returns here afterwards. The
+ * session's own requests (sign-in, startup) handle their 401s themselves. Only requests to the API count: a 401 from
+ * another site or another path says nothing about this session.
  */
 export const authErrorInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
@@ -18,7 +19,7 @@ export const authErrorInterceptor: HttpInterceptorFn = (request, next) => {
       if (error instanceof HttpErrorResponse && error.status === 401 && isApiRequest(request.url) && !request.context.get(SESSION_REQUEST)) {
         auth.signedOut();
         if (!router.url.startsWith('/sign-in')) {
-          void router.navigate(['/sign-in'], { queryParams: { returnUrl: router.url } });
+          void router.navigate(['/sign-in'], { queryParams: { returnUrl: router.url, reason: signInReasons.expired } });
         }
       }
 

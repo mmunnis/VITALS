@@ -1,0 +1,39 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { provideRouter, TitleStrategy } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { VitalsTitleStrategy } from './title-strategy';
+
+@Component({ template: '' })
+class Blank {}
+
+describe('VitalsTitleStrategy', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'systems', component: Blank, title: 'Systems' },
+          { path: 'untitled', component: Blank },
+        ]),
+        { provide: TitleStrategy, useClass: VitalsTitleStrategy },
+      ],
+    });
+  });
+
+  it('puts the screen’s name before the app’s', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/systems');
+
+    expect(TestBed.inject(Title).getTitle()).toBe('Systems · VITALS');
+  });
+
+  it('is just the app’s name on a screen without one', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/untitled');
+
+    expect(TestBed.inject(Title).getTitle()).toBe('VITALS');
+  });
+});

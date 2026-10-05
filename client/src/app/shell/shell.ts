@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { signInReasons } from '../auth/sign-in-reason';
 
 /** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
 @Component({
@@ -181,7 +182,8 @@ export class Shell {
     this.signingOut.set(true);
     try {
       await this.auth.signOut();
-      await this.router.navigateByUrl('/sign-in');
+      // The sign-in page confirms it ("You're signed out.").
+      await this.router.navigateByUrl(`/sign-in?reason=${signInReasons.signedOut}`);
     } finally {
       this.signingOut.set(false);
     }

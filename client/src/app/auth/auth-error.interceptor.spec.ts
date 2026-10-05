@@ -33,7 +33,7 @@ describe('authErrorInterceptor', () => {
 
   afterEach(() => http.verify());
 
-  it('sends the user to sign in when the session has ended', () => {
+  it('sends the user to sign in when the session has ended, saying so and where they were', () => {
     let failed = false;
     client.get('/api/v1/systems').subscribe({ error: () => (failed = true) });
 
@@ -41,7 +41,7 @@ describe('authErrorInterceptor', () => {
 
     expect(failed).toBe(true);
     expect(signedOut).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['/sign-in'], { queryParams: { returnUrl: '/systems' } });
+    expect(navigate).toHaveBeenCalledWith(['/sign-in'], { queryParams: { returnUrl: '/systems', reason: 'expired' } });
   });
 
   it('leaves the session’s own requests and other errors alone', () => {

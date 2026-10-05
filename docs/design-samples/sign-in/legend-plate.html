@@ -243,7 +243,7 @@
   --signin-form-w: 380px;
   --legend-w: 42%;
   --legend-w-min: 480px;
-  --fs-legend: clamp(64px, 10.6vh, 112px);
+  --fs-legend: clamp(64px, 12.4vh, 112px);
   --fs-legend-sm: 34px;
   --legend-cell-sm: 58px;
 }
@@ -292,7 +292,7 @@ svg { flex: none; }
   background: var(--c-panel); border-bottom: var(--line) dashed var(--c-hairline-strong);
   font-size: var(--fs-xs); color: var(--c-steel);
 }
-.chrome__more { display: none; }
+.chrome .chrome__more { display: none; }
 .chrome__body { display: contents; }
 .chrome__grp { display: inline-flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
 .chrome__k { font: 600 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
@@ -389,7 +389,7 @@ svg { flex: none; }
 .btn:hover { border-color: var(--c-ink); }
 .btn--primary { background: var(--c-link); border-color: var(--c-link); color: var(--c-on-link); }
 .btn--primary:hover { background: var(--c-link-hover); border-color: var(--c-link-hover); }
-.btn[aria-disabled="true"] { opacity: 0.7; cursor: progress; }
+.btn[aria-disabled="true"] { cursor: progress; }
 .btn--block { width: 100%; }
 .btn:focus-visible { outline-offset: var(--line-2); }
 .ms { width: var(--icon-sm); height: var(--icon-sm); fill: currentColor; }
@@ -419,7 +419,17 @@ svg { flex: none; }
 }
 .or::before, .or::after { content: ""; flex: 1 1 0; border-top: var(--line) solid var(--c-hairline-strong); }
 
+@media (max-width: 760px) {
+  .chrome { padding: var(--s-2) var(--s-3); gap: var(--s-2); }
+  .chrome .chrome__more { display: inline-flex; margin-left: auto; }
+  .chrome__body { display: none; }
+  .chrome.is-open .chrome__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); width: 100%; }
+  .chrome__end { margin-left: 0; }
+  .devtape__txt { padding: 0 var(--s-3); font-size: var(--fs-xs); }
+  .devtape__txt span:last-child { display: none; }
+}
 @media (forced-colors: active) {
+  .seg button[aria-pressed="true"], .tgl[aria-pressed="true"] { outline: var(--line-2) solid; outline-offset: calc(-1 * var(--line-2)); }
   .input:focus, .pw__toggle:focus-visible { outline-color: Highlight; }
   .note { border-left-width: var(--line-3); }
   .devtape__hz { forced-color-adjust: none; }
@@ -440,7 +450,7 @@ body { display: flex; flex-direction: column; }
   background: var(--c-rail); color: var(--c-rail-ink-strong);
   border-right: var(--line-3) solid var(--c-amber);
 }
-.legend__strip, .legend__head, .legend__foot {
+.legend__strip, .legend__head {
   display: flex; justify-content: space-between; gap: var(--s-4);
   font: 700 var(--fs-3xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
   color: var(--c-rail-ink);
@@ -458,12 +468,12 @@ body { display: flex; flex-direction: column; }
 }
 .legend__w { display: flex; flex-direction: column; justify-content: center; gap: var(--s-1); padding: 0 var(--s-5); min-width: 0; }
 .legend__word {
-  font: 600 var(--fs-2xl)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  font: 600 var(--fs-3xl)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
   color: var(--c-rail-ink);
 }
 .legend__word b { font-weight: 700; color: var(--c-rail-ink-strong); }
-.legend__gloss { font-size: var(--fs-sm); color: var(--c-rail-ink); }
-.legend__foot { padding: var(--s-3) var(--s-5); border-top: var(--line-2) solid var(--c-rail-ink); font: 400 var(--fs-mono-sm)/1.4 var(--f-mono); letter-spacing: 0; text-transform: none; }
+.legend__title { font: inherit; }
+.legend__strip .mono { font: 400 var(--fs-mono-sm)/1.2 var(--f-mono); letter-spacing: 0; text-transform: none; }
 
 /* The form side: quiet */
 .side { display: flex; flex-direction: column; background: var(--c-panel); min-width: 0; }
@@ -479,32 +489,19 @@ body { display: flex; flex-direction: column; }
 #signin { display: flex; flex-direction: column; gap: var(--s-5); }
 .sso { display: flex; flex-direction: column; gap: var(--s-5); }
 .need { font-size: var(--fs-sm); color: var(--c-steel); padding-top: var(--s-4); border-top: var(--line) solid var(--c-hairline); }
-.side__foot {
-  display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap;
-  padding: var(--s-3) var(--s-6); border-top: var(--line) solid var(--c-hairline);
-  font: 400 var(--fs-mono-sm)/1.4 var(--f-mono); color: var(--c-steel);
-}
 
-/* Tablet: drop the glosses */
+/* Tablet */
 @media (max-width: 1080px) {
-  :root { --legend-w-min: 360px; --plate-block: 120px; }
-  .legend__gloss { display: none; }
+  :root { --legend-w-min: 340px; --plate-block: 120px; }
+  .legend__word { font-size: var(--fs-2xl); }
   .side__inner { padding: var(--s-8) var(--s-6); }
 }
 /* Mobile: the legend folds into a strip of six cells */
 @media (max-width: 760px) {
-  .chrome { padding: var(--s-2) var(--s-3); }
-  .chrome__more { display: inline-flex; margin-left: auto; }
-  .chrome__body { display: none; }
-  .chrome.is-open .chrome__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); width: 100%; }
-  .chrome__end { margin-left: 0; }
-  .devtape__txt { padding: 0 var(--s-3); font-size: var(--fs-xs); }
-  .devtape__txt span:last-child { display: none; }
-
   .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .legend { border-right: 0; border-bottom: var(--line-3) solid var(--c-amber); }
   .legend__strip { padding: var(--s-2) var(--s-3); }
-  .legend__head, .legend__foot, .legend__gloss { display: none; }
+  .legend__head { display: none; }
   .legend__rows { grid-template-rows: none; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .legend__row { grid-template-columns: minmax(0, 1fr); border-bottom: 0; border-right: var(--line) solid var(--c-rail-line); }
   .legend__row:last-child { border-right: 0; }
@@ -514,8 +511,7 @@ body { display: flex; flex-direction: column; }
   .legend__word b { font-weight: 600; }
   .side__inner { padding: var(--s-6) var(--s-4) var(--s-7); justify-content: flex-start; gap: var(--s-5); }
   .head h1 { font-size: var(--fs-2xl); }
-  .side__foot { padding: var(--s-3) var(--s-4); }
-}
+  }
 </style>
 </head>
 <body>
@@ -530,7 +526,7 @@ body { display: flex; flex-direction: column; }
 </svg>
 <div class="chrome" id="chrome" role="region" aria-label="Sample controls">
   <a class="sample-tag" href="index.html">Design sample · Sign-in — Legend plate</a>
-  <button class="tgl chrome__more" type="button" id="chrome-more" aria-expanded="false" aria-controls="chrome-body">Sample controls</button>
+  <button class="tgl chrome__more" type="button" id="chrome-more" aria-expanded="false" aria-controls="chrome-body">Controls</button>
   <div class="chrome__body" id="chrome-body">
     <div class="chrome__grp" role="group" aria-label="Page state">
       <span class="chrome__k" aria-hidden="true">State</span>
@@ -563,17 +559,16 @@ body { display: flex; flex-direction: column; }
 </div>
 <div class="page">
   <aside class="legend" aria-labelledby="legend-title">
-    <div class="legend__strip"><h2 id="legend-title" class="legend__title">VITALS · Name legend</h2><span aria-hidden="true">Riverton County IT</span></div>
+    <div class="legend__strip"><h2 id="legend-title" class="legend__title">VITALS</h2><span class="mono">vitals.riverton.example · 1.0.0</span></div>
     <div class="legend__head" aria-hidden="true"><span>Letter</span><span>Stands for</span></div>
     <ol class="legend__rows">
-      <li class="legend__row"><span class="legend__g" aria-hidden="true">V</span><span class="legend__w"><span class="legend__word"><b>V</b>ended</span><span class="legend__gloss">Systems bought from a vendor</span></span></li>
-      <li class="legend__row"><span class="legend__g" aria-hidden="true">I</span><span class="legend__w"><span class="legend__word"><b>I</b>n-house</span><span class="legend__gloss">Systems Riverton builds and runs</span></span></li>
-      <li class="legend__row"><span class="legend__g" aria-hidden="true">T</span><span class="legend__w"><span class="legend__word"><b>T</b>echnology</span><span class="legend__gloss">Servers, services, integrations</span></span></li>
-      <li class="legend__row"><span class="legend__g" aria-hidden="true">A</span><span class="legend__w"><span class="legend__word"><b>A</b>sset</span><span class="legend__gloss">Each one with an owner and a review cycle</span></span></li>
-      <li class="legend__row"><span class="legend__g" aria-hidden="true">L</span><span class="legend__w"><span class="legend__word"><b>L</b>ibrary</span><span class="legend__gloss">Contacts, certificates, known fixes</span></span></li>
-      <li class="legend__row"><span class="legend__g" aria-hidden="true">S</span><span class="legend__w"><span class="legend__word"><b>S</b>ystem</span><span class="legend__gloss">One record per system</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">V</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>V</b>ended</span><span class="sr-only">Vended</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">I</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>I</b>n-house</span><span class="sr-only">In-house</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">T</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>T</b>echnology</span><span class="sr-only">Technology</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">A</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>A</b>sset</span><span class="sr-only">Asset</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">L</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>L</b>ibrary</span><span class="sr-only">Library</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">S</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>S</b>ystem</span><span class="sr-only">System</span></span></li>
     </ol>
-    <div class="legend__foot"><span>vitals.riverton.example</span><span>1.0.0</span></div>
   </aside>
 
   <main class="side">
@@ -581,7 +576,7 @@ body { display: flex; flex-direction: column; }
       <div class="head">
         <p class="eyebrow">Riverton County IT</p>
         <h1>Sign in</h1>
-        <p class="sub" data-if="!sso">Use your VITALS account, not your Windows sign-in.</p>
+        <p class="sub" data-if="!sso">Use your VITALS account, not your Windows sign‑in.</p>
         <p class="sub" data-if="sso" hidden>Use your Riverton Microsoft account, or a VITALS account.</p>
       </div>
 
@@ -611,7 +606,6 @@ body { display: flex; flex-direction: column; }
 
       <p class="need">Need an account? Ask a VITALS administrator.</p>
     </div>
-    <p class="side__foot"><span>Vended and In-house Technology Asset Library System</span></p>
   </main>
 </div>
 <script>

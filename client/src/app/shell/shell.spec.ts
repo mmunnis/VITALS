@@ -42,7 +42,7 @@ describe('Shell', () => {
     expect([...page.querySelectorAll('.rail__link')].map((link) => link.textContent?.trim())).toEqual(['Dashboard', 'Systems', 'Knowledge', 'Search']);
   });
 
-  it('signs out and goes to the sign-in page', async () => {
+  it('signs out and goes to the sign-in page, which says the user is signed out', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(Shell);
     await fixture.whenStable();
@@ -51,7 +51,7 @@ describe('Shell', () => {
     await fixture.whenStable();
 
     expect(signOut).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/sign-in');
+    expect(navigate).toHaveBeenCalledWith('/sign-in?reason=signed-out');
   });
 
   it('hides the visible name and role from screen readers, which hear them once in the “Signed in as” text', async () => {

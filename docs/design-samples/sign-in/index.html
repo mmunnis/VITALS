@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sign-in page options</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sign-in page options</h1>
+  <p class="lede">Three ways to make the sign-in page look like VITALS, all in Direction A (Nameplate). The form, the copy and the states are the same in each; only the idea around the form changes. Each sample has controls at the top for the page state, Microsoft sign-in, the Development tape and the theme.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Option 1</span>
+      <h2><a href="legend-plate.html">Legend plate</a></h2>
+      <p>Half the screen spells VITALS as a stencil legend, one letter per row next to the word it stands for. The form beside it stays quiet. On a phone the legend folds into a strip of six letters.</p>
+      <div class="screens">
+        <a href="legend-plate.html#ready">Ready</a>
+        <a href="legend-plate.html#error">Wrong credentials</a>
+        <a href="legend-plate.html#session+sso">Session ended, SSO on</a>
+        <a href="legend-plate.html#ready+dev">Development</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Option 2</span>
+      <h2><a href="data-plate.html">Data plate</a></h2>
+      <p>The form is built like the record header on every system page: the class block with a stencil V, labelled cells for user name and password, and the server's details in the plate foot.</p>
+      <div class="screens">
+        <a href="data-plate.html#ready">Ready</a>
+        <a href="data-plate.html#error">Wrong credentials</a>
+        <a href="data-plate.html#session+sso">Session ended, SSO on</a>
+        <a href="data-plate.html#ready+dev">Development</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Option 3</span>
+      <h2><a href="faceplate.html">Faceplate</a></h2>
+      <p>The form is the front panel of a rack unit, with mounting ears, a model label and PWR, LINK and AUTH lights. AUTH blinks while it checks your password and turns red if sign-in fails. On a phone the panel stands upright like a blade.</p>
+      <div class="screens">
+        <a href="faceplate.html#ready">Ready</a>
+        <a href="faceplate.html#busy">Signing in</a>
+        <a href="faceplate.html#error">Wrong credentials</a>
+        <a href="faceplate.html#ready+dev">Development</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Recognition:</strong> does the page say "VITALS" before you read a word, and does it look like the app you get after signing in?</li>
+      <li><strong>Speed:</strong> during an outage, can you sign in without thinking? Try it with the keyboard only: Tab to the fields, Enter to sign in.</li>
+      <li><strong>Errors:</strong> submit with any password to see the wrong-credentials state. The message never says whether the user exists or is locked out.</li>
+      <li><strong>Session ended:</strong> the message says where you will return to after signing in.</li>
+      <li><strong>Development:</strong> could anyone mistake the test server for production?</li>
+      <li><strong>Phone:</strong> narrow the window to about 390px wide. Try light and dark.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Every option has the same features: Caps Lock warning, Show/Hide password, and "Sign in with Microsoft" as an extra option when SSO is on. All of them use the Direction A tokens unchanged. Input and button borders use <code>--c-steel</code> so they reach 3:1 contrast.</p>
+  </section>
+</main>
+</body>
+</html>
