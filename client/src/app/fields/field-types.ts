@@ -1,0 +1,53 @@
+import type { Provider } from '@angular/core';
+import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf } from './field-type';
+import { CheckboxDisplay } from './types/checkbox';
+import { DateDisplay } from './types/date';
+import { ExternalReferenceDisplay } from './types/external-reference';
+import { HostNameDisplay } from './types/host-name';
+import { IpAddressDisplay } from './types/ip-address';
+import { NumberDisplay } from './types/number';
+import { RecordLinkDisplay } from './types/record-link';
+import { TextDisplay } from './types/text';
+import { UrlDisplay } from './types/url';
+import { member, settingsOf, text } from './values';
+
+const blank = (value: unknown) => text(value) === null;
+const inline = (): FieldLayout => 'inline';
+
+/**
+ * The client's field-type registry, keyed by the type keys of `GET field-types` (sub-project 2 spec 4). It mirrors the
+ * server's: each entry shows a value, says whether a value is empty by the server's own completeness rule, and says
+ * where the field sits. A type added on the server needs one entry here (and its editor in 2b).
+ */
+export const FIELD_TYPES: FieldTypes = {
+  text: {
+    display: TextDisplay,
+    isEmpty: blank,
+    layout: (field) => (settingsOf(field)['multiline'] === true ? 'wide' : 'inline'),
+  },
+  number: { display: NumberDisplay, isEmpty: (value) => typeof value !== 'number', layout: inline },
+  date: { display: DateDisplay, isEmpty: blank, layout: inline },
+  checkbox: { display: CheckboxDisplay, isEmpty: (value) => typeof value !== 'boolean', layout: inline },
+  url: { display: UrlDisplay, isEmpty: (value) => (member(value, 'url') ?? text(value)) === null, layout: inline },
+  ipAddress: { display: IpAddressDisplay, isEmpty: blank, layout: inline },
+  hostName: { display: HostNameDisplay, isEmpty: blank, layout: inline },
+  externalReference: { display: ExternalReferenceDisplay, isEmpty: (value) => member(value, 'externalId') === null, layout: inline },
+  recordLink: { display: RecordLinkDisplay, isEmpty: (value) => member(value, 'recordId') === null, layout: inline },
+};
+
+export { UNKNOWN_FIELD_TYPE };
+
+/** Provides the registry to FieldValue, lists and tables (in the app's config, and in tests that show fields). */
+export function provideFieldTypes(): Provider {
+  return { provide: FIELD_TYPE_REGISTRY, useValue: FIELD_TYPES };
+}
+
+/** The entry for a type key; the unknown-type entry for a key this build doesn't know. */
+export function fieldType(type: string): FieldTypeEntry {
+  return entryOf(FIELD_TYPES, type);
+}
+
+/** True when a field's value counts as empty (the reading page hides it). */
+export function isEmptyValue(field: FieldShape, value: unknown): boolean {
+  return fieldType(field.type).isEmpty(value, field);
+}
