@@ -25,15 +25,18 @@ if (!BuildTimeDocument.IsGenerating)
     await app.InitializeVitalsAsync();
 }
 
-// Development gets the developer exception page; everywhere else unhandled errors become ProblemDetails without details.
+app.UseVitalsSecurityHeaders();
+
+// Development gets the developer exception page and plain HTTP (the Angular dev server's proxy talks to the API over
+// HTTP); everywhere else unhandled errors become ProblemDetails without details, and HTTPS is required (spec 6).
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler();
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.UseStatusCodePages();
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseApiReferenceGate();
 app.UseVitalsRequestLimits();
