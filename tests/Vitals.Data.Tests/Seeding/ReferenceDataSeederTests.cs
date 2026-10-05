@@ -1,0 +1,307 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Vitals.Core;
+using Vitals.Core.Records;
+using Vitals.Core.Templates;
+using Vitals.Data.Audit;
+using Vitals.Data.Entities;
+using Vitals.Data.Knowledge;
+using Vitals.Data.Lookups;
+using Vitals.Data.Seeding;
+using Vitals.Data.Settings;
+using Vitals.Data.Templates;
+using Vitals.Data.Tests.Support;
+
+namespace Vitals.Data.Tests.Seeding;
+
+public sealed class ReferenceDataSeederTests : IDisposable
+{
+    private readonly SeedingHost _host = new();
+
+    public void Dispose() => _host.Dispose();
+
+    private Task<ReferenceDataResult> SeedAsync(params ReferenceDataVersion[] versions) =>
+        _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder => versions.Length == 0 ? seeder.SeedAsync() : seeder.SeedAsync(versions));
+
+    /// <summary>The counts of a result, which compare by value (the skipped list does not).</summary>
+    private static (int From, int To, int Lookups, int Settings, int Counters, int Templates) Counts(ReferenceDataResult result) =>
+        (result.FromVersion, result.ToVersion, result.LookupsAdded, result.SettingsAdded, result.CountersAdded, result.TemplatesAdded);
+
+    private Task<LookupList> LookupsAsync(string category) =>
+        _host.RunAsync<LookupService, LookupList>(async lookups => (await lookups.ListAsync(category, includeInactive: true)).Value!);
+
+    private Task<IReadOnlyList<TemplateSummary>> TemplatesAsync() =>
+        _host.RunAsync<TemplateService, IReadOnlyList<TemplateSummary>>(templates => templates.ListAsync(includeArchived: true));
+
+    /// <summary>A later release: one new environment and one new template.</summary>
+    private static readonly ReferenceDataVersion Version2 = new(
+        2,
+        [new SeedLookup(LookupCategories.Environment, new LookupValue("Staging", "Staging", 40))],
+        [],
+        [],
+        [new SeedTemplate(Guid.Parse("5eed0000-0000-7000-8000-0000000000f2"), "Database", TemplateAppliesTo.Component, "A database.", """{ "sections": [], "fields": [] }""")]);
+
+    [Fact]
+    public async Task A_new_database_gets_the_lookups_settings_counter_and_templates_of_version_1()
+    {
+        var result = await SeedAsync();
+
+        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(result));
+        Assert.Empty(result.TemplatesSkipped);
+        Assert.Equal(["Vended", "Developed"], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => v.Code));
+        Assert.Equal(
+            [("A", 90), ("B", 180), ("C", 365), ("D", 365)],
+            (await LookupsAsync(LookupCategories.SystemClass)).Values.Select(v => (v.Code, v.ReviewCycleDays!.Value)));
+        Assert.Equal(["Development", "Integration", "Production"], (await LookupsAsync(LookupCategories.Environment)).Values.Select(v => v.Code));
+        Assert.Equal(
+            [("depends-on", "Depends on", "Required by"), ("integrates-with", "Integrates with", "Integrated with"), ("replaced-by", "Replaced by", "Replaces")],
+            (await LookupsAsync(LookupCategories.LinkType)).Values.Select(v => (v.Code, v.Label, v.InverseLabel!)));
+        Assert.Equal(1, (await LookupsAsync(LookupCategories.SystemType)).Version);
+
+        var settings = await _host.RunAsync<SettingsService, SettingsSnapshot>(s => s.GetAsync());
+        Assert.Equal((365, 1L), (settings.Values.DefaultReviewCycleDays, settings.Version));
+        Assert.Equal([90, 30, 7], settings.Values.ExpiryReminderWindows);
+        Assert.Equal(
+            ("1", 0L),
+            await _host.ReadAsync(async db => (
+                (await db.AppSettings.SingleAsync(s => s.Key == ReferenceDataSeeder.VersionKey)).Value,
+                (await db.Counters.SingleAsync(c => c.Name == KnowledgeEntryService.CounterName)).Value)));
+
+        Assert.Equal(
+            [
+                (SeededTemplates.DevelopedSystemId, "Developed System", TemplateAppliesTo.System),
+                (SeededTemplates.IntegrationId, "Integration", TemplateAppliesTo.Component),
+                (SeededTemplates.InterfaceId, "Interface", TemplateAppliesTo.Component),
+                (SeededTemplates.ScheduledJobId, "Scheduled Job", TemplateAppliesTo.Component),
+                (SeededTemplates.VendedSystemId, "Vended System", TemplateAppliesTo.System),
+            ],
+            (await TemplatesAsync()).Select(t => (t.Id, t.Name, t.AppliesTo)));
+    }
+
+    [Fact]
+    public async Task Every_seeded_template_has_certificates_and_secrets_and_keeps_its_core_fields()
+    {
+        await SeedAsync();
+
+        foreach (var id in new[] { SeededTemplates.VendedSystemId, SeededTemplates.DevelopedSystemId, SeededTemplates.InterfaceId, SeededTemplates.IntegrationId, SeededTemplates.ScheduledJobId })
+        {
+            var template = await _host.RunAsync<TemplateService, TemplateDetails>(async t => (await t.GetAsync(id)).Value!);
+            var layout = EffectiveLayout.Build(template.Definition, new RecordDocument());
+            var fields = layout.Sections.SelectMany(s => s.Fields.Select(f => (Section: s.Section.Key, f.Definition))).ToDictionary(f => f.Definition.Key);
+
+            Assert.Equal("Certificates and secrets", layout.Sections.Single(s => s.Section.Key == "certificatesAndSecrets").Section.Title);
+            Assert.Equal(("certificatesAndSecrets", "list", "certificate"), (fields["certificates"].Section, fields["certificates"].Definition.Type, fields["certificates"].Definition.Settings!["itemType"]!.GetValue<string>()));
+            Assert.Equal(("certificatesAndSecrets", "list", "secret"), (fields["secrets"].Section, fields["secrets"].Definition.Type, fields["secrets"].Definition.Settings!["itemType"]!.GetValue<string>()));
+            Assert.Equal(("overview", "richText"), (fields[CoreFields.LongDescription].Section, fields[CoreFields.LongDescription].Definition.Type));
+            Assert.Equal(("environments", "server"), (fields[CoreFields.Environments].Section, fields[CoreFields.Environments].Definition.Settings!["itemType"]!.GetValue<string>()));
+            Assert.Equal(("supportContacts", "contact"), (fields[CoreFields.SupportContacts].Section, fields[CoreFields.SupportContacts].Definition.Settings!["itemType"]!.GetValue<string>()));
+        }
+    }
+
+    [Fact]
+    public async Task System_templates_make_support_contacts_required_and_pin_the_servicenow_ci()
+    {
+        await SeedAsync();
+
+        foreach (var id in new[] { SeededTemplates.VendedSystemId, SeededTemplates.DevelopedSystemId })
+        {
+            var template = await _host.RunAsync<TemplateService, TemplateDetails>(async t => (await t.GetAsync(id)).Value!);
+            var fields = EffectiveLayout.Build(template.Definition, new RecordDocument()).Sections.SelectMany(s => s.Fields).ToDictionary(f => f.Definition.Key, f => f.Definition);
+
+            Assert.True(fields[CoreFields.SupportContacts].Required);
+            Assert.Equal(("externalReference", true, false), (fields["serviceNowCi"].Type, fields["serviceNowCi"].Pinned, fields["serviceNowCi"].Required));
+        }
+    }
+
+    [Fact]
+    public async Task Seeding_again_changes_nothing()
+    {
+        await SeedAsync();
+        var events = await _host.ReadAsync(db => db.AuditEvents.CountAsync());
+
+        var again = await SeedAsync();
+
+        Assert.Equal((1, 1, 0, 0, 0, 0), Counts(again));
+        Assert.Equal(events, await _host.ReadAsync(db => db.AuditEvents.CountAsync()));
+        Assert.Equal(1, (await LookupsAsync(LookupCategories.Environment)).Version);
+    }
+
+    [Fact]
+    public async Task Seeding_is_audited_as_the_application()
+    {
+        await SeedAsync();
+
+        var events = await _host.ReadAsync(db => db.AuditEvents.AsNoTracking().ToListAsync());
+
+        Assert.All(events, e => Assert.Equal(("System", null, AuditAction.Create), (e.UserName, e.UserId, e.Action)));
+        Assert.Equal(12, events.Count(e => e.EntityType == AuditEntityTypes.LookupValue));
+        Assert.Equal(5, events.Count(e => e.EntityType == AuditEntityTypes.Template));
+        Assert.Contains(events, e => e.EntityType == AuditEntityTypes.Setting && e.EntityId == ReferenceDataSeeder.VersionKey);
+    }
+
+    [Fact]
+    public async Task Items_an_administrator_deleted_or_renamed_are_not_created_again()
+    {
+        await SeedAsync();
+        var environments = await LookupsAsync(LookupCategories.Environment);
+        var kept = environments.Values.Where(v => v.Code != "Integration").Select(v => v.Code == "Production" ? v with { Label = "Live" } : v).ToList();
+        var replaced = await _host.RunAsync<LookupService, OperationResult<LookupList>>(l => l.ReplaceCategoryAsync(LookupCategories.Environment, kept, environments.Version));
+        Assert.True(replaced.IsOk);
+        var archived = await _host.RunAsync<TemplateService, OperationResult<TemplateSummary>>(t => t.ArchiveAsync(SeededTemplates.ScheduledJobId));
+        Assert.True(archived.IsOk);
+
+        await SeedAsync();
+
+        Assert.Equal([("Development", "Development"), ("Production", "Live")], (await LookupsAsync(LookupCategories.Environment)).Values.Select(v => (v.Code, v.Label)));
+        Assert.True((await TemplatesAsync()).Single(t => t.Id == SeededTemplates.ScheduledJobId).IsArchived);
+        Assert.Equal(5, (await TemplatesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_new_version_adds_only_its_own_items()
+    {
+        await SeedAsync(ReferenceData.Version1);
+        var environments = await LookupsAsync(LookupCategories.Environment);
+        await _host.RunAsync<LookupService, OperationResult<LookupList>>(l => l.ReplaceCategoryAsync(
+            LookupCategories.Environment,
+            environments.Values.Where(v => v.Code != "Integration").ToList(),
+            environments.Version));
+
+        var result = await SeedAsync(ReferenceData.Version1, Version2);
+
+        Assert.Equal((1, 2, 1, 0, 0, 1), Counts(result));
+        Assert.Equal(["Development", "Production", "Staging"], (await LookupsAsync(LookupCategories.Environment)).Values.Select(v => v.Code));
+        Assert.Equal(6, (await TemplatesAsync()).Count);
+        Assert.Equal("2", await _host.ReadAsync(async db => (await db.AppSettings.SingleAsync(s => s.Key == ReferenceDataSeeder.VersionKey)).Value));
+    }
+
+    [Fact]
+    public async Task What_a_database_already_has_is_kept()
+    {
+        await _host.RunAsync<LookupService, OperationResult<LookupList>>(l => l.ReplaceCategoryAsync(
+            LookupCategories.SystemType,
+            [new LookupValue("vended", "Bought in", 5)],
+            expectedVersion: 0));
+        await _host.RunAsync<TemplateService, OperationResult<TemplateDetails>>(t => t.CreateAsync(
+            new NewTemplate("Interface", TemplateAppliesTo.Component, "Our own.", new TemplateDefinition())));
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = SettingsService.DefaultReviewCycleDaysKey, Value = "180" });
+            return await db.SaveChangesAsync();
+        });
+
+        var result = await SeedAsync();
+
+        Assert.Equal((0, 1, 11, 1, 1, 4), Counts(result));
+        Assert.Equal(["Interface"], result.TemplatesSkipped);
+        Assert.Equal([("vended", "Bought in"), ("Developed", "Developed")], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => (v.Code, v.Label)));
+        Assert.Equal("Our own.", (await TemplatesAsync()).Single(t => t.Name == "Interface").Description);
+        Assert.Equal(180, (await _host.RunAsync<SettingsService, SettingsSnapshot>(s => s.GetAsync())).Values.DefaultReviewCycleDays);
+    }
+
+    [Fact]
+    public async Task The_counter_starts_after_the_highest_knowledge_entry_number()
+    {
+        await _host.ReadAsync(async db =>
+        {
+            var system = await TestData.AddSystemAsync(db);
+            db.KnowledgeEntries.Add(new KnowledgeEntryEntity { RecordId = system.Id, Number = 42, Title = "Old", Solution = "<p>Old.</p>", CreatedBy = "Test", UpdatedBy = "Test" });
+            return await db.SaveChangesAsync();
+        });
+
+        await SeedAsync();
+
+        Assert.Equal(42, await _host.ReadAsync(async db => (await db.Counters.SingleAsync(c => c.Name == KnowledgeEntryService.CounterName)).Value));
+    }
+
+    [Fact]
+    public async Task A_version_that_is_not_a_number_stops_seeding()
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = "\"one\"" });
+            return await db.SaveChangesAsync();
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
+
+        Assert.StartsWith("The setting Seed:ReferenceDataVersion holds '\"one\"', which is not a version number.", error.Message, StringComparison.Ordinal);
+        Assert.Empty(await LookupsAsync(LookupCategories.SystemType).ContinueWith(t => t.Result.Values));
+    }
+
+    [Fact]
+    public async Task A_version_another_instance_applied_first_adds_nothing_twice()
+    {
+        var result = await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = () => SeedAsync();
+            return seeder.SeedAsync();
+        });
+
+        Assert.Equal((0, 1, 0, 0, 0, 0), Counts(result));
+        Assert.Equal(12, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
+        Assert.Equal(5, (await TemplatesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_save_that_fails_because_another_instance_applied_the_version_is_not_a_failure()
+    {
+        var result = await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = async () =>
+            {
+                seeder.BeforeApplying = null;
+                await SeedAsync();
+                throw new DbUpdateException("The rival's rows are already there.");
+            };
+            return seeder.SeedAsync();
+        });
+
+        Assert.Equal((0, 1, 0, 0, 0, 0), Counts(result));
+        Assert.Equal(5, (await TemplatesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task When_the_check_after_a_failure_fails_too_both_errors_are_reported()
+    {
+        var error = await Assert.ThrowsAsync<AggregateException>(() => _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = async () =>
+            {
+                await _host.ReadAsync(async db =>
+                {
+                    db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = "\"broken\"" });
+                    return await db.SaveChangesAsync();
+                });
+                throw new DbUpdateException("The disk is full.");
+            };
+            return seeder.SeedAsync();
+        }));
+
+        Assert.Equal(["The disk is full.", "The setting Seed:ReferenceDataVersion holds '\"broken\"', which is not a version number. Set it to the reference data version this database has (1 or more)."], error.InnerExceptions.Select(e => e.Message));
+    }
+
+    [Fact]
+    public async Task A_save_that_fails_for_any_other_reason_stops_seeding()
+    {
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = () => throw new DbUpdateException("The disk is full.");
+            return seeder.SeedAsync();
+        }));
+
+        Assert.Equal("The disk is full.", error.Message);
+        Assert.Equal(0, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
+    }
+
+    [Fact]
+    public void Seeded_template_definitions_read_back_as_written()
+    {
+        foreach (var template in ReferenceData.Version1.Templates)
+        {
+            var definition = JsonSerializer.Deserialize<TemplateDefinition>(template.DefinitionJson, VitalsJson.Options)!;
+
+            Assert.Equal(definition.Fields.Count, JsonDocument.Parse(template.DefinitionJson).RootElement.GetProperty("fields").GetArrayLength());
+        }
+    }
+}

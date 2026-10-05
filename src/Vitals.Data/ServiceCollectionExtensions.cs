@@ -12,6 +12,7 @@ using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
 using Vitals.Data.Secrets;
+using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
@@ -64,6 +65,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<SecretValueService>();
         services.TryAddScoped<AuditService>();
         services.TryAddScoped<AttachmentService>();
+        services.TryAddScoped<ReferenceDataSeeder>();
         return services;
     }
 }

@@ -46,6 +46,22 @@ public sealed class TemplateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_template_can_be_created_with_a_fixed_id_once()
+    {
+        var id = Guid.Parse("5eed0000-0000-7000-8000-0000000000f1");
+        await using var db = _database.CreateContext();
+
+        var created = await Service(db).CreateWithIdAsync(Vended(), id);
+        var again = await Service(db).CreateWithIdAsync(Vended("Another name"), id);
+        var invalid = await Service(db).CreateWithIdAsync(Vended(" "), Guid.Parse("5eed0000-0000-7000-8000-0000000000f2"));
+
+        Assert.Equal((id, 1), (created.Value!.Id, created.Value.CurrentVersion));
+        Assert.Equal((OperationStatus.Conflict, "A template with this id already exists."), (again.Status, again.Message));
+        Assert.Equal(OperationStatus.Invalid, invalid.Status);
+        Assert.Equal(id, (await db.TemplateVersions.SingleAsync()).TemplateId);
+    }
+
+    [Fact]
     public async Task Create_stores_version_1_with_the_acting_user_and_time()
     {
         var id = await CreateAsync();

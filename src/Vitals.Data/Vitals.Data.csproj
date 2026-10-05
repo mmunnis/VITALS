@@ -14,4 +14,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Vitals.Data.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The sample architecture diagram attached to Harbor HR (spec 7). -->
+    <EmbeddedResource Include="Seeding\harbor-architecture.png" LogicalName="Vitals.Data.Seeding.harbor-architecture.png" />
+  </ItemGroup>
 </Project>
