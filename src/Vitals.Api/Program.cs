@@ -16,6 +16,7 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 builder.Services.AddVitalsOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddVitalsRequestLimits();
+builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 
 var app = builder.Build();
@@ -37,6 +38,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePages();
+app.UseVitalsSpaFiles();
 app.UseAuthentication();
 app.UseApiReferenceGate();
 app.UseVitalsRequestLimits();
@@ -67,6 +69,9 @@ api.MapReferenceDataEndpoints();
 api.MapSecretEndpoints();
 api.MapAuditEndpoints();
 api.MapAttachmentEndpoints();
+
+// The published Angular client, for every other path that has no file extension.
+app.MapVitalsSpa();
 
 app.Run();
 
