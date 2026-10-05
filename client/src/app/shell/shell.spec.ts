@@ -65,6 +65,13 @@ describe('Shell', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.topbar app-theme-switch [role="group"]')).not.toBeNull();
   });
 
+  it('has a polite region for toasts', async () => {
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.toasts[role="status"]')).not.toBeNull();
+  });
+
   it('saves a waiting preference before signing out', async () => {
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const order: string[] = [];

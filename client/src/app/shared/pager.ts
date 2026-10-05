@@ -1,0 +1,94 @@
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output } from '@angular/core';
+import { Icon } from './icon';
+
+/** Rows-per-page choices; a remembered size that isn't one of them is offered too. */
+export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
+
+/**
+ * A register's foot: rows per page on the left, the position and the page buttons on the right (the 2a samples'
+ * pager). Long runs of pages are shortened to the first, the last and the ones around the current page.
+ */
+@Component({
+  selector: 'app-pager',
+  imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="reg__foot">
+      <label class="rpp">Rows per page
+        <span class="select select--sm">
+          <select [value]="pageSize()" (change)="changeSize($event)">
+            @for (size of sizes(); track size) {
+              <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </label>
+      <nav class="pager" [attr.aria-label]="label()">
+        <span class="pager__pos">{{ position() }}</span>
+        @if (pages() > 1) {
+          <button class="btn btn--sm btn--icon" type="button" aria-label="Previous page" [disabled]="page() === 1" (click)="go(page() - 1)">
+            <app-icon name="chevl" size="xs" />
+          </button>
+          @for (item of items(); track $index) {
+            @if (item === null) {
+              <span class="pager__gap" aria-hidden="true">…</span>
+            } @else {
+              <button class="btn btn--sm" type="button" [attr.aria-label]="'Page ' + item" [attr.aria-current]="item === page() ? 'page' : null" (click)="go(item)">{{ item }}</button>
+            }
+          }
+          <button class="btn btn--sm btn--icon" type="button" aria-label="Next page" [disabled]="page() === pages()" (click)="go(page() + 1)">
+            <app-icon name="chev" size="xs" />
+          </button>
+        }
+      </nav>
+    </div>
+  `,
+  styles: `:host { display: block; } .pager__gap { padding: 0 var(--s-1); }`,
+})
+export class Pager {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  readonly page = input.required<number>();
+  readonly pageSize = input.required<number>();
+  readonly total = input.required<number>();
+
+  /** The name of the page buttons' landmark. */
+  readonly label = input('Pages');
+
+  readonly pageChange = output<number>();
+  readonly pageSizeChange = output<number>();
+
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
+
+  protected readonly sizes = computed(() => [...new Set([...PAGE_SIZES, this.pageSize()])].sort((a, b) => a - b));
+
+  protected readonly position = computed(() => {
+    const from = (this.page() - 1) * this.pageSize() + 1;
+    const to = Math.min(this.total(), this.page() * this.pageSize());
+    return this.total() === 0 ? '0 of 0' : `${from}–${to} of ${this.total()}`;
+  });
+
+  /** Page numbers to show, with null where a run is left out. */
+  protected readonly items = computed<(number | null)[]>(() => {
+    const pages = this.pages();
+    const page = this.page();
+    if (pages <= 7) {
+      return Array.from({ length: pages }, (_, i) => i + 1);
+    }
+
+    const shown = [...new Set([1, pages, page - 1, page, page + 1])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+    return shown.flatMap((n, i) => (i > 0 && n - shown[i - 1]! > 1 ? [null, n] : [n]));
+  });
+
+  protected go(page: number): void {
+    this.pageChange.emit(page);
+    // Keep focus in the pager: on the button of the page now shown.
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-current="page"]')?.focus(), { injector: this.injector });
+  }
+
+  protected changeSize(event: Event): void {
+    this.pageSizeChange.emit(Number((event.target as HTMLSelectElement).value));
+  }
+}

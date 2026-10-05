@@ -6,11 +6,12 @@ import { AuthService } from '../auth/auth.service';
 import { signInReasons } from '../auth/sign-in-reason';
 import { PreferencesService } from '../preferences/preferences.service';
 import { ThemeSwitch } from '../preferences/theme-switch';
+import { Toasts } from '../shared/toasts';
 
 /** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="app">
@@ -60,6 +61,7 @@ import { ThemeSwitch } from '../preferences/theme-switch';
         </main>
       </div>
     </div>
+    <app-toasts />
   `,
   styles: `
     .skip-link {
