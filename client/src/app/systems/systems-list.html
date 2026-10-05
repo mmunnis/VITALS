@@ -1,0 +1,209 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">VITALS</p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Systems</h1>
+      <p class="page-sub">Every system the department runs. Type a name, or what people call it.</p>
+    </div>
+  </div>
+
+  <section class="reg sreg" aria-labelledby="reg-title">
+    <div class="reg__strip" aria-hidden="true">
+      <span>{{ archived() ? 'VITALS · Archived systems' : 'VITALS · Systems register' }}</span>
+      <span>{{ cycles() ? 'Review cycle by class: ' + cycles() : '' }}</span>
+      <span>
+        @if (counts.hasValue()) {
+          {{ counts.value().active }} active · {{ counts.value().archived }} archived
+        }
+      </span>
+    </div>
+    <h2 class="sr-only" id="reg-title">Systems</h2>
+
+    <form class="reg__filters" [class.is-open]="filtersOpen()" id="filters" role="search" aria-label="Filter systems" (submit)="$event.preventDefault()">
+      <div class="fcell fcell--name">
+        <label class="label" for="f-q">Name or alias</label>
+        <div class="qrow">
+          <div class="qbox">
+            <app-icon name="search" />
+            <input #q class="input input--sm" id="f-q" type="search" placeholder="Harbor HR, HRIS, badges…" autocomplete="off" spellcheck="false" maxlength="100" [value]="query()" (input)="setQuery($event)" />
+            @if (query()) {
+              <button class="qbox__clear" type="button" aria-label="Clear the name filter" (click)="query.set(''); q.focus()">
+                <app-icon name="x" size="xs" />
+              </button>
+            }
+          </div>
+          <button class="btn fmore" type="button" aria-controls="filters" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+            <app-icon name="filter" />Filters
+            @if (otherFilters() > 0) {
+              <span class="count">{{ otherFilters() }}</span>
+            }
+          </button>
+        </div>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-type">Type</label>
+        <span class="select select--block">
+          <select id="f-type" (change)="setType($event)">
+            <option value="" [selected]="type() === ''">All types</option>
+            @for (t of types(); track t.code) {
+              <option [value]="t.code" [selected]="type() === t.code">{{ t.label }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+      <div class="fcell fcell--class" role="group" aria-labelledby="f-cls-k">
+        <span class="label" id="f-cls-k">Class</span>
+        <div class="clsfilter">
+          @for (c of classes(); track c.code) {
+            @let count = counts.hasValue() ? counts.value().classes[c.code] : undefined;
+            <button type="button" [attr.aria-pressed]="systemClass() === c.code" [attr.aria-label]="classLabel(c.code, count)" (click)="toggleClass(c.code)">
+              {{ c.code }}<small aria-hidden="true">{{ count ?? '' }}</small>
+            </button>
+          }
+        </div>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-owner">Owner</label>
+        <input class="input input--sm" id="f-owner" type="search" placeholder="Name or email" autocomplete="off" spellcheck="false" maxlength="100" [value]="owner()" (input)="setOwner($event)" />
+      </div>
+      <div class="fcell fcell--arch">
+        <span class="label" id="f-arch-k">Archived</span>
+        <button class="switch" type="button" role="switch" [attr.aria-checked]="archived()" aria-labelledby="f-arch-k f-arch-v" (click)="toggleArchived()">
+          <span class="switch__track" aria-hidden="true"></span><span id="f-arch-v">Show archived</span>
+        </button>
+      </div>
+    </form>
+
+    <div class="reg__status">
+      <p role="status">
+        @if (failure()) {
+          Nothing to show.
+        } @else if (!shown()) {
+          Loading systems…
+        } @else if (archived()) {
+          <span class="archnote">
+            <span class="hatch" aria-hidden="true"></span>
+            <span><strong>{{ shown()!.total }}</strong> archived {{ shown()!.total === 1 ? 'system' : 'systems' }}. Archived records are read-only.</span>
+          </span>
+        } @else if (filtered()) {
+          <strong>{{ shown()!.total }}</strong> of {{ counts.hasValue() ? counts.value().active : '…' }} systems match{{ query().trim() ? ' “' + query().trim() + '”' : '' }}.
+        } @else {
+          <strong>{{ shown()!.total }}</strong> systems, sorted by name.
+        }
+      </p>
+      @if (filtered()) {
+        <button class="linkbtn clear" type="button" (click)="clearFilters(q)">Clear filters</button>
+      }
+    </div>
+
+    @if (failure(); as failure) {
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h3>The systems list didn’t load</h3>
+          <p>{{ failure }} Your filters are kept.</p>
+          <div class="actions"><button class="btn" type="button" (click)="list.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    } @else if (shown()?.total === 0) {
+      <div class="regmsg">
+        <span class="slot" aria-hidden="true">?</span>
+        <div class="regmsg__body">
+          <h3>{{ query().trim() ? 'No ' + (archived() ? 'archived ' : '') + 'systems match “' + query().trim() + '”' : 'No systems match these filters' }}</h3>
+          <p>The name filter looks at system names and aliases. Components, servers and problems are not in this list.</p>
+          <div class="actions">
+            <button class="btn" type="button" (click)="clearFilters(q)">Clear filters</button>
+            @if (query().trim()) {
+              <a class="btn btn--quiet" routerLink="/knowledge" [queryParams]="{ q: query().trim() }"><app-icon name="book" />Look for “{{ query().trim() }}” in Knowledge</a>
+            }
+          </div>
+        </div>
+      </div>
+    } @else {
+      <table class="rtab" [attr.aria-busy]="list.isLoading()">
+        <caption class="sr-only">Systems, sorted by name</caption>
+        <colgroup><col class="c-cls" /><col /><col class="c-type col-type" /><col class="c-owner" /><col class="c-rev" /><col class="c-exp" /></colgroup>
+        <thead>
+          <tr>
+            <th scope="col" class="th-cls">Class</th>
+            <th scope="col">System</th>
+            <th scope="col" class="col-type">Type</th>
+            <th scope="col">Owner</th>
+            <th scope="col">Last review</th>
+            <th scope="col" class="t-right">Expiring ≤ 30 days</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (!shown()) {
+            @for (width of ['46%', '62%', '38%', '55%', '70%', '44%']; track $index) {
+              <tr class="skelrow" aria-hidden="true">
+                <td class="spine"><span class="skel"></span></td>
+                <td><span class="skel" [style.width]="width"></span><span class="skel skel--sm" style="width: 80%"></span></td>
+                <td class="col-type"><span class="skel" style="width: 70%"></span></td>
+                <td><span class="skel" style="width: 75%"></span></td>
+                <td><span class="skel" style="width: 60%"></span><span class="skel skel--sm" style="width: 40%"></span></td>
+                <td><span class="skel" style="width: 50%; margin-left: auto"></span></td>
+              </tr>
+            }
+          }
+          @for (row of rows(); track row.system.id) {
+            <tr class="rrow">
+              <td class="spine" [class.hatch]="row.system.isArchived">
+                <span class="spine__v" aria-hidden="true">{{ row.system.classCode }}</span>
+                <span class="spine__k" aria-hidden="true">{{ row.cycle }}</span>
+                <span class="sr-only">Class {{ row.system.classCode }}{{ row.system.isArchived ? ', archived' : '' }}</span>
+              </td>
+              <th scope="row" class="rrow__name">
+                <a [routerLink]="['/systems', row.system.id]">@for (s of row.name; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
+                <span class="rrow__desc">
+                  @if (row.alias; as alias) {
+                    <span class="aka">Also known as @for (s of alias; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</span> ·
+                  }
+                  {{ row.system.shortDescription }}
+                </span>
+              </th>
+              <td class="col-type" data-label="Type"><span class="rrow__type">{{ row.type }}</span></td>
+              <td class="col-owner" data-label="Owner">
+                @if (row.system.ownerName) {
+                  <span class="rrow__owner">{{ row.system.ownerName }}</span>
+                } @else {
+                  <span class="noowner">No owner set</span>
+                }
+              </td>
+              <td class="col-rev" data-label="Last review">
+                @if (row.review.date) {
+                  <span class="date">{{ row.review.date }}</span>
+                } @else {
+                  <span class="none">Never reviewed</span>
+                }
+                @if (row.review.tag; as tag) {
+                  @if (tag.kind === 'overdue') {
+                    <span class="stag stag--crit"><span>Overdue</span><span>{{ tag.days }} d</span></span><span class="sr-only">, {{ tag.days }} days overdue</span>
+                  } @else {
+                    <span class="stag stag--outline-warn"><span>Due in {{ tag.days }} d</span></span>
+                  }
+                } @else if (row.review.sub) {
+                  <span class="cell-sub">{{ row.review.sub }}</span>
+                }
+              </td>
+              <td class="col-exp t-right" data-label="Expiring ≤ 30 d">
+                @if (row.expiring; as expiring) {
+                  <span class="dtag" [class.dtag--crit]="expiring.critical" [class.dtag--warn]="!expiring.critical" aria-hidden="true">
+                    <span class="dtag__k">Expiring</span><span class="dtag__v">{{ expiring.count }}</span>
+                  </span>
+                  <span class="sr-only">{{ expiring.count === 1 ? '1 certificate or secret expires' : expiring.count + ' certificates or secrets expire' }} within 30 days</span>
+                } @else {
+                  <span class="none" aria-hidden="true">—</span><span class="sr-only">None</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (shown(); as current) {
+        <app-pager [page]="page()" [pageSize]="pageSize()" [total]="current.total" (pageChange)="page.set($event)" (pageSizeChange)="setPageSize($event)" />
+      }
+    }
+  </section>
+</section>
