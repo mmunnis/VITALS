@@ -2846,3 +2846,22 @@ Phase 5b (`docs/superpowers/plans/2026-10-04-foundation-phase-5b-client.md`) sho
 - **Publishing:** keep `appsettings.Development.json` (the development admin password, `Seed:SampleData`) out of the published output (Decision 11).
 
 **Left open by this phase:** none beyond the earlier phases' lists (Phase 4b "Next").
+
+## Status at merge (recorded after execution)
+
+- **Delivery:** Tasks 1–3 were merged early as PR #8. Tasks 4–6 and the review fixes are on `feature/foundation-phase-5a-startup`.
+- **Final counts:** Core 429, Data 565, Api 566, with 0 warnings.
+- **Divergence in Task 6:** the build check could not move `App_Data` aside, because the developer's real database lives there. Instead, every file's time and size was compared before and after the build and the live run, and none changed.
+- **Changes after review:**
+  - **Rollback tests:** a failure part-way through either seeder now has a test that it leaves nothing behind. Both tests fail without the transactions.
+  - **Seeded templates** are read back with unknown properties refused, so a misspelt flag fails a test.
+  - **Second attempt:** either seeder retries once, in a new transaction, when its failure wasn't caused by another instance. This covers a SQL Server deadlock victim and an administrator's lookup edit during a rolling deploy.
+  - **Stored version:** a negative stored version stops startup, and the echoed value is shortened and cleaned. A version newer than the code logs a warning, and a test checks the versions are numbered 1..n.
+  - **Sample data outside Development** needs `Seed:SampleDataOutsideDevelopment=true` as well (this replaces Decision 11's warning alone).
+  - **Startup failure in Development** says how to start again, and a skipped sample seed logs a Debug line.
+  - **Setting keys** are matched with ordinal comparison.
+  - **Sample domains** are `riverton.example`, never `riverton.gov`, and a test scans the sample data for real top-level domains.
+- **Michael confirmed Decision 4:** the system templates keep support contacts required.
+- **Still open:**
+  - **First run on Windows:** the first SQL Server run.
+  - **Phase 5b Task 9:** keeps `appsettings.Development.json` out of published output. It must land before any server install. A server must never run in the Development environment.

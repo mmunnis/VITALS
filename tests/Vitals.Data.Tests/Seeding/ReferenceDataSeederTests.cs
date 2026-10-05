@@ -1,5 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Vitals.Core;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
@@ -226,7 +229,77 @@ public sealed class ReferenceDataSeederTests : IDisposable
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
 
         Assert.StartsWith("The setting Seed:ReferenceDataVersion holds '\"one\"', which is not a version number.", error.Message, StringComparison.Ordinal);
-        Assert.Empty(await LookupsAsync(LookupCategories.SystemType).ContinueWith(t => t.Result.Values));
+        Assert.Empty((await LookupsAsync(LookupCategories.SystemType)).Values);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("-7")]
+    [InlineData("1.5")]
+    public async Task A_stored_version_below_zero_or_fractional_stops_seeding(string stored)
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = stored });
+            return await db.SaveChangesAsync();
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
+
+        Assert.StartsWith($"The setting Seed:ReferenceDataVersion holds '{stored}', which is not a version number.", error.Message, StringComparison.Ordinal);
+        Assert.Empty((await LookupsAsync(LookupCategories.SystemType)).Values);
+    }
+
+    [Fact]
+    public async Task A_stored_version_of_zero_means_none_has_been_applied()
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = "0" });
+            return await db.SaveChangesAsync();
+        });
+
+        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(await SeedAsync()));
+    }
+
+    [Fact]
+    public async Task The_stored_value_in_the_error_is_shortened_and_has_no_control_characters()
+    {
+        var stored = "\"" + new string('x', 200) + "\r\n\u001b[31mred\"";
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = stored });
+            return await db.SaveChangesAsync();
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
+
+        Assert.False(error.Message.Any(char.IsControl), "The message holds a control character.");
+        Assert.DoesNotContain(new string('x', 41), error.Message, StringComparison.Ordinal);
+        Assert.Contains("...", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_stored_version_the_code_does_not_know_yet_is_logged_as_a_warning()
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = "9" });
+            return await db.SaveChangesAsync();
+        });
+
+        var result = await SeedAsync();
+
+        Assert.Equal((9, 9, 0, 0, 0, 0), Counts(result));
+        var warning = Assert.Single(_host.Logs.Entries, e => e.Level == LogLevel.Warning && e.Category == typeof(ReferenceDataSeeder).FullName);
+        Assert.Contains("version 9", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("version 1", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_versions_are_numbered_from_1_without_gaps()
+    {
+        Assert.Equal(Enumerable.Range(1, ReferenceData.Versions.Count), ReferenceData.Versions.Select(v => v.Number));
     }
 
     [Fact]
@@ -282,6 +355,37 @@ public sealed class ReferenceDataSeederTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failure_that_is_not_another_instances_work_is_tried_once_more()
+    {
+        var attempts = 0;
+
+        var result = await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = () => ++attempts == 1 ? throw new DbUpdateException("Chosen as the deadlock victim.") : Task.CompletedTask;
+            return seeder.SeedAsync();
+        });
+
+        Assert.Equal(2, attempts);
+        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(result));
+        Assert.Equal(12, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
+        Assert.Equal(5, (await TemplatesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_failure_that_happens_again_is_reported_after_one_retry()
+    {
+        var attempts = 0;
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = () => throw new DbUpdateException($"Failure {++attempts}.");
+            return seeder.SeedAsync();
+        }));
+
+        Assert.Equal(("Failure 2.", 2), (error.Message, attempts));
+    }
+
+    [Fact]
     public async Task A_save_that_fails_for_any_other_reason_stops_seeding()
     {
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
@@ -295,13 +399,51 @@ public sealed class ReferenceDataSeederTests : IDisposable
     }
 
     [Fact]
+    public async Task A_version_that_fails_part_way_leaves_nothing_behind()
+    {
+        var broken = new ReferenceDataVersion(
+            1,
+            [new SeedLookup(LookupCategories.Environment, new LookupValue("Staging", "Staging", 40))],
+            [new SeedSetting(SettingsService.DefaultReviewCycleDaysKey, "365")],
+            ["SomeCounter"],
+            [new SeedTemplate(Guid.Parse("5eed0000-0000-7000-8000-0000000000f3"), "", TemplateAppliesTo.Component, "Has no name.", """{ "sections": [], "fields": [] }""")]);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync(broken));
+
+        Assert.StartsWith("The template  could not be added:", error.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            (0, 0, 0, 0, 0),
+            await _host.ReadAsync(async db => (
+                await db.LookupValues.CountAsync(),
+                await db.AppSettings.CountAsync(),
+                await db.Counters.CountAsync(),
+                await db.Templates.CountAsync(),
+                await db.AuditEvents.CountAsync())));
+    }
+
+    /// <summary>The options the templates are read with, but refusing a property the definition does not have.</summary>
+    private static readonly JsonSerializerOptions StrictOptions = new(VitalsJson.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+
+    [Fact]
     public void Seeded_template_definitions_read_back_as_written()
     {
         foreach (var template in ReferenceData.Version1.Templates)
         {
-            var definition = JsonSerializer.Deserialize<TemplateDefinition>(template.DefinitionJson, VitalsJson.Options)!;
+            var definition = JsonSerializer.Deserialize<TemplateDefinition>(template.DefinitionJson, StrictOptions)!;
+            var written = JsonNode.Parse(template.DefinitionJson)!;
 
-            Assert.Equal(definition.Fields.Count, JsonDocument.Parse(template.DefinitionJson).RootElement.GetProperty("fields").GetArrayLength());
+            Assert.Equal(written["fields"]!.AsArray().Count, definition.Fields.Count);
+            Assert.Equal(written["sections"]!.AsArray().Count, definition.Sections.Count);
+            Assert.Equal(
+                written["fields"]!.AsArray().Select(f => f!["key"]!.GetValue<string>()),
+                definition.Fields.Select(f => f.Key));
         }
+    }
+
+    [Fact]
+    public void The_strict_options_refuse_a_misspelled_property()
+    {
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<TemplateDefinition>("""{ "sections": [], "fields": [ { "key": "x", "type": "text", "label": "X", "section": "overview", "requird": true } ] }""", StrictOptions));
     }
 }

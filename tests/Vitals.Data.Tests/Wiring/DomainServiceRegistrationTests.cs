@@ -63,10 +63,11 @@ public class DomainServiceRegistrationTests
     [Fact]
     public void Seeders_resolve_per_scope()
     {
-        using var provider = BuildProvider();
+        using var provider = BuildProvider(("Secrets:ActiveKeyId", "k1"), ("Secrets:Keys:k1", SecretKeyRing.NewKey()));
         using var scope = provider.CreateScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReferenceDataSeeder>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<SampleDataSeeder>());
     }
 
     [Fact]

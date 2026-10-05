@@ -13,7 +13,7 @@ Vended and In-house Technology Asset Library System: one home for what an IT dep
 dotnet run --project src/Vitals.Api
 ```
 
-The first run creates a SQLite database at `src/Vitals.Api/App_Data/vitals.dev.db` (ignored by git), applies the migrations and creates the account `admin` with the password `Vitals-Admin-1` (`Seed:AdminPassword` in `appsettings.Development.json`). To start again with an empty database, stop the API and delete the `App_Data` folder.
+The first run creates a SQLite database at `src/Vitals.Api/App_Data/vitals.dev.db` (ignored by git), applies the migrations, adds the reference data and the sample data (below) and creates the account `admin` with the password `Vitals-Admin-1` (`Seed:AdminPassword` in `appsettings.Development.json`). To start again with a fresh database, stop the API and delete the `App_Data` folder.
 
 The first run also creates the key that secret values are encrypted with, and stores it in your user-secrets for this project (`dotnet user-secrets list --project src/Vitals.Api` shows it). The log says so once: `Created the development secret key 'dev-…' in user-secrets`. Secret values in the development database can only be read with that key, so keep it while you keep the database. `dotnet user-secrets list` prints the key in plain text, so don't paste its output anywhere.
 
@@ -31,6 +31,12 @@ dotnet run --project src/Vitals.Api --launch-profile http
 
 The API reference (Scalar, at `/scalar`) and the OpenAPI document (`/openapi/v1.json`) are open to everyone in Development. In other environments only administrators see them; `Api:PublishReference` (`Everyone`, `Administrators` or `Nobody`) changes that. Every build also writes the OpenAPI document to `artifacts/openapi/Vitals.Api.json`, without running the API or touching a database.
 
+## Reference data and sample data
+
+Every database gets the reference data when the API starts, in every environment: the system types (Vended, Developed), the system classes A to D with their review cycles (90, 180, 365 and 365 days), the environments (Development, Integration, Production), the link types (depends on, integrates with, replaced by), the default settings, and five templates: Vended System, Developed System, Interface, Integration and Scheduled Job. The setting `Seed:ReferenceDataVersion` in the `AppSettings` table records which version of the reference data the database has, and each version is added only once. Lookup values, settings and templates that an administrator deletes, renames or changes afterwards stay that way; a later release that adds reference data adds only its new items.
+
+In Development (`Seed:SampleData` is `true` in `appsettings.Development.json`, and nowhere else), an empty database also gets the sample systems of the design samples: Harbor HR with its three components, six knowledge entries, certificates and secrets, a field added to it only and an architecture diagram; Permit Portal, whose review is overdue; Keystone Access, whose management console's certificate expires within a week; and Riverton ERP, Active Directory and PeopleTrack (archived), which Harbor HR's links point at. Dates are counted from the day the sample data is added, so on that day the certificate is about to expire and the review is overdue. The secret svc_harbor_sftp on the Payroll export feed has a stored value, `not-a-real-password (VITALS sample data)`. Sample data is added only when there are no systems at all, so it never mixes with your own. Outside Development it is not added even when `Seed:SampleData` is `true`, unless `Seed:SampleDataOutsideDevelopment` is `true` as well. To see it on a development database you already have, stop the API and delete the `App_Data` folder; if the sample data cannot be added and the API stops, do the same, or set `Seed:SampleData` to `false`.
+
 ## Sign in from a script
 
 Every POST, PUT and DELETE needs the antiforgery token, sign-in included. Fetch it first, send it back in the `X-XSRF-TOKEN` header, and use the new token that sign-in and sign-out return. With the default `dotnet run` the API listens on https://localhost:7180, and the development certificate is self-signed, so `curl` needs `-k` (trust the certificate with `dotnet dev-certs https --trust`, shown above, and you can drop it):
@@ -46,17 +52,15 @@ To sign in through the API reference (Scalar) instead, call `GET /api/v1/auth/an
 
 ## Create a system from a script
 
-The lookups and templates a system needs are not seeded yet (that arrives with the sample data), so on an empty database an administrator adds them first. After signing in as above (`token` reads the antiforgery token from the cookie jar, and the script uses `jq`; install it if it isn't available: macOS 15 and later include it, and on Windows use `winget install jqlang.jq` or `choco install jq`):
+After signing in as above, create a system with one of the seeded templates (`token` reads the antiforgery token from the cookie jar, and the script uses `jq`; install it if it isn't available: macOS 15 and later include it, and on Windows use `winget install jqlang.jq` or `choco install jq`):
 
 ```bash
 B=https://localhost:7180/api/v1
 token() { awk '$6=="XSRF-TOKEN"{print $7}' jar; }
 send() { curl -sk -c jar -b jar -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(token)" "$@"; }
 
-send -X PUT $B/lookups/SystemType -d '{"expectedVersion":0,"values":[{"code":"Vended","label":"Vended","sortOrder":10,"isActive":true,"reviewCycleDays":null,"inverseLabel":null}]}'
-send -X PUT $B/lookups/SystemClass -d '{"expectedVersion":0,"values":[{"code":"A","label":"A","sortOrder":10,"isActive":true,"reviewCycleDays":90,"inverseLabel":null}]}'
-TEMPLATE=$(send $B/templates -d '{"name":"Vended System","appliesTo":"system","sections":[],"fields":[]}' | jq -r .id)
-send $B/systems -d "{\"name\":\"Harbor HR\",\"typeCode\":\"Vended\",\"classCode\":\"A\",\"templateId\":\"$TEMPLATE\"}"
+TEMPLATE=$(curl -sk -b jar $B/templates | jq -r '.[] | select(.name=="Vended System") | .id')
+send $B/systems -d "{\"name\":\"Fleetwise Maintenance\",\"typeCode\":\"Vended\",\"classCode\":\"C\",\"templateId\":\"$TEMPLATE\"}"
 ```
 
 A save (`PUT systems/{id}`) sends the whole record back with the `concurrencyStamp` it read. If someone else saved in between, the answer is 409 with `currentConcurrencyStamp`, and nothing is saved. The API reference (`/scalar`) lists every endpoint with its request and response.
@@ -97,6 +101,9 @@ The extension must be allowed (`Storage:AllowedExtensions`) and the content must
 | `ConnectionStrings:Vitals` | Development: `Data Source=App_Data/vitals.dev.db` | Required outside Development. A relative SQLite path is relative to the API project folder. |
 | `Auth:Mode` | `Local` | `Sso` and `Hybrid` arrive with single sign-on; until then they stop startup. |
 | `Seed:AdminPassword` | Development: `Vitals-Admin-1` | Creates the account `admin` (an Administrator) when no users exist. Without it no account is created. A password Identity rejects stops startup. |
+| `Seed:ReferenceData` | `true` | Adds the reference data versions the database does not have yet. Only the API tests turn it off. |
+| `Seed:SampleData` | `false` (Development: `true`) | Adds the sample systems when the database has no systems. Outside Development it is skipped, with a warning, unless `Seed:SampleDataOutsideDevelopment` is also `true`. Never turn it on in production. |
+| `Seed:SampleDataOutsideDevelopment` | `false` | Lets `Seed:SampleData` add the sample systems outside Development (a demonstration server). The sample data stores a known secret value, so this is logged as a warning at startup. |
 | `Api:PublishReference` | `Administrators` (Development: `Everyone`) | Who can see `/scalar` and `/openapi/v1.json`. |
 | `Api:Limits:MaxRequestBodyBytes` | `4194304` (4 MB) | The largest request body under `/api/v1`. |
 | `Api:Limits:UnsafeRequestsPerWindow`, `Api:Limits:WindowSeconds` | `120` per `60` | POST, PUT and DELETE requests allowed per user (or per address when signed out) in each window. |

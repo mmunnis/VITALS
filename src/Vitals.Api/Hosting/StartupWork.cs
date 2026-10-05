@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Api.Auth;
 using Vitals.Data;
+using Vitals.Data.Seeding;
 
 namespace Vitals.Api.Hosting;
 
@@ -11,11 +12,20 @@ public static class StartupWork
 {
     public const string LoggerName = "Vitals.Api.Startup";
 
+    /// <summary>Reference data is seeded unless this is false (the API tests turn it off and add their own).</summary>
+    public const string ReferenceDataKey = "Seed:ReferenceData";
+
     /// <summary>
-    /// The startup order of spec 3, as far as this phase goes: the secret key (created in Development when there is
-    /// none), the attachments folder (created and checked), the database (kept alive when in memory, its folder created
-    /// when it is a SQLite file), migrations, the roles, the admin account, then a warning about stored secret values
-    /// whose key is gone. Reference and sample data (Phase 5) join here later.
+    /// Outside Development, <c>Seed:SampleData</c> alone is not enough: this must be true too, because the sample data
+    /// stores a known secret value.
+    /// </summary>
+    public const string SampleDataOutsideDevelopmentKey = "Seed:SampleDataOutsideDevelopment";
+
+    /// <summary>
+    /// The startup order of spec 3: the secret key (created in Development when there is none), the attachments folder
+    /// (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
+    /// migrations, the roles, the reference data, the admin account, the sample data (Seed:SampleData, which stores a
+    /// secret value, so the key comes first), then a warning about stored secret values whose key is gone.
     /// </summary>
     public static async Task InitializeVitalsAsync(this WebApplication app)
     {
@@ -43,8 +53,55 @@ public static class StartupWork
         }
 
         await IdentitySeeding.EnsureRolesAsync(services);
+        if (app.Configuration.GetValue(ReferenceDataKey, true))
+        {
+            await SeedAsync(logger, "reference data", () => services.GetRequiredService<ReferenceDataSeeder>().SeedAsync());
+        }
+
         await IdentitySeeding.SeedAdminAsync(services, app.Configuration);
+        if (app.Configuration.GetValue<bool>(SampleDataSeeder.EnabledKey))
+        {
+            var development = app.Environment.IsDevelopment();
+            if (!development && !app.Configuration.GetValue<bool>(SampleDataOutsideDevelopmentKey))
+            {
+                logger.LogWarning(
+                    "{Setting} is on outside Development, so the sample data was not added. It stores a known secret value; to add it anyway, set {Switch} to true as well.",
+                    SampleDataSeeder.EnabledKey,
+                    SampleDataOutsideDevelopmentKey);
+            }
+            else
+            {
+                if (!development)
+                {
+                    logger.LogWarning(
+                        "{Setting} is on outside Development ({Switch}). An empty database gets the sample systems, with a known secret value; turn it off on any server with real data.",
+                        SampleDataSeeder.EnabledKey,
+                        SampleDataOutsideDevelopmentKey);
+                }
+
+                await SeedAsync(
+                    logger,
+                    "sample data",
+                    () => services.GetRequiredService<SampleDataSeeder>().SeedAsync(),
+                    development ? " To start again, stop the API and delete the development database under App_Data, or set Seed:SampleData=false." : "");
+            }
+        }
+
         await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
+    }
+
+    /// <summary>A seeding step that fails stops startup, logged as Critical: the app must not run on half its reference data.</summary>
+    private static async Task SeedAsync<T>(ILogger logger, string what, Func<Task<T>> seed, string wayOut = "")
+    {
+        try
+        {
+            await seed();
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "The {What} could not be seeded, so VITALS cannot start.{WayOut}", what, wayOut);
+            throw;
+        }
     }
 
     /// <summary>

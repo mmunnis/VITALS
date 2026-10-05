@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Vitals.Data.Attachments;
 using Vitals.Data.Secrets;
@@ -34,6 +35,7 @@ internal sealed class SeedingHost : IDisposable
             .Build();
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(Clock);
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Debug).AddProvider(Logs));
         services.Configure<StorageOptions>(options => options.AttachmentsPath = AttachmentsPath);
         services.AddVitalsData(configuration);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
@@ -42,6 +44,9 @@ internal sealed class SeedingHost : IDisposable
     }
 
     public FakeTimeProvider Clock { get; }
+
+    /// <summary>What the seeders (and everything else the host runs) logged.</summary>
+    public LogCollector Logs { get; } = new();
 
     public string AttachmentsPath { get; } = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}");
 
@@ -70,6 +75,46 @@ internal sealed class SeedingHost : IDisposable
         if (Directory.Exists(AttachmentsPath))
         {
             Directory.Delete(AttachmentsPath, recursive: true);
+        }
+    }
+}
+
+/// <summary>Collects every log entry of a <see cref="SeedingHost"/>, so tests can check what the seeders reported.</summary>
+internal sealed class LogCollector : ILoggerProvider
+{
+    private readonly object _gate = new();
+    private readonly List<(LogLevel Level, string Category, string Message)> _entries = [];
+
+    public IReadOnlyList<(LogLevel Level, string Category, string Message)> Entries
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _entries];
+            }
+        }
+    }
+
+    public ILogger CreateLogger(string categoryName) => new Collecting(this, categoryName);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Collecting(LogCollector owner, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (owner._gate)
+            {
+                owner._entries.Add((logLevel, category, formatter(state, exception)));
+            }
         }
     }
 }

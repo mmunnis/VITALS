@@ -259,3 +259,31 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - There is no total storage quota. Watch free space; uploads are rate-limited per editor.
 - Another record's rich text can reference an attachment, and that doesn't stop the attachment being deleted.
 - A crash between writing a file and saving its row can leave an unreferenced file on disk. It can't be reached through the app; a clean-up job can come later.
+
+## 2026-10-04: Phase 5a (seeding)
+
+**Seeding lives in Vitals.Data; the API only decides when it runs.** `ReferenceDataSeeder` and `SampleDataSeeder` are scoped services, and startup runs them in the order of spec 3: migrations, roles, reference data, admin, sample data. *Why:* the Data tests can drive them with the real registrations.
+
+**Reference data is applied one version at a time, adding only what is missing.** Versions are code, oldest first; a release that adds reference data appends a version and never edits an earlier one. Each version is one transaction: a lookup is matched by code ignoring case, a setting or counter by key, a template by its fixed id. Then the version is recorded in `Seed:ReferenceDataVersion`. *Why:* items an administrator deleted or renamed must never come back, and a half-applied version must never look complete.
+
+**Seeding tolerates a second instance doing the same work.** A failure is accepted when the other instance's result is found afterwards; otherwise seeding tries once more and then stops startup, reporting both errors. *Why:* two instances can start together, and on SQL Server one may be chosen as a deadlock victim before the other commits.
+
+**The system templates make support contacts required; component templates don't.** Confirmed by Michael. *Why:* reminders go to support contacts, and the design samples report a system with none as incomplete. A new system without contacts, including the sample stub systems, counts as incomplete from the start.
+
+**Inverse link labels are "Required by", "Integrated with" and "Replaces".** *Why:* "Required by" matches the code and tests since Phase 2a; the spec now says the same.
+
+**The API tests turn both kinds of seeding off.** *Why:* tests add the lookups and templates they need themselves, so they never depend on seed content. Seeding tests turn it on.
+
+**Sample knowledge entries and reviews are inserted directly; everything else goes through the services.** Records, links, the archive of PeopleTrack, the secret value and the diagram are validated, projected and audited as usual. Entries and reviews need fixed numbers, dates and authors, so they are inserted with the record's review dates computed exactly as `ReviewService` does. The diagram is uploaded last, because a file on disk is not rolled back with the transaction. *Why:* the sample data must look the way the design samples do, without bypassing the checks on anything that has them.
+
+**Sample dates move with today.** The brief is written as if today were 2026-10-03; every date keeps its distance from the real (UTC) date when the sample data is added. *Why:* "expiring in 6 days" and "122 days overdue" stay true.
+
+**Sample data outside Development needs a second, explicit setting** (`Seed:SampleDataOutsideDevelopment=true`) and logs a warning. *Why:* it adds a known secret value; a demonstration server may still want it, but never by accident.
+
+**Sample addresses use `riverton.example`.** *Why:* `riverton.gov` is a real top-level domain, and reminders (sub-project 5) could otherwise email a real address.
+
+**Accepted for now (seeding):**
+- If the sample data's commit fails after the diagram was stored, the file stays in the attachments folder without a row (development only, unreachable through the app).
+- Sample dates use the UTC day, as review dates do. When the dashboard defines "today" in local time, a developer seeding in the evening may see "7 days" where the brief says 6.
+- `appsettings.Development.json` (the development admin password and the sample-data switch) is still copied to the build output. Phase 5b keeps it out of published output; a server must never run in the Development environment.
+

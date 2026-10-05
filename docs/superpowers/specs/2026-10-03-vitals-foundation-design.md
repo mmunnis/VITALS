@@ -211,7 +211,7 @@ Notes:
 - **KnowledgeEntries:** Id, Number (long, displayed `KB-0031`), RecordId (system or component), Title (required), Symptoms, Cause, Solution (required; rich text), Tags (JSON array), audit columns, ConcurrencyStamp. Saved independently of the record, so adding one never conflicts with an open edit.
 - **Counters:** Name (key), Value (long). Portable replacement for database sequences. The next knowledge-entry number is taken inside the save transaction with a single `UPDATE Counters SET Value = Value + 1 WHERE Name = 'KnowledgeEntry'` (EF `ExecuteUpdate`) followed by a read; `KnowledgeEntries.Number` has a unique index, and the save retries once on a unique-index violation.
 - **Reviews:** Id, RecordId, ReviewedAt, ReviewedBy, Note. Creating a review updates the record's LastReviewed* and NextReviewDue.
-- **RecordLinks:** Id, FromRecordId, ToRecordId, LinkTypeCode (lookup `LinkType`, seeded: depends-on, integrates-with, replaced-by), Note. Shown on both records (inverse labels: "depended on by", "integrated with", "replaces").
+- **RecordLinks:** Id, FromRecordId, ToRecordId, LinkTypeCode (lookup `LinkType`, seeded: depends-on, integrates-with, replaced-by), Note. Shown on both records (inverse labels: "Required by", "Integrated with", "Replaces").
 - **Attachments:** Id, RecordId, FileName, ContentType, SizeBytes, Sha256, StoragePath, UploadedAt/By. The Foundation provides upload and download endpoints with validation. The UI comes in sub-project 2.
   - Files are stored on disk under `Storage:AttachmentsPath`, using a generated name rather than the uploaded name.
   - Limits come from configuration: `Storage:MaxAttachmentBytes` (default 25 MB) and `Storage:AllowedExtensions` (default: png, jpg, jpeg, gif, webp, pdf, docx, xlsx, pptx, txt, csv, vsdx, zip).
@@ -420,3 +420,9 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - **Tests and user-secrets:** API tests redirect user-secrets to a temporary folder for the whole run and supply their own key. The developer's store is never read or written.
 - **Reveal answers:** 200 with the value, 404 when the secret isn't in the saved document, and 409 when the value can't be read (its key is missing, or the stored bytes were changed). Reveal responses are never cached.
 - **Audit endpoints:** `GET records/{id}/audit` (Reader) shows the record's own events, and links that start from it. `GET audit` (Administrator) filters by entity type, entity id, user, action and date range.
+
+**Seeding (Phase 5a)**
+- **Reference data** is on in every environment unless `Seed:ReferenceData` is `false`; the API tests turn it off and add their own. Versions live in code and are applied oldest first, each in one transaction. A stored version that isn't a whole number of 0 or more stops startup.
+- **Seeded templates** use the fixed ids `5eed0000-0000-7000-8000-00000000000N` (1 Vended System, 2 Developed System, 3 Interface, 4 Integration, 5 Scheduled Job). The two system templates make `supportContacts` required (confirmed by Michael); component templates leave it optional.
+- **Sample data** needs `Seed:SampleData=true`. Outside Development it also needs `Seed:SampleDataOutsideDevelopment=true`, and a warning is logged, because it adds a known secret value.
+- **Sample domains** are `riverton.example` and `northwind.example`, never a real top-level domain, so reminders can never reach a real address.
