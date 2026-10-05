@@ -38,14 +38,20 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
 - **The rail:** Systems and Knowledge work. Dashboard and Search stay placeholders until sub-projects 5 and 4. The start page is the Systems list until the dashboard exists.
 - **Systems list** (`/systems`):
   - **Filters:** part of the name or an alias, type, class, part of the owner's name or email, and an "Archived" switch.
-  - **Rows:** class letter, name (with short description), type, owner, last review (age, marked when overdue), and how many certificates and secrets expire within 30 days.
+  - **Rows:** class letter, name (with short description), type, owner, last review (age, marked when overdue), and how many certificates and secrets have expired or expire within 30 days.
   - **Paging:** the page size is a per-user preference (`pageSizes.systems`).
   - *Sample needed.*
 - **System page** (`/systems/:id`): the sample's record page, which includes:
   - the data plate header (class letter, name, type, owner, last review and next review due, pinned fields such as the ServiceNow CI);
   - the section outline with `#section` anchors;
   - every section and field of the template and the record, each field shown by its type. Empty fields and sections are hidden on the reading page, so readers never scroll past blanks.
-  - components, links (both directions, with inverse labels), attachments (images inline, others as download links), knowledge entries (all six on Harbor HR, including those on its components, newest first) and the on-call panel (support contacts and the production URL, with copy buttons).
+  - components, links (both directions, with inverse labels), attachments (images inline, others as download links) and knowledge entries (all six on Harbor HR, including those on its components, newest first).
+  - **The on-call panel**, as in the sample:
+    - **Production URL:** the first server in the core `environments` field whose environment code is `Production` and that has a URL. It comes with a copy button, and the panel line is left out when there is none.
+    - **Who to call:** the `supportContacts`, in order, with role and phone.
+    - **Top problems:** the three newest knowledge entries.
+    - **Watch:** certificates and secrets that have expired or expire within 30 days, from the record's `expiring` list.
+    - **Not in 2a:** the sample's "Export on-call summary" belongs to exports (sub-project 3). A vendor status line appears only if the template has such a field; no special rule is added for it.
 - **Component page** (`/components/:id`): the same layout, with "Part of <system>" in the header and its own components if it has any (two levels at most). *Sample needed (a variation of the record page).*
 - **Revealing a secret value** (Editors and Administrators):
   - "Reveal value" shows the value with a copy button and a countdown, and hides it after 30 seconds.
@@ -57,8 +63,8 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
   - **Filter:** by number ("KB-0031" or "31") or part of the title. Paged, with a per-user page size (`pageSizes.knowledge`).
   - **Opening an entry:** `/knowledge/:id` opens the entry on its record's page, scrolled to it and expanded.
   - *Sample needed.*
-- **Theme switcher:** System / Light / Dark in the shell, saved to `me/preferences` (`theme`) so it follows the user across browsers. It is applied as `<html data-theme>` at sign-in.
-- **Stale antiforgery token** (open since 5b): a 400 whose problem says the antiforgery token is missing or invalid makes the client fetch a fresh token (`GET auth/antiforgery`) and retry the request once. This applies to unsafe methods only. A second failure is shown as an error.
+- **Theme switcher:** System / Light / Dark in the shell, saved to `me/preferences` (`theme`) so it follows the user across browsers. It is applied as `<html data-theme>` as soon as the session is known: at startup when the user is already signed in, and after sign-in.
+- **Stale antiforgery token** (open since 5b): a 400 whose problem title is exactly `Antiforgery.Title` ("The antiforgery token is missing or out of date. …", `src/Vitals.Api/Auth/Antiforgery.cs`) makes the client fetch a fresh token (`GET auth/antiforgery`) and retry the request once. This applies to unsafe methods only. A second failure is shown as an error. The title is the contract; a test on each side pins it.
 
 ### 2b. Editing
 
@@ -73,13 +79,18 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
 - **Validation:**
   - Malformed values block the save. The API's errors are placed on their fields by path (spec 1 §10), and the outline shows each section's error count.
   - Empty required fields don't block the save (design log: "Required is a completeness rule").
+- **New object values** (servers, contacts, certificates, secrets, list items): the client gives each one its id (`crypto.randomUUID()`); the server keeps a valid client id (`ObjectValue`). That is how the client knows a new secret's `valueId` for the follow-up `PUT`.
+- **Forms:** `@angular/forms` isn't a dependency yet. The 2b plan chooses between Angular's signal forms and reactive forms, and records why.
 - **Conflicts:**
-  - A 409 with `currentConcurrencyStamp` means someone else saved first. The page says who and when, keeps the user's edits, and offers "Review their changes" (reload theirs beside yours, per field) or "Keep editing".
+  - A 409 with `currentConcurrencyStamp` means someone else saved first. The client re-fetches the record to learn who saved and when (`updatedBy`, `updatedAt`). The page says so, keeps the user's edits, and offers "Review their changes" (theirs shown beside yours, field by field) or "Keep editing".
   - A 409 without a stamp shows its title and keeps the edits.
 - **Secret values:** the record is saved first, then each new value is sent with `PUT` (4a). If a value fails after the record saved, the page says which secret wasn't stored and keeps the value in the form so the user can retry.
 - **Template upgrade:**
-  - When a record's template has a newer version, the record page offers "Review template update".
-  - The review shows the fields added, the fields removed (whose data becomes "added to this record only") and renamed fields, then accepts with `upgrade-template`.
+  - When a record's template has a newer version (`templateCurrentVersion` is greater than the record's), the record page offers "Review template update".
+  - **The review screen** compares the two template versions (`GET templates/{id}/versions/{v}`), so it needs no new endpoint. It shows fields added, fields removed, and fields whose label, section, help text or required flag changed. Values in removed fields become "added to this record only", and no data is lost (spec 1 §4.3). Then it accepts with `upgrade-template`.
+  - **After the upgrade:**
+    - **Moved values:** if a value had to move to a record-only field because the new version's type didn't match, the server decides that during the upgrade. The page then lists those fields from the upgraded record.
+    - **Errors:** if the response carries `errors` (values that don't meet the new version's rules), the edit page opens with those errors on their fields.
 - **Archive and restore** (Editors): from the record page, with a confirmation that names what is archived (the system and its components, as one batch). Archived records read normally, carry a banner, and offer "Restore".
 - **Unsaved changes:** a guard on route changes, `beforeunload`, and sign-out.
 
@@ -90,7 +101,7 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
   - Upload from the record page and from the edit page's attachment fields, with progress and the API's refusals (type, size, content) shown plainly.
   - Delete when the record no longer uses the file.
   - Rich-text images use `attachment:{id}`.
-- **Links:** add (type, target record picked by name) and remove from the record page.
+- **Links:** add (type, target record picked by name) and remove from the record page. Links can point at components, but `GET systems?q=` finds only systems. The 2c plan adds a small record lookup by name (systems and components), or limits the picker to systems, and records which.
 - **End-to-end tests:** the 2b and 2c flows join the Playwright suite (section 7).
 
 ## 4. Client architecture
@@ -110,21 +121,20 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
   - Reading: `/systems`, `/systems/:id`, `/components/:id`, `/knowledge`, `/knowledge/:id`
   - Editing (2b): `/systems/:id/edit` and `/components/:id/edit`
   - Every route has a title and moves focus to its heading, as the shell does now.
-- **Preferences:** a small service reads `me/preferences` after sign-in, applies `theme`, and saves changes with `PUT`. Changes are batched briefly; user edits are last-write-wins (design log). List page sizes are stored by list key, and unknown keys are preserved (spec 1 §4.5).
+- **Preferences:** a small service reads `me/preferences` once the session is known, applies `theme`, and saves changes with `PUT`. Changes are batched briefly, and the last write wins, as `UserPreferencesService` does. List page sizes are stored by list key, and unknown keys are preserved (spec 1 §4.5).
 
 ## 5. API additions
 
-All three are in 2a. They are documented in OpenAPI by the existing conventions, open to Readers, listed in `EndpointProtectionTests`, and followed by regenerated client types.
+All three are in 2a. They are documented in OpenAPI by the existing conventions and open to Readers. The new endpoint is listed in `EndpointProtectionTests`, and the client types are regenerated.
 
 1. **`GET systems?q=`:** matches part of a system's name or any alias, ignoring case.
-   - **The new column:** aliases are stored as JSON, which queries must never look inside (spec 1 §3). So each record gets a derived, lower-case `SearchName` column holding its name and aliases, kept in step on every save by the record service.
-   - **The migration** for both providers fills the column for existing rows.
-   - `q` is trimmed, and its length is capped.
-2. **`expiringSoon` on each systems-list item:** the number of certificates and secrets due within 30 days, for the system and its components, read from `ExpiryWatches`. Archived records are left out.
-3. **`GET knowledge?q=&page=&pageSize=`:** knowledge entries across all records, newest first.
+   - **Filtered in memory:** `RecordService.ListSystemsAsync` already reads the list's summary columns into memory and filters there; the owner filter works this way. Adding `Aliases` to that read lets `q` match names and aliases in C#. Nothing queries inside JSON in the database (spec 1 §3), and no new column or migration is needed.
+   - **Limits:** `q` is trimmed, and its length is capped. At the size of a department's catalogue (hundreds of systems), an in-memory filter is fine; search (sub-project 4) takes over beyond that.
+2. **`expiringSoon` on each systems-list item:** the number of certificates and secrets that have expired or expire within 30 days (`ExpiresOn <= today + 30`, where today is the UTC day, as for review dates), for the system and its components, read from `ExpiryWatches`. Archived components are left out.
+3. **`GET knowledge-entries?q=&page=&pageSize=`:** knowledge entries across all records, newest first. It is added to the existing `/knowledge-entries` group, which fits the API's conventions.
    - `q` matches a number ("KB-0031", "kb-31" or "31") exactly, or part of a title ignoring case.
    - Each item has its id, number, title, the record's id, name and kind, the parent system's name for a component, and the entry's date.
-   - Entries on archived records are left out unless `archived=true`.
+   - Entries on archived records are left out; the 2a screen has no archived switch.
 
 Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. If a gap shows up during planning, it is added in that phase's plan and recorded in its decisions.
 
@@ -151,9 +161,8 @@ Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. 
   - the filters and paging;
   - aliases matched ignoring case;
   - knowledge numbers in every accepted form;
-  - `expiringSoon` at the 30-day boundary, with components and archived records;
-  - roles;
-  - the migration on SQLite and the SQL Server model check.
+  - `expiringSoon` at the 30-day boundary, with already-expired items, components and archived records;
+  - roles.
 - **Client unit tests (Vitest):**
   - each field type's display (and editor in 2b): empty, normal and edge values;
   - the registry and the unknown-type fallback;
@@ -170,11 +179,12 @@ Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. 
 - **Playwright end-to-end tests:** they start in 2a and run against `dotnet run` with their own temporary database, secret key, attachments folder and home folder, using the sample data. Nothing touches the developer's data, user-secrets or `~/.aspnet`.
   - **2a flow:**
     1. sign in;
-    2. filter Systems to Harbor HR and open it;
-    3. see its six knowledge entries;
-    4. reveal the sample secret and see it hide again;
-    5. mark it reviewed;
-    6. switch to Dark, sign out and in, and find Dark still set.
+    2. filter Systems by the alias and open Harbor HR;
+    3. see its six knowledge entries and `svc_harbor_sftp` in its expiring list;
+    4. open the Payroll export feed component, where the sample secret value is stored;
+    5. reveal it and see it hide again;
+    6. mark Harbor HR reviewed;
+    7. switch to Dark, sign out and in, and find Dark still set.
   - **2b** adds: create a system, edit it, see a validation error and a conflict, and save.
   - **2c** adds: upload an image and see it inline, and add a knowledge entry.
 - **Done for each phase:**
@@ -193,6 +203,8 @@ Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. 
 
 ## 9. Open points to settle in the phase plans
 
-- **Name filter:** `SearchName` as a column versus a small projection table. The plan picks one with the migration in hand and records why.
+- **Size of 2a:** 2a is large: three small API additions plus a new list, two record pages, the field-type displays, the Knowledge list, the theme, the retry, and Playwright and axe. Its plan uses internal checkpoints (API, then the shared pieces and field displays, then the screens, then the end-to-end tests), each committed with the suite green. If the plan exceeds about 12 tasks, it is split into 2a-1 and 2a-2.
+
 - **Reveal permissions:** whether Readers may reveal secret values is settled by the existing API (Editors and Administrators only, 4a). The client follows it.
+- **Forms (2b):** signal forms or reactive forms (section 3, 2b).
 - **Rich text editor:** Tiptap's packages and their licences, and their compatibility with the Content-Security-Policy and with Angular 22 zoneless, are checked at the start of 2b.
