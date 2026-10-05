@@ -33,7 +33,9 @@ public sealed record SystemSummary(
     DateOnly NextReviewDue,
     DateTime? LastReviewedAt,
     bool IsArchived,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    int ExpiringSoon,
+    DateOnly? SoonestExpiry);
 
 /// <summary>One page of a list, with the total across all pages.</summary>
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
@@ -44,6 +46,9 @@ public sealed partial class RecordService
 
     /// <summary>The longest name filter accepted, after trimming.</summary>
     public const int MaxQueryLength = 100;
+
+    /// <summary>A certificate or secret counts as expiring soon when it expires within this many days, or already has.</summary>
+    public const int ExpiringSoonDays = 30;
 
     /// <summary>
     /// Systems ordered by name. At a few hundred systems the summary columns (never the document) are read and then
@@ -96,6 +101,7 @@ public sealed partial class RecordService
                 s.NextReviewDue,
                 s.LastReviewedAt,
                 s.IsArchived,
+                s.ArchiveBatchId,
                 s.CreatedAt,
                 s.UpdatedAt,
             })
@@ -118,9 +124,12 @@ public sealed partial class RecordService
             .ThenBy(s => s.CreatedAt)
             .ToList();
 
-        var page = matching
+        var pageRows = matching
             .Skip((int)Math.Min((long)(query.Page - 1) * query.PageSize, int.MaxValue))
             .Take(query.PageSize)
+            .ToList();
+        var expiring = await ExpiringSoonAsync(pageRows.Select(s => (s.Id, s.IsArchived, s.ArchiveBatchId)).ToList(), cancellationToken);
+        var page = pageRows
             .Select(s => new SystemSummary(
                 s.Id,
                 s.Name,
@@ -135,9 +144,47 @@ public sealed partial class RecordService
                 s.NextReviewDue,
                 s.LastReviewedAt,
                 s.IsArchived,
-                s.UpdatedAt))
+                s.UpdatedAt,
+                expiring.TryGetValue(s.Id, out var soon) ? soon.Count : 0,
+                expiring.TryGetValue(s.Id, out soon) ? soon.Soonest : null))
             .ToList();
         return OperationResult<PagedResult<SystemSummary>>.Ok(new PagedResult<SystemSummary>(page, matching.Count, query.Page, query.PageSize));
+    }
+
+    /// <summary>
+    /// For each system, how many certificates and secrets have expired or expire within <see cref="ExpiringSoonDays"/>
+    /// days (today is the UTC day, as for review dates), counting those of its components, and the soonest of their
+    /// dates. Read from <c>ExpiryWatches</c>. An active system counts its active components only; an archived system
+    /// counts its own items and those of the components archived with it (the same archive batch).
+    /// </summary>
+    private async Task<Dictionary<Guid, (int Count, DateOnly Soonest)>> ExpiringSoonAsync(
+        IReadOnlyList<(Guid Id, bool IsArchived, Guid? ArchiveBatchId)> systems,
+        CancellationToken cancellationToken)
+    {
+        if (systems.Count == 0)
+        {
+            return [];
+        }
+
+        var limit = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(ExpiringSoonDays);
+        var ids = systems.Select(s => s.Id).ToList();
+        var watches = await db.ExpiryWatches
+            .AsNoTracking()
+            .Where(w => ids.Contains(w.SystemId) && (w.Kind == WatchKind.Certificate || w.Kind == WatchKind.Secret) && w.ExpiresOn <= limit)
+            .Join(db.Records, w => w.RecordId, r => r.Id, (w, r) => new { w.SystemId, w.RecordId, w.ExpiresOn, r.IsArchived, r.ArchiveBatchId })
+            .ToListAsync(cancellationToken);
+        var bySystem = systems.ToDictionary(s => s.Id);
+        return watches
+            .Where(w =>
+            {
+                var system = bySystem[w.SystemId];
+                return w.RecordId == system.Id
+                    || (system.IsArchived
+                        ? w.IsArchived && w.ArchiveBatchId is not null && w.ArchiveBatchId == system.ArchiveBatchId
+                        : !w.IsArchived);
+            })
+            .GroupBy(w => w.SystemId)
+            .ToDictionary(g => g.Key, g => (g.Count(), g.Min(w => w.ExpiresOn)));
     }
 
     /// <summary><c>GET systems/{id}/components</c>: the system's component tree, ordered by SortOrder then name.</summary>

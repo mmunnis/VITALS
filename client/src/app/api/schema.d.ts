@@ -1066,6 +1066,10 @@ export interface components {
             isArchived: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** Format: int32 */
+            expiringSoon: number;
+            /** Format: date */
+            soonestExpiry: null | string;
         };
         /** @enum {string} */
         TemplateAppliesTo: "system" | "component";

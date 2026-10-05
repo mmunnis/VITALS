@@ -221,6 +221,11 @@ public sealed record ExpiringItemResponse(Guid RecordId, string RecordName, stri
 
 /// <summary>A system in the systems list.</summary>
 /// <param name="Aliases">Every alias, so the list can say which one a name filter matched.</param>
+/// <param name="ExpiringSoon">
+/// Certificates and secrets of the system and its components that have expired or expire within 30 days (today is the
+/// UTC day). An active system leaves out archived components; an archived one counts the components archived with it.
+/// </param>
+/// <param name="SoonestExpiry">The earliest expiry date among the counted items, or null when there are none.</param>
 public sealed record SystemListItemResponse(
     Guid Id,
     string Name,
@@ -235,7 +240,9 @@ public sealed record SystemListItemResponse(
     DateOnly NextReviewDue,
     DateTime? LastReviewedAt,
     bool IsArchived,
-    DateTime UpdatedAt)
+    DateTime UpdatedAt,
+    int ExpiringSoon,
+    DateOnly? SoonestExpiry)
 {
     public static SystemListItemResponse From(SystemSummary system) => new(
         system.Id,
@@ -251,7 +258,9 @@ public sealed record SystemListItemResponse(
         system.NextReviewDue,
         system.LastReviewedAt,
         system.IsArchived,
-        system.UpdatedAt);
+        system.UpdatedAt,
+        system.ExpiringSoon,
+        system.SoonestExpiry);
 
     public static PagedResult<SystemListItemResponse> Page(PagedResult<SystemSummary> page) =>
         new(page.Items.Select(From).ToList(), page.Total, page.Page, page.PageSize);

@@ -242,6 +242,57 @@ public sealed class RecordServiceReadTests : RecordTestBase
     }
 
     [Fact]
+    public async Task Listed_systems_count_certificates_and_secrets_that_expire_within_30_days_with_their_components()
+    {
+        // Today is 2026-10-03, so the window ends on 2026-11-02. The renewal date is watched too, but it is not a
+        // certificate or a secret; the archived component's secret no longer counts.
+        var system = await CreateSystemAsync(SystemInput("Harbor HR", """
+            {
+              "renewalDate": "2026-10-10",
+              "certificates": [
+                { "subject": "harbor.riverton.example", "expiresOn": "2026-11-02" },
+                { "subject": "harbor-int.riverton.example", "expiresOn": "2026-11-03" }
+              ]
+            }
+            """));
+        await CreateComponentAsync(system.Id, ComponentInput(valuesJson: """
+            { "secrets": [ { "name": "svc_harbor_sftp", "expiresOn": "2026-09-30" } ] }
+            """));
+        var retired = await CreateComponentAsync(system.Id, ComponentInput("Old feed", valuesJson: """
+            { "secrets": [ { "name": "svc_old_feed", "expiresOn": "2026-09-01" } ] }
+            """));
+        await ArchiveDirectlyAsync(retired.Id);
+        await CreateSystemAsync(SystemInput("Keystone Access"));
+
+        var page = await ListAsync(new SystemListQuery());
+
+        Assert.Equal((2, new DateOnly(2026, 9, 30)), (page.Items[0].ExpiringSoon, page.Items[0].SoonestExpiry));
+        Assert.Equal((0, (DateOnly?)null), (page.Items[1].ExpiringSoon, page.Items[1].SoonestExpiry));
+    }
+
+    [Fact]
+    public async Task An_archived_system_counts_its_own_items_and_those_of_the_components_archived_with_it()
+    {
+        var system = await CreateSystemAsync(SystemInput("PeopleTrack", """
+            { "certificates": [ { "subject": "peopletrack.riverton.example", "expiresOn": "2026-10-20" } ] }
+            """));
+        var feed = await CreateComponentAsync(system.Id, ComponentInput(valuesJson: """
+            { "secrets": [ { "name": "svc_peopletrack", "expiresOn": "2026-10-04" } ] }
+            """));
+        var earlier = await CreateComponentAsync(system.Id, ComponentInput("Old feed", valuesJson: """
+            { "secrets": [ { "name": "svc_old_feed", "expiresOn": "2026-09-01" } ] }
+            """));
+        var batch = Guid.NewGuid();
+        await ArchiveDirectlyAsync(earlier.Id);
+        await ArchiveDirectlyAsync(feed.Id, batch);
+        await ArchiveDirectlyAsync(system.Id, batch);
+
+        var item = Assert.Single((await ListAsync(new SystemListQuery(Archived: true))).Items);
+
+        Assert.Equal((2, new DateOnly(2026, 10, 4)), (item.ExpiringSoon, item.SoonestExpiry));
+    }
+
+    [Fact]
     public async Task Paging_outside_the_limits_is_invalid()
     {
         await using var db = Database.CreateContext();
