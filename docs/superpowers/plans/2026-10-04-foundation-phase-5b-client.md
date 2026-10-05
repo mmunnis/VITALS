@@ -3319,6 +3319,6 @@ The Foundation is complete with this phase. Sub-project 2 should know the follow
   - **Tests:** XSRF, session, guard and interceptor tests cover the failure paths.
 - **Publish smoke log:** an intermittent Kestrel `SslStream` "encryption operation failed (Bad address)" on macOS while closing an HTTP/2 connection. There is no VITALS code in the stack, and seven reruns were clean.
 - **Still open:**
-  - **The sign-in page's styling was not accepted.** Michael asked for a better design. Three Direction A options are being prepared in `docs/design-samples/sign-in/`, and the chosen one will replace the current page.
-  - **Contrast:** input and button borders (`--c-hairline-strong`) are below 3:1.
+  - ~~**The sign-in page's styling was not accepted.**~~ **Resolved after merge:** Michael chose the Legend plate design from three samples. It replaced the page in PR #12, and the security review's fixes followed (design log, "The sign-in page").
+  - **Contrast:** input and button borders (`--c-hairline-strong`) are below 3:1. The sign-in page uses `--c-steel` instead; the rest of the app decides this in sub-project 2.
   - **First run on Windows:** SQL Server, `dotnet run` and SpaProxy.
