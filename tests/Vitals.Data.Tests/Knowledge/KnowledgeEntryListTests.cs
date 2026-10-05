@@ -103,6 +103,20 @@ public sealed class KnowledgeEntryListTests : RecordTestBase
         Assert.Equal(expected, page.Items.Select(k => k.Number));
     }
 
+    [Theory]
+    [InlineData("\uFF13\uFF11")] // fullwidth 31
+    [InlineData("\u0663\u0661")] // Arabic-Indic 31
+    [InlineData("KB-\uFF13\uFF11")]
+    [InlineData("\u0967")] // Devanagari 1
+    public async Task Digits_that_are_not_ASCII_are_not_a_number_and_only_match_titles(string q)
+    {
+        await SampleAsync();
+
+        var page = await ListAsync(new KnowledgeListQuery(Q: q));
+
+        Assert.Empty(page.Items);
+    }
+
     [Fact]
     public async Task A_number_matches_exactly_and_never_a_longer_number()
     {

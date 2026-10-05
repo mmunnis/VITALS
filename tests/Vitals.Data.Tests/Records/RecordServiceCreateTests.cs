@@ -52,6 +52,41 @@ public sealed class RecordServiceCreateTests : RecordTestBase
     }
 
     [Fact]
+    public async Task More_than_fifty_aliases_are_refused_at_aliases()
+    {
+        await using var db = Database.CreateContext();
+        var result = await Records(db).CreateSystemAsync(new RecordInput
+        {
+            Name = "Harbor HR",
+            Aliases = [.. Enumerable.Range(1, 51).Select(i => $"Alias {i}")],
+            TypeCode = "vended",
+            ClassCode = "a",
+            TemplateId = SystemTemplateId,
+            Document = Doc("{}"),
+        });
+
+        Assert.Equal(OperationStatus.Invalid, result.Status);
+        Assert.Equal([new FieldError("aliases", "Use at most 50 aliases.")], result.Errors);
+    }
+
+    [Fact]
+    public async Task Fifty_aliases_are_accepted_and_names_differing_only_by_case_count_once()
+    {
+        var details = await CreateSystemAsync(new RecordInput
+        {
+            Name = "Harbor HR",
+            Aliases = [.. Enumerable.Range(1, 50).Select(i => $"Alias {i}"), "ALIAS 1", "alias 50"],
+            TypeCode = "vended",
+            ClassCode = "a",
+            TemplateId = SystemTemplateId,
+            Document = Doc("{}"),
+        });
+
+        Assert.Equal(50, details.Aliases.Count);
+        Assert.Equal("Alias 1", details.Aliases[0]);
+    }
+
+    [Fact]
     public async Task Invalid_columns_and_values_are_reported_at_their_paths_and_nothing_is_saved()
     {
         await using (var db = Database.CreateContext())

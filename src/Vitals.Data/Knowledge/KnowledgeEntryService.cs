@@ -176,11 +176,13 @@ public sealed partial class KnowledgeEntryService(VitalsDbContext db, FieldTypeR
 
     /// <summary>The entry number a filter names ("KB-0031", "kb-31", "KB 31", "0031" or "31"), or null.</summary>
     private static long? NumberIn(string? q) =>
-        q is not null && KnowledgeNumber().Match(q) is { Success: true } match
-            ? long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
+        q is not null
+        && KnowledgeNumber().Match(q) is { Success: true } match
+        && long.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number
             : null;
 
-    [GeneratedRegex(@"^(?:kb\s*-?\s*)?0*(\d{1,15})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:kb\s*-?\s*)?0*([0-9]{1,15})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KnowledgeNumber();
 
     /// <summary>

@@ -76,6 +76,20 @@ public class KnowledgeEntryEndpointsTests(VitalsApiFactory factory) : IClassFixt
         Assert.Contains(newer.Id(), byNumber!["items"]!.AsArray().Select(i => i!.Id()));
     }
 
+    [Theory]
+    [InlineData("\uFF13\uFF11")]
+    [InlineData("\u0663\u0661")]
+    [InlineData("KB-\uFF13\uFF11")]
+    [InlineData("\u0967")]
+    public async Task A_filter_of_digits_that_are_not_ASCII_is_an_ordinary_empty_search(string q)
+    {
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var response = await reader.Client.GetAsync($"/api/v1/knowledge-entries?q={Uri.EscapeDataString(q)}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task Bad_paging_and_an_overlong_filter_are_validation_problems()
     {
