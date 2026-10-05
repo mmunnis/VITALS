@@ -1,0 +1,58 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+export type IconName =
+  | 'alert' | 'archive' | 'book' | 'cert' | 'check' | 'chev' | 'chevl' | 'copy' | 'dash' | 'down' | 'ext'
+  | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'key' | 'layers' | 'link' | 'lock' | 'monitor'
+  | 'moon' | 'retry' | 'search' | 'sun' | 'systems' | 'x';
+
+/**
+ * An icon from the Direction A samples' symbol set, drawn inline (no sprite file, nothing loaded from elsewhere). It is
+ * decoration: hidden from screen readers, so the control around it carries the name. The host takes no box
+ * (display: contents), so the SVG sits where the sample's does.
+ */
+@Component({
+  selector: 'app-icon',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <svg [attr.class]="classes()" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      @switch (name()) {
+        @case ('alert') { <svg:path d="M12 3.5L2.5 20h19z"/><svg:path d="M12 10v4.5M12 17.3v.2"/> }
+        @case ('archive') { <svg:rect x="3" y="4" width="18" height="5" rx="1"/><svg:path d="M5 9v11h14V9M10 13h4"/> }
+        @case ('book') { <svg:path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><svg:path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><svg:path d="M9 7h6"/> }
+        @case ('cert') { <svg:rect x="3" y="4" width="18" height="12" rx="1"/><svg:path d="M7 8h10M7 11.5h5"/><svg:circle cx="16" cy="14" r="2.5"/><svg:path d="M14.5 16l-.5 4.5 2-1 2 1-.5-4.5"/> }
+        @case ('check') { <svg:path d="M5 12.5l4.5 4.5L19 7.5"/> }
+        @case ('chev') { <svg:path d="M9 6l6 6-6 6"/> }
+        @case ('chevl') { <svg:path d="M15 6l-6 6 6 6"/> }
+        @case ('copy') { <svg:rect x="8" y="8" width="12" height="12" rx="1"/><svg:path d="M16 8V4H4v12h4"/> }
+        @case ('dash') { <svg:rect x="3" y="3" width="7.5" height="9" rx="1"/><svg:rect x="13.5" y="3" width="7.5" height="5" rx="1"/><svg:rect x="13.5" y="11" width="7.5" height="10" rx="1"/><svg:rect x="3" y="15" width="7.5" height="6" rx="1"/> }
+        @case ('down') { <svg:path d="M6 9l6 6 6-6"/> }
+        @case ('ext') { <svg:path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/> }
+        @case ('eye') { <svg:path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><svg:circle cx="12" cy="12" r="3"/> }
+        @case ('eyeoff') { <svg:path d="M3 3l18 18"/><svg:path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/> }
+        @case ('file') { <svg:path d="M6 3h8l4 4v14H6z"/><svg:path d="M14 3v4h4"/> }
+        @case ('filter') { <svg:path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/> }
+        @case ('history') { <svg:path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><svg:path d="M3.5 3.5v5h5"/><svg:path d="M12 8v4l3 2"/> }
+        @case ('key') { <svg:circle cx="8" cy="15" r="4"/><svg:path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/> }
+        @case ('layers') { <svg:path d="M12 3l9 5-9 5-9-5z"/><svg:path d="M3 13l9 5 9-5"/> }
+        @case ('link') { <svg:path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><svg:path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/> }
+        @case ('lock') { <svg:rect x="5" y="11" width="14" height="10" rx="1"/><svg:path d="M8 11V7a4 4 0 0 1 8 0v4"/> }
+        @case ('monitor') { <svg:rect x="3" y="4" width="18" height="12" rx="1"/><svg:path d="M8 20h8M12 16v4"/> }
+        @case ('moon') { <svg:path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/> }
+        @case ('retry') { <svg:path d="M20 12a8 8 0 1 1-2.3-5.7"/><svg:path d="M20 4v5h-5"/> }
+        @case ('search') { <svg:circle cx="11" cy="11" r="6.5"/><svg:path d="M20 20l-4.2-4.2"/> }
+        @case ('sun') { <svg:circle cx="12" cy="12" r="4"/><svg:path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/> }
+        @case ('systems') { <svg:rect x="3" y="4" width="18" height="7" rx="1"/><svg:rect x="3" y="13" width="18" height="7" rx="1"/><svg:path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/> }
+        @case ('x') { <svg:path d="M6 6l12 12M18 6L6 18"/> }
+      }
+    </svg>
+  `,
+  styles: `:host { display: contents; }`,
+})
+export class Icon {
+  readonly name = input.required<IconName>();
+
+  /** xs 14 px, sm 16 px (the default), md 20 px. */
+  readonly size = input<'xs' | 'sm' | 'md'>('sm');
+
+  protected readonly classes = computed(() => (this.size() === 'sm' ? 'ico' : `ico ico--${this.size()}`));
+}
