@@ -224,7 +224,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists systems by name, one page at a time. Filters: type and class codes, part of the owner's name or email, template id, and archived (false lists active systems). */
+        /** Lists systems by name, one page at a time. Filters: q (part of the name or of any alias, at most 100 characters), type and class codes, part of the owner's name or email, template id, and archived (false lists active systems). */
         get: operations["ListSystems"];
         put?: never;
         /** Creates a system on its template's current version. Empty required fields are allowed and reported in missingRequired. */
@@ -408,6 +408,23 @@ export interface paths {
         put?: never;
         /** Files a knowledge entry on a system or component and gives it the next KB number. */
         post: operations["CreateKnowledgeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every knowledge entry on an active system or component, newest first, one page at a time. q matches a number exactly (KB-0031, kb-31 or 31) or part of a title, at most 100 characters. */
+        get: operations["ListAllKnowledgeEntries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -823,6 +840,22 @@ export interface components {
             /** Format: uuid */
             concurrencyStamp: string;
         };
+        KnowledgeListItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            displayNumber: string;
+            title: string;
+            tags: string[];
+            /** Format: uuid */
+            recordId: string;
+            recordName: string;
+            recordKind: components["schemas"]["RecordKind"];
+            systemName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         LayoutFieldResponse: {
             key: string;
             section: string;
@@ -893,6 +926,15 @@ export interface components {
         };
         PagedResultOfAuditEventResponse: {
             items: components["schemas"]["AuditEventResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfKnowledgeListItemResponse: {
+            items: components["schemas"]["KnowledgeListItemResponse"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -1051,6 +1093,7 @@ export interface components {
             id: string;
             name: string;
             shortDescription: null | string;
+            aliases: string[];
             typeCode: null | string;
             classCode: null | string;
             ownerName: null | string;
@@ -1065,6 +1108,10 @@ export interface components {
             isArchived: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** Format: int32 */
+            expiringSoon: number;
+            /** Format: date */
+            soonestExpiry: null | string;
         };
         /** @enum {string} */
         TemplateAppliesTo: "system" | "component";
@@ -1964,6 +2011,7 @@ export interface operations {
                 owner?: string;
                 template?: string;
                 archived?: boolean;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -3341,6 +3389,57 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAllKnowledgeEntries: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfKnowledgeListItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

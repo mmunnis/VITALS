@@ -2,6 +2,7 @@ using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
 using Vitals.Data.Knowledge;
+using Vitals.Data.Records;
 
 namespace Vitals.Api.Endpoints;
 
@@ -35,6 +36,13 @@ public static class KnowledgeEndpoints
             .WithSummary("Files a knowledge entry on a system or component and gives it the next KB number.");
 
         var knowledge = api.MapGroup("/knowledge-entries").WithTags("Knowledge");
+
+        knowledge.MapGet("", async (KnowledgeEntryService entries, CancellationToken cancellationToken, int page = 1, int pageSize = 25, string? q = null) =>
+                ApiResults.Ok(await entries.ListAsync(new KnowledgeListQuery(page, pageSize, q), cancellationToken), KnowledgeListItemResponse.Page))
+            .Produces<PagedResult<KnowledgeListItemResponse>>()
+            .ProducesValidationProblem()
+            .WithName("ListAllKnowledgeEntries")
+            .WithSummary("Every knowledge entry on an active system or component, newest first, one page at a time. q matches a number exactly (KB-0031, kb-31 or 31) or part of a title, at most 100 characters.");
 
         knowledge.MapGet("/{id:guid}", async (Guid id, KnowledgeEntryService entries, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await entries.GetAsync(id, cancellationToken), KnowledgeEntryResponse.From))

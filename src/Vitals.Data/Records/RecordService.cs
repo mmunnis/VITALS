@@ -245,10 +245,11 @@ public sealed partial class RecordService(
         }
 
         var aliases = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < (input.Aliases?.Count ?? 0); i++)
         {
             var alias = input.Aliases![i]?.Trim();
-            if (string.IsNullOrEmpty(alias) || aliases.Contains(alias, StringComparer.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(alias) || seen.Contains(alias))
             {
                 continue;
             }
@@ -259,6 +260,13 @@ public sealed partial class RecordService(
                 continue;
             }
 
+            if (aliases.Count == MaxAliases)
+            {
+                errors.Add(new FieldError("aliases", $"Use at most {MaxAliases} aliases."));
+                break;
+            }
+
+            seen.Add(alias);
             aliases.Add(alias);
         }
 
@@ -329,6 +337,9 @@ public sealed partial class RecordService(
 
         return trimmed;
     }
+
+    /// <summary>The most aliases a record can have.</summary>
+    private const int MaxAliases = 50;
 
     private static string TooLong(int maxLength) => $"Use at most {maxLength} characters.";
 

@@ -233,3 +233,31 @@
   --fs-legend: clamp(64px, 12.4vh, 112px);
   --fs-legend-sm: 34px;
 }
+
+/* Sub-project 2a sizes, from the 2a samples (docs/design-samples/sub-project-2a/, approved 2026-10-05). Nothing above is
+   changed. */
+:root {
+  --spine-w: 64px;
+  --spine-w-sm: 48px;
+  --fs-spine: 34px;
+  --fs-spine-sm: 26px;
+  --hatch: 6px;
+  --lamp: 7px;
+  --switch-w: 38px;
+  --switch-h: 22px;
+  --switch-knob: 14px;
+  --tick-w: 4px;
+  --tick-h: 14px;
+  --dialog-w-sm: 460px;
+  --empty-w: 560px;
+  --qbox-w: 360px;
+  --col-type: 116px;
+  --col-type-sm: 100px;
+  --col-owner: 176px;
+  --col-owner-sm: 150px;
+  --col-rev: 188px;
+  --col-exp: 132px;
+  --col-kb: 112px;
+  --col-where: 300px;
+  --col-date: 168px;
+}

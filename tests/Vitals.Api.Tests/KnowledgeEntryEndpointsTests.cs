@@ -50,6 +50,59 @@ public class KnowledgeEntryEndpointsTests(VitalsApiFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task Readers_list_every_entry_newest_first_with_its_record_and_system()
+    {
+        var (editor, system) = await SystemAsync();
+        var templates = await factory.ReferenceDataAsync();
+        var component = await (await editor.Client.PostAsJsonAsync($"/api/v1/systems/{system.Id()}/components", new { name = "Payroll export feed", templateId = templates.Component })).JsonAsync();
+        var title = RecordApi.UniqueName("Export");
+        var older = await CreateAsync(editor, system.Id(), $"{title} on the system");
+        var newer = await CreateAsync(editor, component.Id(), $"{title} on the component");
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var page = await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/knowledge-entries?q={Uri.EscapeDataString(title.ToUpperInvariant())}&pageSize=10");
+        var byNumber = await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/knowledge-entries?q=kb-{newer["number"]!.GetValue<long>()}");
+
+        Assert.Equal(2, page!["total"]!.GetValue<int>());
+        var items = page["items"]!.AsArray();
+        Assert.Equal([newer.Id(), older.Id()], items.Select(i => i!.Id()));
+        Assert.Equal(newer["displayNumber"]!.GetValue<string>(), items[0]!["displayNumber"]!.GetValue<string>());
+        Assert.Equal("component", items[0]!["recordKind"]!.GetValue<string>());
+        Assert.Equal(component.Id(), items[0]!["recordId"]!.GetValue<Guid>());
+        Assert.Equal("Payroll export feed", items[0]!["recordName"]!.GetValue<string>());
+        Assert.Equal(system["name"]!.GetValue<string>(), items[0]!["systemName"]!.GetValue<string>());
+        Assert.Null(items[1]!["systemName"]);
+        Assert.Equal(["payroll", "sftp"], items[0]!["tags"]!.AsArray().Select(t => t!.GetValue<string>()));
+        Assert.Contains(newer.Id(), byNumber!["items"]!.AsArray().Select(i => i!.Id()));
+    }
+
+    [Theory]
+    [InlineData("\uFF13\uFF11")]
+    [InlineData("\u0663\u0661")]
+    [InlineData("KB-\uFF13\uFF11")]
+    [InlineData("\u0967")]
+    public async Task A_filter_of_digits_that_are_not_ASCII_is_an_ordinary_empty_search(string q)
+    {
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var response = await reader.Client.GetAsync($"/api/v1/knowledge-entries?q={Uri.EscapeDataString(q)}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Bad_paging_and_an_overlong_filter_are_validation_problems()
+    {
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var errors = await (await reader.Client.GetAsync($"/api/v1/knowledge-entries?page=0&pageSize=201&q={new string('x', 101)}")).ErrorsAsync();
+
+        Assert.Equal(["Use a page number of 1 or more."], errors["page"]);
+        Assert.Equal(["Use a page size from 1 to 200."], errors["pageSize"]);
+        Assert.Equal(["Use at most 100 characters."], errors["q"]);
+    }
+
+    [Fact]
     public async Task Validation_errors_come_back_at_the_documented_paths()
     {
         var (editor, system) = await SystemAsync();

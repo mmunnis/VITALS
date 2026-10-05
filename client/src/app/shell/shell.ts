@@ -4,11 +4,14 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { signInReasons } from '../auth/sign-in-reason';
+import { PreferencesService } from '../preferences/preferences.service';
+import { ThemeSwitch } from '../preferences/theme-switch';
+import { Toasts } from '../shared/toasts';
 
 /** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="app">
@@ -40,6 +43,7 @@ import { signInReasons } from '../auth/sign-in-reason';
       <div class="main">
         <header class="topbar">
           <div class="topbar__spacer"></div>
+          <app-theme-switch />
           @if (auth.user(); as user) {
             <div class="user">
               <span class="avatar" aria-hidden="true">{{ initials() }}</span>
@@ -57,6 +61,7 @@ import { signInReasons } from '../auth/sign-in-reason';
         </main>
       </div>
     </div>
+    <app-toasts />
   `,
   styles: `
     .skip-link {
@@ -116,6 +121,7 @@ import { signInReasons } from '../auth/sign-in-reason';
       .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
       .rail { height: var(--rail-h-m); flex-direction: row; align-items: center; padding: 0 var(--s-2); border-right: 0; border-bottom: var(--line) solid var(--c-rail-line); }
       .rail__logo { flex-direction: row; padding: 0 var(--s-2) 0 0; border-bottom: 0; border-right: var(--line) solid var(--c-rail-line); gap: var(--s-2); }
+      .logo-mark { width: var(--avatar); height: var(--avatar); font-size: var(--fs-lg); }
       .rail__nav { flex-direction: row; padding: 0; flex: 1; justify-content: space-around; gap: 0; }
       .rail__link { padding: var(--s-1); font-size: var(--fs-2xs); }
       .rail__link .ico { width: var(--icon-sm); height: var(--icon-sm); }
@@ -132,6 +138,7 @@ import { signInReasons } from '../auth/sign-in-reason';
 })
 export class Shell {
   protected readonly auth = inject(AuthService);
+  private readonly preferences = inject(PreferencesService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -181,6 +188,8 @@ export class Shell {
 
     this.signingOut.set(true);
     try {
+      // A preference changed a moment ago is saved while the session still exists.
+      await this.preferences.flush();
       await this.auth.signOut();
       // The sign-in page confirms it ("You're signed out.").
       await this.router.navigateByUrl(`/sign-in?reason=${signInReasons.signedOut}`);

@@ -331,3 +331,23 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - The organization name in the sample ("Riverton County IT") isn't shown, because nothing tells an anonymous visitor the organization's name yet.
 - The page shows the server's address and the client version, both already visible to anyone who loads the page.
 
+
+## 2026-10-05: Sub-project 2a-1 (API additions and field displays)
+
+**The Systems list filters names and aliases in memory.** `RecordService.ListSystemsAsync` already reads the summary columns and filters there, so `q` needs no new column or migration. A system can have at most 50 aliases. *Why:* nothing queries inside JSON in the database (spec 1 §3), and a department's catalogue is small. Search (sub-project 4) takes over beyond that.
+
+**Number filters accept only ASCII digits.** *Why:* `\d` in .NET matches any Unicode digit, which `long.Parse` rejects; full-width digits gave a 500.
+
+**Reading pages show values through a field-type registry provided as an injection token.** Unknown type keys show their stored JSON, read-only. *Why:* a new field type is one entry on each side, and tests can replace the registry.
+
+**Rich text gets a second sanitizing layer in the client.** It keeps only the server's tags, `href` on links and `src`/`alt` on images. Links open in a new tab with `rel="noopener noreferrer"`, and `attachment:{guid}` images map to `/api/v1/attachments/{guid}`. *Why:* defence in depth if bad markup ever got past the server.
+
+**Only `http`, `https` and `mailto` become links.** A `mailto:` keeps only a plain address. *Why:* no script URLs, and no hidden `bcc` or pre-filled body.
+
+**Preferences are saved 400 ms after the last change, one save at a time, and never overwrite keys the client didn't read.** *Why:* the theme switch must not flood the API or revert itself.
+
+**A stale antiforgery token is refreshed once and the request retried once.** The refresh is shared by concurrent requests, and it applies only to unsafe same-origin `/api/` requests refused with the exact title. *Why:* sessions outlive tokens. The refused attempt never reached a handler, so retrying is safe.
+
+**Accepted for now (2a-1):**
+- If another tab signs in as someone else, a retried write or a preference save completes as that user. Only one person uses a browser at a time.
+- A preference changed less than 0.4 s before a full page reload is lost.

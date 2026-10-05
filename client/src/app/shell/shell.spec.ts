@@ -4,15 +4,18 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { MeResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
+import { PreferencesService, type Theme } from '../preferences/preferences.service';
 import { Placeholder } from './placeholder';
 import { Shell } from './shell';
 
 describe('Shell', () => {
   const user = signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
   const signOut = vi.fn().mockResolvedValue(undefined);
+  const flush = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(async () => {
     signOut.mockClear();
+    flush.mockClear();
     await TestBed.configureTestingModule({
       imports: [Shell],
       providers: [
@@ -27,6 +30,7 @@ describe('Shell', () => {
           },
         ], withComponentInputBinding()),
         { provide: AuthService, useValue: { user, signOut } },
+        { provide: PreferencesService, useValue: { theme: signal<Theme>('system'), setTheme: vi.fn(), flush } },
       ],
     }).compileComponents();
   });
@@ -52,6 +56,34 @@ describe('Shell', () => {
 
     expect(signOut).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/sign-in?reason=signed-out');
+  });
+
+  it('has the theme switch in the top bar', async () => {
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.topbar app-theme-switch [role="group"]')).not.toBeNull();
+  });
+
+  it('has a polite region for toasts', async () => {
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.toasts[role="status"]')).not.toBeNull();
+  });
+
+  it('saves a waiting preference before signing out', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const order: string[] = [];
+    flush.mockImplementationOnce(async () => order.push('flush'));
+    signOut.mockImplementationOnce(async () => order.push('signOut'));
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar > .btn')!.click();
+    await fixture.whenStable();
+
+    expect(order).toEqual(['flush', 'signOut']);
   });
 
   it('hides the visible name and role from screen readers, which hear them once in the “Signed in as” text', async () => {

@@ -14,6 +14,16 @@ namespace Vitals.Api.Tests;
 
 public class AntiforgeryAndLimitTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
+    [Fact]
+    public void The_stale_token_title_is_the_clients_contract()
+    {
+        // The client fetches a fresh token and retries when a 400 carries exactly this title
+        // (client/src/app/auth/antiforgery-retry.interceptor.ts, ANTIFORGERY_TITLE). Change both together.
+        Assert.Equal(
+            "The antiforgery token is missing or out of date. Fetch GET /api/v1/auth/antiforgery and try again.",
+            AntiforgeryMiddleware.Title);
+    }
+
     [Theory]
     [InlineData("POST")]
     [InlineData("PUT")]

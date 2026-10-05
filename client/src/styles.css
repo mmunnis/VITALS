@@ -11,3 +11,7 @@
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/forms.css';
+@import './styles/controls.css';
+@import './styles/components.css';
+@import './styles/register.css';
+@import './styles/record.css';

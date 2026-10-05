@@ -191,6 +191,46 @@ public sealed class RecordServiceReadTests : RecordTestBase
     }
 
     [Fact]
+    public async Task The_name_filter_matches_part_of_a_name_or_an_alias_ignoring_case()
+    {
+        await CreateSystemAsync(SystemInput("Harbor HR") with { Aliases = ["HRIS", "the HR system"] });
+        await CreateSystemAsync(SystemInput("Permit Portal") with { Aliases = ["ePermits"] });
+        await CreateSystemAsync(SystemInput("Keystone Access") with { Aliases = ["Badges"] });
+
+        Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery(Q: "hris"))).Items.Select(s => s.Name));
+        Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(Q: "PERMIT"))).Items.Select(s => s.Name));
+        Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery(Q: "  harbor h  "))).Items.Select(s => s.Name));
+        Assert.Equal(["Harbor HR", "Keystone Access", "Permit Portal"], (await ListAsync(new SystemListQuery(Q: "S"))).Items.Select(s => s.Name));
+        Assert.Equal(["Keystone Access"], (await ListAsync(new SystemListQuery(Q: "badge"))).Items.Select(s => s.Name));
+        Assert.Empty((await ListAsync(new SystemListQuery(Q: "payroll"))).Items);
+        Assert.Equal(3, (await ListAsync(new SystemListQuery(Q: "   "))).Total);
+    }
+
+    [Fact]
+    public async Task Listed_systems_carry_their_aliases()
+    {
+        await CreateSystemAsync(SystemInput("Harbor HR") with { Aliases = ["HRIS", "Harbor", "the HR system"] });
+        await CreateSystemAsync(SystemInput("Keystone Access"));
+
+        var page = await ListAsync(new SystemListQuery());
+
+        Assert.Equal(["HRIS", "Harbor", "the HR system"], page.Items[0].Aliases);
+        Assert.Empty(page.Items[1].Aliases);
+    }
+
+    [Fact]
+    public async Task A_name_filter_longer_than_the_limit_is_invalid()
+    {
+        await using var db = Database.CreateContext();
+
+        var result = await Records(db).ListSystemsAsync(new SystemListQuery(Q: new string('a', RecordService.MaxQueryLength + 1)));
+        var trimmed = await Records(db).ListSystemsAsync(new SystemListQuery(Q: $"  {new string('a', RecordService.MaxQueryLength)}  "));
+
+        Assert.Equal([new FieldError("q", "Use at most 100 characters.")], result.Errors);
+        Assert.True(trimmed.IsOk);
+    }
+
+    [Fact]
     public async Task Archived_systems_are_listed_only_when_asked_for()
     {
         await CreateSystemAsync();
@@ -199,6 +239,57 @@ public sealed class RecordServiceReadTests : RecordTestBase
 
         Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery())).Items.Select(s => s.Name));
         Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(Archived: true))).Items.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task Listed_systems_count_certificates_and_secrets_that_expire_within_30_days_with_their_components()
+    {
+        // Today is 2026-10-03, so the window ends on 2026-11-02. The renewal date is watched too, but it is not a
+        // certificate or a secret; the archived component's secret no longer counts.
+        var system = await CreateSystemAsync(SystemInput("Harbor HR", """
+            {
+              "renewalDate": "2026-10-10",
+              "certificates": [
+                { "subject": "harbor.riverton.example", "expiresOn": "2026-11-02" },
+                { "subject": "harbor-int.riverton.example", "expiresOn": "2026-11-03" }
+              ]
+            }
+            """));
+        await CreateComponentAsync(system.Id, ComponentInput(valuesJson: """
+            { "secrets": [ { "name": "svc_harbor_sftp", "expiresOn": "2026-09-30" } ] }
+            """));
+        var retired = await CreateComponentAsync(system.Id, ComponentInput("Old feed", valuesJson: """
+            { "secrets": [ { "name": "svc_old_feed", "expiresOn": "2026-09-01" } ] }
+            """));
+        await ArchiveDirectlyAsync(retired.Id);
+        await CreateSystemAsync(SystemInput("Keystone Access"));
+
+        var page = await ListAsync(new SystemListQuery());
+
+        Assert.Equal((2, new DateOnly(2026, 9, 30)), (page.Items[0].ExpiringSoon, page.Items[0].SoonestExpiry));
+        Assert.Equal((0, (DateOnly?)null), (page.Items[1].ExpiringSoon, page.Items[1].SoonestExpiry));
+    }
+
+    [Fact]
+    public async Task An_archived_system_counts_its_own_items_and_those_of_the_components_archived_with_it()
+    {
+        var system = await CreateSystemAsync(SystemInput("PeopleTrack", """
+            { "certificates": [ { "subject": "peopletrack.riverton.example", "expiresOn": "2026-10-20" } ] }
+            """));
+        var feed = await CreateComponentAsync(system.Id, ComponentInput(valuesJson: """
+            { "secrets": [ { "name": "svc_peopletrack", "expiresOn": "2026-10-04" } ] }
+            """));
+        var earlier = await CreateComponentAsync(system.Id, ComponentInput("Old feed", valuesJson: """
+            { "secrets": [ { "name": "svc_old_feed", "expiresOn": "2026-09-01" } ] }
+            """));
+        var batch = Guid.NewGuid();
+        await ArchiveDirectlyAsync(earlier.Id);
+        await ArchiveDirectlyAsync(feed.Id, batch);
+        await ArchiveDirectlyAsync(system.Id, batch);
+
+        var item = Assert.Single((await ListAsync(new SystemListQuery(Archived: true))).Items);
+
+        Assert.Equal((2, new DateOnly(2026, 10, 4)), (item.ExpiringSoon, item.SoonestExpiry));
     }
 
     [Fact]

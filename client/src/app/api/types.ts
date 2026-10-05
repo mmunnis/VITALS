@@ -10,5 +10,24 @@ export type ProblemDetails = Schemas['ProblemDetails'];
 /** Every 409: reload when it carries currentConcurrencyStamp or currentVersion, otherwise keep the user's edits. */
 export type ConflictProblem = Schemas['ConflictProblem'];
 
+/** A system or component as the record pages read it: columns, layout, values, components and watched dates. */
+export type RecordResponse = Schemas['RecordResponse'];
+export type LayoutSection = Schemas['LayoutSectionResponse'];
+export type LayoutField = Schemas['LayoutFieldResponse'];
+export type ComponentNode = Schemas['ComponentNodeResponse'];
+export type ExpiringItem = Schemas['ExpiringItemResponse'];
+export type RecordLink = Schemas['RecordLinkResponse'];
+export type Attachment = Schemas['AttachmentResponse'];
+export type KnowledgeEntry = Schemas['KnowledgeEntryResponse'];
+export type AddedReview = Schemas['AddedReviewResponse'];
+export type RevealedSecret = Schemas['RevealedSecretResponse'];
+export type SystemListItem = Schemas['SystemListItemResponse'];
+export type SystemListPage = Schemas['PagedResultOfSystemListItemResponse'];
+export type KnowledgeListItem = Schemas['KnowledgeListItemResponse'];
+export type KnowledgeListPage = Schemas['PagedResultOfKnowledgeListItemResponse'];
+export type LookupList = Schemas['LookupListResponse'];
+export type LookupValue = Schemas['LookupValueResponse'];
+export type TemplateSummary = Schemas['TemplateSummaryResponse'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';

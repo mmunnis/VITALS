@@ -29,7 +29,7 @@ export const authErrorInterceptor: HttpInterceptorFn = (request, next) => {
 };
 
 /** True for a URL on the app's own origin under /api/, however it is written (relative or absolute). */
-function isApiRequest(url: string): boolean {
+export function isApiRequest(url: string): boolean {
   try {
     const target = new URL(url, window.location.href);
     return target.origin === window.location.origin && target.pathname.startsWith('/api/');

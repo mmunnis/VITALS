@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Vitals.Api.Auth;
 using Vitals.Api.Http;
 using Vitals.Api.Tests.Support;
@@ -159,6 +160,66 @@ public class SystemEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
         Assert.Equal(2, second["page"]!.GetValue<int>());
         Assert.Equal(2, classB!["total"]!.GetValue<int>());
         Assert.Equal("Vended System", classB["items"]![0]!["templateName"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_list_finds_a_system_by_part_of_an_alias_ignoring_case_and_names_its_aliases()
+    {
+        var templates = await factory.ReferenceDataAsync();
+        var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
+        var alias = RecordApi.UniqueName("HRIS");
+        var body = RecordApi.NewSystem(templates.System, RecordApi.UniqueName("Harbor HR"));
+        body["aliases"] = new JsonArray("Harbor", alias);
+        Assert.Equal(HttpStatusCode.Created, (await editor.Client.PostAsJsonAsync("/api/v1/systems", body)).StatusCode);
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var page = await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/systems?q={Uri.EscapeDataString($"  {alias[2..].ToLowerInvariant()}  ")}");
+
+        var item = Assert.Single(page!["items"]!.AsArray())!;
+        Assert.Equal(body["name"]!.GetValue<string>(), item["name"]!.GetValue<string>());
+        Assert.Equal(["Harbor", alias], item["aliases"]!.AsArray().Select(a => a!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task List_items_count_certificates_and_secrets_expiring_within_30_days_and_name_the_soonest_date()
+    {
+        var templates = await factory.ReferenceDataAsync();
+        var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
+        // The UTC day by the app's own clock, which is what the list counts from.
+        var today = DateOnly.FromDateTime(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        var body = RecordApi.NewSystem(templates.System, RecordApi.UniqueName("Keystone Access"));
+        body["extraFields"] = new JsonArray(new JsonObject
+        {
+            ["key"] = "certificates",
+            ["section"] = "overview",
+            ["label"] = "Certificates",
+            ["type"] = "list",
+            ["settings"] = new JsonObject { ["itemType"] = "certificate" },
+        });
+        body["values"] = new JsonObject
+        {
+            ["certificates"] = new JsonArray(
+                new JsonObject { ["subject"] = "keystone-mgmt", ["expiresOn"] = today.AddDays(30).ToString("yyyy-MM-dd") },
+                new JsonObject { ["subject"] = "keystone-app", ["expiresOn"] = today.AddDays(6).ToString("yyyy-MM-dd") },
+                new JsonObject { ["subject"] = "keystone-int", ["expiresOn"] = today.AddDays(31).ToString("yyyy-MM-dd") }),
+        };
+        Assert.Equal(HttpStatusCode.Created, (await editor.Client.PostAsJsonAsync("/api/v1/systems", body)).StatusCode);
+
+        var page = await editor.Client.GetFromJsonAsync<JsonObject>($"/api/v1/systems?q={Uri.EscapeDataString(body["name"]!.GetValue<string>())}");
+
+        var item = Assert.Single(page!["items"]!.AsArray())!;
+        Assert.Equal(2, item["expiringSoon"]!.GetValue<int>());
+        Assert.Equal(today.AddDays(6).ToString("yyyy-MM-dd"), item["soonestExpiry"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_name_filter_over_100_characters_is_a_validation_problem_at_q()
+    {
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var errors = await (await reader.Client.GetAsync($"/api/v1/systems?q={new string('x', 101)}")).ErrorsAsync();
+
+        Assert.Equal(["Use at most 100 characters."], errors["q"]);
     }
 
     [Fact]

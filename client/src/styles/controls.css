@@ -1,0 +1,56 @@
+/*
+ * Controls of the reading screens, from the 2a samples' SHARED COMPONENTS (docs/design-samples/sub-project-2a/):
+ * the compact input of a filter cell, the text area, selects with an SVG chevron, the switch, and rows per page. The
+ * full-height .input of forms.css (the sign-in page) stays as it is; .input--sm makes it compact. Every border is
+ * --c-steel (WCAG 1.4.11).
+ */
+.input--sm { height: var(--control-h); font-size: var(--fs-md); line-height: 1.4; }
+.input::placeholder, .textarea::placeholder { color: var(--c-steel); }
+.textarea {
+  width: 100%; min-height: calc(var(--control-h) * 2.4); padding: var(--s-2) var(--s-3); resize: vertical;
+  background: var(--c-raised); color: var(--c-ink); border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  font-size: var(--fs-md); line-height: 1.45;
+}
+.textarea:hover { border-color: var(--c-ink); }
+.textarea:focus { outline: var(--line-2) solid transparent; outline-offset: var(--s-0); border-color: var(--c-focus); box-shadow: 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.flabel small { font: 400 var(--fs-xs)/1 var(--f-body); text-transform: none; letter-spacing: 0; color: var(--c-steel); margin-left: var(--s-1); }
+.help { font-size: var(--fs-sm); color: var(--c-steel); }
+
+/* Select wrapper (chevron drawn with SVG, not a data URL) */
+.select { position: relative; display: inline-flex; }
+.select select {
+  appearance: none; -webkit-appearance: none;
+  height: var(--control-h); padding: 0 var(--s-7) 0 var(--s-3); width: 100%;
+  background: var(--c-raised); border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  font-size: var(--fs-md); color: var(--c-ink);
+}
+.select select:hover { border-color: var(--c-ink); }
+.select--sm select { height: var(--control-h-sm); font-size: var(--fs-sm); padding-right: var(--s-6); }
+.select .ico { position: absolute; right: var(--s-2); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--c-steel); }
+.select select:focus { outline: var(--line-2) solid transparent; border-color: var(--c-focus); box-shadow: 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.select--block { display: flex; }
+.rpp { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--c-steel); }
+
+/* Switch */
+.switch {
+  display: inline-flex; align-items: center; gap: var(--s-2); height: var(--control-h);
+  padding: 0; border: 0; background: none; color: var(--c-ink); font-size: var(--fs-md); font-weight: 500; text-align: left;
+}
+.switch__track {
+  position: relative; flex: none; width: var(--switch-w); height: var(--switch-h);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1); background: var(--c-raised);
+  transition: background var(--dur) var(--ease);
+}
+.switch__track::after {
+  content: ""; position: absolute; top: calc((var(--switch-h) - var(--switch-knob)) / 2 - var(--line)); left: var(--s-0);
+  width: var(--switch-knob); height: var(--switch-knob); border-radius: var(--r-1);
+  background: var(--c-steel); transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.switch[aria-checked="true"] .switch__track { background: var(--c-block); border-color: var(--c-block); }
+.switch[aria-checked="true"] .switch__track::after { transform: translateX(calc(var(--switch-w) - var(--switch-knob) - var(--s-0) * 2 - var(--line) * 2)); background: var(--c-amber); }
+
+@media (forced-colors: active) {
+  .switch[aria-checked="true"] .switch__track::after { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .switch__track::after { background: CanvasText; }
+  .textarea:focus, .select select:focus { outline-color: Highlight; }
+}
