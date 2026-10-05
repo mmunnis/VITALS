@@ -224,7 +224,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists systems by name, one page at a time. Filters: type and class codes, part of the owner's name or email, template id, and archived (false lists active systems). */
+        /** Lists systems by name, one page at a time. Filters: q (part of the name or of any alias, at most 100 characters), type and class codes, part of the owner's name or email, template id, and archived (false lists active systems). */
         get: operations["ListSystems"];
         put?: never;
         /** Creates a system on its template's current version. Empty required fields are allowed and reported in missingRequired. */
@@ -1051,6 +1051,7 @@ export interface components {
             id: string;
             name: string;
             shortDescription: null | string;
+            aliases: string[];
             typeCode: null | string;
             classCode: null | string;
             ownerName: null | string;
@@ -1964,6 +1965,7 @@ export interface operations {
                 owner?: string;
                 template?: string;
                 archived?: boolean;
+                q?: string;
             };
             header?: never;
             path?: never;

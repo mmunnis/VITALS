@@ -22,14 +22,15 @@ public static class SystemRecordEndpoints
                     [FromQuery(Name = "class")] string? classCode = null,
                     string? owner = null,
                     [FromQuery(Name = "template")] Guid? templateId = null,
-                    bool archived = false) =>
+                    bool archived = false,
+                    string? q = null) =>
                 ApiResults.Ok(
-                    await records.ListSystemsAsync(new SystemListQuery(page, pageSize, typeCode, classCode, owner, templateId, archived), cancellationToken),
+                    await records.ListSystemsAsync(new SystemListQuery(page, pageSize, typeCode, classCode, owner, templateId, archived, q), cancellationToken),
                     SystemListItemResponse.Page))
             .Produces<PagedResult<SystemListItemResponse>>()
             .ProducesValidationProblem()
             .WithName("ListSystems")
-            .WithSummary("Lists systems by name, one page at a time. Filters: type and class codes, part of the owner's name or email, template id, and archived (false lists active systems).");
+            .WithSummary("Lists systems by name, one page at a time. Filters: q (part of the name or of any alias, at most 100 characters), type and class codes, part of the owner's name or email, template id, and archived (false lists active systems).");
 
         systems.MapGet("/{id:guid}", async (Guid id, RecordService records, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await records.GetAsync(id, RecordKind.System, cancellationToken), RecordResponse.From))

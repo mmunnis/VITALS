@@ -220,10 +220,12 @@ public sealed record ExpiringItemResponse(Guid RecordId, string RecordName, stri
 }
 
 /// <summary>A system in the systems list.</summary>
+/// <param name="Aliases">Every alias, so the list can say which one a name filter matched.</param>
 public sealed record SystemListItemResponse(
     Guid Id,
     string Name,
     string? ShortDescription,
+    IReadOnlyList<string> Aliases,
     string? TypeCode,
     string? ClassCode,
     string? OwnerName,
@@ -239,6 +241,7 @@ public sealed record SystemListItemResponse(
         system.Id,
         system.Name,
         system.ShortDescription,
+        system.Aliases,
         system.TypeCode,
         system.ClassCode,
         system.OwnerName,

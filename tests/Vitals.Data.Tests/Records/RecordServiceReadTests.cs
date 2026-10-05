@@ -191,6 +191,46 @@ public sealed class RecordServiceReadTests : RecordTestBase
     }
 
     [Fact]
+    public async Task The_name_filter_matches_part_of_a_name_or_an_alias_ignoring_case()
+    {
+        await CreateSystemAsync(SystemInput("Harbor HR") with { Aliases = ["HRIS", "the HR system"] });
+        await CreateSystemAsync(SystemInput("Permit Portal") with { Aliases = ["ePermits"] });
+        await CreateSystemAsync(SystemInput("Keystone Access") with { Aliases = ["Badges"] });
+
+        Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery(Q: "hris"))).Items.Select(s => s.Name));
+        Assert.Equal(["Permit Portal"], (await ListAsync(new SystemListQuery(Q: "PERMIT"))).Items.Select(s => s.Name));
+        Assert.Equal(["Harbor HR"], (await ListAsync(new SystemListQuery(Q: "  harbor h  "))).Items.Select(s => s.Name));
+        Assert.Equal(["Harbor HR", "Keystone Access", "Permit Portal"], (await ListAsync(new SystemListQuery(Q: "S"))).Items.Select(s => s.Name));
+        Assert.Equal(["Keystone Access"], (await ListAsync(new SystemListQuery(Q: "badge"))).Items.Select(s => s.Name));
+        Assert.Empty((await ListAsync(new SystemListQuery(Q: "payroll"))).Items);
+        Assert.Equal(3, (await ListAsync(new SystemListQuery(Q: "   "))).Total);
+    }
+
+    [Fact]
+    public async Task Listed_systems_carry_their_aliases()
+    {
+        await CreateSystemAsync(SystemInput("Harbor HR") with { Aliases = ["HRIS", "Harbor", "the HR system"] });
+        await CreateSystemAsync(SystemInput("Keystone Access"));
+
+        var page = await ListAsync(new SystemListQuery());
+
+        Assert.Equal(["HRIS", "Harbor", "the HR system"], page.Items[0].Aliases);
+        Assert.Empty(page.Items[1].Aliases);
+    }
+
+    [Fact]
+    public async Task A_name_filter_longer_than_the_limit_is_invalid()
+    {
+        await using var db = Database.CreateContext();
+
+        var result = await Records(db).ListSystemsAsync(new SystemListQuery(Q: new string('a', RecordService.MaxQueryLength + 1)));
+        var trimmed = await Records(db).ListSystemsAsync(new SystemListQuery(Q: $"  {new string('a', RecordService.MaxQueryLength)}  "));
+
+        Assert.Equal([new FieldError("q", "Use at most 100 characters.")], result.Errors);
+        Assert.True(trimmed.IsOk);
+    }
+
+    [Fact]
     public async Task Archived_systems_are_listed_only_when_asked_for()
     {
         await CreateSystemAsync();

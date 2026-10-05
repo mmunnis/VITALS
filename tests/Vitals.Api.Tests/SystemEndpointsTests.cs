@@ -162,6 +162,34 @@ public class SystemEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
     }
 
     [Fact]
+    public async Task The_list_finds_a_system_by_part_of_an_alias_ignoring_case_and_names_its_aliases()
+    {
+        var templates = await factory.ReferenceDataAsync();
+        var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
+        var alias = RecordApi.UniqueName("HRIS");
+        var body = RecordApi.NewSystem(templates.System, RecordApi.UniqueName("Harbor HR"));
+        body["aliases"] = new JsonArray("Harbor", alias);
+        Assert.Equal(HttpStatusCode.Created, (await editor.Client.PostAsJsonAsync("/api/v1/systems", body)).StatusCode);
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var page = await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/systems?q={Uri.EscapeDataString($"  {alias[2..].ToLowerInvariant()}  ")}");
+
+        var item = Assert.Single(page!["items"]!.AsArray())!;
+        Assert.Equal(body["name"]!.GetValue<string>(), item["name"]!.GetValue<string>());
+        Assert.Equal(["Harbor", alias], item["aliases"]!.AsArray().Select(a => a!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task A_name_filter_over_100_characters_is_a_validation_problem_at_q()
+    {
+        var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
+
+        var errors = await (await reader.Client.GetAsync($"/api/v1/systems?q={new string('x', 101)}")).ErrorsAsync();
+
+        Assert.Equal(["Use at most 100 characters."], errors["q"]);
+    }
+
+    [Fact]
     public async Task Bad_paging_is_a_validation_problem_at_page_and_page_size()
     {
         var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
