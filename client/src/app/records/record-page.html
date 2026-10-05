@@ -34,8 +34,15 @@
         }
         <app-icon name="chev" size="xs" /><span aria-current="page">{{ r.name }}</span>
       </nav>
-      <div class="actions"></div>
+      <div class="actions">
+        @if (canEdit() && !r.isArchived) {
+          <button class="btn" type="button" [disabled]="reviewedToday()" (click)="reviewDialog.open()">
+            <app-icon name="check" /><span>{{ reviewedToday() ? 'Reviewed today' : 'Mark reviewed' }}</span>
+          </button>
+        }
+      </div>
     </div>
+    <app-review-dialog #reviewDialog [recordId]="r.id" [name]="r.name" [cycleDays]="cycleDays()" (reviewed)="reviewed($event)" />
 
     @if (lookups.failed()) {
       <div class="note note--err" role="alert">

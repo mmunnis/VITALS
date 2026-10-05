@@ -18,3 +18,22 @@ export function words(element: Element | null | undefined): string {
 
   return parts.join(' ');
 }
+
+/** jsdom has no modal dialogs: these open and close one by its `open` attribute, as a browser does. */
+export function supportDialogs(): void {
+  const proto = HTMLDialogElement.prototype as Partial<Pick<HTMLDialogElement, 'showModal' | 'close'>> & HTMLElement;
+  if (typeof proto.showModal !== 'function') {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+  }
+
+  if (typeof proto.close !== 'function') {
+    proto.close = function (this: HTMLDialogElement) {
+      if (this.hasAttribute('open')) {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      }
+    };
+  }
+}

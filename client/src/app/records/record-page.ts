@@ -1,22 +1,26 @@
 import { DOCUMENT } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, forwardRef, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
-import { apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse } from '../api/types';
+import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse } from '../api/types';
+import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { RecordContext } from '../fields/record-context';
+import { formatDay } from '../shared/dates';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
+import { ToastService } from '../shared/toast.service';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
 import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
 import { RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
+import { ReviewDialog } from './review-dialog';
 
 export type RecordKind = 'system' | 'component';
 
@@ -37,7 +41,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RouterLink],
+  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
   providers: [{ provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './record-page.html',
@@ -50,6 +54,9 @@ export class RecordPage implements RecordContext {
   protected readonly lookups = inject(LookupsService);
   private readonly types = inject(FIELD_TYPE_REGISTRY);
   private readonly knowledge = viewChild(KnowledgeEntries);
+  private readonly auth = inject(AuthService);
+  private readonly toasts = inject(ToastService);
+  private readonly injector = inject(Injector);
 
   /** From the route: the record's id, and whether it is a system or a component. */
   readonly id = input.required<string>();
@@ -113,6 +120,22 @@ export class RecordPage implements RecordContext {
 
     return items;
   });
+
+  /** Editors and Administrators may mark a record reviewed (the API decides each request). */
+  protected readonly canEdit = computed(() => {
+    const roles = this.auth.user()?.roles ?? [];
+    return roles.includes('Editor') || roles.includes('Administrator');
+  });
+
+  /** The review cycle that applies: the class's (a component's system's class). */
+  protected readonly cycleDays = computed(() => {
+    const record = this.loaded();
+    const classCode = record?.kind === 'system' ? record.classCode : this.parentSystem()?.classCode;
+    return this.lookups.find('SystemClass', classCode)?.reviewCycleDays ?? null;
+  });
+
+  /** Set once this page's record has been marked reviewed; another record starts afresh. */
+  protected readonly reviewedToday = linkedSignal({ source: () => this.id(), computation: () => false });
 
   /** The outline entry of the section in view. */
   protected readonly current = signal<string | null>(null);
@@ -184,6 +207,16 @@ export class RecordPage implements RecordContext {
       this.host.nativeElement.querySelectorAll('.record__main .rsec').forEach((section) => observer.observe(section));
       onCleanup(() => observer.disconnect());
     });
+  }
+
+  /** A review was recorded: the plate shows the new dates at once, and focus returns to the record's name. */
+  protected reviewed(added: AddedReview): void {
+    this.record.update((record) =>
+      record ? { ...record, lastReviewedAt: added.lastReviewedAt, lastReviewedBy: added.review.reviewedBy, nextReviewDue: added.nextReviewDue } : record,
+    );
+    this.reviewedToday.set(true);
+    this.toasts.show(`Marked reviewed. Next review due ${formatDay(added.nextReviewDue)}.`);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#rec-title')?.focus(), { injector: this.injector });
   }
 
   /** The number of the next section after the template's: "07". */

@@ -1,9 +1,12 @@
 import { HttpTestingController } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { Attachment, KnowledgeEntry, RecordLink, RecordResponse } from '../api/types';
-import { words } from '../testing';
+import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordResponse } from '../api/types';
+import { AuthService } from '../auth/auth.service';
+import { ToastService } from '../shared/toast.service';
+import { supportDialogs, words } from '../testing';
 import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, feed, harbor, lookupsFailed, recordPageProviders, reloadLookups } from './testing';
 
 const diagram: Attachment = {
@@ -282,5 +285,97 @@ describe('RecordPage: a component', () => {
     const page = await open();
 
     expect(words(page.querySelector('#sec-panel-links .rel > li'))).toBe('Part of A Harbor HR The system this component belongs to. Its other components: Nightly roster sync.');
+  });
+});
+
+describe('RecordPage: Mark reviewed', () => {
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const show = vi.fn();
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    supportDialogs();
+    show.mockClear();
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    TestBed.configureTestingModule({ providers: [...recordPageProviders, { provide: AuthService, useValue: { user } }, { provide: ToastService, useValue: { show } }] });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  async function open(system: RecordResponse = harbor()): Promise<HTMLElement> {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(system), { interval: 1 });
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    return harness.routeNativeElement!;
+  }
+
+  const markButton = (page: HTMLElement) => [...page.querySelectorAll<HTMLButtonElement>('.toolbar .btn')].find((b) => b.textContent?.toLowerCase().includes('review'));
+
+  it('is offered to Editors on a record that isn’t archived', async () => {
+    expect(markButton(await open())?.textContent?.trim()).toBe('Mark reviewed');
+  });
+
+  it('is not offered to Readers', async () => {
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    expect(markButton(await open())).toBeUndefined();
+  });
+
+  it('is not offered on an archived record', async () => {
+    expect(markButton(await open(harbor({ isArchived: true })))).toBeUndefined();
+  });
+
+  it('asks for an optional note and says when the next review will be due', async () => {
+    const page = await open();
+
+    markButton(page)!.click();
+    await harness.fixture.whenStable();
+
+    const dialog = page.querySelector('dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('.rv-facts'))).toBe('Reviewed Today, Oct 3, 2026 Next review due Jan 1, 2027');
+    expect(document.activeElement).toBe(dialog.querySelector('textarea'));
+  });
+
+  it('records the review with its note, then shows the new dates in the header', async () => {
+    const page = await open();
+    markButton(page)!.click();
+    await harness.fixture.whenStable();
+    page.querySelector('textarea')!.value = '  Confirmed the schedule with Payroll. ';
+
+    page.querySelector<HTMLButtonElement>('dialog [type="submit"]')!.click();
+    const request = http.expectOne({ method: 'POST', url: `/api/v1/records/${HARBOR_ID}/reviews` });
+    expect(request.request.body).toEqual({ note: 'Confirmed the schedule with Payroll.' });
+    request.flush({
+      review: { id: 'rv-1', recordId: HARBOR_ID, reviewedAt: '2026-10-03T12:00:00Z', reviewedBy: 'Marcus Lee', note: 'Confirmed the schedule with Payroll.' },
+      lastReviewedAt: '2026-10-03T12:00:00Z',
+      nextReviewDue: '2027-01-01',
+    });
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('dialog')!.hasAttribute('open')).toBe(false);
+    const cells = [...page.querySelectorAll('.plate__grid .cell')].map((cell) => words(cell));
+    expect(cells).toContain('Last reviewed Oct 3, 2026 today by Marcus Lee');
+    expect(cells).toContain('Next review due Jan 1, 2027 In 90 days · class A, every 90 days');
+    expect(markButton(page)?.disabled).toBe(true);
+    expect(markButton(page)?.textContent?.trim()).toBe('Reviewed today');
+    expect(show).toHaveBeenCalledWith('Marked reviewed. Next review due Jan 1, 2027.');
+    expect(document.activeElement?.id).toBe('rec-title');
+  });
+
+  it('says why a review was refused and keeps the dialog open', async () => {
+    const page = await open();
+    markButton(page)!.click();
+    await harness.fixture.whenStable();
+
+    page.querySelector<HTMLButtonElement>('dialog [type="submit"]')!.click();
+    http.expectOne({ method: 'POST' }).flush({ title: 'This record is archived. Restore it before reviewing it.' }, { status: 409, statusText: 'Conflict' });
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('dialog [role="alert"]')?.textContent?.trim()).toBe('This record is archived. Restore it before reviewing it.');
+    expect(page.querySelector('dialog')!.hasAttribute('open')).toBe(true);
   });
 });
