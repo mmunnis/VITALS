@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sub-project 2b screens</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sub-project 2b screens</h1>
+  <p class="lede">The editing screens and states that the approved Nameplate edit page doesn’t show. They use Direction A’s tokens unchanged, the 2a app shell, and one new shape: a notice plate whose key block says what kind of message it is (new, conflict, errors, not stored, template update), modelled on the approved archived banner. Each sample has controls at the top for its states.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · New system, Add component</span>
+      <h2><a href="create-dialog.html">Create dialog</a></h2>
+      <p>A short dialog: template (with what it adds), name, type and class plates; for a component, template, name and where it goes. Create saves and opens the edit page, with required fields marked. Try “Harbor HR” as the name.</p>
+      <div class="screens">
+        <a href="create-dialog.html#system-empty">Empty</a>
+        <a href="create-dialog.html#system-filled">Filled</a>
+        <a href="create-dialog.html#system-taken">Name taken</a>
+        <a href="create-dialog.html#system-creating">Creating</a>
+        <a href="create-dialog.html#system-created">After Create</a>
+        <a href="create-dialog.html#component-filled">Add component</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /systems/:id/edit</span>
+      <h2><a href="edit-states.html">Edit page states</a></h2>
+      <p>Unsaved changes and the leave prompt, a failed save with errors placed on their fields, a conflict with someone else’s save and the review of theirs beside yours, a secret value that wasn’t stored, and Saved.</p>
+      <div class="screens">
+        <a href="edit-states.html#editing">Unsaved</a>
+        <a href="edit-states.html#leave">Leave prompt</a>
+        <a href="edit-states.html#errors">Errors</a>
+        <a href="edit-states.html#conflict">Conflict</a>
+        <a href="edit-states.html#review">Review their changes</a>
+        <a href="edit-states.html#secret">Secret not stored</a>
+        <a href="edit-states.html#saved">Saved</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · Harbor HR, Vended System v1 → v2</span>
+      <h2><a href="template-update.html">Template update</a></h2>
+      <p>The notice on the record page, then a change notice: fields added, removed and changed, each with what happens to Harbor HR’s value. After Accept: the values that moved, or the edit page with a value that breaks a new rule.</p>
+      <div class="screens">
+        <a href="template-update.html#notice">Notice</a>
+        <a href="template-update.html#review">Review</a>
+        <a href="template-update.html#updated">Updated</a>
+        <a href="template-update.html#updated-errors">Updated, value to fix</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 4 · Harbor HR and its 3 components</span>
+      <h2><a href="archive-restore.html">Archive and restore</a></h2>
+      <p>The confirmation lists the four records that go together, what is kept, what changes, and the expiring items that will lose their reminders. Then the archived page and the restore confirmation.</p>
+      <div class="screens">
+        <a href="archive-restore.html#confirm">Archive confirmation</a>
+        <a href="archive-restore.html#archived">Archived page</a>
+        <a href="archive-restore.html#restore">Restore confirmation</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Under pressure:</strong> in “Review their changes”, can you tell at a glance which fields need a decision, whose value is whose, and what will be saved?</li>
+      <li><strong>Errors:</strong> does each link in the error summary take you to the field, and do the section outline’s counts match?</li>
+      <li><strong>Leaving:</strong> on “Unsaved changes”, try View record, a rail link, Discard changes and Sign out.</li>
+      <li><strong>Template update:</strong> is it clear that nothing is lost, and where each moved value ends up?</li>
+      <li><strong>Archive:</strong> is it clear exactly which records go, and that they come back together?</li>
+      <li><strong>Phone:</strong> narrow the window to about 390px wide. Try light and dark.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Only Harbor HR, its Payroll export feed and the new records have pages in these samples. Control borders use <code>--c-steel</code>. The 2b samples share their theme choice with each other.</p>
+  </section>
+</main>
+</body>
+</html>
