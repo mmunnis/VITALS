@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sub-project 2a screens</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sub-project 2a screens</h1>
+  <p class="lede">The three reading screens that 2a needs and the approved Nameplate sample doesn't show. They use Direction A's tokens unchanged and share the app shell: the rail, and a top bar with the user and the System / Light / Dark switch, which is now part of the app. Each sample has controls at the top for its states and, where it matters, the signed-in role.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · /systems</span>
+      <h2><a href="systems-list.html">Systems list</a></h2>
+      <p>The start page. The list is a register plate: filter cells along the top, then one row per system with its class letter on a dark spine down the left. Overdue reviews are red tags, and items expiring within 30 days are amber plates. Try typing “HRIS”.</p>
+      <div class="screens">
+        <a href="systems-list.html#results">Results</a>
+        <a href="systems-list.html#nomatch">No matches</a>
+        <a href="systems-list.html#loading">Loading</a>
+        <a href="systems-list.html#error">Error</a>
+        <a href="systems-list.html#archived">Archived</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /components/:id</span>
+      <h2><a href="component-page.html">Component page</a></h2>
+      <p>Payroll export feed, using the record page from the sample. A “Part of Harbor HR” tag sits above its name, and its class letter is shown as set by Harbor HR. Try Reveal value: the value shows with Copy and a 30-second countdown, then hides.</p>
+      <div class="screens">
+        <a href="component-page.html#ready">Reading</a>
+        <a href="component-page.html#revealed">Value revealed</a>
+        <a href="component-page.html#archived">Archived</a>
+        <a href="component-page.html#kb-0031">Opened from Knowledge</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · /knowledge</span>
+      <h2><a href="knowledge-list.html">Knowledge list</a></h2>
+      <p>Every knowledge entry, newest first, as an index of KB tags. When you filter by a number, the page shows how it read it (“31” becomes KB-0031). Choosing an entry opens it on its record's page.</p>
+      <div class="screens">
+        <a href="knowledge-list.html#results">Results</a>
+        <a href="knowledge-list.html#nomatch">No matches</a>
+        <a href="knowledge-list.html#empty">No entries yet</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>At 2 a.m.:</strong> on the Systems list, can you find a system by the name people use for it, and see at a glance what is overdue or expiring?</li>
+      <li><strong>Component page:</strong> is it clear what the component belongs to, who to call and where the file goes?</li>
+      <li><strong>Secret value:</strong> switch the role to Reader. Readers see “Value stored” and no Reveal button.</li>
+      <li><strong>Mark reviewed:</strong> the dialog takes an optional note, then the review dates in the header change.</li>
+      <li><strong>Knowledge:</strong> try “KB-0031”, “31” and “payroll”.</li>
+      <li><strong>Phone:</strong> narrow the window to about 390px wide. Try light and dark.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Only Harbor HR and its Payroll export feed have pages in these samples. The other rows show a short note when you open them. Input, select and button borders use <code>--c-steel</code> so they reach 3:1 contrast.</p>
+  </section>
+</main>
+</body>
+</html>
