@@ -10,10 +10,12 @@ describe('authErrorInterceptor', () => {
   let http: HttpTestingController;
   const signedOut = vi.fn();
   const navigate = vi.fn().mockResolvedValue(true);
+  let currentUrl = '/systems';
 
   beforeEach(() => {
     signedOut.mockClear();
     navigate.mockClear();
+    currentUrl = '/systems';
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -24,7 +26,7 @@ describe('authErrorInterceptor', () => {
     });
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockImplementation(navigate);
-    vi.spyOn(router, 'url', 'get').mockReturnValue('/systems');
+    vi.spyOn(router, 'url', 'get').mockImplementation(() => currentUrl);
     client = TestBed.inject(HttpClient);
     http = TestBed.inject(HttpTestingController);
   });
@@ -51,5 +53,36 @@ describe('authErrorInterceptor', () => {
 
     expect(signedOut).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('forgets the user but stays put when already on the sign-in page', () => {
+    currentUrl = '/sign-in?returnUrl=%2Fsystems';
+    client.get('/api/v1/systems').subscribe({ error: () => undefined });
+
+    http.expectOne('/api/v1/systems').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(signedOut).toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('only acts on requests to the API, not to other sites', () => {
+    client.get('https://example.org/api/v1/systems').subscribe({ error: () => undefined });
+    client.get('//example.org/api/v1/systems').subscribe({ error: () => undefined });
+    client.get('/assets/logo.svg').subscribe({ error: () => undefined });
+
+    http.expectOne('https://example.org/api/v1/systems').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('//example.org/api/v1/systems').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/assets/logo.svg').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(signedOut).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('also acts on a request to the API written with the app’s own address', () => {
+    client.get(`${window.location.origin}/api/v1/systems`).subscribe({ error: () => undefined });
+
+    http.expectOne(`${window.location.origin}/api/v1/systems`).flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(signedOut).toHaveBeenCalled();
   });
 });

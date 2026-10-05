@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { safeReturnUrl } from '../auth/auth.guard';
@@ -19,25 +19,31 @@ import { safeReturnUrl } from '../auth/auth.guard';
         </div>
         <form class="signin__form" (submit)="submit($event)" novalidate>
           <h1 class="signin__title">Sign in</h1>
-          @if (error(); as message) {
-            <p class="signin__error" role="alert">{{ message }}</p>
+          @for (failure of failures(); track failure.attempt) {
+            <p class="signin__error" id="signin-error" role="alert">{{ failure.message }}</p>
           }
           <label class="label" for="userName">User name</label>
           <input
+            #userNameInput
             id="userName"
             name="userName"
             autocomplete="username"
             required
+            [attr.aria-invalid]="invalid()"
+            [attr.aria-describedby]="describedBy()"
             [value]="userName()"
             (input)="userName.set(valueOf($event))"
           />
           <label class="label" for="password">Password</label>
           <input
+            #passwordInput
             id="password"
             name="password"
             type="password"
             autocomplete="current-password"
             required
+            [attr.aria-invalid]="invalid()"
+            [attr.aria-describedby]="describedBy()"
             [value]="password()"
             (input)="password.set(valueOf($event))"
           />
@@ -68,7 +74,7 @@ import { safeReturnUrl } from '../auth/auth.guard';
       height: var(--control-h); padding: 0 var(--s-3);
       background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1);
     }
-    .signin__form input:focus { outline: none; border-color: var(--c-focus); box-shadow: var(--ring); }
+    .signin__form input:focus { outline: var(--line-2) solid transparent; border-color: var(--c-focus); box-shadow: var(--ring); }
     .signin__form .btn { margin-top: var(--s-4); }
     .signin__error {
       padding: var(--s-2) var(--s-3); border-left: var(--line-3) solid var(--c-red);
@@ -86,7 +92,20 @@ export class SignIn {
   protected readonly userName = signal('');
   protected readonly password = signal('');
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<{ message: string; attempt: number } | null>(null);
+
+  /** At most one failure. The attempt number is its identity, so every refusal is a new element that a screen reader announces again, even with the same words. */
+  protected readonly failures = computed(() => {
+    const failure = this.error();
+    return failure ? [failure] : [];
+  });
+
+  protected readonly invalid = computed(() => (this.error() ? 'true' : null));
+  protected readonly describedBy = computed(() => (this.error() ? 'signin-error' : null));
+
+  private readonly userNameInput = viewChild.required<ElementRef<HTMLInputElement>>('userNameInput');
+  private readonly passwordInput = viewChild.required<ElementRef<HTMLInputElement>>('passwordInput');
+  private attempts = 0;
 
   protected valueOf(event: Event): string {
     return (event.target as HTMLInputElement).value;
@@ -99,7 +118,7 @@ export class SignIn {
     }
 
     if (!this.userName().trim() || !this.password()) {
-      this.error.set('Enter your user name and password.');
+      this.fail('Enter your user name and password.', this.userName().trim() ? this.passwordInput() : this.userNameInput());
       return;
     }
 
@@ -110,9 +129,15 @@ export class SignIn {
       this.password.set('');
       await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Sign-in failed. Try again.');
+      this.fail(error instanceof Error ? error.message : 'Sign-in failed. Try again.', this.passwordInput());
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Shows why, and puts the cursor where the user can fix it. */
+  private fail(message: string, field: ElementRef<HTMLInputElement>): void {
+    this.error.set({ message, attempt: ++this.attempts });
+    field.nativeElement.focus();
   }
 }

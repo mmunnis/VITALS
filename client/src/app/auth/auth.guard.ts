@@ -15,7 +15,21 @@ export const authGuard: CanActivateFn = (_route, state) => {
 export const signedOutGuard: CanActivateFn = () =>
   inject(AuthService).isSignedIn() ? inject(Router).createUrlTree(['/']) : true;
 
-/** Only paths inside the app: anything else (another site, a protocol-relative URL) returns to the start page. */
+/**
+ * Only paths inside the app: anything else (another site, a protocol-relative URL) returns to the start page. A browser
+ * drops tabs and line breaks from a URL and reads a backslash as a slash, so `/<tab>/evil.com` and `/\evil.com` would
+ * both mean `//evil.com`; those, other control characters and an escaped slash or backslash at the start are refused too.
+ */
 export function safeReturnUrl(returnUrl: string | null | undefined): string {
-  return returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/\\') ? returnUrl : '/';
+  if (!returnUrl || !returnUrl.startsWith('/') || returnUrl.startsWith('//') || /^\/%(2f|5c)/i.test(returnUrl) || [...returnUrl].some(isUnsafeCharacter)) {
+    return '/';
+  }
+
+  return returnUrl;
+}
+
+/** A control character, a space or a backslash. */
+function isUnsafeCharacter(character: string): boolean {
+  const code = character.charCodeAt(0);
+  return code <= 0x20 || code === 0x7f || character === '\\';
 }
