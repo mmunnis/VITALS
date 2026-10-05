@@ -15,6 +15,8 @@ public class SecurityHeadersTests(VitalsApiFactory factory) : IClassFixture<Vita
         Assert.Equal("nosniff", Header(response, "X-Content-Type-Options"));
         Assert.Equal("DENY", Header(response, "X-Frame-Options"));
         Assert.Equal("same-origin", Header(response, "Referrer-Policy"));
+        Assert.Equal("same-origin", Header(response, "Cross-Origin-Opener-Policy"));
+        Assert.Equal("camera=(), microphone=(), geolocation=(), payment=(), usb=()", Header(response, "Permissions-Policy"));
     }
 
     [Fact]
@@ -26,6 +28,8 @@ public class SecurityHeadersTests(VitalsApiFactory factory) : IClassFixture<Vita
         Assert.Equal(SecurityHeaders.AppPolicy, Header(response, "Content-Security-Policy"));
         Assert.Equal("nosniff", Header(response, "X-Content-Type-Options"));
         Assert.Equal("DENY", Header(response, "X-Frame-Options"));
+        Assert.Equal("same-origin", Header(response, "Cross-Origin-Opener-Policy"));
+        Assert.Equal(SecurityHeaders.PermissionsPolicy, Header(response, "Permissions-Policy"));
     }
 
     [Theory]
@@ -47,6 +51,13 @@ public class SecurityHeadersTests(VitalsApiFactory factory) : IClassFixture<Vita
     [InlineData("/api/v1/me", SecurityHeaders.ApiPolicy)]
     [InlineData("/openapi/v1.json", SecurityHeaders.ApiPolicy)]
     [InlineData("/scalar", SecurityHeaders.ReferencePolicy)]
+    [InlineData("//api/v1/nope", SecurityHeaders.ApiPolicy)]
+    [InlineData("/api./v1/x", SecurityHeaders.ApiPolicy)]
+    [InlineData("/api;x/v1/x", SecurityHeaders.ApiPolicy)]
+    [InlineData("/\\api/v1/x", SecurityHeaders.ApiPolicy)]
+    [InlineData("//openapi/v1.json", SecurityHeaders.ApiPolicy)]
+    [InlineData("//scalar/x", SecurityHeaders.ReferencePolicy)]
+    [InlineData("/scalar./x", SecurityHeaders.ReferencePolicy)]
     public void Each_path_gets_its_policy(string path, string policy) => Assert.Equal(policy, SecurityHeaders.PolicyFor(path));
 
     [Fact]

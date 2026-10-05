@@ -9,7 +9,7 @@ namespace Vitals.Api.Tests;
 public class HostingStartupTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
     [Fact]
-    public void Building_the_openapi_document_runs_no_hosting_startup()
+    public void HostArguments_prevent_hosting_startup_only_while_the_openapi_document_is_generated()
     {
         Assert.Equal(["--urls=http://localhost:1", "--preventHostingStartup=true"], BuildTimeDocument.HostArguments(["--urls=http://localhost:1"], isGenerating: true));
         Assert.Equal(["--urls=http://localhost:1"], BuildTimeDocument.HostArguments(["--urls=http://localhost:1"], isGenerating: false));

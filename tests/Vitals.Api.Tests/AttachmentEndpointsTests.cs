@@ -35,6 +35,7 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal("inline", download.Content.Headers.ContentDisposition?.DispositionType);
         Assert.Equal("harbor-architecture.png", download.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
         Assert.Equal("nosniff", Assert.Single(download.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("DENY", Assert.Single(download.Headers.GetValues("X-Frame-Options")));
         Assert.Equal("default-src 'none'; style-src 'unsafe-inline'; sandbox", Assert.Single(download.Headers.GetValues("Content-Security-Policy")));
         Assert.True(download.Headers.CacheControl!.NoStore);
         Assert.Equal("same-origin", Assert.Single(download.Headers.GetValues("Cross-Origin-Resource-Policy")));

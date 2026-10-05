@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
+using Vitals.Api.Http;
 
 namespace Vitals.Api.Hosting;
 
@@ -9,8 +11,8 @@ namespace Vitals.Api.Hosting;
 /// other path without a file extension, so a deep link such as /systems/42 opens the app there. Paths under /api,
 /// /openapi and /scalar never fall back to the app: they keep their own 404s. Without a built client in wwwroot (dotnet
 /// run in Development, where SpaProxy starts the Angular dev server, and the tests) nothing is served. index.html is
-/// never cached, so a new release is picked up at once; files whose names carry the build's content hash
-/// (<c>main-NMDA75MU.js</c>) are cached for a year. Only GET and HEAD get index.html.
+/// never cached, so a new release is picked up at once; the build's own files, whose names carry a content hash
+/// (<c>main-NMDA75MU.js</c>), are cached for a year. Only GET and HEAD get index.html.
 /// </summary>
 public static partial class SpaHosting
 {
@@ -18,18 +20,8 @@ public static partial class SpaHosting
 
     public const string IndexFile = "index.html";
 
-    /// <summary>First path segments the app never answers.</summary>
-    public static IReadOnlyList<string> ReservedSegments { get; } = ["api", "openapi", "scalar"];
-
     public static IServiceCollection AddVitalsSpa(this IServiceCollection services) =>
         services.Configure<RouteOptions>(options => options.SetParameterPolicy<SpaRouteConstraint>(RouteConstraint));
-
-    /// <summary>True when the path's first segment belongs to the API or its reference.</summary>
-    public static bool IsReserved(string? path)
-    {
-        var first = (path ?? string.Empty).TrimStart('/').Split('/', 2)[0];
-        return ReservedSegments.Contains(first, StringComparer.OrdinalIgnoreCase);
-    }
 
     /// <summary>The client's files. Call before authentication: they are public, like the sign-in page they make up.</summary>
     public static WebApplication UseVitalsSpaFiles(this WebApplication app)
@@ -57,28 +49,43 @@ public static partial class SpaHosting
     private static bool HasClient(WebApplication app) =>
         app.Environment.WebRootFileProvider is not NullFileProvider && app.Environment.WebRootFileProvider.GetFileInfo(IndexFile).Exists;
 
-    /// <summary>The Cache-Control a file of the client gets: none for index.html, a year for hashed names, the browser's own rules otherwise.</summary>
-    public static string? CacheControlFor(string fileName) =>
-        string.Equals(fileName, IndexFile, StringComparison.OrdinalIgnoreCase) ? "no-cache"
-        : HashedName().IsMatch(fileName) ? "public, max-age=31536000, immutable"
-        : null;
+    /// <summary>
+    /// The Cache-Control a file of the client gets, by its path under wwwroot: none for index.html, a year for the
+    /// build's own hashed outputs (<c>main-</c>, <c>chunk-</c>, <c>styles-</c> and <c>polyfills-</c> files in the root,
+    /// and the hashed files under <c>media/</c>), the browser's own rules for anything else, such as a hand-named
+    /// <c>logo-DARKMODE.svg</c> that could change under the same name.
+    /// </summary>
+    public static string? CacheControlFor(string relativePath)
+    {
+        var path = relativePath.TrimStart('/');
+        return string.Equals(path, IndexFile, StringComparison.OrdinalIgnoreCase) ? "no-cache"
+            : BuildOutput().IsMatch(path) ? "public, max-age=31536000, immutable"
+            : null;
+    }
 
     private static void SetCaching(StaticFileResponseContext context)
     {
-        if (CacheControlFor(context.File.Name) is { } cacheControl)
+        // The fallback answers any app route with index.html, so that file is known by its name, and the others by the request path.
+        var path = string.Equals(context.File.Name, IndexFile, StringComparison.OrdinalIgnoreCase) ? IndexFile : context.Context.Request.Path.Value ?? string.Empty;
+        if (CacheControlFor(path) is { } cacheControl)
         {
             context.Context.Response.Headers.CacheControl = cacheControl;
         }
     }
 
-    /// <summary>The Angular build's output hashing: a dash and 8 upper-case letters or digits before the extension.</summary>
-    [GeneratedRegex("-[A-Z0-9]{8}\\.[a-z0-9]+$")]
-    private static partial Regex HashedName();
+    /// <summary>The Angular build's hashed outputs: a dash and 8 upper-case letters or digits before the extension, with the build's prefixes in the root or anywhere under media/.</summary>
+    [GeneratedRegex("^((main|chunk|styles|polyfills)-[A-Z0-9]{8}\\.[a-z0-9]+|media/[^/]+-[A-Z0-9]{8}\\.[a-z0-9]+)$")]
+    private static partial Regex BuildOutput();
 }
 
-/// <summary>Matches a catch-all route value that is not under /api, /openapi or /scalar.</summary>
+/// <summary>
+/// Matches a catch-all route value that is the app's: not under /api, /openapi or /scalar (as <see cref="RequestPaths"/>
+/// reads the path), and not written with an escaped slash or backslash.
+/// </summary>
 public sealed class SpaRouteConstraint : IRouteConstraint
 {
     public bool Match(HttpContext? httpContext, IRouter? route, string routeKey, RouteValueDictionary values, RouteDirection routeDirection) =>
-        !SpaHosting.IsReserved(values.TryGetValue(routeKey, out var value) ? value as string : null);
+        !RequestPaths.IsReserved(values.TryGetValue(routeKey, out var value) ? value as string : null)
+        && !RequestPaths.HasEncodedSeparator(httpContext?.Features.Get<IHttpRequestFeature>()?.RawTarget)
+        && !RequestPaths.HasEncodedSeparator(httpContext?.Request.Path.Value);
 }

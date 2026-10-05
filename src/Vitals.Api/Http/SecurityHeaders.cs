@@ -2,7 +2,10 @@ namespace Vitals.Api.Http;
 
 /// <summary>
 /// Headers that tell the browser what VITALS's responses may do. Every response gets <c>X-Content-Type-Options:
-/// nosniff</c>, <c>X-Frame-Options: DENY</c>, <c>Referrer-Policy: same-origin</c> and a Content-Security-Policy:
+/// nosniff</c>, <c>X-Frame-Options: DENY</c>, <c>Referrer-Policy: same-origin</c>, <c>Cross-Origin-Opener-Policy:
+/// same-origin</c>, a <c>Permissions-Policy</c> that switches off the browser features VITALS never uses, and a
+/// Content-Security-Policy (which of the three below is decided by <see cref="RequestPaths"/>, as for the client's
+/// fallback):
 /// <list type="bullet">
 /// <item>the app's pages and files may load scripts, fonts, images and data only from VITALS itself (Angular adds
 /// component styles inline, so styles may be inline);</item>
@@ -17,6 +20,8 @@ public static class SecurityHeaders
     public const string AppPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
         + "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+    public const string PermissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
     public const string ApiPolicy = "default-src 'none'; frame-ancestors 'none'";
 
@@ -34,6 +39,8 @@ public static class SecurityHeaders
                 headers.TryAdd("X-Content-Type-Options", "nosniff");
                 headers.TryAdd("X-Frame-Options", "DENY");
                 headers.TryAdd("Referrer-Policy", "same-origin");
+                headers.TryAdd("Cross-Origin-Opener-Policy", "same-origin");
+                headers.TryAdd("Permissions-Policy", PermissionsPolicy);
                 headers.TryAdd("Content-Security-Policy", PolicyFor(context.Request.Path));
 
                 return Task.CompletedTask;
@@ -42,8 +49,10 @@ public static class SecurityHeaders
         });
 
     /// <summary>The Content-Security-Policy for a path: the reference's for /scalar, the API's for /api and /openapi, the app's for the rest.</summary>
-    public static string PolicyFor(PathString path) =>
-        path.StartsWithSegments("/scalar") ? ReferencePolicy
-        : path.StartsWithSegments("/api") || path.StartsWithSegments("/openapi") ? ApiPolicy
-        : AppPolicy;
+    public static string PolicyFor(PathString path) => RequestPaths.Classify(path.Value) switch
+    {
+        PathArea.Reference => ReferencePolicy,
+        PathArea.Api => ApiPolicy,
+        _ => AppPolicy,
+    };
 }

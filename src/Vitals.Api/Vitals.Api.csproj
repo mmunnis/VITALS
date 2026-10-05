@@ -44,8 +44,7 @@
   </Target>
 
   <!-- dotnet publish: build the Angular client for production and publish it into wwwroot, where the API serves it. -->
-  <Target Name="PublishClient" AfterTargets="ComputeFilesToPublish" DependsOnTargets="CheckNode">
-    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" Condition="!Exists('$(SpaRoot)node_modules\.package-lock.json')" />
+  <Target Name="PublishClient" AfterTargets="ComputeFilesToPublish" DependsOnTargets="CheckNode;InstallClientPackages">
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
     <ItemGroup>
       <ClientFiles Include="$(ClientDistFolder)**" />
@@ -57,11 +56,11 @@
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
     </ItemGroup>
-    <Error Condition="'@(ClientFiles)' == ''" Text="The Angular build produced no files in $(ClientDistFolder)." />
+    <Error Condition="!Exists('$(ClientDistFolder)index.html')" Text="The Angular build produced no index.html in $(ClientDistFolder)." />
   </Target>
 
   <Target Name="CheckNode">
-    <Exec Command="node --version" ContinueOnError="true" StandardOutputImportance="low">
+    <Exec Command="node --version" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
       <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
     </Exec>
     <Error Condition="'$(NodeExitCode)' != '0'" Text="Node.js is needed to run or publish VITALS with its Angular client. Install Node.js 24.15 or later (see the README)." />
