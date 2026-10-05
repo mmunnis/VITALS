@@ -16,6 +16,9 @@ npm-debug.log
 /.angular/cache
 /coverage
 __screenshots__/
+/e2e-results
+/e2e-screenshots
+/playwright-report
 
 # System files
 .DS_Store
