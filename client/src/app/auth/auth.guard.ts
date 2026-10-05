@@ -19,9 +19,10 @@ export const signedOutGuard: CanActivateFn = () =>
  * Only paths inside the app: anything else (another site, a protocol-relative URL) returns to the start page. A browser
  * drops tabs and line breaks from a URL and reads a backslash as a slash, so `/<tab>/evil.com` and `/\evil.com` would
  * both mean `//evil.com`; those, other control characters and an escaped slash or backslash at the start are refused too.
+ * Anything that isn't a string (a repeated query parameter arrives as an array) is refused as well.
  */
-export function safeReturnUrl(returnUrl: string | null | undefined): string {
-  if (!returnUrl || !returnUrl.startsWith('/') || returnUrl.startsWith('//') || /^\/%(2f|5c)/i.test(returnUrl) || [...returnUrl].some(isUnsafeCharacter)) {
+export function safeReturnUrl(returnUrl: unknown): string {
+  if (typeof returnUrl !== 'string' || !returnUrl || !returnUrl.startsWith('/') || returnUrl.startsWith('//') || /^\/%(2f|5c)/i.test(returnUrl) || [...returnUrl].some(isUnsafeCharacter)) {
     return '/';
   }
 

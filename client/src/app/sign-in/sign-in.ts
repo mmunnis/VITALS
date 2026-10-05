@@ -37,6 +37,11 @@ const incorrectTitle = 'The user name or password is incorrect.';
 /** VITALS spelled out, one word per letter. */
 const legendWords = ['Vended', 'In-house', 'Technology', 'Asset', 'Library', 'System'];
 
+/** A repeated query parameter (`?returnUrl=/a&returnUrl=/b`) arrives as an array: only a single string is a value. */
+function onlyAString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 /**
  * The sign-in page, as the Legend plate design sample (docs/design-samples/sign-in/legend-plate.html): VITALS spelled
  * out on a dark plate beside a quiet form for a local account's user name and password.
@@ -140,6 +145,9 @@ const legendWords = ['Vended', 'In-house', 'Technology', 'Asset', 'Library', 'Sy
                   name="password"
                   [type]="revealed() ? 'text' : 'password'"
                   autocomplete="current-password"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                   required
                   [disabled]="busy()"
                   [attr.aria-invalid]="isInvalid('password')"
@@ -262,10 +270,10 @@ export class SignIn {
   private readonly injector = inject(Injector);
 
   /** Where to go after signing in (the query parameter the guard and the 401 handler set). */
-  readonly returnUrl = input<string>();
+  readonly returnUrl = input<string | undefined, unknown>(undefined, { transform: onlyAString });
 
   /** Why the page opened (`signInReasons`); any other value is ignored. */
-  readonly reason = input<string>();
+  readonly reason = input<string | undefined, unknown>(undefined, { transform: onlyAString });
 
   protected readonly legend = legendWords;
 
@@ -347,10 +355,12 @@ export class SignIn {
     this.busy.set(true);
     this.error.set(null);
     this.invalid.set([]);
+    let signedIn = false;
     try {
       await this.auth.signIn(userName, this.password());
       this.password.set('');
-      await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
+      this.passwordInput().nativeElement.value = '';
+      signedIn = true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sign-in failed. Try again.';
       if (message === incorrectTitle) {
@@ -363,8 +373,29 @@ export class SignIn {
         // Lockout, rate limit, no connection: nothing the user typed is known to be wrong.
         this.fail({ kind: 'other', message, fields: ['password'] }, [], this.passwordInput());
       }
-    } finally {
-      this.busy.set(false);
+    }
+
+    // Still busy while the app opens the next screen, so a second submit can't sign in twice.
+    if (signedIn) {
+      await this.leave();
+    }
+
+    this.busy.set(false);
+  }
+
+  /**
+   * Goes where the user was going. The session is live by now, so a navigation that fails is never a refused sign-in:
+   * it falls back to the start page, and if that fails too the user stays here, signed in.
+   */
+  private async leave(): Promise<void> {
+    const returnUrl = safeReturnUrl(this.returnUrl());
+    for (const url of returnUrl === '/' ? ['/'] : [returnUrl, '/']) {
+      try {
+        await this.router.navigateByUrl(url);
+        return;
+      } catch {
+        // Try the next one.
+      }
     }
   }
 
