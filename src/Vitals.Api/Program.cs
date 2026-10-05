@@ -5,7 +5,8 @@ using Vitals.Api.Http;
 using Vitals.Api.Users;
 using Vitals.Core;
 
-var builder = WebApplication.CreateBuilder(args);
+// While the build writes the OpenAPI document, no hosting startup runs (the launch profile's SpaProxy among them).
+var builder = WebApplication.CreateBuilder(BuildTimeDocument.HostArguments(args));
 
 // Auth registers the signed-in ICurrentUser, so it comes before the database and the domain services.
 builder.AddVitalsAuth();
