@@ -7166,3 +7166,41 @@ index.html has no inline scripts or event handlers.
 ## Next: plan 2a-2
 
 `docs/superpowers/plans/2026-10-05-sub-project-2a2-reading-screens.md` builds the Systems list, the system and component pages with the on-call panel, revealing a secret value, Mark reviewed, the Knowledge list, and the Playwright and axe tests, on this branch.
+
+## Status at merge (recorded after execution)
+
+- **Final counts:** Core 429, Data 588, Api 666, with 0 warnings. The client has 258 tests, lint is clean, `check:api` is up to date, and the build's `index.html` check passes.
+- **Execution:** Tasks 1–10 were run as written, with no divergences. Commit trailers name the model that wrote each commit.
+- **Changes after the code and security reviews** (nothing was Critical):
+  - **Knowledge filter:** it accepts only ASCII digits (`[0-9]`, `long.TryParse`). Full-width or Arabic-Indic digits used to give a 500.
+  - **Preferences:** saves run one at a time, so a late response can no longer revert the theme.
+  - **Rich text:** the second layer keeps only the server sanitizer's tags, plus `href` on `a` and `src`/`alt` on `img`.
+  - **`mailto:` links:** they keep only the address, checked by one shared helper (`mailtoHref` in `fields/links.ts`).
+  - **Aliases:** at most 50 per record, and duplicates are found with a case-insensitive set.
+  - **Record names:** the cache is cleared on sign-out, and only GUIDs are looked up.
+  - **Antiforgery retry:** concurrent refused requests share one token refresh.
+  - **Error states:** link targets that fail to load say so; failed lookup lists can be reloaded (`LookupsService.failed()` / `reload()`).
+  - **Empty rules:** they match the server, except that a malformed legacy date is shown on purpose.
+  - **Small fixes:**
+    - an expiry dated today says "today";
+    - attachments without a record context say so;
+    - images with a caption get `alt=""`;
+    - certificate and secret plates get accessible names;
+    - server tables get one `tbody` per environment;
+    - the pager keeps focus on Previous/Next;
+    - copy buttons need a label, so a copied value never reaches a toast.
+  - **One registry path:** `fieldType`, `isEmptyValue` and the new `layoutOf` read the `FIELD_TYPE_REGISTRY` token. They need an injection context or an explicit registry.
+
+## Notes for plan 2a-2 (from the 2a-1 reviews)
+
+Plan 2a-2 was written and verified against 2a-1 as first planned. The review fixes above changed a few signatures, so when executing 2a-2, adapt its code to them and report each adaptation as a divergence:
+
+- **Field helpers:** `fieldType(type, types?)`, `isEmptyValue(field, value, types?)` and `layoutOf(field, types?)` need an injection context, or the registry passed in. `FieldTypeEntry.layout` now takes `(field, types)`.
+- **Copy buttons:** `CopyButton` needs a `label`.
+- **Lookups:** the record page should call `LookupsService.reload()` when `failed()` is true. A "Try again" on the page is enough.
+- **Paging:** screens must keep `page` within range when `total` shrinks, because the pager doesn't.
+- **`RecordContext`** must be provided wherever attachment or rich-text fields render.
+
+**For 2b (editors):**
+- `FieldValue` uses `NgComponentOutlet`, which can't bind outputs. Mount editors with `ViewContainerRef.createComponent(type, { bindings: [...] })` or pass a form-field object as an input.
+- Load editors lazily (`editor: () => import(...)`), so Tiptap stays out of the main bundle.
