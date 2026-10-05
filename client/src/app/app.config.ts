@@ -1,9 +1,10 @@
 import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { type ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { authErrorInterceptor } from './auth/auth-error.interceptor';
 import { AuthService } from './auth/auth.service';
+import { VitalsTitleStrategy } from './title-strategy';
 
 /**
  * How the app talks to the API. Angular's XSRF support reads the API's XSRF-TOKEN cookie and sends it as X-XSRF-TOKEN
@@ -21,6 +22,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
+    { provide: TitleStrategy, useClass: VitalsTitleStrategy },
     apiHttpProviders,
     provideAppInitializer(() => inject(AuthService).initialize()),
   ],
