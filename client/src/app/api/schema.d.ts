@@ -414,6 +414,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every knowledge entry on an active system or component, newest first, one page at a time. q matches a number exactly (KB-0031, kb-31 or 31) or part of a title, at most 100 characters. */
+        get: operations["ListAllKnowledgeEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/knowledge-entries/{id}": {
         parameters: {
             query?: never;
@@ -823,6 +840,22 @@ export interface components {
             /** Format: uuid */
             concurrencyStamp: string;
         };
+        KnowledgeListItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            displayNumber: string;
+            title: string;
+            tags: string[];
+            /** Format: uuid */
+            recordId: string;
+            recordName: string;
+            recordKind: components["schemas"]["RecordKind"];
+            systemName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         LayoutFieldResponse: {
             key: string;
             section: string;
@@ -893,6 +926,15 @@ export interface components {
         };
         PagedResultOfAuditEventResponse: {
             items: components["schemas"]["AuditEventResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfKnowledgeListItemResponse: {
+            items: components["schemas"]["KnowledgeListItemResponse"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -3347,6 +3389,57 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAllKnowledgeEntries: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfKnowledgeListItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

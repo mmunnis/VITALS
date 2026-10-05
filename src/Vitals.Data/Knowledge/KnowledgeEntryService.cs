@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Data.Entities;
@@ -43,14 +45,36 @@ public sealed record KnowledgeEntryDetails(
     Guid ConcurrencyStamp);
 
 /// <summary>
+/// <c>GET knowledge-entries</c> (sub-project 2 spec 5): every entry on an active record. <paramref name="Q"/> matches a
+/// number exactly ("KB-0031", "kb-31", "KB 31", "0031" or "31") or part of a title ignoring case.
+/// </summary>
+public sealed record KnowledgeListQuery(int Page = 1, int PageSize = 25, string? Q = null);
+
+/// <summary>An entry in the knowledge list, with the record it is filed on and, for a component, its system's name.</summary>
+public sealed record KnowledgeListItem(
+    Guid Id,
+    long Number,
+    string DisplayNumber,
+    string Title,
+    IReadOnlyList<string> Tags,
+    Guid RecordId,
+    string RecordName,
+    RecordKind RecordKind,
+    string? SystemName,
+    DateTime CreatedAt);
+
+/// <summary>
 /// Knowledge entries (spec 4.5). They are saved on their own, so adding or editing one never touches the record or its
 /// stamp. Numbers come from the <c>KnowledgeEntry</c> counter: a single-statement increment and a read inside one
 /// transaction, so two saves can never take the same number. Archived records are read-only, entries included.
 /// </summary>
-public sealed class KnowledgeEntryService(VitalsDbContext db, FieldTypeRegistry registry, TimeProvider clock, ICurrentUser user)
+public sealed partial class KnowledgeEntryService(VitalsDbContext db, FieldTypeRegistry registry, TimeProvider clock, ICurrentUser user)
 {
     public const string CounterName = "KnowledgeEntry";
     public const int MaxTagLength = 100;
+
+    /// <summary>The longest filter accepted by <see cref="ListAsync"/>, after trimming.</summary>
+    public const int MaxQueryLength = 100;
 
     private const string RichTextType = "richText";
     private const string RecordMissingMessage = "This system or component does not exist.";
@@ -68,6 +92,96 @@ public sealed class KnowledgeEntryService(VitalsDbContext db, FieldTypeRegistry 
             ? OperationResult<KnowledgeEntryDetails>.NotFound(EntryMissingMessage)
             : OperationResult<KnowledgeEntryDetails>.Ok(ToDetails(entry, (await RecordAsync(entry.RecordId, cancellationToken))!));
     }
+
+    /// <summary>
+    /// Every entry on an active record (entries on archived records are left out), newest first: by
+    /// <c>CreatedAt</c>, then by number. As for systems, the list's columns are read and then filtered, sorted and paged
+    /// in memory, so text compares the same way on SQLite and SQL Server; at a department's scale that is cheap.
+    /// </summary>
+    public async Task<OperationResult<PagedResult<KnowledgeListItem>>> ListAsync(KnowledgeListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var q = query.Q?.Trim();
+        var errors = new List<FieldError>();
+        if (query.Page < 1)
+        {
+            errors.Add(new FieldError("page", "Use a page number of 1 or more."));
+        }
+
+        if (query.PageSize is < 1 or > RecordService.MaxPageSize)
+        {
+            errors.Add(new FieldError("pageSize", $"Use a page size from 1 to {RecordService.MaxPageSize}."));
+        }
+
+        if (q?.Length > MaxQueryLength)
+        {
+            errors.Add(new FieldError("q", $"Use at most {MaxQueryLength} characters."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<PagedResult<KnowledgeListItem>>.Invalid(errors);
+        }
+
+        var rows = await db.KnowledgeEntries
+            .AsNoTracking()
+            .Join(
+                db.Records.Where(r => !r.IsArchived),
+                k => k.RecordId,
+                r => r.Id,
+                (k, r) => new
+                {
+                    k.Id,
+                    k.Number,
+                    k.Title,
+                    k.Tags,
+                    k.CreatedAt,
+                    k.RecordId,
+                    RecordName = r.Name,
+                    SystemId = r is ComponentRecord ? (Guid?)((ComponentRecord)r).SystemId : null,
+                })
+            .ToListAsync(cancellationToken);
+
+        var number = NumberIn(q);
+        var matching = rows
+            .Where(k => string.IsNullOrEmpty(q) || k.Number == number || k.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(k => k.CreatedAt)
+            .ThenByDescending(k => k.Number)
+            .ToList();
+        var page = matching
+            .Skip((int)Math.Min((long)(query.Page - 1) * query.PageSize, int.MaxValue))
+            .Take(query.PageSize)
+            .ToList();
+
+        var systemIds = page.Select(k => k.SystemId).OfType<Guid>().Distinct().ToList();
+        var systemNames = await db.Records
+            .AsNoTracking()
+            .Where(r => systemIds.Contains(r.Id))
+            .ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
+        var items = page
+            .Select(k => new KnowledgeListItem(
+                k.Id,
+                k.Number,
+                FormatNumber(k.Number),
+                k.Title,
+                k.Tags,
+                k.RecordId,
+                k.RecordName,
+                k.SystemId is null ? RecordKind.System : RecordKind.Component,
+                k.SystemId is { } systemId ? systemNames.GetValueOrDefault(systemId) : null,
+                k.CreatedAt))
+            .ToList();
+        return OperationResult<PagedResult<KnowledgeListItem>>.Ok(new PagedResult<KnowledgeListItem>(items, matching.Count, query.Page, query.PageSize));
+    }
+
+    /// <summary>The entry number a filter names ("KB-0031", "kb-31", "KB 31", "0031" or "31"), or null.</summary>
+    private static long? NumberIn(string? q) =>
+        q is not null && KnowledgeNumber().Match(q) is { Success: true } match
+            ? long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
+            : null;
+
+    [GeneratedRegex(@"^(?:kb\s*-?\s*)?0*(\d{1,15})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex KnowledgeNumber();
 
     /// <summary>
     /// The entries filed on a record, newest first. <paramref name="includeComponents"/> adds the entries of the
