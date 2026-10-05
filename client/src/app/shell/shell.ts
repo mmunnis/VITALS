@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 
 /** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
@@ -9,6 +11,7 @@ import { AuthService } from '../auth/auth.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="app">
+      <a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
       <nav class="rail" aria-label="Main">
         <a class="rail__logo" routerLink="/" aria-label="VITALS home">
           <span class="logo-mark" aria-hidden="true">V</span>
@@ -39,22 +42,29 @@ import { AuthService } from '../auth/auth.service';
           @if (auth.user(); as user) {
             <div class="user">
               <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-              <span class="user__txt">
+              <span class="user__txt" aria-hidden="true">
                 <span class="user__name">{{ user.displayName }}</span>
                 <span class="user__role">{{ role() }}</span>
               </span>
               <span class="sr-only">Signed in as {{ user.displayName }}, {{ role() }}</span>
             </div>
           }
-          <button class="btn btn--sm" type="button" (click)="signOut()">Sign out</button>
+          <button class="btn btn--sm" type="button" [disabled]="signingOut()" (click)="signOut()">Sign out</button>
         </header>
-        <main class="content">
+        <main class="content" id="main" tabindex="-1" #main>
           <router-outlet />
         </main>
       </div>
     </div>
   `,
   styles: `
+    .skip-link {
+      position: absolute; left: var(--s-2); top: calc(-1 * var(--s-9)); z-index: 60;
+      padding: var(--s-2) var(--s-3); background: var(--c-panel); color: var(--c-ink);
+      border: var(--line-2) solid var(--c-focus); border-radius: var(--r-1); font-weight: 600;
+    }
+    .skip-link:focus { top: var(--s-2); }
+    .content:focus { outline: none; }
     .app { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; }
     .rail {
       position: sticky; top: 0; height: 100vh; z-index: 30;
@@ -122,6 +132,27 @@ import { AuthService } from '../auth/auth.service';
 export class Shell {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  protected readonly signingOut = signal(false);
+
+  constructor() {
+    // A screen change is silent for a screen reader user unless focus moves: put it on the new screen's heading
+    // (h1[data-focus], as the design sample does). Not on the page's first navigation, which the browser announces itself.
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd && event.id > 1),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe(() =>
+        afterNextRender(
+          () => this.host.nativeElement.querySelector<HTMLElement>('h1[data-focus]')?.focus({ preventScroll: true }),
+          { injector: this.injector },
+        ),
+      );
+  }
 
   /** "Marcus Lee" → "ML". */
   protected readonly initials = computed(() =>
@@ -136,8 +167,23 @@ export class Shell {
   /** The highest role the user holds (the API lists them lowest first). */
   protected readonly role = computed(() => this.auth.user()?.roles.at(-1) ?? 'No role');
 
+  /** The skip link is a button in disguise: a "#main" link would make the router reload the page from the base address. */
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.main().nativeElement.focus({ preventScroll: true });
+  }
+
   protected async signOut(): Promise<void> {
-    await this.auth.signOut();
-    await this.router.navigateByUrl('/sign-in');
+    if (this.signingOut()) {
+      return;
+    }
+
+    this.signingOut.set(true);
+    try {
+      await this.auth.signOut();
+      await this.router.navigateByUrl('/sign-in');
+    } finally {
+      this.signingOut.set(false);
+    }
   }
 }

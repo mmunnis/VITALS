@@ -52,4 +52,25 @@ describe('authErrorInterceptor', () => {
     expect(signedOut).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('only acts on requests to the API, not to other sites', () => {
+    client.get('https://example.org/api/v1/systems').subscribe({ error: () => undefined });
+    client.get('//example.org/api/v1/systems').subscribe({ error: () => undefined });
+    client.get('/assets/logo.svg').subscribe({ error: () => undefined });
+
+    http.expectOne('https://example.org/api/v1/systems').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('//example.org/api/v1/systems').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/assets/logo.svg').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(signedOut).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('also acts on a request to the API written with the app’s own address', () => {
+    client.get(`${window.location.origin}/api/v1/systems`).subscribe({ error: () => undefined });
+
+    http.expectOne(`${window.location.origin}/api/v1/systems`).flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(signedOut).toHaveBeenCalled();
+  });
 });

@@ -7,8 +7,9 @@ import { AuthService } from './auth/auth.service';
 
 /**
  * How the app talks to the API. Angular's XSRF support reads the API's XSRF-TOKEN cookie and sends it as X-XSRF-TOKEN
- * on every POST, PUT and DELETE to a relative URL; these are Angular's default names, stated here because the API
- * relies on them (spec 5). A 401 sends the user to sign in.
+ * on every request that is not a GET or HEAD (POST, PUT, PATCH and DELETE) to the app's own origin, whether the URL is
+ * relative or absolute; requests to other origins never get it. These are Angular's default names, stated here because
+ * the API relies on them (spec 5). A 401 from the API sends the user to sign in.
  */
 export const apiHttpProviders = provideHttpClient(
   withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),

@@ -7,7 +7,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   template: `
     <section class="page-head">
       <p class="eyebrow">VITALS</p>
-      <h1 class="page-title">{{ heading() }}</h1>
+      <h1 class="page-title" tabindex="-1" data-focus>{{ heading() }}</h1>
       <p class="page-sub">This screen is not built yet.</p>
     </section>
   `,

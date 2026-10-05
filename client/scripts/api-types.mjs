@@ -16,7 +16,8 @@ if (!existsSync(source)) {
 const generated = COMMENT_HEADER + astToString(await openapiTS(source, { silent: true }));
 
 if (process.argv.includes('--check')) {
-  const committed = existsSync(target) ? readFileSync(target, 'utf8') : '';
+  // Git may check the file out with CRLF line endings (Windows, core.autocrlf); the content is what has to match.
+  const committed = (existsSync(target) ? readFileSync(target, 'utf8') : '').replaceAll('\r\n', '\n');
   if (committed !== generated) {
     console.error('src/app/api/schema.d.ts is out of date with the API. Run: npm run generate:api');
     process.exit(1);
