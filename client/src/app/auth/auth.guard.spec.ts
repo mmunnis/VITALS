@@ -66,4 +66,8 @@ describe('auth guards', () => {
   it('keeps paths with a query and a fragment', () => {
     expect(safeReturnUrl('/systems?page=2#top')).toBe('/systems?page=2#top');
   });
+
+  it.each([[['/a', '/b']], [['/systems']], [42], [null], [undefined], [{ startsWith: () => true }], [true]])('goes to the start page for %j, which is not a string', (value) => {
+    expect(safeReturnUrl(value as never)).toBe('/');
+  });
 });

@@ -313,3 +313,21 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - Scalar's policy allows inline scripts on `/scalar` and fonts from fonts.scalar.com.
 - HSTS uses the default 30 days without `includeSubDomains`; a year, forwarded headers and data-protection key persistence come with deployment.
 
+## 2026-10-04: The sign-in page (Legend plate)
+
+**The sign-in page is the Legend plate design.** Michael rejected the first, plain sign-in card and chose Legend plate from three Direction A samples in `docs/design-samples/sign-in/`. VITALS is spelled out on a dark plate, one stencil letter per row with its word, and the form sits on a quiet panel beside it. On a phone the legend folds into a strip of six letters. *Why:* every screen, the first one included, should look like this product and no other.
+
+**A refused sign-in also says "If it still fails, wait 15 minutes, then ask a VITALS administrator."** Chosen by Michael. The text is the same for every refusal, so it reveals nothing about any account. *Why:* someone who is locked out knows what to do instead of trying again.
+
+**The sign-in page explains why it opened.** The `reason` query parameter can be `expired` (a 401 while the user was working: "Your session ended. Sign in to go back to <screen>.") or `signed-out` ("You're signed out."). Any other value is ignored. The screen's name comes only from the app's own route titles, never from the URL's text. A visitor who opens a deep link while signed out gets only a return URL, with no message. *Why:* people under time pressure should know whether they did something wrong; and a crafted link must not be able to put its own words on the page.
+
+**The development tape shows only in development builds** (`isDevMode()`, under `ng serve` and `dotnet run`), never in a published build. *Why:* nobody should mistake a test server for the real one. A server-side environment flag can replace this when test servers run published builds.
+
+**Input and button borders on the sign-in page use `--c-steel`.** It reaches at least 4.8:1 against every background, light and dark. The tokens themselves are unchanged. *Why:* WCAG 1.4.11 asks for 3:1 on control boundaries, and `--c-hairline-strong` reaches only 2.15:1 (light) and 1.81:1 (dark). The rest of the app decides this in sub-project 2.
+
+**Query parameters on the sign-in page are only read when they are single strings.** A repeated `returnUrl` or `reason` is ignored, and after a successful sign-in a failed navigation falls back to `/` instead of showing an error. *Why:* the security review found that a repeated `returnUrl` broke the page and could show "sign-in failed" while the user was actually signed in.
+
+**Accepted for now (sign-in):**
+- The organization name in the sample ("Riverton County IT") isn't shown, because nothing tells an anonymous visitor the organization's name yet.
+- The page shows the server's address and the client version, both already visible to anyone who loads the page.
+

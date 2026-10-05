@@ -19,7 +19,7 @@ describe('SignIn', () => {
 
   beforeEach(() => configure());
 
-  async function open(inputs: { returnUrl?: string; reason?: string } = {}): Promise<ComponentFixture<SignIn>> {
+  async function open(inputs: { returnUrl?: unknown; reason?: unknown } = {}): Promise<ComponentFixture<SignIn>> {
     const fixture = TestBed.createComponent(SignIn);
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
@@ -45,7 +45,7 @@ describe('SignIn', () => {
     return page;
   }
 
-  async function submit(userName: string, password: string, returnUrl?: string): Promise<HTMLElement> {
+  async function submit(userName: string, password: string, returnUrl?: unknown): Promise<HTMLElement> {
     return attempt(await open({ returnUrl }), userName, password);
   }
 
@@ -238,6 +238,39 @@ describe('SignIn', () => {
     },
   );
 
+  it('lands on the start page, with no error, when returnUrl is repeated', async () => {
+    signIn.mockResolvedValue({ displayName: 'Marcus Lee' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    const page = await submit('mlee', 'Correct-Horse-9', ['/a', '/b']);
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/');
+    expect(page.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('falls back to the start page, with no error, when the return URL cannot be opened', async () => {
+    signIn.mockResolvedValue({ displayName: 'Marcus Lee' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockRejectedValueOnce(new Error('Cannot match any routes')).mockResolvedValue(true);
+
+    const page = await submit('mlee', 'Correct-Horse-9', '/systems');
+
+    expect(navigate.mock.calls.map(([url]) => url)).toEqual(['/systems', '/']);
+    expect(page.querySelector('[role=alert]')).toBeNull();
+    expect(page.querySelector<HTMLInputElement>('#password')!.value).toBe('');
+  });
+
+  it('never shows a navigation failure as a refused sign-in, even when the start page fails too', async () => {
+    signIn.mockResolvedValue({ displayName: 'Marcus Lee' });
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockRejectedValue(new Error('Navigation failed'));
+
+    const page = await submit('mlee', 'Correct-Horse-9', '/systems');
+
+    expect(page.querySelector('[role=alert]')).toBeNull();
+    expect(message(page)).toBe('');
+    expect(page.querySelector<HTMLInputElement>('#password')!.disabled).toBe(false);
+  });
+
   it('ignores a second submit while the first is still waiting for the API', async () => {
     let finish!: (user: object) => void;
     signIn.mockReturnValue(new Promise<object>((resolve) => (finish = resolve)));
@@ -307,6 +340,21 @@ describe('SignIn', () => {
   });
 
   describe('Show and Hide password', () => {
+    it.each([false, true])('keeps the password away from spell checkers and autocorrect (shown: %j)', async (shown) => {
+      const fixture = await open();
+      const page = fixture.nativeElement as HTMLElement;
+      const password = page.querySelector<HTMLInputElement>('#password')!;
+      if (shown) {
+        page.querySelector<HTMLButtonElement>('.pw__toggle')!.click();
+        await fixture.whenStable();
+      }
+
+      expect(password.type).toBe(shown ? 'text' : 'password');
+      expect(password.getAttribute('spellcheck')).toBe('false');
+      expect(password.getAttribute('autocapitalize')).toBe('none');
+      expect(password.getAttribute('autocorrect')).toBe('off');
+    });
+
     it('shows the password as text and back, and says what the button will do', async () => {
       const fixture = await open();
       const page = fixture.nativeElement as HTMLElement;
@@ -359,6 +407,36 @@ describe('SignIn', () => {
         expect(page.querySelector('.msg .trail')).toBeNull();
       },
     );
+
+    it.each([
+      ['/sign-in'],
+      ['/sign-in?returnUrl=%2Fsystems'],
+      ['/sign-in#top'],
+    ])('does not name the sign-in page itself for %j', async (returnUrl) => {
+      const page = (await open({ reason: 'expired', returnUrl })).nativeElement as HTMLElement;
+
+      expect(message(page)).toBe('Your session ended. Sign in to go back to where you were. VITALS signs you out after 8 hours without activity.');
+      expect(page.querySelector('.msg .trail')).toBeNull();
+    });
+
+    it.each([[['/systems', '/dashboard']], [['/systems']], [['/a', '/b', '/c']]])('ignores a repeated returnUrl %j, with or without a reason', async (returnUrl) => {
+      const errors = vi.spyOn(console, 'error');
+      const expired = (await open({ reason: 'expired', returnUrl })).nativeElement as HTMLElement;
+      const plain = (await open({ returnUrl })).nativeElement as HTMLElement;
+
+      expect(message(expired)).toBe('Your session ended. Sign in to go back to where you were. VITALS signs you out after 8 hours without activity.');
+      expect(expired.querySelector('.trail')).toBeNull();
+      expect(message(plain)).toBe('');
+      expect(plain.querySelector('.trail')).toBeNull();
+      expect(plain.querySelector('[role=alert]')).toBeNull();
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it.each([[['expired', 'signed-out']], [['expired']], [['signed-out']], [42], [{ expired: true }]])('shows nothing for a reason that is not a single string, %j', async (reason) => {
+      const page = (await open({ reason, returnUrl: '/systems' })).nativeElement as HTMLElement;
+
+      expect(message(page)).toBe('');
+    });
 
     it('says nothing about a session for a plain deep link', async () => {
       const page = (await open({ returnUrl: '/systems' })).nativeElement as HTMLElement;

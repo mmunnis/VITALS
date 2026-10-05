@@ -2,8 +2,12 @@ import { PRIMARY_OUTLET, type Route, type Router } from '@angular/router';
 
 /**
  * The name of the screen a path inside the app opens: the title of the deepest route it matches ("/systems?page=2" is
- * "Systems"), or null when no titled route matches. Nothing is navigated or loaded.
+ * "Systems"), or null when no titled route matches. The sign-in page names no screen: it is where the user already is.
+ * Nothing is navigated or loaded.
  */
+/** The sign-in route's path (app.routes.ts). */
+const signInPath = 'sign-in';
+
 export function screenName(router: Router, path: string): string | null {
   let segments: string[];
   try {
@@ -18,7 +22,7 @@ export function screenName(router: Router, path: string): string | null {
 /** The title for these segments: a string, null for a match without a title, undefined for no match. */
 function match(routes: readonly Route[], segments: readonly string[]): string | null | undefined {
   for (const route of routes) {
-    if (route.redirectTo !== undefined || route.matcher || route.path === '**') {
+    if (route.redirectTo !== undefined || route.matcher || route.path === '**' || route.path === signInPath) {
       continue;
     }
 
