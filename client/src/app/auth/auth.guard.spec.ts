@@ -47,4 +47,23 @@ describe('auth guards', () => {
     expect(safeReturnUrl('/\\example.org')).toBe('/');
     expect(safeReturnUrl(undefined)).toBe('/');
   });
+
+  it.each([
+    'javascript:alert(1)',
+    '/\t/evil.com',
+    '/\n/evil.com',
+    '/%5Cevil.com',
+    '/%5cevil.com',
+    '/%2F/evil.com',
+    ' //evil.com',
+    'systems',
+    '',
+    null,
+  ])('turns %j into the start page', (returnUrl) => {
+    expect(safeReturnUrl(returnUrl)).toBe('/');
+  });
+
+  it('keeps paths with a query and a fragment', () => {
+    expect(safeReturnUrl('/systems?page=2#top')).toBe('/systems?page=2#top');
+  });
 });

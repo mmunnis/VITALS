@@ -116,4 +116,41 @@ describe('SignIn', () => {
     // A new element, because a screen reader only speaks a live region that appears or changes.
     expect(second).not.toBe(first);
   });
+
+  it.each(['https://example.org/phish', '//example.org', 'javascript:alert(1)', '/\t/evil.com', '/%5Cevil.com'])(
+    'lands on the start page, not on %j',
+    async (returnUrl) => {
+      signIn.mockResolvedValue({ displayName: 'Marcus Lee' });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      await submit('mlee', 'Correct-Horse-9', returnUrl);
+
+      expect(navigate).toHaveBeenCalledWith('/');
+    },
+  );
+
+  it('ignores a second submit while the first is still waiting for the API', async () => {
+    let finish!: (user: object) => void;
+    signIn.mockReturnValue(new Promise<object>((resolve) => (finish = resolve)));
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = await open();
+    const page = fixture.nativeElement as HTMLElement;
+
+    await attempt(fixture, 'mlee', 'Correct-Horse-9');
+    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(page.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+    finish({ displayName: 'Marcus Lee' });
+    await fixture.whenStable();
+
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a plain message when the sign-in failed without a reason', async () => {
+    signIn.mockRejectedValue('not an Error');
+
+    const page = await submit('mlee', 'Correct-Horse-9');
+
+    expect(page.querySelector('[role=alert]')?.textContent?.trim()).toBe('Sign-in failed. Try again.');
+  });
 });
