@@ -20,6 +20,10 @@
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Development settings (a known admin password, sample data) never leave the developer's machine. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
     <ProjectReference Include="..\Vitals.Data\Vitals.Data.csproj" />
     <!-- EF loads the migrations assembly by name at runtime, so both must ship with the API. -->
@@ -37,6 +41,23 @@
   <Target Name="InstallClientPackages" BeforeTargets="ComputeRunArguments" DependsOnTargets="CheckNode" Inputs="$(SpaRoot)package-lock.json" Outputs="$(SpaRoot)node_modules\.package-lock.json">
     <Message Importance="high" Text="Installing the Angular client's packages (npm ci in client/)." />
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
+  </Target>
+
+  <!-- dotnet publish: build the Angular client for production and publish it into wwwroot, where the API serves it. -->
+  <Target Name="PublishClient" AfterTargets="ComputeFilesToPublish" DependsOnTargets="CheckNode">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" Condition="!Exists('$(SpaRoot)node_modules\.package-lock.json')" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
+    <ItemGroup>
+      <ClientFiles Include="$(ClientDistFolder)**" />
+      <!-- The licences of the client's packages, the fonts' SIL Open Font License among them, ship with it. -->
+      <ClientFiles Include="$(SpaRoot)dist\vitals\3rdpartylicenses.txt" />
+      <ResolvedFileToPublish Include="@(ClientFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+    <Error Condition="'@(ClientFiles)' == ''" Text="The Angular build produced no files in $(ClientDistFolder)." />
   </Target>
 
   <Target Name="CheckNode">
