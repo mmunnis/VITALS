@@ -64,7 +64,7 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
   - **Opening an entry:** `/knowledge/:id` opens the entry on its record's page, scrolled to it and expanded.
   - *Sample needed.*
 - **Theme switcher:** System / Light / Dark in the shell, saved to `me/preferences` (`theme`) so it follows the user across browsers. It is applied as `<html data-theme>` as soon as the session is known: at startup when the user is already signed in, and after sign-in.
-- **Stale antiforgery token** (open since 5b): a 400 whose problem title is exactly `Antiforgery.Title` ("The antiforgery token is missing or out of date. …", `src/Vitals.Api/Auth/Antiforgery.cs`) makes the client fetch a fresh token (`GET auth/antiforgery`) and retry the request once. This applies to unsafe methods only. A second failure is shown as an error. The title is the contract; a test on each side pins it.
+- **Stale antiforgery token** (open since 5b): a 400 whose problem title is exactly `AntiforgeryMiddleware.Title` ("The antiforgery token is missing or out of date. …", `src/Vitals.Api/Auth/Antiforgery.cs`) makes the client fetch a fresh token (`GET auth/antiforgery`) and retry the request once. This applies to unsafe methods only. A second failure is shown as an error. The title is the contract; a test on each side pins it.
 
 ### 2b. Editing
 
@@ -130,10 +130,10 @@ All three are in 2a. They are documented in OpenAPI by the existing conventions 
 1. **`GET systems?q=`:** matches part of a system's name or any alias, ignoring case.
    - **Filtered in memory:** `RecordService.ListSystemsAsync` already reads the list's summary columns into memory and filters there; the owner filter works this way. Adding `Aliases` to that read lets `q` match names and aliases in C#. Nothing queries inside JSON in the database (spec 1 §3), and no new column or migration is needed.
    - **Limits:** `q` is trimmed, and its length is capped. At the size of a department's catalogue (hundreds of systems), an in-memory filter is fine; search (sub-project 4) takes over beyond that.
-2. **`expiringSoon` on each systems-list item:** the number of certificates and secrets that have expired or expire within 30 days (`ExpiresOn <= today + 30`, where today is the UTC day, as for review dates), for the system and its components, read from `ExpiryWatches`. Archived components are left out.
+2. **`expiringSoon` on each systems-list item:** the number of certificates and secrets that have expired or expire within 30 days (`ExpiresOn <= today + 30`, where today is the UTC day, as for review dates), for the system and its components, read from `ExpiryWatches`. Archived components are left out of an active system's count. In the Archived view, an archived system counts its own items and those of the components archived with it.
 3. **`GET knowledge-entries?q=&page=&pageSize=`:** knowledge entries across all records, newest first. It is added to the existing `/knowledge-entries` group, which fits the API's conventions.
    - `q` matches a number ("KB-0031", "kb-31" or "31") exactly, or part of a title ignoring case.
-   - Each item has its id, number, title, the record's id, name and kind, the parent system's name for a component, and the entry's date.
+   - Each item has its id, number, title, the record's id, name and kind, the parent system's name for a component, and the entry's `createdAt`. "Newest first" means by `createdAt`, then by number.
    - Entries on archived records are left out; the 2a screen has no archived switch.
 
 Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. If a gap shows up during planning, it is added in that phase's plan and recorded in its decisions.
@@ -205,6 +205,5 @@ Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. 
 
 - **Size of 2a:** 2a is large: three small API additions plus a new list, two record pages, the field-type displays, the Knowledge list, the theme, the retry, and Playwright and axe. Its plan uses internal checkpoints (API, then the shared pieces and field displays, then the screens, then the end-to-end tests), each committed with the suite green. If the plan exceeds about 12 tasks, it is split into 2a-1 and 2a-2.
 
-- **Reveal permissions:** whether Readers may reveal secret values is settled by the existing API (Editors and Administrators only, 4a). The client follows it.
 - **Forms (2b):** signal forms or reactive forms (section 3, 2b).
 - **Rich text editor:** Tiptap's packages and their licences, and their compatibility with the Content-Security-Policy and with Angular 22 zoneless, are checked at the start of 2b.
