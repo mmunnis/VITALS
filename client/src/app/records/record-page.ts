@@ -12,6 +12,7 @@ import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
+import { OnCall } from './on-call';
 import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
 import { RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
@@ -36,7 +37,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, RecordPlate, RecordSection, RouterLink],
+  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RouterLink],
   providers: [{ provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './record-page.html',
