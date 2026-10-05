@@ -1,0 +1,22 @@
+# Compiled output
+/dist
+/tmp
+/out-tsc
+
+# Node
+/node_modules
+npm-debug.log
+
+# IDEs and editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Angular and test caches
+/.angular/cache
+/coverage
+__screenshots__/
+
+# System files
+.DS_Store
+Thumbs.db

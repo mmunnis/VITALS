@@ -12,7 +12,8 @@ namespace Vitals.Api.Tests.Support;
 /// deleted with the factory, and a rate limit high enough never to get in a test's way. Neither reference data nor
 /// sample data is seeded, even when a test switches to the Development environment, so tests never depend on their
 /// content: they add what they need (<see cref="ReferenceData"/>), and seeding tests turn them on
-/// (<c>Seed:ReferenceData</c>, <c>Seed:SampleData</c>).
+/// (<c>Seed:ReferenceData</c>, <c>Seed:SampleData</c>). No hosting startup assembly runs, so SpaProxy never starts the
+/// Angular dev server from a test.
 /// </summary>
 public sealed class VitalsApiFactory : WebApplicationFactory<Program>
 {
@@ -33,6 +34,9 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:ReferenceData", "false");
         builder.UseSetting("Seed:SampleData", "false");
+
+        // The launch profiles turn on SpaProxy, and spa.proxy.json is copied next to the tests: never let a test host start the Angular dev server.
+        builder.UseSetting(WebHostDefaults.PreventHostingStartupKey, "true");
         builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
         builder.UseSetting("Secrets:ActiveKeyId", SecretKeyId);
         builder.UseSetting($"Secrets:Keys:{SecretKeyId}", SecretKey);

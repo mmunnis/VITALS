@@ -1,0 +1,50 @@
+import { TestBed } from '@angular/core/testing';
+import { type ActivatedRouteSnapshot, provideRouter, Router, type RouterStateSnapshot, UrlTree } from '@angular/router';
+import { authGuard, safeReturnUrl, signedOutGuard } from './auth.guard';
+import { AuthService } from './auth.service';
+
+describe('auth guards', () => {
+  let signedIn: boolean;
+
+  beforeEach(() => {
+    signedIn = false;
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthService, useValue: { isSignedIn: () => signedIn } }],
+    });
+  });
+
+  function run(guard: typeof authGuard, url = '/systems'): unknown {
+    return TestBed.runInInjectionContext(() => guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot));
+  }
+
+  function serialized(result: unknown): string {
+    expect(result).toBeInstanceOf(UrlTree);
+    return TestBed.inject(Router).serializeUrl(result as UrlTree);
+  }
+
+  it('lets a signed-in user in', () => {
+    signedIn = true;
+
+    expect(run(authGuard)).toBe(true);
+  });
+
+  it('sends a signed-out visitor to sign in, remembering where they were going', () => {
+    expect(serialized(run(authGuard, '/systems?page=2'))).toBe('/sign-in?returnUrl=%2Fsystems%3Fpage%3D2');
+  });
+
+  it('keeps a signed-in user away from the sign-in page', () => {
+    signedIn = true;
+
+    expect(serialized(run(signedOutGuard))).toBe('/');
+    signedIn = false;
+    expect(run(signedOutGuard)).toBe(true);
+  });
+
+  it('only returns to paths inside the app', () => {
+    expect(safeReturnUrl('/systems/42')).toBe('/systems/42');
+    expect(safeReturnUrl('https://example.org')).toBe('/');
+    expect(safeReturnUrl('//example.org')).toBe('/');
+    expect(safeReturnUrl('/\\example.org')).toBe('/');
+    expect(safeReturnUrl(undefined)).toBe('/');
+  });
+});

@@ -287,3 +287,29 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 - Sample dates use the UTC day, as review dates do. When the dashboard defines "today" in local time, a developer seeding in the evening may see "7 days" where the brief says 6.
 - `appsettings.Development.json` (the development admin password and the sample-data switch) is still copied to the build output. Phase 5b keeps it out of published output; a server must never run in the Development environment.
 
+## 2026-10-04: Phase 5b (the Angular client)
+
+**Angular 22, standalone and zoneless, with signals and OnPush; Vitest for unit tests.** No NgModules, no `zone.js`, no `@angular/forms` yet. Every direct dependency is pinned exactly and `package-lock.json` is committed. *Why:* these are the current major's defaults, and exact pins make `npm ci` reproducible. Angular 22 needs Node.js 24.15 or later.
+
+**Client types are generated from the OpenAPI document and committed.** `npm run generate:api` writes `src/app/api/schema.d.ts`; `npm run check:api` fails when the committed file is out of date, ignoring line endings. *Why:* the client can never drift from the API silently, and generating needs no running API.
+
+**The session lives in a signal, never in browser storage.** Startup fetches the antiforgery token and then `me`; signing in and out refresh the token. A 401 from the API sends the user to sign in and back, and the return URL must be a path inside the app. *Why:* the sign-in cookie is HttpOnly, and an open redirect after sign-in is a phishing aid.
+
+**The theme is Direction A's token block, copied unchanged, with the fonts served by VITALS itself.** Only the sign-in page and the shell are styled, and Michael reviews both before the phase merges. *Why:* the design is approved, and no font request should leave the server.
+
+**One command: `dotnet run` starts the API and the Angular dev server (SpaProxy).** The `http` profile comes first and Development no longer redirects to HTTPS, so a fresh clone needs no certificate. The build-time OpenAPI run and the test hosts never start the dev server. *Why:* spec 2's "clone, run one command"; spec 6 asks for HTTPS outside Development only.
+
+**`npm ci` runs only for `dotnet run` and `dotnet publish`, when the lockfile is newer than the installed packages.** *Why:* `dotnet build` and `dotnet test` must work without Node.js, in CI and on backend-only machines.
+
+**`dotnet publish` builds the client into `wwwroot` and leaves `appsettings.Development.json` out.** *Why:* a server must never pick up the development admin password or the sample-data switch. The `bin/` build output still contains it, so only published output is ever deployed.
+
+**The API serves the client with a fallback to `index.html`, never for `/api`, `/openapi` or `/scalar`.** Only GET and HEAD fall back, only for paths without a file extension, and encoded slashes or disguised first segments (`/api.`, `/api;x`) never get the app. `index.html` is not cached; the build's hashed files are cached for a year. *Why:* API clients must keep getting problem JSON, and a deploy must reach browsers at once.
+
+**Every response carries security headers.** `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`, a restrictive `Permissions-Policy`, and a Content-Security-Policy per kind of path. The app's policy allows no inline script and nothing from another origin, but allows inline styles because Angular adds component styles that way. `/api` and `/openapi` get `default-src 'none'`; Scalar gets the app's policy plus its inline script and fonts. A header an endpoint sets itself is kept (the attachment sandbox). `npm run build` fails if `index.html` gets an inline script. *Why:* defence in depth for an app that holds secrets, without breaking Angular or the API reference.
+
+**Accepted for now (client):**
+- A stale antiforgery token (400) isn't refreshed and retried yet (sub-project 2).
+- Input and button borders (`--c-hairline-strong`) are below the 3:1 contrast WCAG asks of component boundaries (2.15:1 light, 1.81:1 dark). All text passes. Changing the token is a design decision for sub-project 2.
+- Scalar's policy allows inline scripts on `/scalar` and fonts from fonts.scalar.com.
+- HSTS uses the default 30 days without `includeSubDomains`; a year, forwarded headers and data-protection key persistence come with deployment.
+

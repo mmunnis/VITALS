@@ -426,3 +426,10 @@ Code review during Phase 1 settled the following points. They take precedence ov
 - **Seeded templates** use the fixed ids `5eed0000-0000-7000-8000-00000000000N` (1 Vended System, 2 Developed System, 3 Interface, 4 Integration, 5 Scheduled Job). The two system templates make `supportContacts` required (confirmed by Michael); component templates leave it optional.
 - **Sample data** needs `Seed:SampleData=true`. Outside Development it also needs `Seed:SampleDataOutsideDevelopment=true`, and a warning is logged, because it adds a known secret value.
 - **Sample domains** are `riverton.example` and `northwind.example`, never a real top-level domain, so reminders can never reach a real address.
+
+**The client (Phase 5b)**
+- **Styling:** the Foundation's client is styled with Direction A's tokens, sign-in page and shell only, after Michael approved Direction A. Michael reviews both before the phase merges. This replaces spec 3's "minimal structural CSS" for those two screens.
+- **HTTPS:** Development doesn't redirect to HTTPS, so the dev server's proxy reaches the API over plain HTTP. Outside Development, HTTPS redirection and HSTS apply as spec 6 says.
+- **First run:** the first `dotnet run` installs the client's packages with `npm ci`. `dotnet build` and `dotnet test` never need Node.js.
+- **Security headers:** every response carries them (design log, Phase 5b).
+

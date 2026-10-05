@@ -4,14 +4,24 @@
     <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../artifacts/openapi</OpenApiDocumentsDirectory>
     <!-- Development keeps its secret key here (spec 4.7); it is created on the first run. -->
     <UserSecretsId>d2930d78-3c30-4f3e-8d5e-ff201e34f9f6</UserSecretsId>
+    <!-- The Angular client (spec 3). Under dotnet run, the launch profiles turn on SpaProxy, which starts its dev server. -->
+    <SpaRoot>..\..\client\</SpaRoot>
+    <SpaProxyServerUrl>http://localhost:4200</SpaProxyServerUrl>
+    <SpaProxyLaunchCommand>npm start</SpaProxyLaunchCommand>
+    <ClientDistFolder>$(SpaRoot)dist\vitals\browser\</ClientDistFolder>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.SpaProxy" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Development settings (a known admin password, sample data) never leave the developer's machine. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
@@ -20,4 +30,39 @@
     <ProjectReference Include="..\Vitals.Data.Sqlite\Vitals.Data.Sqlite.csproj" />
     <ProjectReference Include="..\Vitals.Data.SqlServer\Vitals.Data.SqlServer.csproj" />
   </ItemGroup>
+
+  <!--
+    dotnet run, and only dotnet run (ComputeRunArguments is not part of dotnet build or dotnet test): install the client's
+    packages on the first run, and again whenever package-lock.json is newer than the installed packages (after a pull),
+    so that SpaProxy can start the Angular dev server. dotnet build and dotnet test never need Node.js. npm writes
+    node_modules/.package-lock.json last, so an install that stopped halfway is done again. Visual Studio and Rider don't
+    run this target: run npm ci in client/ once before starting from an IDE.
+  -->
+  <Target Name="InstallClientPackages" BeforeTargets="ComputeRunArguments" DependsOnTargets="CheckNode" Inputs="$(SpaRoot)package-lock.json" Outputs="$(SpaRoot)node_modules\.package-lock.json">
+    <Message Importance="high" Text="Installing the Angular client's packages (npm ci in client/)." />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
+  </Target>
+
+  <!-- dotnet publish: build the Angular client for production and publish it into wwwroot, where the API serves it. -->
+  <Target Name="PublishClient" AfterTargets="ComputeFilesToPublish" DependsOnTargets="CheckNode;InstallClientPackages">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
+    <ItemGroup>
+      <ClientFiles Include="$(ClientDistFolder)**" />
+      <!-- The licences of the client's packages, the fonts' SIL Open Font License among them, ship with it. -->
+      <ClientFiles Include="$(SpaRoot)dist\vitals\3rdpartylicenses.txt" />
+      <ResolvedFileToPublish Include="@(ClientFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+    <Error Condition="!Exists('$(ClientDistFolder)index.html')" Text="The Angular build produced no index.html in $(ClientDistFolder)." />
+  </Target>
+
+  <Target Name="CheckNode">
+    <Exec Command="node --version" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
+    </Exec>
+    <Error Condition="'$(NodeExitCode)' != '0'" Text="Node.js is needed to run or publish VITALS with its Angular client. Install Node.js 24.15 or later (see the README)." />
+  </Target>
 </Project>

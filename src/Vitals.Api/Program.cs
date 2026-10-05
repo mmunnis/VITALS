@@ -5,7 +5,8 @@ using Vitals.Api.Http;
 using Vitals.Api.Users;
 using Vitals.Core;
 
-var builder = WebApplication.CreateBuilder(args);
+// While the build writes the OpenAPI document, no hosting startup runs (the launch profile's SpaProxy among them).
+var builder = WebApplication.CreateBuilder(BuildTimeDocument.HostArguments(args));
 
 // Auth registers the signed-in ICurrentUser, so it comes before the database and the domain services.
 builder.AddVitalsAuth();
@@ -16,6 +17,7 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 builder.Services.AddVitalsOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddVitalsRequestLimits();
+builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 
 var app = builder.Build();
@@ -25,15 +27,19 @@ if (!BuildTimeDocument.IsGenerating)
     await app.InitializeVitalsAsync();
 }
 
-// Development gets the developer exception page; everywhere else unhandled errors become ProblemDetails without details.
+app.UseVitalsSecurityHeaders();
+
+// Development gets the developer exception page and plain HTTP (the Angular dev server's proxy talks to the API over
+// HTTP); everywhere else unhandled errors become ProblemDetails without details, and HTTPS is required (spec 6).
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler();
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.UseStatusCodePages();
-app.UseHttpsRedirection();
+app.UseVitalsSpaFiles();
 app.UseAuthentication();
 app.UseApiReferenceGate();
 app.UseVitalsRequestLimits();
@@ -64,6 +70,9 @@ api.MapReferenceDataEndpoints();
 api.MapSecretEndpoints();
 api.MapAuditEndpoints();
 api.MapAttachmentEndpoints();
+
+// The published Angular client, for every other path that has no file extension.
+app.MapVitalsSpa();
 
 app.Run();
 
