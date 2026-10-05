@@ -9,6 +9,7 @@ using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
 using Vitals.Data.Secrets;
+using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
@@ -57,6 +58,15 @@ public class DomainServiceRegistrationTests
         Assert.NotNull(first.ServiceProvider.GetRequiredService<AuditService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<RecordService>(), first.ServiceProvider.GetRequiredService<RecordService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<RecordService>(), second.ServiceProvider.GetRequiredService<RecordService>());
+    }
+
+    [Fact]
+    public void Seeders_resolve_per_scope()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReferenceDataSeeder>());
     }
 
     [Fact]
