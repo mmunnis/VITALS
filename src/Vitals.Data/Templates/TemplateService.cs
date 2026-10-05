@@ -81,7 +81,14 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
     }
 
     /// <summary>Creates a template and its version 1.</summary>
-    public async Task<OperationResult<TemplateDetails>> CreateAsync(NewTemplate input, CancellationToken cancellationToken = default)
+    public Task<OperationResult<TemplateDetails>> CreateAsync(NewTemplate input, CancellationToken cancellationToken = default) =>
+        CreateWithIdAsync(input, Guid.CreateVersion7(), cancellationToken);
+
+    /// <summary>
+    /// Creates a template with the id <paramref name="id"/>, and its version 1, with the same checks as
+    /// <see cref="CreateAsync"/>. Seeded templates have fixed ids (spec 7). An id that is taken is a Conflict.
+    /// </summary>
+    internal async Task<OperationResult<TemplateDetails>> CreateWithIdAsync(NewTemplate input, Guid id, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         var name = input.Name?.Trim() ?? string.Empty;
@@ -125,11 +132,17 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
             return OperationResult<TemplateDetails>.Conflict($"A template named {taken} already exists.");
         }
 
+        if (await db.Templates.AnyAsync(t => t.Id == id, cancellationToken))
+        {
+            return OperationResult<TemplateDetails>.Conflict("A template with this id already exists.");
+        }
+
         var now = clock.GetUtcNow().UtcDateTime;
         var by = UserStamp.Name(user);
         var json = TemplateDefinitionJson.Serialize(input.Definition!);
         var template = new TemplateEntity
         {
+            Id = id,
             Name = name,
             AppliesTo = input.AppliesTo,
             Description = description,
