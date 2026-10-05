@@ -1,0 +1,286 @@
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { RouterTestingHarness } from '@angular/router/testing';
+import type { Attachment, KnowledgeEntry, RecordLink, RecordResponse } from '../api/types';
+import { words } from '../testing';
+import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, feed, harbor, lookupsFailed, recordPageProviders, reloadLookups } from './testing';
+
+const diagram: Attachment = {
+  id: '0199b1a0-0000-7000-8000-00000000d1a6', recordId: HARBOR_ID, fileName: 'harbor-architecture.png', contentType: 'image/png',
+  sizeBytes: 188_416, sha256: 'ab', inline: true, uploadedAt: '2026-09-30T15:00:00Z', uploadedBy: 'Marcus Lee',
+};
+
+describe('RecordPage: a system', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: recordPageProviders });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => {
+    http.verify();
+    lookupsFailed.set(false);
+    reloadLookups.mockClear();
+  });
+
+  /** Opens a system's page and answers its four requests. */
+  async function open(url: string, system: RecordResponse = harbor(), entries: KnowledgeEntry[] = HARBOR_ENTRIES, links: RecordLink[] = HARBOR_LINKS, files: Attachment[] = [diagram]): Promise<HTMLElement> {
+    void harness.navigateByUrl(url);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(system), { interval: 1 });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush(entries);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links`).flush(links);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush(files);
+    await harness.fixture.whenStable();
+    return harness.routeNativeElement!;
+  }
+
+  it('shows the data plate: name, aliases, class, pinned fields and review state', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+
+    expect(page.querySelector('h1[data-focus]')?.textContent).toBe('Harbor HR');
+    expect(TestBed.inject(Title).getTitle()).toBe('Harbor HR · VITALS');
+    expect(words(page.querySelector('.aliases'))).toBe('Also known as HRIS Harbor');
+    expect(page.querySelector('.plate__class')?.getAttribute('aria-label')).toBe('Class A, reviewed every 90 days');
+    expect([...page.querySelectorAll('.plate__grid dt')].map((dt) => dt.textContent)).toEqual(['ServiceNow CI', 'Type', 'Template', 'Owner', 'Last reviewed', 'Next review due']);
+    expect(words(page.querySelector('.plate__grid .cell'))).toBe('ServiceNow CI CI0004127 Harbor HR Production');
+    expect(words(page.querySelectorAll('.plate__grid .cell')[4]!)).toBe('Last reviewed Aug 23, 2026 41 days ago by Dana Whitfield');
+    expect(words(page.querySelectorAll('.plate__grid .cell')[5]!)).toBe('Next review due Nov 21, 2026 In 49 days · class A, every 90 days');
+    expect(words(page.querySelector('.plate__foot'))).toBe('Last changed 3 days ago by Marcus Lee In cycle 49 days to review');
+  });
+
+  it('shows every section with something in it, numbered, with empty fields offered and record-only fields marked', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+
+    expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual([
+      'Overview', 'Environments', 'Support contacts', 'Vendor', 'Certificates and secrets', 'Operations', 'Components', 'Links', 'Attachments', 'Common problems and solutions',
+    ]);
+    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10']);
+    expect(page.querySelector('#sec-overview .prose .rte')?.innerHTML).toBe('<p>Northwind hosts the application.</p>');
+    expect(page.querySelector('#sec-overview')?.textContent).not.toContain('CI0004127');
+    expect(page.querySelector('#sec-operations .field--local .local')?.textContent).toBe('This record only');
+    expect(page.querySelector('#sec-environments .rsec__end')?.textContent?.trim()).toBe('2 servers in 2 environments');
+    expect(words(page.querySelector('#sec-certificatesAndSecrets .rsec__end'))).toBe('1 expires within 30 days');
+    expect(page.querySelector('#sec-certificatesAndSecrets .rsec__end .stag')?.className).toBe('stag stag--warn');
+
+    const toggle = page.querySelector<HTMLButtonElement>('#sec-vendor .empty-line button')!;
+    expect(words(page.querySelector('#sec-vendor .empty-line'))).toBe('2 empty fields hidden · Show');
+    expect(page.querySelector<HTMLElement>('#empty-vendor')!.hidden).toBe(true);
+    toggle.click();
+    await harness.fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(page.querySelector<HTMLElement>('#empty-vendor')!.hidden).toBe(false);
+    expect([...page.querySelectorAll('#empty-vendor dt')].map((dt) => dt.textContent)).toEqual(['Contract number', 'Renewal date']);
+  });
+
+  it('outlines the sections, with counts, as links to their anchors', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('.secnav a')];
+
+    expect(links.map((a) => words(a))).toEqual(['Overview', 'Environments 2', 'Support contacts 2', 'Vendor', 'Certificates and secrets 1', 'Operations', 'Components 1', 'Links 2', 'Attachments 1', 'Problems 4']);
+    expect(links[3]!.getAttribute('href')).toBe(`/systems/${HARBOR_ID}#sec-vendor`);
+  });
+
+  it('lists components, links, attachments and knowledge entries, newest first', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+
+    expect(words(page.querySelector('#sec-panel-components tbody tr'))).toBe('Payroll export feed Sends the payroll file to the bank. Interface Developed 1');
+    expect(page.querySelector('#sec-panel-components a')?.getAttribute('href')).toBe(`/components/${FEED_ID}`);
+    expect([...page.querySelectorAll('#sec-panel-links .rel > li')].map((li) => words(li))).toEqual([
+      'Depends on Riverton ERP The roster sync reads the ERP.',
+      'Replaces PeopleTrack Archived',
+    ]);
+    expect(page.querySelector('#sec-panel-attachments img')?.getAttribute('src')).toBe(`/api/v1/attachments/${diagram.id}`);
+    expect([...page.querySelectorAll('.kb')].map((kb) => kb.id)).toEqual(['kb-0031', 'kb-0027', 'kb-0024', 'kb-0019']);
+    expect(words(page.querySelector('#kb-0031 .kb__meta'))).toBe('Payroll export feed Sep 12, 2026 · Dana Whitfield sftp firewall');
+    expect(page.querySelector('#kb-0031 .kb__comp')?.getAttribute('href')).toBe(`/components/${FEED_ID}`);
+    expect(page.querySelector('#kb-0027 .kb__comp')).toBeNull();
+  });
+
+  it('opens and closes an entry from its title', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+    const toggle = page.querySelector<HTMLButtonElement>('#kb-0027 .kb__toggle')!;
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    toggle.click();
+    await harness.fixture.whenStable();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector<HTMLElement>('#kb-0027-body')!.hidden).toBe(true);
+  });
+
+  it('opens the entry an address names, and moves focus to it', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+    page.querySelector<HTMLButtonElement>('#kb-0024 .kb__toggle')!.click();
+    await harness.fixture.whenStable();
+
+    await harness.navigateByUrl(`/systems/${HARBOR_ID}#kb-0024`);
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('#kb-0024 .kb__toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(page.querySelector('#kb-0024')?.classList.contains('flash')).toBe(true);
+    expect(document.activeElement).toBe(page.querySelector('#kb-0024 .kb__toggle'));
+  });
+
+  it('goes to a section that arrives after the record', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}#sec-panel-knowledge`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor()), { interval: 1 });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links`).flush([]);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
+    TestBed.tick();
+    expect(harness.routeNativeElement?.querySelector('#sec-panel-knowledge')).toBeNull();
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush(HARBOR_ENTRIES);
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('h-panel-knowledge');
+  });
+
+  it('goes back to a section chosen again from the outline', async () => {
+    const page = await open(`/systems/${HARBOR_ID}#sec-vendor`);
+    expect(document.activeElement?.id).toBe('h-vendor');
+    page.querySelector<HTMLElement>('#rec-title')!.focus();
+
+    await harness.navigateByUrl(`/systems/${HARBOR_ID}#sec-vendor`);
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('h-vendor');
+  });
+
+  it('gives the record’s name the focus the loading heading had', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    const loading = await vi.waitFor(
+      () => {
+        const heading = harness.routeNativeElement?.querySelector<HTMLElement>('#loading-title');
+        if (!heading) {
+          throw new Error('Not on the page yet');
+        }
+
+        return heading;
+      },
+      { interval: 1 },
+    );
+    loading.focus();
+
+    http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor());
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('rec-title');
+  });
+
+  it('marks an archived record and its plate', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`, harbor({ isArchived: true }));
+
+    expect(page.querySelector('.arch strong')?.textContent).toBe('This system is archived');
+    expect(page.querySelector('.plate__strip')?.textContent).toContain('System record · Archived');
+    expect(words(page.querySelector('.plate__foot .stag'))).toBe('Archived');
+  });
+
+  it('offers to read the lookups again when they failed', async () => {
+    lookupsFailed.set(true);
+    const page = await open(`/systems/${HARBOR_ID}`);
+    const note = page.querySelector('.note[role="alert"]')!;
+
+    expect(words(note)).toBe('Some labels and review cycles didn’t load, so codes show instead. Try again');
+    note.querySelector<HTMLButtonElement>('button')!.click();
+    expect(reloadLookups).toHaveBeenCalledOnce();
+
+    lookupsFailed.set(false);
+    await harness.fixture.whenStable();
+    expect(page.querySelector('.note[role="alert"]')).toBeNull();
+  });
+
+  it('says when the record doesn’t exist, with a way back to Systems', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush({ title: 'This system does not exist.' }, { status: 404, statusText: 'Not Found' }), { interval: 1 });
+    http.match(() => true).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(page.querySelector('h1[data-focus]')?.textContent).toBe('This record doesn’t exist or was deleted');
+    expect(page.querySelector('a.btn')?.getAttribute('href')).toBe('/systems');
+  });
+
+  it('says what failed when the record didn’t load, and tries again', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(null, { status: 503, statusText: 'Unavailable' }), { interval: 1 });
+    http.match(() => true).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(page.querySelector('[role="alert"] p')?.textContent).toBe('The server had a problem (error 503). Try again in a moment.');
+    page.querySelector<HTMLButtonElement>('[role="alert"] .btn')!.click();
+    TestBed.tick();
+    http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor());
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('h1[data-focus]')?.textContent).toBe('Harbor HR');
+  });
+});
+
+describe('RecordPage: a component', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: recordPageProviders });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  /** Opens the Payroll export feed's page and answers its requests, its system's included. */
+  async function open(component: RecordResponse = feed()): Promise<HTMLElement> {
+    void harness.navigateByUrl(`/components/${FEED_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/components/${FEED_ID}`).flush(component), { interval: 1 });
+    http.expectOne(`/api/v1/records/${FEED_ID}/knowledge-entries?includeComponents=true`).flush([HARBOR_ENTRIES[0]]);
+    http.expectOne(`/api/v1/records/${FEED_ID}/links`).flush([]);
+    http.expectOne(`/api/v1/records/${FEED_ID}/attachments`).flush([]);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor({ components: [...harbor().components, { ...harbor().components[0]!, id: 'sync', name: 'Nightly roster sync' }] })), { interval: 1 });
+    await harness.fixture.whenStable();
+    return harness.routeNativeElement!;
+  }
+
+  it('says which system it is part of, and takes that system’s class', async () => {
+    const page = await open();
+
+    expect(TestBed.inject(Title).getTitle()).toBe('Payroll export feed · Harbor HR · VITALS');
+    expect(words(page.querySelector('.crumbs'))).toBe('Systems Harbor HR Payroll export feed');
+    expect(page.querySelector('.parent')?.getAttribute('href')).toBe(`/systems/${HARBOR_ID}`);
+    expect(words(page.querySelector('.parent'))).toBe('Part of A Harbor HR');
+    expect(page.querySelector('.plate__strip')?.textContent).toContain('Component record');
+    expect(words(page.querySelector('.plate__class'))).toBe('Class A Set by Harbor HR');
+    expect(page.querySelector('.plate__class')?.getAttribute('aria-label')).toBe('Class A, set by Harbor HR, reviewed every 90 days');
+  });
+
+  it('shows its system’s owner when it has none of its own, and what of it expires soon', async () => {
+    const page = await open();
+    const cells = [...page.querySelectorAll('.plate__grid .cell')].map((cell) => words(cell));
+
+    expect(cells).toEqual([
+      'Owner Dana Whitfield Owner of Harbor HR',
+      'Type Developed',
+      'Template Interface (v1) A feed or file transfer between two systems.',
+      'Last reviewed Not yet Added Sep 2, 2026 by Marcus Lee',
+      'Next review due Dec 1, 2026 In 59 days · class A, every 90 days',
+      'Expiring ≤ 30 days 1 secret svc_harbor_sftp · Oct 31',
+    ]);
+    expect(words(page.querySelector('.plate__foot .stag'))).toBe('In cycle first review in 59 d');
+  });
+
+  it('shows its own owner when it has one', async () => {
+    const page = await open(feed({ ownerName: 'Priya Raman', ownerEmail: 'priya.raman@riverton.example' }));
+
+    expect(words(page.querySelector('.plate__grid .cell'))).toBe('Owner Priya Raman priya.raman@riverton.example');
+  });
+
+  it('starts its links with the system it is part of and that system’s other components', async () => {
+    const page = await open();
+
+    expect(words(page.querySelector('#sec-panel-links .rel > li'))).toBe('Part of A Harbor HR The system this component belongs to. Its other components: Nightly roster sync.');
+  });
+});

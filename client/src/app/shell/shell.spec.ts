@@ -121,6 +121,20 @@ describe('Shell', () => {
     expect(document.activeElement?.textContent).toBe('Knowledge');
   });
 
+  it('leaves focus where it is when only the fragment changes', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/systems');
+    await harness.navigateByUrl('/knowledge');
+    await harness.fixture.whenStable();
+    const skip = (harness.fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.skip-link')!;
+    skip.focus();
+
+    await harness.navigateByUrl('/knowledge#kb-0031');
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement).toBe(skip);
+  });
+
   it('signs out once, however often the button is pressed', async () => {
     let finish!: () => void;
     signOut.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));

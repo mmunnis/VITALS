@@ -4,6 +4,9 @@ import { Placeholder } from './shell/placeholder';
 import { Shell } from './shell/shell';
 import { SignIn } from './sign-in/sign-in';
 
+/** A system's page and a component's page are one screen, told which kind they show. */
+const recordPage = () => import('./records/record-page').then((m) => m.RecordPage);
+
 /**
  * Each screen's title is its name. The browser's title adds "· VITALS" (VitalsTitleStrategy), and after a session ends
  * the sign-in page names the screen the user goes back to. The screens load when first opened, so the sign-in page
@@ -20,6 +23,8 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'systems' },
       { path: 'dashboard', component: Placeholder, data: { heading: 'Dashboard' }, title: 'Dashboard' },
       { path: 'systems', loadComponent: () => import('./systems/systems-list').then((m) => m.SystemsList), title: 'Systems' },
+      { path: 'systems/:id', loadComponent: recordPage, data: { kind: 'system' }, title: 'System' },
+      { path: 'components/:id', loadComponent: recordPage, data: { kind: 'component' }, title: 'Component' },
       { path: 'knowledge', component: Placeholder, data: { heading: 'Knowledge' }, title: 'Knowledge' },
       { path: 'search', component: Placeholder, data: { heading: 'Search' }, title: 'Search' },
     ],
