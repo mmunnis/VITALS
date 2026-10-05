@@ -4,10 +4,11 @@ import { ExpiryTag } from '../../shared/expiry-tag';
 import { Icon } from '../../shared/icon';
 import type { FieldShape } from '../field-type';
 import { SecretValue } from '../secret-value';
-import { asArray, asRecord, member } from '../values';
+import { asArray, asRecord, member, uniqueId } from '../values';
 import { expiresText } from './certificate';
 
 interface SecretCard {
+  readonly nameId: string;
   readonly id: string | null;
   readonly name: string;
   readonly usedBy: string | null;
@@ -28,10 +29,10 @@ interface SecretCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (secret of cards(); track secret.id ?? $index) {
-      <article class="cs">
+      <article class="cs" [attr.aria-labelledby]="secret.nameId">
         <span class="cs__icon" aria-hidden="true"><app-icon name="key" size="md" /></span>
         <div>
-          <div class="cs__top"><span class="kind">Secret</span><span class="cs__name">{{ secret.name }}</span></div>
+          <div class="cs__top"><span class="kind">Secret</span><span class="cs__name" [id]="secret.nameId">{{ secret.name }}</span></div>
           <dl class="cs__meta">
             @if (secret.usedBy) {
               <div><dt class="label">Used by</dt><dd>{{ secret.usedBy }}</dd></div>
@@ -80,6 +81,7 @@ export class SecretDisplay {
       .map((item) => {
         const expiresOn = member(item, 'expiresOn');
         return {
+          nameId: uniqueId('secret-name'),
           id: member(item, 'id'),
           name: member(item, 'name')!,
           usedBy: member(item, 'usedBy'),

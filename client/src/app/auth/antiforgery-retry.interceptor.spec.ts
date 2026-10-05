@@ -50,6 +50,35 @@ describe('antiforgeryRetryInterceptor', () => {
     expect(answer).toEqual({ ok: true });
   });
 
+  it('shares one token fetch between requests refused together, and retries each once', () => {
+    const answers: unknown[] = [];
+    client.post('/api/v1/systems', { name: 'A' }).subscribe((body) => answers.push(body));
+    client.put('/api/v1/me/preferences', { theme: 'dark' }).subscribe((body) => answers.push(body));
+
+    http.expectOne({ method: 'POST', url: '/api/v1/systems' }).flush(stale, { status: 400, statusText: 'Bad Request' });
+    http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' }).flush(stale, { status: 400, statusText: 'Bad Request' });
+    issueToken('new-token');
+    const post = http.expectOne({ method: 'POST', url: '/api/v1/systems' });
+    const put = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
+    expect([post.request.headers.get('X-XSRF-TOKEN'), put.request.headers.get('X-XSRF-TOKEN')]).toEqual(['new-token', 'new-token']);
+    post.flush('a');
+    put.flush('b');
+
+    expect(answers).toEqual(['a', 'b']);
+  });
+
+  it('fetches a token again for a refusal that comes after the last fetch finished', () => {
+    client.post('/api/v1/systems', {}).subscribe();
+    http.expectOne({ method: 'POST' }).flush(stale, { status: 400, statusText: 'Bad Request' });
+    issueToken('one');
+    http.expectOne({ method: 'POST' }).flush(null);
+
+    client.post('/api/v1/systems', {}).subscribe();
+    http.expectOne({ method: 'POST' }).flush(stale, { status: 400, statusText: 'Bad Request' });
+    issueToken('two');
+    http.expectOne({ method: 'POST' }).flush(null);
+  });
+
   it('passes a second refusal on as an error, without trying a third time', () => {
     let failure: HttpErrorResponse | undefined;
     client.put('/api/v1/me/preferences', { theme: 'dark' }).subscribe({ error: (error: HttpErrorResponse) => (failure = error) });

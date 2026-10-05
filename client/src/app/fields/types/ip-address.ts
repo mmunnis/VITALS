@@ -8,7 +8,7 @@ import { text } from '../values';
   selector: 'app-ip-address-display',
   imports: [CopyButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="hostcell"><span class="mono">{{ ip() }}</span><app-copy-button [value]="ip()" /></span>`,
+  template: `<span class="hostcell"><span class="mono">{{ ip() }}</span><app-copy-button [value]="ip()" label="IP address" /></span>`,
 })
 export class IpAddressDisplay {
   readonly value = input<unknown>();

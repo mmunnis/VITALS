@@ -48,6 +48,40 @@ describe('Pager', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('2');
   });
 
+  it('keeps focus on Next while it can still be used, and moves it to the page when Next is disabled', async () => {
+    const fixture = await render(1, 10, 25);
+    const page = fixture.nativeElement as HTMLElement;
+    const next = () => page.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!;
+
+    next().focus();
+    next().click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(next());
+    expect(fixture.componentInstance.page()).toBe(2);
+
+    next().click();
+    await fixture.whenStable();
+    expect(next().disabled).toBe(true);
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('page');
+    expect(document.activeElement?.textContent?.trim()).toBe('3');
+  });
+
+  it('keeps focus on Previous while it can still be used, and moves it to the page when Previous is disabled', async () => {
+    const fixture = await render(3, 10, 25);
+    const page = fixture.nativeElement as HTMLElement;
+    const previous = () => page.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')!;
+
+    previous().focus();
+    previous().click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(previous());
+
+    previous().click();
+    await fixture.whenStable();
+    expect(previous().disabled).toBe(true);
+    expect(document.activeElement?.textContent?.trim()).toBe('1');
+  });
+
   it('shortens long runs of pages around the current one', async () => {
     const page = (await render(6, 10, 200)).nativeElement as HTMLElement;
 

@@ -13,12 +13,10 @@ describe('CopyButton', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ToastService, useValue: { show } }] });
   });
 
-  async function press(value: string, label?: string): Promise<HTMLButtonElement> {
+  async function press(value: string, label: string): Promise<HTMLButtonElement> {
     const fixture = TestBed.createComponent(CopyButton);
     fixture.componentRef.setInput('value', value);
-    if (label) {
-      fixture.componentRef.setInput('label', label);
-    }
+    fixture.componentRef.setInput('label', label);
 
     await fixture.whenStable();
     const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
@@ -27,14 +25,15 @@ describe('CopyButton', () => {
     return button;
   }
 
-  it('copies the value and confirms it', async () => {
+  it('copies the value and confirms it by the label, never by the value', async () => {
     writeText.mockResolvedValue(undefined);
 
-    const button = await press('hrapp-p01.corp.riverton.example');
+    const button = await press('correct-horse-battery-staple', 'service password');
 
-    expect(button.getAttribute('aria-label')).toBe('Copy hrapp-p01.corp.riverton.example');
-    expect(writeText).toHaveBeenCalledWith('hrapp-p01.corp.riverton.example');
-    expect(show).toHaveBeenCalledWith('Copied hrapp-p01.corp.riverton.example.');
+    expect(writeText).toHaveBeenCalledWith('correct-horse-battery-staple');
+    expect(button.getAttribute('aria-label')).toBe('Copy service password');
+    expect(show).toHaveBeenCalledWith('Copied service password.');
+    expect(JSON.stringify(show.mock.calls) + button.outerHTML).not.toContain('correct-horse');
   });
 
   it('names what it copies when told', async () => {
@@ -49,7 +48,7 @@ describe('CopyButton', () => {
   it('says so when the browser refuses', async () => {
     writeText.mockRejectedValue(new Error('denied'));
 
-    await press('10.20.4.11');
+    await press('10.20.4.11', 'IP address');
 
     expect(show).toHaveBeenCalledWith('Couldn’t copy. Select the text and copy it instead.');
   });

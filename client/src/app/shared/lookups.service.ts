@@ -18,6 +18,20 @@ export class LookupsService {
     categories.map((category) => [category, httpResource<LookupList>(() => `${apiBase}/lookups/${category}`)]),
   );
 
+  /** Whether any list couldn't be read (so labels fall back to codes) and `reload()` would try again. */
+  failed(): boolean {
+    return [...this.lists.values()].some((list) => list.status() === 'error');
+  }
+
+  /** Reads again the lists that failed, and only those: a screen offers this next to its own "Try again". */
+  reload(): void {
+    for (const list of this.lists.values()) {
+      if (list.status() === 'error') {
+        list.reload();
+      }
+    }
+  }
+
   /** The category's values in their sort order; empty until they arrive (or when they can't be read). */
   values(category: LookupCategory): readonly LookupValue[] {
     const list = this.lists.get(category)!;

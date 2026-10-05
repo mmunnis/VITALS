@@ -18,7 +18,8 @@ export function fileKind(fileName: string): string {
 
 /**
  * One attached file: an image the API serves inline (PNG, JPEG, GIF, WebP) is shown in place with its caption and an
- * "Open full size" link; any other file is a download link with its kind and size.
+ * "Open full size" link; any other file is a download link with its kind and size. The caption names the image, so the
+ * image itself has an empty alt and is not announced twice.
  */
 @Component({
   selector: 'app-attachment-file',
@@ -28,7 +29,7 @@ export function fileKind(fileName: string): string {
     @let file = attachment();
     @if (file.inline) {
       <figure class="figure">
-        <img [src]="url()" [alt]="file.fileName" loading="lazy" />
+        <img [src]="url()" alt="" loading="lazy" />
         <figcaption>
           <app-icon name="file" size="xs" /><span class="mono">{{ file.fileName }}</span><span>{{ kind() }} · {{ size() }}</span>
           <a [href]="url()" target="_blank" rel="noopener noreferrer">Open full size<span class="sr-only"> (opens in a new tab)</span></a>
@@ -55,19 +56,23 @@ export class AttachmentFile {
   imports: [AttachmentFile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="files">
-      @for (file of files(); track file.id) {
-        @if (file.attachment; as attachment) {
-          <app-attachment-file [attachment]="attachment" />
-        } @else {
-          <span class="muted">A file that is no longer attached to this record</span>
+    @if (context) {
+      <div class="files">
+        @for (file of files(); track file.id) {
+          @if (file.attachment; as attachment) {
+            <app-attachment-file [attachment]="attachment" />
+          } @else {
+            <span class="muted">A file that is no longer attached to this record</span>
+          }
         }
-      }
-    </div>
+      </div>
+    } @else {
+      <span class="muted">These files can’t be shown outside a record page</span>
+    }
   `,
 })
 export class AttachmentDisplay {
-  private readonly context = inject(RecordContext, { optional: true });
+  protected readonly context = inject(RecordContext, { optional: true });
 
   readonly value = input<unknown>();
   readonly field = input.required<FieldShape>();

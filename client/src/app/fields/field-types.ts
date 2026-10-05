@@ -1,4 +1,4 @@
-import type { Provider } from '@angular/core';
+import { type Provider, inject } from '@angular/core';
 import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf } from './field-type';
 import { AttachmentDisplay } from './types/attachment';
 import { CertificateDisplay } from './types/certificate';
@@ -35,8 +35,10 @@ export const FIELD_TYPES: FieldTypes = {
     isEmpty: blank,
     layout: (field) => (settingsOf(field)['multiline'] === true ? 'wide' : 'inline'),
   },
-  richText: { display: RichTextDisplay, isEmpty: blank, layout: wide },
+  // The server counts any non-empty text as a value, white space included (RichTextFieldType.HasValue).
+  richText: { display: RichTextDisplay, isEmpty: (value) => typeof value !== 'string' || value.length === 0, layout: wide },
   number: { display: NumberDisplay, isEmpty: (value) => typeof value !== 'number', layout: inline },
+  // Unlike the server (which counts only a parseable date), a malformed legacy date is a value: the page shows it as it is.
   date: { display: DateDisplay, isEmpty: blank, layout: inline },
   checkbox: { display: CheckboxDisplay, isEmpty: (value) => typeof value !== 'boolean', layout: inline },
   url: { display: UrlDisplay, isEmpty: (value) => (member(value, 'url') ?? text(value)) === null, layout: inline },
@@ -52,7 +54,7 @@ export const FIELD_TYPES: FieldTypes = {
   list: {
     display: ListDisplay,
     isEmpty: (value) => asArray(value).length === 0,
-    layout: (field) => (fieldType(itemShape(field).type).layout(itemShape(field)) === 'block' ? 'block' : 'wide'),
+    layout: (field, types) => (entryOf(types, itemShape(field).type).layout(itemShape(field), types) === 'block' ? 'block' : 'wide'),
   },
   table: { display: TableDisplay, isEmpty: (value) => asArray(value).length === 0, layout: block },
 };
@@ -64,12 +66,21 @@ export function provideFieldTypes(): Provider {
   return { provide: FIELD_TYPE_REGISTRY, useValue: FIELD_TYPES };
 }
 
-/** The entry for a type key; the unknown-type entry for a key this build doesn't know. */
-export function fieldType(type: string): FieldTypeEntry {
-  return entryOf(FIELD_TYPES, type);
+/**
+ * The entry for a type key in the registry the components use (the `FIELD_TYPE_REGISTRY` token), the unknown-type entry
+ * for a key it doesn't have. Call it where `inject` works, or pass the registry; overriding the token changes this, the
+ * displays, lists and tables together.
+ */
+export function fieldType(type: string, types: FieldTypes = inject(FIELD_TYPE_REGISTRY)): FieldTypeEntry {
+  return entryOf(types, type);
 }
 
 /** True when a field's value counts as empty (the reading page hides it). */
-export function isEmptyValue(field: FieldShape, value: unknown): boolean {
-  return fieldType(field.type).isEmpty(value, field);
+export function isEmptyValue(field: FieldShape, value: unknown, types: FieldTypes = inject(FIELD_TYPE_REGISTRY)): boolean {
+  return fieldType(field.type, types).isEmpty(value, field);
+}
+
+/** Where a field sits on the record page: `inline`, `wide` or `block`. */
+export function layoutOf(field: FieldShape, types: FieldTypes = inject(FIELD_TYPE_REGISTRY)): FieldLayout {
+  return fieldType(field.type, types).layout(field, types);
 }

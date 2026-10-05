@@ -27,7 +27,7 @@ export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
       <nav class="pager" [attr.aria-label]="label()">
         <span class="pager__pos">{{ position() }}</span>
         @if (pages() > 1) {
-          <button class="btn btn--sm btn--icon" type="button" aria-label="Previous page" [disabled]="page() === 1" (click)="go(page() - 1)">
+          <button class="btn btn--sm btn--icon" type="button" aria-label="Previous page" [disabled]="page() === 1" (click)="go(page() - 1, 'Previous page')">
             <app-icon name="chevl" size="xs" />
           </button>
           @for (item of items(); track $index) {
@@ -37,7 +37,7 @@ export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
               <button class="btn btn--sm" type="button" [attr.aria-label]="'Page ' + item" [attr.aria-current]="item === page() ? 'page' : null" (click)="go(item)">{{ item }}</button>
             }
           }
-          <button class="btn btn--sm btn--icon" type="button" aria-label="Next page" [disabled]="page() === pages()" (click)="go(page() + 1)">
+          <button class="btn btn--sm btn--icon" type="button" aria-label="Next page" [disabled]="page() === pages()" (click)="go(page() + 1, 'Next page')">
             <app-icon name="chev" size="xs" />
           </button>
         }
@@ -82,10 +82,20 @@ export class Pager {
     return shown.flatMap((n, i) => (i > 0 && n - shown[i - 1]! > 1 ? [null, n] : [n]));
   });
 
-  protected go(page: number): void {
+  /**
+   * Moves to a page and keeps focus in the pager. Focus stays on Previous or Next while that button can still be used
+   * (so holding Enter pages on); when it becomes disabled, or a page number was pressed, it goes to the page now shown.
+   */
+  protected go(page: number, pressed?: 'Previous page' | 'Next page'): void {
     this.pageChange.emit(page);
-    // Keep focus in the pager: on the button of the page now shown.
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-current="page"]')?.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const button = pressed ? host.querySelector<HTMLButtonElement>(`[aria-label="${pressed}"]`) : null;
+        (button && !button.disabled ? button : host.querySelector<HTMLElement>('[aria-current="page"]'))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected changeSize(event: Event): void {

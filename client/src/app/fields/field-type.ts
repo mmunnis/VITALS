@@ -27,7 +27,8 @@ export type FieldLayout = 'inline' | 'wide' | 'block';
 export interface FieldTypeEntry {
   readonly display: Type<unknown>;
   readonly isEmpty: (value: unknown, field: FieldShape) => boolean;
-  readonly layout: (field: FieldShape) => FieldLayout;
+  /** Where the field sits; a list also needs the registry, to ask its item type. */
+  readonly layout: (field: FieldShape, types: FieldTypes) => FieldLayout;
 }
 
 /** The registry: field types by their key. */

@@ -27,12 +27,15 @@ public class FieldTypeRegistryTests
     [Fact]
     public void Default_registry_has_all_seventeen_types()
     {
+        // The same 17 keys are listed in client/src/app/fields/field-types.spec.ts ("knows all 17 field types"), where
+        // they must match client/src/app/fields/field-types.ts. A type added or renamed here fails this test, and the
+        // client's, until both lists and the client registry are changed together.
         string[] expected =
         [
             "text", "richText", "number", "date", "checkbox", "url", "ipAddress", "hostName", "contact", "server",
             "secret", "certificate", "attachment", "list", "table", "recordLink", "externalReference",
         ];
-        Assert.Equal(expected.Order(), FieldTypeRegistry.CreateDefault().All.Select(t => t.Key).Order());
+        Assert.Equal(expected.Order(StringComparer.Ordinal), FieldTypeRegistry.CreateDefault().All.Select(t => t.Key).Order(StringComparer.Ordinal));
     }
 
     [Fact]

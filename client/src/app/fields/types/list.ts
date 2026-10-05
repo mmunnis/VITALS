@@ -38,6 +38,6 @@ export class ListDisplay {
 
   protected readonly item = computed(() => itemShape(this.field()));
   protected readonly itemEntry = computed(() => entryOf(this.registry, this.item().type));
-  protected readonly block = computed(() => this.itemEntry().layout(this.item()) === 'block');
+  protected readonly block = computed(() => this.itemEntry().layout(this.item(), this.registry) === 'block');
   protected readonly items = computed(() => asArray(this.value()).filter((value) => !this.itemEntry().isEmpty(value, this.item())));
 }

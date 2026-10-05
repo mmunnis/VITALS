@@ -11,7 +11,7 @@ import { text } from '../values';
   template: `
     <span class="hostcell">
       <span class="atag"><span class="atag__k" aria-hidden="true">HOST</span><span class="atag__v">{{ host() }}</span></span>
-      <app-copy-button [value]="host()" />
+      <app-copy-button [value]="host()" label="host name" />
     </span>
   `,
 })

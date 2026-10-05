@@ -3,19 +3,20 @@ import { CLOCK, daysFrom, formatDay } from '../../shared/dates';
 import { ExpiryTag } from '../../shared/expiry-tag';
 import { Icon } from '../../shared/icon';
 import type { FieldShape } from '../field-type';
-import { asArray, member } from '../values';
+import { asArray, member, uniqueId } from '../values';
 
-/** "Oct 15, 2026 (12 days)", "Sep 30, 2026 (expired)". A malformed date is shown as it is. */
+/** "Oct 15, 2026 (12 days)", "Oct 3, 2026 (today)", "Sep 30, 2026 (expired)". A malformed date is shown as it is. */
 export function expiresText(now: Date, day: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
     return day;
   }
 
   const days = daysFrom(now, day);
-  return `${formatDay(day)} (${days < 0 ? 'expired' : days === 1 ? '1 day' : `${days} days`})`;
+  return `${formatDay(day)} (${days < 0 ? 'expired' : days === 0 ? 'today' : days === 1 ? '1 day' : `${days} days`})`;
 }
 
 interface CertificateCard {
+  readonly nameId: string;
   readonly subject: string;
   readonly issuer: string | null;
   readonly thumbprint: string | null;
@@ -32,10 +33,10 @@ interface CertificateCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (cert of cards(); track $index) {
-      <article class="cs">
+      <article class="cs" [attr.aria-labelledby]="cert.nameId">
         <span class="cs__icon" aria-hidden="true"><app-icon name="cert" size="md" /></span>
         <div>
-          <div class="cs__top"><span class="kind">Certificate</span><span class="cs__name">{{ cert.subject }}</span></div>
+          <div class="cs__top"><span class="kind">Certificate</span><span class="cs__name" [id]="cert.nameId">{{ cert.subject }}</span></div>
           <dl class="cs__meta">
             @if (cert.issuer) {
               <div><dt class="label">Issuer</dt><dd>{{ cert.issuer }}</dd></div>
@@ -75,6 +76,7 @@ export class CertificateDisplay {
       .map((item) => {
         const expiresOn = member(item, 'expiresOn');
         return {
+          nameId: uniqueId('cert-name'),
           subject: member(item, 'subject')!,
           issuer: member(item, 'issuer'),
           thumbprint: member(item, 'thumbprint'),

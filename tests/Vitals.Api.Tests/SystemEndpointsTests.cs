@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Vitals.Api.Auth;
 using Vitals.Api.Http;
 using Vitals.Api.Tests.Support;
@@ -184,7 +185,8 @@ public class SystemEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
     {
         var templates = await factory.ReferenceDataAsync();
         var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // The UTC day by the app's own clock, which is what the list counts from.
+        var today = DateOnly.FromDateTime(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
         var body = RecordApi.NewSystem(templates.System, RecordApi.UniqueName("Keystone Access"));
         body["extraFields"] = new JsonArray(new JsonObject
         {

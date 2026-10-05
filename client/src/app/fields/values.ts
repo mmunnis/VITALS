@@ -26,3 +26,10 @@ export function member(value: unknown, key: string): string | null {
 export function settingsOf(field: { settings?: Readonly<Record<string, unknown>> | null }): JsonRecord {
   return field.settings ?? {};
 }
+
+let lastId = 0;
+
+/** A new element id for aria-labelledby and the like ("cs-name-3"), unique for the life of the page. */
+export function uniqueId(prefix: string): string {
+  return `${prefix}-${++lastId}`;
+}

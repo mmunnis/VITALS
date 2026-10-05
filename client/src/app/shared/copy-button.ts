@@ -8,7 +8,7 @@ import { ToastService } from './toast.service';
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button class="copy" type="button" [attr.aria-label]="'Copy ' + (label() ?? value())" (click)="copy()">
+    <button class="copy" type="button" [attr.aria-label]="'Copy ' + label()" (click)="copy()">
       <app-icon name="copy" size="xs" />
     </button>
   `,
@@ -18,13 +18,16 @@ export class CopyButton {
 
   readonly value = input.required<string>();
 
-  /** What the button copies, as its name says it ("Copy production URL"); the value itself when not given. */
-  readonly label = input<string>();
+  /**
+   * What the button copies, as its name says it ("Copy production URL"). Required, and never the value itself: a
+   * copied value (a password, say) must not land in a toast or an aria-label.
+   */
+  readonly label = input.required<string>();
 
   protected async copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.value());
-      this.toasts.show(`Copied ${this.label() ?? this.value()}.`);
+      this.toasts.show(`Copied ${this.label()}.`);
     } catch {
       this.toasts.show('Couldn’t copy. Select the text and copy it instead.');
     }

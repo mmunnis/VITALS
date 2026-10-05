@@ -31,7 +31,8 @@ describe('attachment display', () => {
     const image = page.querySelector('figure img')!;
 
     expect(image.getAttribute('src')).toBe(`/api/v1/attachments/${diagram.id}`);
-    expect(image.getAttribute('alt')).toBe('harbor-architecture.png');
+    // The caption names the file, so the image adds nothing for a screen reader to hear twice.
+    expect(image.getAttribute('alt')).toBe('');
     expect([...page.querySelectorAll('figcaption > span, figcaption > a')].map((e) => e.textContent)).toEqual([
       'harbor-architecture.png',
       'PNG · 184 KB',
@@ -57,5 +58,15 @@ describe('attachment display', () => {
   it('writes sizes and kinds as people read them', () => {
     expect([500, 188_416, 2_516_582].map(fileSize)).toEqual(['1 KB', '184 KB', '2.4 MB']);
     expect(['diagram.PNG', 'notes', '.env'].map(fileKind)).toEqual(['PNG', 'File', 'File']);
+  });
+});
+
+describe('attachment display outside a record page', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideFieldTypes()] }));
+
+  it('says the files can’t be shown here, rather than that they are no longer attached', async () => {
+    const page = await renderValue('attachment', { attachmentIds: [diagram.id] });
+
+    expect(shownText(page)).toBe('These files can’t be shown outside a record page');
   });
 });

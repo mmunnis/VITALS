@@ -58,4 +58,28 @@ describe('LookupsService', () => {
     expect(lookups.values('Environment')).toEqual([]);
     expect(lookups.label('Environment', 'Production')).toBe('Production');
   });
+
+  it('reads only the lists that failed when told to reload, and then has their labels', async () => {
+    await answer(null, 500);
+    expect(lookups.failed()).toBe(true);
+
+    lookups.reload();
+    TestBed.tick();
+    http.expectOne('/api/v1/lookups/Environment').flush(environments);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    http.expectNone((request) => request.url !== '/api/v1/lookups/Environment');
+    expect(lookups.failed()).toBe(false);
+    expect(lookups.label('Environment', 'production')).toBe('Production');
+  });
+
+  it('does nothing when told to reload after every list was read', async () => {
+    await answer(environments);
+
+    lookups.reload();
+    TestBed.tick();
+
+    expect(lookups.failed()).toBe(false);
+    http.expectNone(() => true);
+  });
 });

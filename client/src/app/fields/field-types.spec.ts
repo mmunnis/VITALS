@@ -3,11 +3,16 @@ import { provideRouter } from '@angular/router';
 import { CLOCK } from '../shared/dates';
 import { LookupsService } from '../shared/lookups.service';
 import { RecordNames } from '../shared/record-names.service';
-import { FIELD_TYPES, UNKNOWN_FIELD_TYPE, fieldType, isEmptyValue, provideFieldTypes } from './field-types';
+import { FIELD_TYPE_REGISTRY, type FieldShape, type FieldTypeEntry } from './field-type';
+import { FIELD_TYPES, UNKNOWN_FIELD_TYPE, fieldType as registryEntry, isEmptyValue as registryIsEmpty, layoutOf as registryLayout, provideFieldTypes } from './field-types';
 import { renderValue, shownText } from './testing';
 
 describe('the field-type registry', () => {
   const find = vi.fn();
+  // The lookups read the registry the components use (the injection token), so they run in an injection context.
+  const fieldType = (type: string): FieldTypeEntry => TestBed.runInInjectionContext(() => registryEntry(type));
+  const isEmptyValue = (field: FieldShape, value: unknown): boolean => TestBed.runInInjectionContext(() => registryIsEmpty(field, value));
+  const layoutOf = (field: FieldShape) => TestBed.runInInjectionContext(() => registryLayout(field));
 
   beforeEach(() => {
     find.mockReset();
@@ -59,12 +64,42 @@ describe('the field-type registry', () => {
   it('gives servers, contacts, certificates, secrets, their lists and tables a block of their own', () => {
     const list = (itemType: string) => ({ key: 'f', label: 'F', type: 'list', settings: { itemType } });
 
-    expect(['server', 'contact', 'certificate', 'secret'].map((itemType) => fieldType('list').layout(list(itemType)))).toEqual(['block', 'block', 'block', 'block']);
-    expect(['url', 'text', 'hologram'].map((itemType) => fieldType('list').layout(list(itemType)))).toEqual(['wide', 'wide', 'wide']);
-    expect(fieldType('table').layout({ key: 'f', label: 'F', type: 'table' })).toBe('block');
-    expect(fieldType('secret').layout({ key: 'f', label: 'F', type: 'secret' })).toBe('block');
+    expect(['server', 'contact', 'certificate', 'secret'].map((itemType) => layoutOf(list(itemType)))).toEqual(['block', 'block', 'block', 'block']);
+    expect(['url', 'text', 'hologram'].map((itemType) => layoutOf(list(itemType)))).toEqual(['wide', 'wide', 'wide']);
+    expect(layoutOf({ key: 'f', label: 'F', type: 'table' })).toBe('block');
+    expect(layoutOf({ key: 'f', label: 'F', type: 'secret' })).toBe('block');
   });
 
+  it('reads the registry the components use, so replacing it changes every lookup together', async () => {
+    const shout: FieldTypeEntry = { ...FIELD_TYPES['text']!, isEmpty: () => true, layout: () => 'block' };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: FIELD_TYPE_REGISTRY, useValue: { ...FIELD_TYPES, text: shout } },
+      ],
+    });
+    const field = { key: 'f', label: 'F', type: 'text' };
+
+    expect(fieldType('text')).toBe(shout);
+    expect(isEmptyValue(field, 'not empty')).toBe(true);
+    expect(layoutOf(field)).toBe('block');
+    expect(shownText(await renderValue('number', 7))).toBe('7');
+  });
+
+  it('shows a malformed date and counts it as a value, although the server wouldn’t (a legacy value is better seen than hidden)', () => {
+    expect(isEmptyValue({ key: 'f', label: 'F', type: 'date' }, '31/01/2027')).toBe(false);
+    expect(isEmptyValue({ key: 'f', label: 'F', type: 'date' }, '   ')).toBe(true);
+  });
+
+  it('counts rich text of only white space as a value, as the server does', () => {
+    expect(isEmptyValue({ key: 'f', label: 'F', type: 'richText' }, '   ')).toBe(false);
+    expect(isEmptyValue({ key: 'f', label: 'F', type: 'richText' }, '')).toBe(true);
+    expect(isEmptyValue({ key: 'f', label: 'F', type: 'richText' }, null)).toBe(true);
+  });
+
+  // The same 17 keys are listed in tests/Vitals.Core.Tests/Fields/FieldTypeRegistryTests.cs (the server's registry): a
+  // type added or renamed on either side fails a test on each side until both lists and field-types.ts agree.
   it('knows all 17 field types of GET field-types', () => {
     expect(Object.keys(FIELD_TYPES).sort()).toEqual([
       'attachment', 'certificate', 'checkbox', 'contact', 'date', 'externalReference', 'hostName', 'ipAddress', 'list',
@@ -73,9 +108,9 @@ describe('the field-type registry', () => {
   });
 
   it('puts multi-line text and unknown types across the grid, the rest in it', () => {
-    expect(fieldType('text').layout({ key: 'f', label: 'F', type: 'text', settings: { multiline: true } })).toBe('wide');
-    expect(fieldType('text').layout({ key: 'f', label: 'F', type: 'text' })).toBe('inline');
-    expect(fieldType('hologram').layout({ key: 'f', label: 'F', type: 'hologram' })).toBe('wide');
+    expect(layoutOf({ key: 'f', label: 'F', type: 'text', settings: { multiline: true } })).toBe('wide');
+    expect(layoutOf({ key: 'f', label: 'F', type: 'text' })).toBe('inline');
+    expect(layoutOf({ key: 'f', label: 'F', type: 'hologram' })).toBe('wide');
   });
 
   describe('displays', () => {
@@ -127,11 +162,11 @@ describe('the field-type registry', () => {
     it('shows an IP address and a host name with copy buttons', async () => {
       const ip = await renderValue('ipAddress', '10.20.4.11');
       expect(ip.querySelector('.mono')?.textContent).toBe('10.20.4.11');
-      expect(ip.querySelector('button')?.getAttribute('aria-label')).toBe('Copy 10.20.4.11');
+      expect(ip.querySelector('button')?.getAttribute('aria-label')).toBe('Copy IP address');
 
       const host = await renderValue('hostName', 'sftp.northwind.example');
       expect(host.querySelector('.atag__v')?.textContent).toBe('sftp.northwind.example');
-      expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Copy sftp.northwind.example');
+      expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Copy host name');
     });
 
     it('shows an external reference’s ID and name, linked only to a web address', async () => {
@@ -160,6 +195,14 @@ describe('the field-type registry', () => {
       find.mockResolvedValue(null);
 
       expect(shownText(await renderValue('recordLink', { recordId: 'r-gone' }))).toBe('A record that no longer exists');
+    });
+
+    it('says when a linked record couldn’t be loaded, apart from one that no longer exists', async () => {
+      find.mockRejectedValue(new Error('offline'));
+
+      const text = shownText(await renderValue('recordLink', { recordId: 'r-1' }));
+
+      expect(text).toBe('Couldn’t load this link');
     });
 
     it('shows a value of an unknown type as stored, read-only, with a note', async () => {

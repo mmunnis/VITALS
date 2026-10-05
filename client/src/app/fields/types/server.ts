@@ -39,15 +39,15 @@ interface ServerGroup {
     <div class="tbl-wrap">
       <table class="tbl tbl--stack">
         <thead><tr><th scope="col">Host</th><th scope="col">IP</th><th scope="col">Role</th><th scope="col">URL</th></tr></thead>
-        <tbody>
-          @for (group of groups(); track group.name) {
-            <tr class="grp"><th colspan="4" scope="colgroup">{{ group.name }}<span>{{ group.rows.length === 1 ? '1 server' : group.rows.length + ' servers' }}</span></th></tr>
+        @for (group of groups(); track group.name) {
+          <tbody>
+            <tr class="grp"><th colspan="4" scope="rowgroup">{{ group.name }}<span>{{ group.rows.length === 1 ? '1 server' : group.rows.length + ' servers' }}</span></th></tr>
             @for (server of group.rows; track $index) {
               <tr>
                 <td data-label="Host">
                   <span class="hostcell">
                     <span class="atag"><span class="atag__k" aria-hidden="true">{{ server.tag }}</span><span class="atag__v">{{ server.host }}</span></span>
-                    <app-copy-button [value]="server.host" />
+                    <app-copy-button [value]="server.host" [label]="'host name ' + server.host" />
                   </span>
                 </td>
                 <td data-label="IP"><span class="mono">{{ server.ips }}</span></td>
@@ -68,8 +68,8 @@ interface ServerGroup {
                 </td>
               </tr>
             }
-          }
-        </tbody>
+          </tbody>
+        }
       </table>
     </div>
   `,

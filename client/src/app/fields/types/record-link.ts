@@ -18,6 +18,8 @@ import { member } from '../values';
       <a [routerLink]="['/', record.kind === 'system' ? 'systems' : 'components', record.id]">{{ record.name }}</a>
     } @else if (target.isLoading()) {
       <span class="muted">Loading…</span>
+    } @else if (target.error()) {
+      <span class="muted">Couldn’t load this link</span>
     } @else {
       <span class="muted">A record that no longer exists</span>
     }

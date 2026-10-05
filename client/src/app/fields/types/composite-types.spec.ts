@@ -62,11 +62,24 @@ describe('composite field displays', () => {
       const rows = page.querySelectorAll('tbody tr:not(.grp)');
       expect(rows[0]!.querySelector('.atag__k')?.textContent).toBe('PRD');
       expect(rows[0]!.querySelector('.atag__v')?.textContent).toBe('hrapp-p01.corp.riverton.example');
-      expect(rows[0]!.querySelector('button')?.getAttribute('aria-label')).toBe('Copy hrapp-p01.corp.riverton.example');
+      expect(rows[0]!.querySelector('button')?.getAttribute('aria-label')).toBe('Copy host name hrapp-p01.corp.riverton.example');
       expect(rows[0]!.querySelector('a')?.getAttribute('href')).toBe('https://harbor.riverton.example/');
       expect(rows[1]!.querySelector('a')).toBeNull();
       expect(shownText(rows[1]!.querySelector('td[data-label="URL"]')!)).toBe('javascript:alert(1)');
       expect(cells(rows[2]!).slice(1, 3)).toEqual(['10.30.4.11, 10.30.4.12', 'All roles Rebuilt monthly.']);
+    });
+
+    it('puts each environment in its own table body with a row-group header', async () => {
+      const page = await renderValue('list', [
+        { id: 's1', host: 'a', environment: 'Production' },
+        { id: 's2', host: 'b', environment: 'Integration' },
+        { id: 's3', host: 'c', environment: 'Production' },
+      ], { itemType: 'server' });
+
+      const bodies = [...page.querySelectorAll('tbody')];
+      expect(bodies.map((body) => shownText(body.querySelector('th[scope="rowgroup"]') as HTMLElement))).toEqual(['Production2 servers', 'Integration1 server']);
+      expect(bodies.map((body) => body.querySelectorAll('tr:not(.grp)').length)).toEqual([2, 1]);
+      expect(page.querySelector('th[scope="colgroup"]')).toBeNull();
     });
 
     it('tags environments as people abbreviate them', () => {
@@ -83,6 +96,25 @@ describe('composite field displays', () => {
       expect(page.querySelector('.cs__name')?.textContent).toBe('harbor.riverton.example');
       expect([...page.querySelectorAll('.cs__meta dd')].map((dd) => dd.textContent)).toEqual(['Sectigo RSA OV', '9F:3A', 'vip-harbor-443', 'Oct 15, 2026 (12 days)', 'Request through the PKI form.']);
       expect(page.querySelector('.dtag')?.textContent?.replace(/\s/g, '')).toBe('Warning12d');
+    });
+
+    it('names each certificate and secret plate by its name, and says "today" for an expiry dated today', async () => {
+      const certificates = await renderValue('list', [
+        { id: 'k1', subject: 'harbor.riverton.example', expiresOn: '2026-10-03' },
+        { id: 'k2', subject: 'pay.riverton.example', expiresOn: '2026-10-04' },
+      ], { itemType: 'certificate' });
+      const secrets = await renderValue('list', [{ id: 'a1', name: 'svc_harbor_sftp', expiresOn: '2026-10-03', hasStoredValue: true }], { itemType: 'secret' });
+
+      for (const article of [...certificates.querySelectorAll('article'), ...secrets.querySelectorAll('article')]) {
+        const name = article.querySelector('.cs__name')!;
+        expect(name.id).not.toBe('');
+        expect(article.getAttribute('aria-labelledby')).toBe(name.id);
+      }
+
+      const ids = [...certificates.querySelectorAll('.cs__name'), ...secrets.querySelectorAll('.cs__name')].map((name) => name.id);
+      expect(new Set(ids).size).toBe(3);
+      expect([...certificates.querySelectorAll('.cs__meta dd')].map((dd) => dd.textContent)).toEqual(['Oct 3, 2026 (today)', 'Oct 4, 2026 (1 day)']);
+      expect([...secrets.querySelectorAll('.cs__meta dd')][0]!.textContent).toBe('Oct 3, 2026 (today)');
     });
 
     it('shows a secret’s details, never a value, and says whether one is stored', async () => {
