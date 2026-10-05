@@ -29,6 +29,19 @@ describe('rich text', () => {
     expect(prepare('<a href="javascript:alert(1)">click</a> <a href="https://bank.example@evil.example">bank</a>')).toBe('<a>click</a> <a>bank</a>');
   });
 
+  it('keeps only the server’s tags and attributes: nothing else can load a resource or take a page’s class', () => {
+    const url = 'https://tracker.example/x';
+
+    expect(prepare(`<p class="toast" style="position:fixed" id="x" title="t" onclick="ran()">text</p>`)).toBe('<p>text</p>');
+    expect(prepare(`<p><img srcset="${url} 2x" sizes="10px" src="attachment:${diagram}" alt="d" title="t" class="toast"></p>`)).toBe(`<p><img src="/api/v1/attachments/${diagram}" alt="d"></p>`);
+    expect(prepare(`<p>a<video poster="${url}" src="${url}"><source src="${url}"></video>b</p>`)).toBe('<p>ab</p>');
+    expect(prepare(`<p>a<audio src="${url}"></audio>b</p>`)).toBe('<p>ab</p>');
+    expect(prepare(`<p><picture><source srcset="${url}"><img src="attachment:${diagram}" alt="d"></picture></p>`)).toBe(`<p><img src="/api/v1/attachments/${diagram}" alt="d"></p>`);
+    expect(prepare(`<map name="m"><area href="${url}" shape="rect" coords="0,0,9,9"></map>`)).toBe('');
+    expect(prepare('<div><span>kept <strong>words</strong></span></div>')).toBe('kept <strong>words</strong>');
+    expect(prepare('<p>a<script>ran()</script><style>p{}</style><template><p>t</p></template><iframe src="https://x.example"></iframe>b</p>')).toBe('<p>ab</p>');
+  });
+
   it('runs nothing while preparing', () => {
     const ran = vi.fn();
     (window as unknown as { ran: () => void }).ran = ran;

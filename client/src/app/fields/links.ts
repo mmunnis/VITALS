@@ -23,7 +23,9 @@ export function safeLink(url: unknown): SafeLink | null {
   }
 
   if (parsed.protocol === 'mailto:') {
-    return { href: parsed.href, external: false };
+    // Only the address is kept: a query could add recipients, headers or a body.
+    const href = mailtoHref(url.trim().slice('mailto:'.length).split('?')[0]);
+    return href ? { href, external: false } : null;
   }
 
   if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password) {
@@ -31,4 +33,13 @@ export function safeLink(url: unknown): SafeLink | null {
   }
 
   return null;
+}
+
+/**
+ * An email address as a mailto: link, or null when it isn't plainly one address: nothing that could add recipients,
+ * headers or a body (`,` `;` `?` `&` `%`) or break out of the address (`<` `>` `"` `#` `/` `\`). Used for email fields
+ * and for mailto: links in URLs and rich text alike.
+ */
+export function mailtoHref(email: string | null): string | null {
+  return email && /^[^\s@,;<>"%?#&/\\]+@[^\s@,;<>"%?#&/\\]+$/.test(email) ? `mailto:${email}` : null;
 }

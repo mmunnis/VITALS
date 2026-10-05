@@ -1,21 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Icon } from '../../shared/icon';
 import type { FieldShape } from '../field-type';
-import { safeLink } from '../links';
+import { mailtoHref, safeLink } from '../links';
 import { asArray, asRecord, member } from '../values';
 
 /** A phone number as a tel: link, or null when it holds nothing a phone could dial. */
 export function telHref(phone: string | null): string | null {
   const dialable = phone?.replace(/[^0-9+*#,;x]/gi, '') ?? '';
   return /\d/.test(dialable) ? `tel:${dialable}` : null;
-}
-
-/**
- * An email address as a mailto: link, or null when it isn't plainly one address: nothing that could add recipients,
- * headers or a body (`,` `;` `?` `&` `%`) or break out of the address (`<` `>` `"` `#` `/` `\`).
- */
-export function mailtoHref(email: string | null): string | null {
-  return email && /^[^\s@,;<>"%?#&/\\]+@[^\s@,;<>"%?#&/\\]+$/.test(email) ? `mailto:${email}` : null;
 }
 
 interface ContactRow {

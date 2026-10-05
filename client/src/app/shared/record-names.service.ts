@@ -1,7 +1,10 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { apiBase, type RecordResponse } from '../api/types';
+import { AuthService } from '../auth/auth.service';
+
+const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface RecordName {
   readonly id: string;
@@ -11,14 +14,27 @@ export interface RecordName {
 
 /**
  * The name and kind of a record known only by its id (a "Link to a system" field's target), as a system first and
- * then as a component. Each id is asked about once per session.
+ * then as a component. Each id is asked about once per session: the answers are forgotten at sign-out, so the next
+ * person never sees a name found for the last one. Only GUIDs are asked about; anything else is unknown at once.
  */
 @Injectable({ providedIn: 'root' })
 export class RecordNames {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly cache = new Map<string, Promise<RecordName | null>>();
 
+  constructor() {
+    effect(() => {
+      this.auth.user();
+      untracked(() => this.cache.clear());
+    });
+  }
+
   find(id: string): Promise<RecordName | null> {
+    if (!guid.test(id)) {
+      return Promise.resolve(null);
+    }
+
     let found = this.cache.get(id);
     if (!found) {
       found = this.read('systems', id).then((system) => system ?? this.read('components', id));

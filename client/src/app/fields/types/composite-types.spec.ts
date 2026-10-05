@@ -5,7 +5,8 @@ import { LookupsService } from '../../shared/lookups.service';
 import { RecordNames } from '../../shared/record-names.service';
 import { provideFieldTypes } from '../field-types';
 import { renderValue, shownText } from '../testing';
-import { mailtoHref, telHref } from './contact';
+import { mailtoHref } from '../links';
+import { telHref } from './contact';
 import { environmentTag } from './server';
 
 function cells(row: Element): string[] {

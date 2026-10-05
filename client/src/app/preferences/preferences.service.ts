@@ -50,6 +50,7 @@ export class PreferencesService {
   private loaded = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> = Promise.resolve();
+  private queued = 0;
 
   readonly theme = computed<Theme>(() => {
     const theme = this.stored()['theme'];
@@ -114,7 +115,7 @@ export class PreferencesService {
     }
   }
 
-  /** Saves a waiting change now, and waits for any save in flight: call before signing out. */
+  /** Saves a waiting change now, and waits for it and every save queued before it: call before signing out. */
   async flush(): Promise<void> {
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
@@ -135,7 +136,13 @@ export class PreferencesService {
   }
 
   private save(): void {
-    this.saving = this.send();
+    // One save at a time, in the order the changes were made: a late answer can never bring back an earlier choice.
+    // A save with nothing before it starts at once.
+    const run = this.queued === 0 ? this.send() : this.saving.then(() => this.send());
+    this.queued++;
+    this.saving = run.finally(() => {
+      this.queued--;
+    });
   }
 
   /**

@@ -35,7 +35,7 @@ describe('PreferencesService', () => {
 
   /** Lets the answered request's promise settle, then runs the effects. */
   async function settle(): Promise<void> {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 10; i++) {
       await Promise.resolve();
     }
 
@@ -79,6 +79,29 @@ describe('PreferencesService', () => {
     const save = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
     expect(save.request.body).toEqual({ theme: 'light', pageSizes: { knowledge: 10, systems: 100 }, laterClientKey: { x: 1 } });
     save.flush(save.request.body);
+  });
+
+  it('sends one save at a time, in order, so a late answer can’t bring back an earlier choice', async () => {
+    await signIn(marcus, { theme: 'system' });
+
+    preferences.setTheme('light');
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    const first = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
+    preferences.setTheme('dark');
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    await settle();
+
+    // The second save waits for the first: nothing else is on its way.
+    http.expectNone({ method: 'PUT' });
+    first.flush(first.request.body);
+    await settle();
+    const second = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
+    expect(second.request.body).toEqual({ theme: 'dark' });
+    second.flush(second.request.body);
+    await settle();
+
+    expect(preferences.theme()).toBe('dark');
+    expect(root.getAttribute('data-theme')).toBe('dark');
   });
 
   it('sends a waiting change straight away when flushed, before signing out', async () => {
