@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Vitals.Core.Records;
 using Vitals.Data.Attachments;
 using Vitals.Data.Audit;
@@ -47,7 +48,7 @@ public sealed class SampleDataSeederTests : IDisposable
             [("Harbor HR", "Nightly roster sync"), ("Harbor HR", "Payroll export feed"), ("Harbor HR", "SAML sign-in connector"), ("Keystone Access", "Management console")],
             records.OfType<ComponentRecord>().Select(c => (records.Single(r => r.Id == c.SystemId).Name, c.Name)).Order());
         var harbor = records.OfType<SystemRecord>().Single(r => r.Name == SampleData.HarborHr);
-        Assert.Equal(("Vended", "A", "Dana Whitfield", "dana.whitfield@riverton.gov", SeededTemplates.VendedSystemId), (harbor.TypeCode, harbor.ClassCode, harbor.OwnerName, harbor.OwnerEmail, harbor.TemplateId));
+        Assert.Equal(("Vended", "A", "Dana Whitfield", "dana.whitfield@riverton.example", SeededTemplates.VendedSystemId), (harbor.TypeCode, harbor.ClassCode, harbor.OwnerName, harbor.OwnerEmail, harbor.TemplateId));
         Assert.Equal(["HRIS", "Harbor", "the HR system"], harbor.Aliases);
         Assert.Equal(
             [("Payroll export feed", SeededTemplates.InterfaceId, "Developed"), ("Nightly roster sync", SeededTemplates.ScheduledJobId, "Developed"), ("SAML sign-in connector", SeededTemplates.IntegrationId, "Vended"), ("Management console", SeededTemplates.IntegrationId, "Vended")],
@@ -67,6 +68,7 @@ public sealed class SampleDataSeederTests : IDisposable
 
         Assert.False(await SeedAsync());
         Assert.Equal(1, await _host.ReadAsync(db => db.Records.CountAsync()));
+        Assert.Single(_host.Logs.Entries, e => e.Level == LogLevel.Debug && e.Category == typeof(SampleDataSeeder).FullName && e.Message.Contains("already has", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -121,8 +123,8 @@ public sealed class SampleDataSeederTests : IDisposable
         await SeedAsync();
 
         var watches = await _host.ReadAsync(db => db.ExpiryWatches.AsNoTracking().ToListAsync());
-        Assert.Equal(Today.AddDays(6), watches.Single(w => w.Name == "keystone-mgmt.corp.riverton.gov").ExpiresOn);
-        Assert.Equal(Today.AddDays(12), watches.Single(w => w.Name == "harbor.riverton.gov").ExpiresOn);
+        Assert.Equal(Today.AddDays(6), watches.Single(w => w.Name == "keystone-mgmt.corp.riverton.example").ExpiresOn);
+        Assert.Equal(Today.AddDays(12), watches.Single(w => w.Name == "harbor.riverton.example").ExpiresOn);
         Assert.Equal(Today.AddDays(28), watches.Single(w => w.Name == "svc_harbor_sftp").ExpiresOn);
         Assert.Equal(Today.AddDays(134), watches.Single(w => w.Name == "Northwind API client secret").ExpiresOn);
         Assert.Equal(Today.AddDays(270), watches.Single(w => w.FieldKey == "renewalDate").ExpiresOn);
@@ -208,6 +210,40 @@ public sealed class SampleDataSeederTests : IDisposable
         Assert.False(added);
         Assert.Equal(1, await _host.ReadAsync(db => db.Records.CountAsync(r => r.Name == SampleData.HarborHr)));
         Assert.Equal(6, await _host.ReadAsync(db => db.KnowledgeEntries.CountAsync()));
+    }
+
+    [Fact]
+    public async Task A_failure_that_is_not_another_instances_work_is_tried_once_more()
+    {
+        await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder => seeder.SeedAsync());
+        var attempts = 0;
+
+        var added = await _host.RunAsync<SampleDataSeeder, bool>(seeder =>
+        {
+            seeder.BeforeAdding = () => ++attempts == 1 ? throw new DbUpdateException("Chosen as the deadlock victim.") : Task.CompletedTask;
+            return seeder.SeedAsync();
+        });
+
+        Assert.True(added);
+        Assert.Equal(2, attempts);
+        Assert.Equal(10, await _host.ReadAsync(db => db.Records.CountAsync()));
+        Assert.Equal(6, await _host.ReadAsync(db => db.KnowledgeEntries.CountAsync()));
+    }
+
+    [Fact]
+    public async Task A_failure_that_happens_again_is_reported_after_one_retry()
+    {
+        await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder => seeder.SeedAsync());
+        var attempts = 0;
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => _host.RunAsync<SampleDataSeeder, bool>(seeder =>
+        {
+            seeder.BeforeAdding = () => throw new DbUpdateException($"Failure {++attempts}.");
+            return seeder.SeedAsync();
+        }));
+
+        Assert.Equal(("Failure 2.", 2), (error.Message, attempts));
+        Assert.Equal(0, await _host.ReadAsync(db => db.Records.CountAsync()));
     }
 
     [Fact]

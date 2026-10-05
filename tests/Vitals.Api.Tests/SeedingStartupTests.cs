@@ -15,8 +15,12 @@ namespace Vitals.Api.Tests;
 
 public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
-    private WebApplicationFactory<Program> Seeded(bool sampleData) =>
-        factory.With((StartupWork.ReferenceDataKey, "true"), (SampleDataSeeder.EnabledKey, sampleData ? "true" : "false"));
+    /// <summary>The test environment is not Development, so sample data also needs its second switch.</summary>
+    private WebApplicationFactory<Program> Seeded(bool sampleData, bool outsideDevelopment = true) =>
+        factory.With(
+            (StartupWork.ReferenceDataKey, "true"),
+            (SampleDataSeeder.EnabledKey, sampleData ? "true" : "false"),
+            (StartupWork.SampleDataOutsideDevelopmentKey, outsideDevelopment ? "true" : "false"));
 
     private static async Task<JsonArray> ItemsAsync(ApiSession session, string path) =>
         (await (await session.Client.GetAsync(path)).JsonAsync())["items"]!.AsArray();
@@ -94,7 +98,7 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
     }
 
     [Fact]
-    public void Sample_data_outside_development_is_logged_as_a_warning()
+    public void Sample_data_outside_development_with_both_switches_is_logged_as_a_warning()
     {
         var logs = new LogCollector();
 
@@ -102,7 +106,60 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
 
         Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning
             && e.Category == StartupWork.LoggerName
-            && e.Message.StartsWith("Seed:SampleData is on outside Development.", StringComparison.Ordinal));
+            && e.Message.StartsWith("Seed:SampleData is on outside Development (Seed:SampleDataOutsideDevelopment).", StringComparison.Ordinal)
+            && e.Message.Contains("known secret value", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Outside_development_the_sample_data_needs_its_second_switch()
+    {
+        var logs = new LogCollector();
+        var host = Seeded(sampleData: true, outsideDevelopment: false).WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(logs)));
+
+        using var scope = host.Services.CreateScope();
+
+        Assert.Equal(0, await scope.ServiceProvider.GetRequiredService<VitalsDbContext>().Records.CountAsync());
+        var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning && e.Category == StartupWork.LoggerName && e.Message.StartsWith("Seed:SampleData is on outside Development", StringComparison.Ordinal));
+        Assert.Contains("was not added", warning.Message, StringComparison.Ordinal);
+        Assert.Contains(StartupWork.SampleDataOutsideDevelopmentKey, warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task In_development_the_sample_data_needs_only_its_own_switch()
+    {
+        var logs = new LogCollector();
+        var host = factory
+            .With((StartupWork.ReferenceDataKey, "true"), (SampleDataSeeder.EnabledKey, "true"), ("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString()))
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.ConfigureLogging(logging => logging.AddProvider(logs));
+            });
+
+        using var scope = host.Services.CreateScope();
+
+        Assert.Equal(10, await scope.ServiceProvider.GetRequiredService<VitalsDbContext>().Records.CountAsync());
+        Assert.DoesNotContain(logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("outside Development", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_sample_data_failure_in_development_says_how_to_start_again()
+    {
+        var logs = new LogCollector();
+        var host = factory
+            .With((SampleDataSeeder.EnabledKey, "true"), ("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString()))
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.ConfigureLogging(logging => logging.AddProvider(logs));
+            });
+
+        Assert.ThrowsAny<Exception>(() => host.Services);
+
+        var critical = Assert.Single(logs.Entries, e => e.Level == LogLevel.Critical && e.Category == StartupWork.LoggerName);
+        Assert.Contains("sample data could not be seeded", critical.Message, StringComparison.Ordinal);
+        Assert.Contains("App_Data", critical.Message, StringComparison.Ordinal);
+        Assert.Contains("Seed:SampleData=false", critical.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -75,23 +75,23 @@ public static class SampleData
         SeededTemplates.VendedSystemId,
         "Vended",
         "A",
-        ("Dana Whitfield", "dana.whitfield@riverton.gov"),
+        ("Dana Whitfield", "dana.whitfield@riverton.example"),
         ["HRIS", "Harbor", "the HR system"],
         $$"""
         {
           "serviceNowCi": { "externalId": "CI0004127", "name": "Harbor HR Production" },
           "longDescription": "<p>Northwind hosts the application. Riverton runs the SAML sign-in connector, the nightly roster sync from the ERP, and the payroll export feed to the bank.</p><p>Most outages that are “ours” involve one of these three components. Vendor-side outages are posted at status.northwind.example.</p>",
           "environments": [
-            { "host": "hrapp-p01.corp.riverton.gov", "ips": ["10.20.4.11"], "role": "App / SAML connector", "environment": "Production", "url": "https://harbor.riverton.gov" },
-            { "host": "hrapp-p02.corp.riverton.gov", "ips": ["10.20.4.12"], "role": "App / roster sync", "environment": "Production" },
-            { "host": "hrsql-p01.corp.riverton.gov", "ips": ["10.20.6.30"], "role": "Database (export staging)", "environment": "Production" },
-            { "host": "hrapp-i01.corp.riverton.gov", "ips": ["10.30.4.11"], "role": "All roles", "environment": "Integration", "url": "https://harbor-int.riverton.gov" },
-            { "host": "hrapp-d01.corp.riverton.gov", "ips": ["10.40.4.11"], "role": "All roles", "environment": "Development" }
+            { "host": "hrapp-p01.corp.riverton.example", "ips": ["10.20.4.11"], "role": "App / SAML connector", "environment": "Production", "url": "https://harbor.riverton.example" },
+            { "host": "hrapp-p02.corp.riverton.example", "ips": ["10.20.4.12"], "role": "App / roster sync", "environment": "Production" },
+            { "host": "hrsql-p01.corp.riverton.example", "ips": ["10.20.6.30"], "role": "Database (export staging)", "environment": "Production" },
+            { "host": "hrapp-i01.corp.riverton.example", "ips": ["10.30.4.11"], "role": "All roles", "environment": "Integration", "url": "https://harbor-int.riverton.example" },
+            { "host": "hrapp-d01.corp.riverton.example", "ips": ["10.40.4.11"], "role": "All roles", "environment": "Development" }
           ],
           "supportContacts": [
-            { "name": "Dana Whitfield", "role": "System owner", "phone": "x4412", "email": "dana.whitfield@riverton.gov", "isInternal": true },
-            { "name": "HRIS Team", "role": "Primary support (team)", "phone": "x4400", "email": "hris@riverton.gov", "isInternal": true },
-            { "name": "Priya Raman", "role": "Payroll lead (business)", "phone": "x4471", "email": "priya.raman@riverton.gov", "isInternal": true },
+            { "name": "Dana Whitfield", "role": "System owner", "phone": "x4412", "email": "dana.whitfield@riverton.example", "isInternal": true },
+            { "name": "HRIS Team", "role": "Primary support (team)", "phone": "x4400", "email": "hris@riverton.example", "isInternal": true },
+            { "name": "Priya Raman", "role": "Payroll lead (business)", "phone": "x4471", "email": "priya.raman@riverton.example", "isInternal": true },
             { "name": "Northwind Support Desk", "role": "Vendor support", "phone": "1-800-555-0142", "directoryUrl": "https://support.northwind.example", "isInternal": false }
           ],
           "vendorName": "Northwind Cloud Systems",
@@ -103,7 +103,7 @@ public static class SampleData
           "licenseModel": "Named users, annual subscription",
           "certificates": [
             {
-              "subject": "harbor.riverton.gov",
+              "subject": "harbor.riverton.example",
               "issuer": "Sectigo RSA OV",
               "thumbprint": "9F:3A:61:0B:7E:44:D2:19:8C:5A:E3:27:B0:6F:91:D4:3E:88:2A:C1",
               "expiresOn": "{{dates.Iso(2026, 10, 15)}}",
@@ -129,7 +129,7 @@ public static class SampleData
         {
           "longDescription": "<p>Exports the closed payroll from the staging database and sends it to the bank over SFTP. The bank expects the file by 03:00.</p>",
           "environments": [
-            { "host": "hrsql-p01.corp.riverton.gov", "ips": ["10.20.6.30"], "role": "Export staging", "environment": "Production" }
+            { "host": "hrsql-p01.corp.riverton.example", "ips": ["10.20.6.30"], "role": "Export staging", "environment": "Production" }
           ],
           "direction": "Outbound",
           "protocol": "SFTP",
@@ -151,7 +151,7 @@ public static class SampleData
         {
           "longDescription": "<p>Reads employee records from Riverton ERP and sends the changes to Harbor HR through the Northwind API.</p>",
           "schedule": "Nightly at 23:00",
-          "host": "hrapp-p02.corp.riverton.gov",
+          "host": "hrapp-p02.corp.riverton.example",
           "runAccount": "svc_harbor_roster",
           "failureHandling": "<p>The job emails the HRIS Team when it fails. Re-run it from the job console once the ERP is reachable; it picks up every change since the last good run.</p>"
         }
@@ -167,7 +167,7 @@ public static class SampleData
           "longDescription": "<p>Northwind's SAML connector, installed on hrapp-p01. It trusts the county's sign-in service and passes the user on to Harbor HR.</p>",
           "integratedProduct": "Riverton sign-in (Active Directory)",
           "protocol": "SAML",
-          "endpointUrl": { "url": "https://harbor.riverton.gov/saml/acs", "label": "Assertion consumer service" },
+          "endpointUrl": { "url": "https://harbor.riverton.example/saml/acs", "label": "Assertion consumer service" },
           "configurationNotes": "<p>The connector rejects sign-ins when the server clock is more than 2 seconds off. See KB-0027.</p>"
         }
         """);
@@ -178,21 +178,21 @@ public static class SampleData
         SeededTemplates.DevelopedSystemId,
         "Developed",
         "A",
-        ("Jordan Castillo", "jordan.castillo@riverton.gov"),
+        ("Jordan Castillo", "jordan.castillo@riverton.example"),
         ["Permits", "ePermits"],
         """
         {
           "longDescription": "<p>Riverton's own application for permit applications, fees and inspections.</p><p>Uploaded plans and photos go to an SFTP drop for permit attachments, which the imaging system collects every hour.</p>",
           "environments": [
-            { "host": "permit-p01.corp.riverton.gov", "ips": ["10.20.8.21"], "role": "App", "environment": "Production", "url": "https://permits.riverton.gov" },
-            { "host": "permit-d01.corp.riverton.gov", "ips": ["10.40.8.21"], "role": "All roles", "environment": "Development" }
+            { "host": "permit-p01.corp.riverton.example", "ips": ["10.20.8.21"], "role": "App", "environment": "Production", "url": "https://permits.riverton.example" },
+            { "host": "permit-d01.corp.riverton.example", "ips": ["10.40.8.21"], "role": "All roles", "environment": "Development" }
           ],
           "supportContacts": [
-            { "name": "Jordan Castillo", "role": "System owner", "phone": "x4518", "email": "jordan.castillo@riverton.gov", "isInternal": true },
-            { "name": "Applications Team", "role": "Primary support (team)", "phone": "x4500", "email": "apps@riverton.gov", "isInternal": true }
+            { "name": "Jordan Castillo", "role": "System owner", "phone": "x4518", "email": "jordan.castillo@riverton.example", "isInternal": true },
+            { "name": "Applications Team", "role": "Primary support (team)", "phone": "x4500", "email": "apps@riverton.example", "isInternal": true }
           ],
           "repositories": [
-            { "url": "https://git.riverton.gov/apps/permit-portal", "label": "permit-portal" }
+            { "url": "https://git.riverton.example/apps/permit-portal", "label": "permit-portal" }
           ],
           "buildAndDeploy": "<p>Every merge to main builds and deploys to Development. A release tag deploys to Production once its change ticket is approved.</p>"
         }
@@ -204,16 +204,16 @@ public static class SampleData
         SeededTemplates.VendedSystemId,
         "Vended",
         "A",
-        ("Ana Okafor", "ana.okafor@riverton.gov"),
+        ("Ana Okafor", "ana.okafor@riverton.example"),
         ["Badges", "Door access"],
         """
         {
           "longDescription": "<p>Controls badge readers and door locks in every county building. Badge changes made in the console reach the doors within a minute.</p>",
           "environments": [
-            { "host": "keystone-app-p01.corp.riverton.gov", "ips": ["10.20.12.5"], "role": "App and database", "environment": "Production" }
+            { "host": "keystone-app-p01.corp.riverton.example", "ips": ["10.20.12.5"], "role": "App and database", "environment": "Production" }
           ],
           "supportContacts": [
-            { "name": "Ana Okafor", "role": "System owner", "phone": "x4630", "email": "ana.okafor@riverton.gov", "isInternal": true }
+            { "name": "Ana Okafor", "role": "System owner", "phone": "x4630", "email": "ana.okafor@riverton.example", "isInternal": true }
           ],
           "vendorName": "Keystone Security"
         }
@@ -228,16 +228,16 @@ public static class SampleData
         {
           "integratedProduct": "Keystone management console",
           "protocol": "HTTPS",
-          "endpointUrl": { "url": "https://keystone-mgmt.corp.riverton.gov", "label": "Management console" },
+          "endpointUrl": { "url": "https://keystone-mgmt.corp.riverton.example", "label": "Management console" },
           "supportContacts": [
-            { "name": "Ana Okafor", "role": "System owner", "phone": "x4630", "email": "ana.okafor@riverton.gov", "isInternal": true }
+            { "name": "Ana Okafor", "role": "System owner", "phone": "x4630", "email": "ana.okafor@riverton.example", "isInternal": true }
           ],
           "certificates": [
             {
-              "subject": "keystone-mgmt.corp.riverton.gov",
+              "subject": "keystone-mgmt.corp.riverton.example",
               "issuer": "Riverton Internal CA",
               "expiresOn": "{{dates.Iso(2026, 10, 9)}}",
-              "installedOn": "keystone-mgmt.corp.riverton.gov",
+              "installedOn": "keystone-mgmt.corp.riverton.example",
               "renewalNotes": "Issued by the internal CA. Ana Okafor installs it from the console's settings page."
             }
           ]
@@ -290,7 +290,7 @@ public static class SampleData
             "Benefits page loads blank in Edge",
             "<p>The Benefits page shows an empty frame in Microsoft Edge.</p>",
             "<p>Stale site data after a vendor release.</p>",
-            "<p>Clear site data for harbor.riverton.gov.</p>",
+            "<p>Clear site data for harbor.riverton.example.</p>",
             ["browser"],
             "Marcus Lee",
             dates.At(2026, 4, 8, 15))),

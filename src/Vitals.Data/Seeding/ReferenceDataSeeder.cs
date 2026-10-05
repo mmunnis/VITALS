@@ -33,11 +33,18 @@ public sealed record ReferenceDataResult(
 /// whose name an active template already has is skipped with a warning.</item>
 /// </list>
 /// Items of a version already applied are never inserted again, so an item an administrator deletes or renames does
-/// not come back. Another instance applying the same version at the same moment is not a failure.
+/// not come back. Another instance applying the same version at the same moment is not a failure. A version that
+/// fails for any other reason is tried once more (a deadlock victim, an administrator's edit meeting a new version)
+/// before the failure is reported.
 /// </summary>
 public sealed class ReferenceDataSeeder(VitalsDbContext db, LookupService lookups, TemplateService templates, ILogger<ReferenceDataSeeder> logger)
 {
     public const string VersionKey = "Seed:ReferenceDataVersion";
+
+    private const int MaxAttempts = 2;
+
+    /// <summary>The most characters of a stored value an error message repeats.</summary>
+    private const int EchoLength = 40;
 
     /// <summary>
     /// For tests: runs after the recorded version was read and before a version's transaction begins, where another
@@ -53,27 +60,47 @@ public sealed class ReferenceDataSeeder(VitalsDbContext db, LookupService lookup
     {
         ArgumentNullException.ThrowIfNull(versions);
         var from = await ReadVersionAsync(cancellationToken);
+        if (versions.Count > 0 && from > versions.Max(v => v.Number))
+        {
+            logger.LogWarning(
+                "The database has reference data version {Stored}, newer than version {Latest}, the newest this build knows. Was it set up by a newer release? Nothing was applied.",
+                from,
+                versions.Max(v => v.Number));
+        }
+
         var tally = new Tally();
         var to = from;
         foreach (var version in versions.Where(v => v.Number > from).OrderBy(v => v.Number))
         {
             var before = tally.Copy();
-            try
+            for (var attempt = 1; ; attempt++)
             {
-                await ApplyAsync(version, tally, cancellationToken);
-            }
-            catch (Exception ex) when (ex is DbUpdateException or DbException or InvalidOperationException)
-            {
-                // Another instance starting at the same moment may have applied this version first: that is success.
-                // Anything else is rethrown.
-                db.ChangeTracker.Clear();
-                if (!await AppliedMeanwhileAsync(version.Number, ex, cancellationToken))
+                try
                 {
-                    throw;
+                    tally = before.Copy();
+                    await ApplyAsync(version, tally, cancellationToken);
+                    break;
                 }
+                catch (Exception ex) when (ex is DbUpdateException or DbException or InvalidOperationException)
+                {
+                    // Another instance starting at the same moment may have applied this version first: that is success.
+                    db.ChangeTracker.Clear();
+                    if (await AppliedMeanwhileAsync(version.Number, ex, cancellationToken))
+                    {
+                        tally = before;
+                        logger.LogInformation("Another instance applied reference data version {Version} while this one was starting.", version.Number);
+                        break;
+                    }
 
-                tally = before;
-                logger.LogInformation("Another instance applied reference data version {Version} while this one was starting.", version.Number);
+                    // Otherwise try the whole version once more, in a new transaction (a deadlock victim can check
+                    // before the winner commits, and an administrator's edit can meet the version's lookups); then report.
+                    if (attempt == MaxAttempts)
+                    {
+                        throw;
+                    }
+
+                    logger.LogWarning(ex, "Reference data version {Version} could not be applied; trying once more.", version.Number);
+                }
             }
 
             to = version.Number;
@@ -102,17 +129,32 @@ public sealed class ReferenceDataSeeder(VitalsDbContext db, LookupService lookup
             return 0;
         }
 
+        int version;
         try
         {
-            return JsonSerializer.Deserialize<int>(stored);
+            version = JsonSerializer.Deserialize<int>(stored);
         }
         catch (JsonException ex)
         {
-            // Treating it as 0 would bring back every item an administrator deleted, so stop instead.
-            throw new InvalidOperationException(
-                $"The setting {VersionKey} holds '{stored}', which is not a version number. Set it to the reference data version this database has (1 or more).",
-                ex);
+            throw NotAVersion(stored, ex);
         }
+
+        // 0 still means none has been applied; below that is not a version.
+        return version >= 0 ? version : throw NotAVersion(stored, null);
+    }
+
+    /// <summary>Treating a stored value that is not a version as 0 would bring back every item an administrator deleted, so startup stops instead.</summary>
+    private static InvalidOperationException NotAVersion(string stored, Exception? inner)
+    {
+        var echoed = new string([.. stored.Take(EchoLength).Select(c => char.IsControl(c) ? ' ' : c)]);
+        if (stored.Length > EchoLength)
+        {
+            echoed += "...";
+        }
+
+        return new InvalidOperationException(
+            $"The setting {VersionKey} holds '{echoed}', which is not a version number. Set it to the reference data version this database has (1 or more).",
+            inner);
     }
 
     /// <summary>
@@ -197,7 +239,7 @@ public sealed class ReferenceDataSeeder(VitalsDbContext db, LookupService lookup
     {
         var keys = settings.Select(s => s.Key).ToList();
         var existing = await db.AppSettings.AsNoTracking().Where(s => keys.Contains(s.Key)).Select(s => s.Key).ToListAsync(cancellationToken);
-        var missing = settings.Where(s => !existing.Contains(s.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        var missing = settings.Where(s => !existing.Contains(s.Key, StringComparer.Ordinal)).ToList();
         if (missing.Count == 0)
         {
             return 0;

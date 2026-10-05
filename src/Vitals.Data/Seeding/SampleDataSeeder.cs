@@ -32,47 +32,60 @@ public sealed class SampleDataSeeder(
     /// <summary>The configuration switch (spec 7): true only in appsettings.Development.json.</summary>
     public const string EnabledKey = "Seed:SampleData";
 
+    private const int MaxAttempts = 2;
+
     /// <summary>For tests: runs after the Records table was found empty and before the transaction begins, where another instance can get in.</summary>
     internal Func<Task>? BeforeAdding { get; set; }
 
-    /// <summary>Adds the sample data when the Records table is empty. True when it was added.</summary>
+    /// <summary>
+    /// Adds the sample data when the Records table is empty. True when it was added. A failure that another instance did
+    /// not cause is tried once more, in a new transaction, before it is reported.
+    /// </summary>
     public async Task<bool> SeedAsync(CancellationToken cancellationToken = default)
     {
         if (await db.Records.AnyAsync(cancellationToken))
         {
+            logger.LogDebug("The sample data was not added: the database already has records.");
             return false;
         }
 
         var dates = new SampleDates(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-        int added;
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            if (BeforeAdding is { } beforeAdding)
+            try
             {
-                await beforeAdding();
-            }
+                if (BeforeAdding is { } beforeAdding)
+                {
+                    await beforeAdding();
+                }
 
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            added = await AddAsync(dates, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is DbUpdateException or DbException or InvalidOperationException)
-        {
-            // Another instance starting at the same moment may have added it first: that is success. Its Harbor HR makes
-            // ours a name conflict (InvalidOperationException from Expect), or a unique index (knowledge-entry numbers,
-            // secret values) refuses a duplicate row. Anything else is rethrown.
-            db.ChangeTracker.Clear();
-            if (!await AddedMeanwhileAsync(ex, cancellationToken))
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                var added = await AddAsync(dates, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                logger.LogInformation("Added the sample data: {Records} systems and components, led by {System}.", added, SampleData.HarborHr);
+                return true;
+            }
+            catch (Exception ex) when (ex is DbUpdateException or DbException or InvalidOperationException)
             {
-                throw;
+                // Another instance starting at the same moment may have added it first: that is success. Its Harbor HR makes
+                // ours a name conflict (InvalidOperationException from Expect), or a unique index (knowledge-entry numbers,
+                // secret values) refuses a duplicate row.
+                db.ChangeTracker.Clear();
+                if (await AddedMeanwhileAsync(ex, cancellationToken))
+                {
+                    logger.LogInformation("Another instance added the sample data while this one was starting.");
+                    return false;
+                }
+
+                // Otherwise try once more (a deadlock victim can check before the winner commits), then report.
+                if (attempt == MaxAttempts)
+                {
+                    throw;
+                }
+
+                logger.LogWarning(ex, "The sample data could not be added; trying once more.");
             }
-
-            logger.LogInformation("Another instance added the sample data while this one was starting.");
-            return false;
         }
-
-        logger.LogInformation("Added the sample data: {Records} systems and components, led by {System}.", added, SampleData.HarborHr);
-        return true;
     }
 
     /// <summary>

@@ -16,6 +16,12 @@ public static class StartupWork
     public const string ReferenceDataKey = "Seed:ReferenceData";
 
     /// <summary>
+    /// Outside Development, <c>Seed:SampleData</c> alone is not enough: this must be true too, because the sample data
+    /// stores a known secret value.
+    /// </summary>
+    public const string SampleDataOutsideDevelopmentKey = "Seed:SampleDataOutsideDevelopment";
+
+    /// <summary>
     /// The startup order of spec 3: the secret key (created in Development when there is none), the attachments folder
     /// (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
     /// migrations, the roles, the reference data, the admin account, the sample data (Seed:SampleData, which stores a
@@ -55,21 +61,37 @@ public static class StartupWork
         await IdentitySeeding.SeedAdminAsync(services, app.Configuration);
         if (app.Configuration.GetValue<bool>(SampleDataSeeder.EnabledKey))
         {
-            if (!app.Environment.IsDevelopment())
+            var development = app.Environment.IsDevelopment();
+            if (!development && !app.Configuration.GetValue<bool>(SampleDataOutsideDevelopmentKey))
             {
                 logger.LogWarning(
-                    "{Setting} is on outside Development. An empty database gets the sample systems, with a known secret value; turn it off on any server with real data.",
-                    SampleDataSeeder.EnabledKey);
+                    "{Setting} is on outside Development, so the sample data was not added. It stores a known secret value; to add it anyway, set {Switch} to true as well.",
+                    SampleDataSeeder.EnabledKey,
+                    SampleDataOutsideDevelopmentKey);
             }
+            else
+            {
+                if (!development)
+                {
+                    logger.LogWarning(
+                        "{Setting} is on outside Development ({Switch}). An empty database gets the sample systems, with a known secret value; turn it off on any server with real data.",
+                        SampleDataSeeder.EnabledKey,
+                        SampleDataOutsideDevelopmentKey);
+                }
 
-            await SeedAsync(logger, "sample data", () => services.GetRequiredService<SampleDataSeeder>().SeedAsync());
+                await SeedAsync(
+                    logger,
+                    "sample data",
+                    () => services.GetRequiredService<SampleDataSeeder>().SeedAsync(),
+                    development ? " To start again, stop the API and delete the development database under App_Data, or set Seed:SampleData=false." : "");
+            }
         }
 
         await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
     }
 
     /// <summary>A seeding step that fails stops startup, logged as Critical: the app must not run on half its reference data.</summary>
-    private static async Task SeedAsync<T>(ILogger logger, string what, Func<Task<T>> seed)
+    private static async Task SeedAsync<T>(ILogger logger, string what, Func<Task<T>> seed, string wayOut = "")
     {
         try
         {
@@ -77,7 +99,7 @@ public static class StartupWork
         }
         catch (Exception ex)
         {
-            logger.LogCritical(ex, "The {What} could not be seeded, so VITALS cannot start.", what);
+            logger.LogCritical(ex, "The {What} could not be seeded, so VITALS cannot start.{WayOut}", what, wayOut);
             throw;
         }
     }

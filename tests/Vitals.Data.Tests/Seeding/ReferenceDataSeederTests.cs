@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Vitals.Core;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
@@ -231,6 +232,76 @@ public sealed class ReferenceDataSeederTests : IDisposable
         Assert.Empty((await LookupsAsync(LookupCategories.SystemType)).Values);
     }
 
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("-7")]
+    [InlineData("1.5")]
+    public async Task A_stored_version_below_zero_or_fractional_stops_seeding(string stored)
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = stored });
+            return await db.SaveChangesAsync();
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
+
+        Assert.StartsWith($"The setting Seed:ReferenceDataVersion holds '{stored}', which is not a version number.", error.Message, StringComparison.Ordinal);
+        Assert.Empty((await LookupsAsync(LookupCategories.SystemType)).Values);
+    }
+
+    [Fact]
+    public async Task A_stored_version_of_zero_means_none_has_been_applied()
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = "0" });
+            return await db.SaveChangesAsync();
+        });
+
+        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(await SeedAsync()));
+    }
+
+    [Fact]
+    public async Task The_stored_value_in_the_error_is_shortened_and_has_no_control_characters()
+    {
+        var stored = "\"" + new string('x', 200) + "\r\n\u001b[31mred\"";
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = stored });
+            return await db.SaveChangesAsync();
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SeedAsync());
+
+        Assert.False(error.Message.Any(char.IsControl), "The message holds a control character.");
+        Assert.DoesNotContain(new string('x', 41), error.Message, StringComparison.Ordinal);
+        Assert.Contains("...", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_stored_version_the_code_does_not_know_yet_is_logged_as_a_warning()
+    {
+        await _host.ReadAsync(async db =>
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = ReferenceDataSeeder.VersionKey, Value = "9" });
+            return await db.SaveChangesAsync();
+        });
+
+        var result = await SeedAsync();
+
+        Assert.Equal((9, 9, 0, 0, 0, 0), Counts(result));
+        var warning = Assert.Single(_host.Logs.Entries, e => e.Level == LogLevel.Warning && e.Category == typeof(ReferenceDataSeeder).FullName);
+        Assert.Contains("version 9", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("version 1", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_versions_are_numbered_from_1_without_gaps()
+    {
+        Assert.Equal(Enumerable.Range(1, ReferenceData.Versions.Count), ReferenceData.Versions.Select(v => v.Number));
+    }
+
     [Fact]
     public async Task A_version_another_instance_applied_first_adds_nothing_twice()
     {
@@ -281,6 +352,37 @@ public sealed class ReferenceDataSeederTests : IDisposable
         }));
 
         Assert.Equal(["The disk is full.", "The setting Seed:ReferenceDataVersion holds '\"broken\"', which is not a version number. Set it to the reference data version this database has (1 or more)."], error.InnerExceptions.Select(e => e.Message));
+    }
+
+    [Fact]
+    public async Task A_failure_that_is_not_another_instances_work_is_tried_once_more()
+    {
+        var attempts = 0;
+
+        var result = await _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = () => ++attempts == 1 ? throw new DbUpdateException("Chosen as the deadlock victim.") : Task.CompletedTask;
+            return seeder.SeedAsync();
+        });
+
+        Assert.Equal(2, attempts);
+        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(result));
+        Assert.Equal(12, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
+        Assert.Equal(5, (await TemplatesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_failure_that_happens_again_is_reported_after_one_retry()
+    {
+        var attempts = 0;
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => _host.RunAsync<ReferenceDataSeeder, ReferenceDataResult>(seeder =>
+        {
+            seeder.BeforeApplying = () => throw new DbUpdateException($"Failure {++attempts}.");
+            return seeder.SeedAsync();
+        }));
+
+        Assert.Equal(("Failure 2.", 2), (error.Message, attempts));
     }
 
     [Fact]

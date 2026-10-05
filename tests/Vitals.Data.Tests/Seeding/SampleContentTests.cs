@@ -60,6 +60,23 @@ public class SampleContentTests
     }
 
     [Fact]
+    public void Sample_contacts_and_hosts_use_reserved_example_domains_only()
+    {
+        var dates = new SampleDates(SampleDates.BriefToday);
+        var content = string.Join(
+            " ",
+            new[]
+            {
+                SampleData.HarborHrInput(dates), SampleData.PayrollExportFeedInput(dates), SampleData.NightlyRosterSyncInput(), SampleData.SamlSignInConnectorInput(),
+                SampleData.PermitPortalInput(), SampleData.KeystoneAccessInput(), SampleData.ManagementConsoleInput(dates),
+            }.Select(i => $"{i.OwnerEmail} {i.Document}")
+            .Concat(SampleData.KnowledgeEntries(dates).Select(e => $"{e.Entry.Symptoms} {e.Entry.Cause} {e.Entry.Solution}")));
+
+        Assert.DoesNotMatch(@"\.(gov|com|org|net|edu|us)\b", content);
+        Assert.Contains("riverton.example", content, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_architecture_diagram_is_a_real_png()
     {
         using var diagram = SampleData.OpenArchitectureDiagram();
