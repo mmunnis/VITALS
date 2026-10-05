@@ -1,0 +1,159 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { MeResponse } from '../api/types';
+import { AuthService } from '../auth/auth.service';
+import { PreferencesService, SAVE_DELAY_MS } from './preferences.service';
+
+const marcus: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
+const dana: MeResponse = { id: 'u-2', userName: 'dwhitfield', displayName: 'Dana Whitfield', roles: ['Reader'] };
+
+describe('PreferencesService', () => {
+  const user = signal<MeResponse | null>(null);
+  let preferences: PreferencesService;
+  let http: HttpTestingController;
+  const root = document.documentElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    user.set(null);
+    root.removeAttribute('data-theme');
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: { user } }],
+    });
+    preferences = TestBed.inject(PreferencesService);
+    http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+    root.removeAttribute('data-theme');
+  });
+
+  /** Lets the answered request's promise settle, then runs the effects. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      await Promise.resolve();
+    }
+
+    TestBed.tick();
+  }
+
+  /** Signs a user in and answers the preferences request. */
+  async function signIn(who: MeResponse, stored: object): Promise<void> {
+    user.set(who);
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url: '/api/v1/me/preferences' }).flush(stored);
+    await settle();
+  }
+
+  it('reads the preferences when someone signs in and applies the theme to the page', async () => {
+    await signIn(marcus, { theme: 'dark', pageSizes: { systems: 50 } });
+
+    expect(preferences.theme()).toBe('dark');
+    expect(root.getAttribute('data-theme')).toBe('dark');
+    expect(preferences.pageSize('systems')).toBe(50);
+  });
+
+  it('follows the system theme with no attribute, and uses 25 rows when nothing is remembered', async () => {
+    await signIn(marcus, { theme: 'system', pageSizes: { knowledge: 0, systems: 'many' } });
+
+    expect(root.hasAttribute('data-theme')).toBe(false);
+    expect(preferences.pageSize('systems')).toBe(25);
+    expect(preferences.pageSize('knowledge')).toBe(25);
+  });
+
+  it('applies a change at once and saves it a moment later, together with the other changes and keys it doesn’t know', async () => {
+    await signIn(marcus, { theme: 'system', pageSizes: { knowledge: 10 }, laterClientKey: { x: 1 } });
+
+    preferences.setTheme('light');
+    preferences.setPageSize('systems', 100);
+    TestBed.tick();
+    expect(root.getAttribute('data-theme')).toBe('light');
+    http.expectNone({ method: 'PUT' });
+
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    const save = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
+    expect(save.request.body).toEqual({ theme: 'light', pageSizes: { knowledge: 10, systems: 100 }, laterClientKey: { x: 1 } });
+    save.flush(save.request.body);
+  });
+
+  it('sends a waiting change straight away when flushed, before signing out', async () => {
+    await signIn(marcus, {});
+    preferences.setTheme('dark');
+
+    const flushed = preferences.flush();
+    http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' }).flush({ theme: 'dark' });
+    await flushed;
+
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    http.expectNone({ method: 'PUT' });
+  });
+
+  it('forgets the preferences at sign-out, and drops a change that was waiting', async () => {
+    await signIn(marcus, { theme: 'dark', pageSizes: { systems: 50 } });
+    preferences.setPageSize('systems', 10);
+
+    user.set(null);
+    TestBed.tick();
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+
+    expect(preferences.theme()).toBe('system');
+    expect(root.hasAttribute('data-theme')).toBe(false);
+    expect(preferences.pageSize('systems')).toBe(25);
+    http.expectNone({ method: 'PUT' });
+  });
+
+  it('reads the next user’s own preferences', async () => {
+    await signIn(marcus, { theme: 'dark' });
+    user.set(null);
+    TestBed.tick();
+
+    await signIn(dana, { theme: 'light' });
+
+    expect(root.getAttribute('data-theme')).toBe('light');
+  });
+
+  it('keeps a change made while the preferences were loading', async () => {
+    user.set(marcus);
+    TestBed.tick();
+    const loading = http.expectOne({ method: 'GET', url: '/api/v1/me/preferences' });
+
+    preferences.setTheme('dark');
+    loading.flush({ theme: 'light' });
+    await settle();
+
+    expect(preferences.theme()).toBe('dark');
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    http.expectOne({ method: 'PUT' }).flush({});
+  });
+
+  it('never saves over preferences it couldn’t read: it reads them again first, and keeps the change over them', async () => {
+    user.set(marcus);
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url: '/api/v1/me/preferences' }).flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+
+    preferences.setTheme('dark');
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    http.expectOne({ method: 'GET', url: '/api/v1/me/preferences' }).flush({ pageSizes: { knowledge: 10 }, laterClientKey: 1 });
+    await settle();
+
+    const save = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
+    expect(save.request.body).toEqual({ pageSizes: { knowledge: 10 }, laterClientKey: 1, theme: 'dark' });
+    save.flush(save.request.body);
+  });
+
+  it('uses the defaults when the preferences can’t be read', async () => {
+    user.set(marcus);
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url: '/api/v1/me/preferences' }).flush({ title: 'Server error' }, { status: 500, statusText: 'Error' });
+    await settle();
+
+    expect(preferences.theme()).toBe('system');
+    expect(preferences.pageSize('knowledge')).toBe(25);
+  });
+});

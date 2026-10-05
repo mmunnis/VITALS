@@ -4,6 +4,7 @@ import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angula
 import { routes } from './app.routes';
 import { authErrorInterceptor } from './auth/auth-error.interceptor';
 import { AuthService } from './auth/auth.service';
+import { PreferencesService } from './preferences/preferences.service';
 import { VitalsTitleStrategy } from './title-strategy';
 
 /**
@@ -17,6 +18,16 @@ export const apiHttpProviders = provideHttpClient(
   withInterceptors([authErrorInterceptor]),
 );
 
+/**
+ * At startup: who is signed in, and then their preferences, so the theme applies before the first screen. Signing in
+ * later reads them too (PreferencesService follows the session).
+ */
+export function startSession(): Promise<void> {
+  const auth = inject(AuthService);
+  const preferences = inject(PreferencesService);
+  return auth.initialize().then(() => preferences.load());
+}
+
 /** Standalone and zoneless (the Angular 22 default). Before the first screen, the app finds out who is signed in. */
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -24,6 +35,6 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     { provide: TitleStrategy, useClass: VitalsTitleStrategy },
     apiHttpProviders,
-    provideAppInitializer(() => inject(AuthService).initialize()),
+    provideAppInitializer(startSession),
   ],
 };
