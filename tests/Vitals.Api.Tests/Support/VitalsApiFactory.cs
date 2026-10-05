@@ -9,7 +9,10 @@ namespace Vitals.Api.Tests.Support;
 /// <summary>
 /// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
 /// <see cref="AdminPassword"/>, an in-memory secret key (never user-secrets), attachments in a temporary folder that is
-/// deleted with the factory, and a rate limit high enough never to get in a test's way.
+/// deleted with the factory, and a rate limit high enough never to get in a test's way. Neither reference data nor
+/// sample data is seeded, even when a test switches to the Development environment, so tests never depend on their
+/// content: they add what they need (<see cref="ReferenceData"/>), and seeding tests turn them on
+/// (<c>Seed:ReferenceData</c>, <c>Seed:SampleData</c>).
 /// </summary>
 public sealed class VitalsApiFactory : WebApplicationFactory<Program>
 {
@@ -28,6 +31,8 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Storage:AttachmentsPath", AttachmentsPath);
         builder.UseEnvironment("Testing");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
+        builder.UseSetting("Seed:ReferenceData", "false");
+        builder.UseSetting("Seed:SampleData", "false");
         builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
         builder.UseSetting("Secrets:ActiveKeyId", SecretKeyId);
         builder.UseSetting($"Secrets:Keys:{SecretKeyId}", SecretKey);
