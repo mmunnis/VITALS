@@ -351,3 +351,32 @@ Short entries, newest last. Each says what was decided and why. Full detail live
 **Accepted for now (2a-1):**
 - If another tab signs in as someone else, a retried write or a preference save completes as that user. Only one person uses a browser at a time.
 - A preference changed less than 0.4 s before a full page reload is lost.
+
+## 2026-10-05: Sub-project 2a-2 (reading screens and end-to-end tests)
+
+Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the antiforgery retry) are above.
+
+**The reading page shows only what has a value.** Sections follow the layout's order; pinned fields sit in the header only; the core long description leads its section without a label; servers, contacts, certificates, secrets and tables stand on their own, other fields share a two-column grid; empty fields are offered behind "N empty fields hidden · Show", and a section with nothing in it is left out. Record-only fields and sections are marked "This record only". *Why:* readers never scroll past blanks (spec 2, section 3), and the approved samples lay records out this way.
+
+**A revealed secret value lives only in its component's signal, for 30 seconds by the clock.** The value is dropped at zero, on "Hide now", when navigation starts, at sign-out, when the browser hides or leaves the page, when another secret takes its place and when the component goes away; a reveal answered after any of these is dropped too. It is never logged, stored or put in an address, and copying it toasts without it. *Why:* spec 2, section 6; and a value left on a shared screen is a leak.
+
+**An archived record watches nothing.** Its plate says "None" for what expires soon and its on-call panel says archived records are left out of expiry reminders, as the approved component sample shows; the Systems list's Archived view still counts each archived system's items, as spec 2 section 5 asks. *Why:* the record page speaks for reminders, and the list for what an archived system holds.
+
+**Control borders are `--c-steel` in the whole app.** Buttons, inputs, selects and the switch use it, as the sign-in page does. *Why:* WCAG 1.4.11 asks for 3:1 on control boundaries; `--c-hairline-strong` reaches 2.15:1 (light) and 1.81:1 (dark). The tokens are unchanged.
+
+**The Systems list's class filter takes one class at a time.** The class cells show how many active systems each class has, and the strip shows how many are active and archived; both come from small count requests (`pageSize=1`). *Why:* `GET systems` filters by one class, and a filter by several classes isn't needed yet.
+
+**A name filter longer than 100 characters is a 400 at `q`** (systems and knowledge), rather than being cut short. *Why:* a silently shortened filter would show results for something the person didn't type.
+
+**The knowledge list filters in memory and carries each entry's tags.** As `GET systems` does, its columns are read and then filtered, sorted and paged in C#, and entries on archived records are left out. *Why:* text compares the same way on SQLite and SQL Server, and the approved sample shows the tags.
+
+**Actions that belong to later phases are not shown yet.** New system, Edit, Add knowledge entry, Restore, Export and View history come with 2b, 2c, 3 and 6. The organization name in the samples is left out until a setting holds it. *Why:* a button that does nothing is worse than no button.
+
+**End-to-end tests run `dotnet run` on data of their own.** `client/e2e/start-vitals.mjs` gives each run a temporary folder with its own SQLite database, attachments, secret key and home folder, sets the settings the tests rely on whatever the shell says, keeps .NET's build servers from outliving the run, and removes the folder once the API and the dev server have stopped; Playwright 1.63.0 is pinned, and its browser is installed with `npm run e2e:install`. axe checks every 2a screen in light and dark against WCAG 2.2 A and AA. `dotnet build` and `dotnet test` still need no Node.js. *Why:* spec 2, section 7; nothing may touch a developer's data, user-secrets or `~/.aspnet`.
+
+**Accepted for now (2a-2):**
+- The Systems list can't show when a record was archived (the list has no such column); archived rows say "Archived".
+- A copied secret value stays on the clipboard; a browser can't clear it reliably.
+- Rows of the Systems and Knowledge lists are whole-row links, so text in a row can't be selected by dragging.
+- A knowledge entry's added date is shown in local time; review and change dates are UTC days, as the API counts them.
+- The end-to-end tests need ports 5180 and 4200 free, and their script is verified on macOS only (Windows process groups and signals differ).
