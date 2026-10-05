@@ -1,0 +1,143 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
+
+/** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
+@Component({
+  selector: 'app-shell',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="app">
+      <nav class="rail" aria-label="Main">
+        <a class="rail__logo" routerLink="/" aria-label="VITALS home">
+          <span class="logo-mark" aria-hidden="true">V</span>
+          <span class="logo-word">VITALS</span>
+        </a>
+        <div class="rail__nav">
+          <a class="rail__link" routerLink="/dashboard" routerLinkActive ariaCurrentWhenActive="page">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1"/><rect x="13.5" y="3" width="7.5" height="5" rx="1"/><rect x="13.5" y="11" width="7.5" height="10" rx="1"/><rect x="3" y="15" width="7.5" height="6" rx="1"/></svg>
+            Dashboard
+          </a>
+          <a class="rail__link" routerLink="/systems" routerLinkActive ariaCurrentWhenActive="page">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>
+            Systems
+          </a>
+          <a class="rail__link" routerLink="/knowledge" routerLinkActive ariaCurrentWhenActive="page">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/></svg>
+            Knowledge
+          </a>
+          <a class="rail__link" routerLink="/search" routerLinkActive ariaCurrentWhenActive="page">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+            Search
+          </a>
+        </div>
+      </nav>
+      <div class="main">
+        <header class="topbar">
+          <div class="topbar__spacer"></div>
+          @if (auth.user(); as user) {
+            <div class="user">
+              <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+              <span class="user__txt">
+                <span class="user__name">{{ user.displayName }}</span>
+                <span class="user__role">{{ role() }}</span>
+              </span>
+              <span class="sr-only">Signed in as {{ user.displayName }}, {{ role() }}</span>
+            </div>
+          }
+          <button class="btn btn--sm" type="button" (click)="signOut()">Sign out</button>
+        </header>
+        <main class="content">
+          <router-outlet />
+        </main>
+      </div>
+    </div>
+  `,
+  styles: `
+    .app { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; }
+    .rail {
+      position: sticky; top: 0; height: 100vh; z-index: 30;
+      display: flex; flex-direction: column; gap: var(--s-2);
+      background: var(--c-rail); color: var(--c-rail-ink);
+      border-right: var(--line) solid var(--c-rail-line);
+      padding: var(--s-3) var(--s-2);
+    }
+    .rail :focus-visible { outline-color: var(--c-rail-focus); }
+    .rail__logo {
+      display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
+      padding: var(--s-1) 0 var(--s-3); color: var(--c-rail-ink-strong); text-decoration: none;
+      border-bottom: var(--line) solid var(--c-rail-line);
+    }
+    .rail__logo:hover { color: var(--c-rail-ink-strong); }
+    .rail__nav { display: flex; flex-direction: column; gap: var(--s-1); padding-top: var(--s-2); }
+    .rail__link {
+      position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
+      padding: var(--s-2) var(--s-1); border-radius: var(--r-1);
+      color: var(--c-rail-ink); text-decoration: none;
+      font: 600 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+      transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+    }
+    .rail__link .ico { width: var(--icon-md); height: var(--icon-md); }
+    .rail__link:hover, .rail__link[aria-current='page'] { color: var(--c-rail-ink-strong); background: var(--c-rail-active); }
+    .rail__link[aria-current='page']::before {
+      content: ''; position: absolute; left: calc(-1 * var(--s-2)); top: var(--s-2); bottom: var(--s-2);
+      width: var(--line-3); background: var(--c-rail-ink-strong);
+    }
+    .main { min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky; top: 0; z-index: 25; height: var(--topbar-h);
+      display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-6);
+      background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline);
+    }
+    .topbar__spacer { flex: 1 1 0; }
+    .user { display: flex; align-items: center; gap: var(--s-2); padding-left: var(--s-4); border-left: var(--line) solid var(--c-hairline); }
+    .avatar {
+      width: var(--avatar); height: var(--avatar); display: grid; place-items: center; flex: none;
+      background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1);
+      font: 700 var(--fs-md)/1 var(--f-label); letter-spacing: var(--tracking-label);
+    }
+    .user__txt { display: flex; flex-direction: column; }
+    .user__name { font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); }
+    .user__role { font-size: var(--fs-xs); color: var(--c-steel); line-height: var(--lh-tight); }
+    .content { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--s-6) var(--s-6) var(--s-9); }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+      .rail { height: var(--rail-h-m); flex-direction: row; align-items: center; padding: 0 var(--s-2); border-right: 0; border-bottom: var(--line) solid var(--c-rail-line); }
+      .rail__logo { flex-direction: row; padding: 0 var(--s-2) 0 0; border-bottom: 0; border-right: var(--line) solid var(--c-rail-line); gap: var(--s-2); }
+      .rail__nav { flex-direction: row; padding: 0; flex: 1; justify-content: space-around; gap: 0; }
+      .rail__link { padding: var(--s-1); font-size: var(--fs-2xs); }
+      .rail__link .ico { width: var(--icon-sm); height: var(--icon-sm); }
+      .rail__link[aria-current='page']::before { left: var(--s-2); right: var(--s-2); top: auto; bottom: calc(-1 * var(--s-1)); width: auto; height: var(--line-3); }
+      .topbar { position: static; padding: 0 var(--s-4); gap: var(--s-2); }
+      .user__txt { display: none; }
+      .user { padding-left: var(--s-2); }
+      .content { padding: var(--s-4) var(--s-4) var(--s-8); }
+    }
+    @media (max-width: 520px) {
+      .rail__logo .logo-word { display: none; }
+    }
+  `,
+})
+export class Shell {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  /** "Marcus Lee" → "ML". */
+  protected readonly initials = computed(() =>
+    (this.auth.user()?.displayName ?? '')
+      .split(/\s+/)
+      .filter((part) => part.length > 0)
+      .slice(0, 2)
+      .map((part) => part[0]!.toUpperCase())
+      .join(''),
+  );
+
+  /** The highest role the user holds (the API lists them lowest first). */
+  protected readonly role = computed(() => this.auth.user()?.roles.at(-1) ?? 'No role');
+
+  protected async signOut(): Promise<void> {
+    await this.auth.signOut();
+    await this.router.navigateByUrl('/sign-in');
+  }
+}
