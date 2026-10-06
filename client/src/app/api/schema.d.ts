@@ -492,7 +492,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A record's links in both directions: outgoing first, then by label and the other record's name. */
+        /** A record's links in both directions: outgoing first, then by label and the other record's name. includeComponents adds the links of the components below it, each with its recordId. */
         get: operations["ListLinks"];
         put?: never;
         /** Links the record to another one. "PeopleTrack replaces Harbor HR" is posted on Harbor HR as replaced-by. */
@@ -1019,12 +1019,20 @@ export interface components {
         RecordLinkResponse: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            recordId: string;
             direction: components["schemas"]["LinkDirection"];
             /** Format: uuid */
             otherRecordId: string;
             otherRecordName: string;
             otherRecordKind: components["schemas"]["RecordKind"];
             otherRecordIsArchived: boolean;
+            /** Format: uuid */
+            otherRecordSystemId: null | string;
+            otherRecordSystemName: null | string;
+            otherRecordClassCode: null | string;
+            /** Format: uuid */
+            otherRecordTemplateId: string;
             linkTypeCode: string;
             label: string;
             note: null | string;
@@ -3902,7 +3910,9 @@ export interface operations {
     };
     ListLinks: {
         parameters: {
-            query?: never;
+            query?: {
+                includeComponents?: boolean;
+            };
             header?: never;
             path: {
                 recordId: string;

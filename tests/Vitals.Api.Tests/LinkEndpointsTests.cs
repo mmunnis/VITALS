@@ -29,6 +29,26 @@ public class LinkEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vitals
     }
 
     [Fact]
+    public async Task A_system_lists_its_components_links_with_include_components()
+    {
+        var templates = await factory.ReferenceDataAsync();
+        var (editor, cluster, harbor) = await TwoSystemsAsync();
+        var payroll = await (await editor.Client.PostAsJsonAsync($"/api/v1/systems/{cluster.Id()}/components", new { templateId = templates.Component, name = "Payroll database" })).JsonAsync();
+        await editor.Client.PostAsJsonAsync($"/api/v1/records/{harbor.Id()}/links", new { toRecordId = payroll.Id(), linkTypeCode = "depends-on" });
+
+        var own = await (await editor.Client.GetAsync($"/api/v1/records/{cluster.Id()}/links")).JsonArrayAsync();
+        var all = await (await editor.Client.GetAsync($"/api/v1/records/{cluster.Id()}/links?includeComponents=true")).JsonArrayAsync();
+        var fromHarbor = Assert.Single(await (await editor.Client.GetAsync($"/api/v1/records/{harbor.Id()}/links")).JsonArrayAsync())!;
+
+        Assert.Empty(own);
+        var link = Assert.Single(all)!;
+        Assert.Equal((payroll.Id(), "Required by", harbor.Id(), "A"), (link["recordId"]!.GetValue<Guid>(), link["label"]!.GetValue<string>(), link["otherRecordId"]!.GetValue<Guid>(), link["otherRecordClassCode"]!.GetValue<string>()));
+        Assert.Equal(
+            (cluster.Id(), cluster["name"]!.GetValue<string>(), templates.Component),
+            (fromHarbor["otherRecordSystemId"]!.GetValue<Guid>(), fromHarbor["otherRecordSystemName"]!.GetValue<string>(), fromHarbor["otherRecordTemplateId"]!.GetValue<Guid>()));
+    }
+
+    [Fact]
     public async Task Validation_errors_come_back_at_the_documented_paths()
     {
         var (editor, from, _) = await TwoSystemsAsync();

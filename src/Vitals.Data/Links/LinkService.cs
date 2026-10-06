@@ -18,14 +18,23 @@ public enum LinkDirection
     Incoming,
 }
 
-/// <summary>A link as one of its two records sees it.</summary>
+/// <summary>
+/// A link as one of its two records sees it: <see cref="RecordId"/> is that record (a system listed with its components
+/// shows its components' links too). The other record comes with what a link needs to show it: its system (for a
+/// component), its class (a component's system's) and its template.
+/// </summary>
 public sealed record RecordLinkView(
     Guid Id,
+    Guid RecordId,
     LinkDirection Direction,
     Guid OtherRecordId,
     string OtherRecordName,
     RecordKind OtherRecordKind,
     bool OtherRecordIsArchived,
+    Guid? OtherRecordSystemId,
+    string? OtherRecordSystemName,
+    string? OtherRecordClassCode,
+    Guid OtherRecordTemplateId,
     string LinkTypeCode,
     string Label,
     string? Note);
@@ -42,27 +51,41 @@ public sealed class LinkService(VitalsDbContext db)
     private const string RecordMissingMessage = "This system or component does not exist.";
     private const string BothArchivedMessage = "Both records are archived. Restore one of them before changing their links.";
 
-    /// <summary>Every link of a record, in both directions: outgoing first, then by label and by the other record's name.</summary>
-    public async Task<OperationResult<IReadOnlyList<RecordLinkView>>> ListForRecordAsync(Guid recordId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Every link of a record, in both directions: outgoing first, then by label and by the other record's name. With
+    /// <paramref name="includeComponents"/>, the links of the components its page shows follow (sub-project 2 spec 3a: a
+    /// database server's page gathers its databases' links), each component's in its name's order; a link between two of
+    /// them is listed on each side.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<RecordLinkView>>> ListForRecordAsync(Guid recordId, bool includeComponents = false, CancellationToken cancellationToken = default)
     {
-        if (await RecordAsync(recordId, cancellationToken) is null)
+        var record = await db.Records.AsNoTracking().Where(r => r.Id == recordId).Select(r => new { r.Id, IsSystem = r is SystemRecord, r.IsArchived, r.ArchiveBatchId }).SingleOrDefaultAsync(cancellationToken);
+        if (record is null)
         {
             return OperationResult<IReadOnlyList<RecordLinkView>>.NotFound(RecordMissingMessage);
         }
 
+        var below = includeComponents
+            ? await ComponentsBelow.Of(db, record.Id, record.IsSystem, record.IsArchived, record.ArchiveBatchId).AsNoTracking().Select(c => new { c.Id, c.Name }).ToListAsync(cancellationToken)
+            : [];
+        var order = below.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(c => c.Id).Prepend(record.Id).ToList();
         var links = await db.RecordLinks
             .AsNoTracking()
-            .Where(l => l.FromRecordId == recordId || l.ToRecordId == recordId)
+            .Where(l => order.Contains(l.FromRecordId) || order.Contains(l.ToRecordId))
             .ToListAsync(cancellationToken);
-        var otherIds = links.Select(l => l.FromRecordId == recordId ? l.ToRecordId : l.FromRecordId).Distinct().ToList();
-        var others = await Project(db.Records.Where(r => otherIds.Contains(r.Id))).ToDictionaryAsync(r => r.Id, cancellationToken);
+        var otherIds = links.SelectMany(l => new[] { l.FromRecordId, l.ToRecordId }).Distinct().ToList();
+        var others = await InfoAsync(otherIds, cancellationToken);
         var types = await LinkTypesAsync(cancellationToken);
 
         return OperationResult<IReadOnlyList<RecordLinkView>>.Ok(links
-            .Select(l => l.FromRecordId == recordId
-                ? View(l, LinkDirection.Outgoing, others[l.ToRecordId], types)
-                : View(l, LinkDirection.Incoming, others[l.FromRecordId], types))
-            .OrderBy(v => v.Direction)
+            .SelectMany(l => new[]
+            {
+                order.Contains(l.FromRecordId) ? View(l, l.FromRecordId, LinkDirection.Outgoing, others[l.ToRecordId], types) : null,
+                order.Contains(l.ToRecordId) ? View(l, l.ToRecordId, LinkDirection.Incoming, others[l.FromRecordId], types) : null,
+            })
+            .OfType<RecordLinkView>()
+            .OrderBy(v => order.IndexOf(v.RecordId))
+            .ThenBy(v => v.Direction)
             .ThenBy(v => v.Label, StringComparer.OrdinalIgnoreCase)
             .ThenBy(v => v.OtherRecordName, StringComparer.OrdinalIgnoreCase)
             .ToList());
@@ -143,7 +166,7 @@ public sealed class LinkService(VitalsDbContext db)
             throw;
         }
 
-        return OperationResult<RecordLinkView>.Ok(View(link, LinkDirection.Outgoing, to, types));
+        return OperationResult<RecordLinkView>.Ok(View(link, from.Id, LinkDirection.Outgoing, (await InfoAsync([to.Id], cancellationToken))[to.Id], types));
     }
 
     public async Task<OperationResult<Guid>> DeleteAsync(Guid linkId, CancellationToken cancellationToken = default)
@@ -198,14 +221,48 @@ public sealed class LinkService(VitalsDbContext db)
         types.GroupBy(l => l.Code, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Outgoing links read with the label, incoming ones with the inverse label (the code if the type is gone).</summary>
-    private static RecordLinkView View(RecordLinkEntity link, LinkDirection direction, RecordInfo other, Dictionary<string, LookupValueEntity> types)
+    private static RecordLinkView View(RecordLinkEntity link, Guid recordId, LinkDirection direction, OtherInfo other, Dictionary<string, LookupValueEntity> types)
     {
         var type = types.GetValueOrDefault(link.LinkTypeCode);
         var label = direction == LinkDirection.Outgoing ? type?.Label : type?.InverseLabel ?? type?.Label;
-        return new RecordLinkView(link.Id, direction, other.Id, other.Name, other.Kind, other.IsArchived, link.LinkTypeCode, label ?? link.LinkTypeCode, link.Note);
+        return new RecordLinkView(
+            link.Id,
+            recordId,
+            direction,
+            other.Id,
+            other.Name,
+            other.Kind,
+            other.IsArchived,
+            other.SystemId,
+            other.SystemName,
+            other.ClassCode,
+            other.TemplateId,
+            link.LinkTypeCode,
+            label ?? link.LinkTypeCode,
+            link.Note);
     }
 
     private sealed record RecordInfo(Guid Id, string Name, RecordKind Kind, bool IsArchived);
+
+    /// <summary>The other record of a link, with its system (for a component), its class (a component's system's) and its template.</summary>
+    private sealed record OtherInfo(Guid Id, string Name, RecordKind Kind, bool IsArchived, Guid? SystemId, string? SystemName, string? ClassCode, Guid TemplateId);
+
+    private async Task<Dictionary<Guid, OtherInfo>> InfoAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
+    {
+        var systems = await db.Records.OfType<SystemRecord>().AsNoTracking().Where(s => ids.Contains(s.Id))
+            .Select(s => new OtherInfo(s.Id, s.Name, RecordKind.System, s.IsArchived, null, null, s.ClassCode, s.TemplateId))
+            .ToListAsync(cancellationToken);
+        var components = await db.Records.OfType<ComponentRecord>().AsNoTracking().Where(c => ids.Contains(c.Id))
+            .Select(c => new { c.Id, c.Name, c.IsArchived, c.SystemId, c.TemplateId })
+            .ToListAsync(cancellationToken);
+        var systemIds = components.Select(c => c.SystemId).Distinct().ToList();
+        var parents = await db.Records.OfType<SystemRecord>().AsNoTracking().Where(s => systemIds.Contains(s.Id))
+            .Select(s => new { s.Id, s.Name, s.ClassCode })
+            .ToDictionaryAsync(s => s.Id, cancellationToken);
+        return systems
+            .Concat(components.Select(c => new OtherInfo(c.Id, c.Name, RecordKind.Component, c.IsArchived, c.SystemId, parents.GetValueOrDefault(c.SystemId)?.Name, parents.GetValueOrDefault(c.SystemId)?.ClassCode, c.TemplateId)))
+            .ToDictionary(o => o.Id);
+    }
 
     /// <summary>Filter before projecting: EF cannot translate a filter on the constructed record.</summary>
     private static IQueryable<RecordInfo> Project(IQueryable<RecordEntity> records) =>

@@ -16,10 +16,10 @@ public sealed class LinkServiceTests : RecordTestBase
         return await new LinkService(db).CreateAsync(fromId, new LinkInput(toId, linkType, note));
     }
 
-    private async Task<IReadOnlyList<RecordLinkView>> ListAsync(Guid recordId)
+    private async Task<IReadOnlyList<RecordLinkView>> ListAsync(Guid recordId, bool includeComponents = false)
     {
         await using var db = Database.CreateContext();
-        var result = await new LinkService(db).ListForRecordAsync(recordId);
+        var result = await new LinkService(db).ListForRecordAsync(recordId, includeComponents);
         Assert.True(result.IsOk, Describe(result));
         return result.Value!;
     }
@@ -49,6 +49,52 @@ public sealed class LinkServiceTests : RecordTestBase
             var link = Assert.Single(links);
             return (link.Direction, link.OtherRecordName, link.Label);
         }
+    }
+
+    [Fact]
+    public async Task A_link_says_which_record_it_is_on_and_where_the_other_record_sits()
+    {
+        var harbor = await CreateSystemAsync();
+        var cluster = await CreateSystemAsync(SystemInput("SQLCLUS01", classCode: "B"));
+        var payroll = await CreateComponentAsync(cluster.Id, ComponentInput("Payroll database"));
+        await LinkAsync(harbor.Id, payroll.Id);
+
+        var outgoing = Assert.Single(await ListAsync(harbor.Id));
+        var incoming = Assert.Single(await ListAsync(payroll.Id));
+
+        Assert.Equal(
+            (harbor.Id, payroll.Id, (Guid?)cluster.Id, "SQLCLUS01", "B", ComponentTemplateId),
+            (outgoing.RecordId, outgoing.OtherRecordId, outgoing.OtherRecordSystemId, outgoing.OtherRecordSystemName, outgoing.OtherRecordClassCode, outgoing.OtherRecordTemplateId));
+        Assert.Equal(
+            (payroll.Id, harbor.Id, (Guid?)null, (string?)null, "A", SystemTemplateId),
+            (incoming.RecordId, incoming.OtherRecordId, incoming.OtherRecordSystemId, incoming.OtherRecordSystemName, incoming.OtherRecordClassCode, incoming.OtherRecordTemplateId));
+    }
+
+    [Fact]
+    public async Task A_system_lists_its_components_links_too_when_asked()
+    {
+        var cluster = await CreateSystemAsync(SystemInput("SQLCLUS01"));
+        var payroll = await CreateComponentAsync(cluster.Id, ComponentInput("Payroll database"));
+        var permits = await CreateComponentAsync(cluster.Id, ComponentInput("Permits database"));
+        var archived = await CreateComponentAsync(cluster.Id, ComponentInput("Old database"));
+        var harbor = await CreateSystemAsync();
+        var portal = await CreateSystemAsync(SystemInput("Permit Portal"));
+        var directory = await CreateSystemAsync(SystemInput("Active Directory"));
+        await LinkAsync(cluster.Id, directory.Id);
+        await LinkAsync(harbor.Id, payroll.Id);
+        await LinkAsync(portal.Id, permits.Id);
+        await LinkAsync(harbor.Id, archived.Id);
+        await using (var db = Context())
+        {
+            Assert.True((await Records(db).ArchiveAsync(archived.Id)).IsOk);
+        }
+
+        var all = await ListAsync(cluster.Id, includeComponents: true);
+
+        Assert.Equal(
+            [(cluster.Id, "Depends on", "Active Directory"), (payroll.Id, "Required by", "Harbor HR"), (permits.Id, "Required by", "Permit Portal")],
+            all.Select(l => (l.RecordId, l.Label, l.OtherRecordName)));
+        Assert.Single(await ListAsync(cluster.Id));
     }
 
     [Fact]
