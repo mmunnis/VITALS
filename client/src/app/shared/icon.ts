@@ -4,7 +4,7 @@ export type IconName =
   | 'alert' | 'archive' | 'arrow' | 'bold' | 'book' | 'cert' | 'check' | 'chev' | 'chevl' | 'code' | 'copy' | 'dash'
   | 'db' | 'dn' | 'down' | 'download' | 'edit' | 'ext' | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'image'
   | 'italic' | 'key' | 'layers' | 'link' | 'list' | 'lock' | 'monitor' | 'moon' | 'olist' | 'plus' | 'retry' | 'search'
-  | 'server' | 'sun' | 'systems' | 'template' | 'trash' | 'up' | 'upload' | 'user' | 'x';
+  | 'server' | 'sun' | 'systems' | 'template' | 'trash' | 'unlink' | 'up' | 'upload' | 'user' | 'x';
 
 /**
  * An icon from the Direction A samples' symbol set, drawn inline (no sprite file, nothing loaded from elsewhere). It is
@@ -58,6 +58,7 @@ export type IconName =
         @case ('systems') { <svg:rect x="3" y="4" width="18" height="7" rx="1"/><svg:rect x="3" y="13" width="18" height="7" rx="1"/><svg:path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/> }
         @case ('template') { <svg:rect x="3" y="3" width="18" height="18" rx="1"/><svg:path d="M3 9h18M9 9v12"/> }
         @case ('trash') { <svg:path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/> }
+        @case ('unlink') { <svg:path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><svg:path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><svg:path d="M4 4l16 16"/> }
         @case ('up') { <svg:path d="M12 19V5M6 11l6-6 6 6"/> }
         @case ('upload') { <svg:path d="M12 15V4M7 9l5-5 5 5"/><svg:path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/> }
         @case ('user') { <svg:circle cx="12" cy="8" r="4"/><svg:path d="M4 21a8 8 0 0 1 16 0"/> }

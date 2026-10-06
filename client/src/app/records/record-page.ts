@@ -20,10 +20,12 @@ import { ArchiveDialog } from './archive-dialog';
 import { CreateDialog } from './create-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
+import { AddLinkDialog } from './add-link-dialog';
 import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
 import { RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
+import { RemoveLinkDialog } from './remove-link-dialog';
 import { ReviewDialog } from './review-dialog';
 import { templateChanges } from './template-diff';
 import { type UpgradeOutcome, countWord } from './template-update-page';
@@ -47,7 +49,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
+  imports: [AddLinkDialog, ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,7 +102,11 @@ export class RecordPage implements RecordContext {
 
   protected readonly entryList = computed(() => (this.entries.hasValue() ? this.entries.value() : []));
   protected readonly linkList = computed(() => (this.links.hasValue() ? this.links.value() : []));
-  protected readonly hasLinks = computed(() => this.linkList().length > 0 || this.loaded()?.kind === 'component');
+  /** The Links panel shows when there are links, on a component (its system), and to Editors who can add one. */
+  protected readonly hasLinks = computed(() => this.linkList().length > 0 || this.loaded()?.kind === 'component' || (this.canEdit() && !this.loaded()?.isArchived));
+
+  /** A link just added, flashed in the list. */
+  protected readonly freshLink = signal<string | null>(null);
 
   protected readonly outline = computed<OutlineItem[]>(() => {
     const record = this.loaded();
@@ -290,6 +296,20 @@ export class RecordPage implements RecordContext {
         : `Restored ${changed.name}.`,
     );
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(changed.isArchived ? '#arch-title' : '#rec-title')?.focus(), { injector: this.injector });
+  }
+
+  /** A link was added: the list is read again (it orders links as the API does), and the new one flashes. */
+  protected linkAdded(link: RecordLink): void {
+    this.freshLink.set(link.id);
+    this.links.reload();
+    this.toasts.show(`Linked to ${link.otherRecordName}.`);
+  }
+
+  /** A link was removed: it leaves the list at once, and focus goes to the Links heading. */
+  protected linkRemoved(link: RecordLink): void {
+    this.links.update((links) => links?.filter((l) => l.id !== link.id));
+    this.toasts.show(`Removed the link to ${link.otherRecordName}.`);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#h-panel-links')?.focus(), { injector: this.injector });
   }
 
   /** A review was recorded: the plate shows the new dates at once, and focus returns to the record's name. */

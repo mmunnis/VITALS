@@ -49,6 +49,8 @@
     </div>
     <app-review-dialog #reviewDialog [recordId]="r.id" [name]="r.name" [cycleDays]="cycleDays()" (reviewed)="reviewed($event)" />
     <app-archive-dialog #archiveDialog [record]="r" [system]="parentSystem()" (done)="archiveChanged($event)" />
+    <app-add-link-dialog #addLinkDialog [record]="r" [system]="parentSystem()" [links]="linkList()" (added)="linkAdded($event)" />
+    <app-remove-link-dialog #removeLinkDialog [record]="r" [system]="parentSystem()" (removed)="linkRemoved($event)" />
     <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
     @if (lookups.failed()) {
@@ -166,12 +168,20 @@
             <div class="rsec__head">
               <span class="rsec__no">{{ number(r.components.length > 0 ? 2 : 1) }}</span>
               <h2 class="rsec__title" id="h-panel-links" tabindex="-1">Links</h2>
+              <span class="rsec__end">
+                @if (linkList().length > 0) {
+                  <span>{{ linkList().length === 1 ? '1 link' : linkList().length + ' links' }}</span>
+                }
+                @if (canEdit() && !r.isArchived) {
+                  <button class="btn btn--sm" type="button" (click)="addLinkDialog.open()"><app-icon name="plus" size="xs" />Add link</button>
+                }
+              </span>
             </div>
             <div class="rsec__body rsec__body--flush">
               @if (links.error()) {
                 <p class="rsec__group">The links didn’t load. <button class="linkbtn" type="button" (click)="links.reload()">Try again</button></p>
               }
-              <app-links-list [links]="linkList()" [partOf]="r.kind === 'component' ? parentSystem() : undefined" [recordId]="r.id" />
+              <app-links-list [links]="linkList()" [partOf]="r.kind === 'component' ? parentSystem() : undefined" [recordId]="r.id" [name]="r.name" [canEdit]="canEdit() && !r.isArchived" [fresh]="freshLink()" (remove)="removeLinkDialog.open($event)" />
             </div>
           </section>
         }

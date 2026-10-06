@@ -95,8 +95,8 @@ describe('RecordPage: a system', () => {
     expect(words(page.querySelector('#sec-panel-components tbody tr'))).toBe('Payroll export feed Sends the payroll file to the bank. Interface Developed 1');
     expect(page.querySelector('#sec-panel-components a')?.getAttribute('href')).toBe(`/components/${FEED_ID}`);
     expect([...page.querySelectorAll('#sec-panel-links .rel > li')].map((li) => words(li))).toEqual([
-      'Depends on Riverton ERP The roster sync reads the ERP.',
-      'Replaces PeopleTrack Archived',
+      'Depends on C Riverton ERP The roster sync reads the ERP.',
+      'Replaces C PeopleTrack Archived',
     ]);
     expect(page.querySelector('#sec-panel-attachments img')?.getAttribute('src')).toBe(`/api/v1/attachments/${diagram.id}`);
     expect([...page.querySelectorAll('.kb')].map((kb) => kb.id)).toEqual(['kb-0031', 'kb-0027', 'kb-0024', 'kb-0019']);
@@ -440,6 +440,36 @@ describe('RecordPage: Mark reviewed', () => {
     );
     await vi.waitFor(() => expect(words(dialog.querySelector('.dlg-err'))).toBe('A system named Harbor HR already exists.'));
     expect(dialog.hasAttribute('open')).toBe(true);
+  });
+
+  it('offers Editors “Add link” and a way to remove each link, which ask first', async () => {
+    const show2 = show;
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor()), { interval: 1 });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links`).flush(HARBOR_LINKS);
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('#sec-panel-links .rsec__end'))).toBe('2 links Add link');
+    page.querySelector<HTMLButtonElement>('[aria-label="Remove link: depends on Riverton ERP"]')!.click();
+    await harness.fixture.whenStable();
+    const dialog = page.querySelector('app-remove-link-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+
+    dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+    http.expectOne({ method: 'DELETE', url: '/api/v1/links/l1' }).flush(null, { status: 204, statusText: 'No Content' });
+    await harness.fixture.whenStable();
+
+    expect([...page.querySelectorAll('#sec-panel-links .rel > li')].map((li) => words(li))).toEqual(['Replaces C PeopleTrack Archived']);
+    expect(show2).toHaveBeenCalledWith('Removed the link to Riverton ERP.');
+    expect(document.activeElement?.id).toBe('h-panel-links');
+  });
+
+  it('offers Editors the Links panel to add the first link', async () => {
+    const page = await open();
+
+    expect(words(page.querySelector('#sec-panel-links'))).toBe('08 Links Add link None yet No links yet. Add one to show what Harbor HR depends on, integrates with or replaces.');
   });
 
   it('keeps “Edit” from archived records', async () => {

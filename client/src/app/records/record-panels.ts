@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Attachment, ComponentNode, KnowledgeEntry, RecordLink, RecordResponse } from '../api/types';
 import { AttachmentFile } from '../fields/types/attachment';
+import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { TemplatesService } from '../shared/templates.service';
+import { templateCode } from '../shared/template-codes';
 
 /** A system's components (two levels) or a component's sub-components, each linked, with its kind, type and entries. */
 @Component({
@@ -61,12 +63,13 @@ export class ComponentsTable {
 }
 
 /**
- * The record's links in both directions, each with its label as this record sees it ("Depends on", "Required by"),
- * the other record (marked when archived) and the link's note. A component's page starts with the system it is part of.
+ * The record's links in both directions, each with its label as this record sees it ("Depends on", "Required by"), the
+ * other record (its class letter or its template's code, its system for a component, marked when archived) and the
+ * link's note. A component's page starts with the system it is part of. Editors can remove a link (the page asks first).
  */
 @Component({
   selector: 'app-links-list',
-  imports: [RouterLink],
+  imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="rel">
@@ -82,11 +85,20 @@ export class ComponentsTable {
           </span>
         </li>
       }
-      @for (link of links(); track link.id) {
-        <li>
+      @for (row of rows(); track row.link.id) {
+        @let link = row.link;
+        <li [class.has-act]="canEdit()" [class.is-new]="link.id === fresh()">
           <span class="label">{{ link.label }}</span>
           <span>
+            @if (link.otherRecordKind === 'system') {
+              <span class="cls" aria-hidden="true">{{ link.otherRecordClassCode ?? '–' }}</span>
+            } @else {
+              <span class="ftype" aria-hidden="true">{{ row.code }}</span>
+            }
             <a [routerLink]="['/', link.otherRecordKind === 'system' ? 'systems' : 'components', link.otherRecordId]">{{ link.otherRecordName }}</a>
+            @if (link.otherRecordKind === 'component' && link.otherRecordSystemName) {
+              {{ ' ' }}<span class="sub">· {{ link.otherRecordSystemName }}</span>
+            }
             @if (link.otherRecordIsArchived) {
               {{ ' ' }}<span class="stag stag--quiet"><span>Archived</span></span>
             }
@@ -94,12 +106,23 @@ export class ComponentsTable {
               <span class="rel__note">{{ link.note }}</span>
             }
           </span>
+          @if (canEdit()) {
+            <span class="rel__act">
+              <button class="btn btn--sm btn--icon btn--quiet" type="button" [attr.aria-label]="'Remove link: ' + link.label.toLowerCase() + ' ' + link.otherRecordName" (click)="remove.emit(link)"><app-icon name="unlink" /></button>
+            </span>
+          }
         </li>
+      } @empty {
+        @if (!partOf()) {
+          <li><span class="label">None yet</span><span class="muted">No links yet. Add one to show what {{ name() }} depends on, integrates with or replaces.</span></li>
+        }
       }
     </ul>
   `,
 })
 export class LinksList {
+  private readonly templates = inject(TemplatesService);
+
   readonly links = input.required<readonly RecordLink[]>();
 
   /** On a component's page: its system. */
@@ -107,6 +130,22 @@ export class LinksList {
 
   /** On a component's page: this component's id, left out of its system's other components. */
   readonly recordId = input<string>();
+
+  /** The record's name, for the empty list. */
+  readonly name = input('this record');
+
+  /** Editors may remove links (never on an archived record's page). */
+  readonly canEdit = input(false);
+
+  /** A link just added, shown with the sample's flash. */
+  readonly fresh = input<string | null>(null);
+
+  /** "Remove link" was pressed on a link: the page confirms. */
+  readonly remove = output<RecordLink>();
+
+  protected readonly rows = computed(() =>
+    this.links().map((link) => ({ link, code: templateCode(link.otherRecordTemplateId, this.templates.find(link.otherRecordTemplateId)?.name ?? '') })),
+  );
 
   protected readonly siblings = computed(() =>
     (this.partOf()?.components ?? [])
