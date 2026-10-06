@@ -280,7 +280,7 @@ export class CreateDialog {
 
   /** A template was picked: a system's type follows it, unless the person already chose one. */
   protected picked(card: TemplateCard): void {
-    const type = suggestedType(card.name, this.types());
+    const type = suggestedType(card.name, this.types(), card.id);
     if (this.kind() === 'system' && type && !this.typeChosen) {
       this.form.typeCode().value.set(type);
     }

@@ -32,5 +32,8 @@ export type TemplateDetails = Schemas['TemplateResponse'];
 export type TemplateVersion = Schemas['TemplateVersionResponse'];
 export type FieldTypeSummary = Schemas['FieldTypeSummary'];
 
+/** One result of the record picker (`GET records/lookup`): a system or component, and what matched. */
+export type RecordLookupItem = Schemas['RecordLookupItemResponse'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';

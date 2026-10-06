@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 export type IconName =
   | 'alert' | 'archive' | 'arrow' | 'bold' | 'book' | 'cert' | 'check' | 'chev' | 'chevl' | 'code' | 'copy' | 'dash'
-  | 'dn' | 'down' | 'edit' | 'ext' | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'italic' | 'key' | 'layers'
-  | 'link' | 'list' | 'lock' | 'monitor' | 'moon' | 'olist' | 'plus' | 'retry' | 'search' | 'sun' | 'systems'
-  | 'template' | 'trash' | 'up' | 'user' | 'x';
+  | 'db' | 'dn' | 'down' | 'download' | 'edit' | 'ext' | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'image'
+  | 'italic' | 'key' | 'layers' | 'link' | 'list' | 'lock' | 'monitor' | 'moon' | 'olist' | 'plus' | 'retry' | 'search'
+  | 'server' | 'sun' | 'systems' | 'template' | 'trash' | 'up' | 'upload' | 'user' | 'x';
 
 /**
  * An icon from the Direction A samples' symbol set, drawn inline (no sprite file, nothing loaded from elsewhere). It is
@@ -29,8 +29,10 @@ export type IconName =
         @case ('code') { <svg:path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/> }
         @case ('copy') { <svg:rect x="8" y="8" width="12" height="12" rx="1"/><svg:path d="M16 8V4H4v12h4"/> }
         @case ('dash') { <svg:rect x="3" y="3" width="7.5" height="9" rx="1"/><svg:rect x="13.5" y="3" width="7.5" height="5" rx="1"/><svg:rect x="13.5" y="11" width="7.5" height="10" rx="1"/><svg:rect x="3" y="15" width="7.5" height="6" rx="1"/> }
+        @case ('db') { <svg:ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><svg:path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><svg:path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/> }
         @case ('dn') { <svg:path d="M12 5v14M6 13l6 6 6-6"/> }
         @case ('down') { <svg:path d="M6 9l6 6 6-6"/> }
+        @case ('download') { <svg:path d="M12 4v11M7 10l5 5 5-5"/><svg:path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/> }
         @case ('edit') { <svg:path d="M4 20h4L19 9l-4-4L4 16v4z"/><svg:path d="M13.5 6.5l4 4"/> }
         @case ('ext') { <svg:path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/> }
         @case ('eye') { <svg:path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><svg:circle cx="12" cy="12" r="3"/> }
@@ -38,6 +40,7 @@ export type IconName =
         @case ('file') { <svg:path d="M6 3h8l4 4v14H6z"/><svg:path d="M14 3v4h4"/> }
         @case ('filter') { <svg:path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/> }
         @case ('history') { <svg:path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><svg:path d="M3.5 3.5v5h5"/><svg:path d="M12 8v4l3 2"/> }
+        @case ('image') { <svg:rect x="3" y="4" width="18" height="16" rx="1"/><svg:circle cx="9" cy="10" r="2"/><svg:path d="M21 16l-5-5-8 9"/> }
         @case ('italic') { <svg:path d="M11 4h8M5 20h8M15 4L9 20"/> }
         @case ('key') { <svg:circle cx="8" cy="15" r="4"/><svg:path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/> }
         @case ('layers') { <svg:path d="M12 3l9 5-9 5-9-5z"/><svg:path d="M3 13l9 5 9-5"/> }
@@ -50,11 +53,13 @@ export type IconName =
         @case ('plus') { <svg:path d="M12 5v14M5 12h14"/> }
         @case ('retry') { <svg:path d="M20 12a8 8 0 1 1-2.3-5.7"/><svg:path d="M20 4v5h-5"/> }
         @case ('search') { <svg:circle cx="11" cy="11" r="6.5"/><svg:path d="M20 20l-4.2-4.2"/> }
+        @case ('server') { <svg:rect x="4" y="4" width="16" height="6" rx="1"/><svg:rect x="4" y="14" width="16" height="6" rx="1"/><svg:path d="M8 7h.01M8 17h.01"/> }
         @case ('sun') { <svg:circle cx="12" cy="12" r="4"/><svg:path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/> }
         @case ('systems') { <svg:rect x="3" y="4" width="18" height="7" rx="1"/><svg:rect x="3" y="13" width="18" height="7" rx="1"/><svg:path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/> }
         @case ('template') { <svg:rect x="3" y="3" width="18" height="18" rx="1"/><svg:path d="M3 9h18M9 9v12"/> }
         @case ('trash') { <svg:path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/> }
         @case ('up') { <svg:path d="M12 19V5M6 11l6-6 6 6"/> }
+        @case ('upload') { <svg:path d="M12 15V4M7 9l5-5 5 5"/><svg:path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/> }
         @case ('user') { <svg:circle cx="12" cy="8" r="4"/><svg:path d="M4 21a8 8 0 0 1 16 0"/> }
         @case ('x') { <svg:path d="M6 6l12 12M18 6L6 18"/> }
       }

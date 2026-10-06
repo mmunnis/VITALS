@@ -48,6 +48,13 @@ describe('template cards', () => {
     expect(suggestedType('Vended System', LOOKUPS['SystemType']!)).toBe('Vended');
     expect(suggestedType('Hosted Service', LOOKUPS['SystemType']!)).toBeNull();
   });
+
+  it('suggest Infrastructure for the seeded Database server template', () => {
+    const types = [...LOOKUPS['SystemType']!, { code: 'Infrastructure', label: 'Infrastructure', sortOrder: 30, isActive: true, reviewCycleDays: null, inverseLabel: null }];
+
+    expect(suggestedType('Database server', types, '5eed0000-0000-7000-8000-000000000006')).toBe('Infrastructure');
+    expect(suggestedType('Database server', LOOKUPS['SystemType']!, '5eed0000-0000-7000-8000-000000000006')).toBeNull();
+  });
 });
 
 @Component({
