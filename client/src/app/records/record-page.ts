@@ -15,6 +15,7 @@ import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
+import { CreateDialog } from './create-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
 import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
@@ -42,7 +43,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
+  imports: [AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -4,7 +4,9 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, map } from 'rxjs';
 import { apiBase, type SystemListItem, type SystemListPage } from '../api/types';
+import { AuthService } from '../auth/auth.service';
 import { PreferencesService } from '../preferences/preferences.service';
+import { CreateDialog } from '../records/create-dialog';
 import { CLOCK, daysFrom, daysAgo, formatDay, severityOf } from '../shared/dates';
 import { FILTER_DELAY_MS, debounced } from '../shared/debounced';
 import { type Segment, highlight } from '../shared/highlight';
@@ -40,18 +42,25 @@ interface Row {
  */
 @Component({
   selector: 'app-systems-list',
-  imports: [Icon, Pager, RouterLink],
+  imports: [CreateDialog, Icon, Pager, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './systems-list.html',
 })
 export class SystemsList {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly lookups = inject(LookupsService);
   private readonly preferences = inject(PreferencesService);
   private readonly toasts = inject(ToastService);
   private readonly now = inject(CLOCK);
 
   protected readonly query = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('q') ?? '');
+
+  /** Editors and Administrators may create systems (the API decides each request). */
+  protected readonly canEdit = computed(() => {
+    const roles = this.auth.user()?.roles ?? [];
+    return roles.includes('Editor') || roles.includes('Administrator');
+  });
   protected readonly type = signal('');
   protected readonly systemClass = signal<string | null>(null);
   protected readonly owner = signal('');

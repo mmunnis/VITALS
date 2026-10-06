@@ -52,12 +52,14 @@
           <div class="edit-head">
             <span class="cls cls--md" aria-hidden="true">{{ r.kind === 'system' ? draft().classCode || '?' : (system()?.classCode ?? '?') }}</span>
             <div>
-              <p class="eyebrow">Editing</p>
+              <p class="eyebrow">{{ created() ? (r.kind === 'system' ? 'New system' : 'New component') : 'Editing' }}</p>
               <h1 id="edit-title" tabindex="-1" data-focus>{{ r.name }}</h1>
             </div>
             <p class="edit-head__meta">
               Template: <strong>{{ r.templateName }} (v{{ r.templateVersion }})</strong>
-              @if (r.kind === 'component') {
+              @if (created()) {
+                · Created just now
+              } @else if (r.kind === 'component') {
                 · Part of {{ r.systemName }}
               } @else if (draft().extraFields.length > 0) {
                 · {{ draft().extraFields.length === 1 ? '1 field' : draft().extraFields.length + ' fields' }} added to this record
@@ -79,6 +81,18 @@
           </div>
 
           <div class="notices">
+            @if (created()) {
+              <section class="notice notice--new" aria-labelledby="new-title">
+                <div class="notice__k"><span class="notice__slot" aria-hidden="true">New</span><span class="notice__small">Created just now</span></div>
+                <div class="notice__txt">
+                  <h2 id="new-title" tabindex="-1">New record — fill in what you know</h2>
+                  <p>{{ r.name }} is saved, on {{ r.templateName }} v{{ r.templateVersion }}. {{ toFillText() }}</p>
+                </div>
+                @if (toFill().length > 0) {
+                  <div class="notice__act"><button class="btn" type="button" (click)="goToFirstRequired()">Go to the first required field</button></div>
+                }
+              </section>
+            }
             @if (errors().length > 0) {
               <section class="notice notice--err" id="err-summary" aria-labelledby="errors-title">
                 <div class="notice__k"><span class="notice__big">{{ errors().length }}</span><span class="notice__small">To fix</span></div>

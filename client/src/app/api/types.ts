@@ -28,6 +28,8 @@ export type KnowledgeListPage = Schemas['PagedResultOfKnowledgeListItemResponse'
 export type LookupList = Schemas['LookupListResponse'];
 export type LookupValue = Schemas['LookupValueResponse'];
 export type TemplateSummary = Schemas['TemplateSummaryResponse'];
+export type TemplateDetails = Schemas['TemplateResponse'];
+export type TemplateVersion = Schemas['TemplateVersionResponse'];
 
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';

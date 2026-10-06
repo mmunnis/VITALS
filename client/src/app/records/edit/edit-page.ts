@@ -3,7 +3,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { form, validateTree } from '@angular/forms/signals';
 import { Title } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type Attachment, apiBase, type RecordResponse } from '../../api/types';
 import { AuthService } from '../../auth/auth.service';
 import { cleanValue, copyDraft, sameValue } from '../../fields/drafts';
@@ -14,6 +14,7 @@ import { RecordContext } from '../../fields/record-context';
 import { SecretsService } from '../../fields/secrets.service';
 import { asArray, member } from '../../fields/values';
 import { CLOCK, ago, daysFrom, formatTime } from '../../shared/dates';
+import { Handover } from '../../shared/handover';
 import { Icon } from '../../shared/icon';
 import { actionFailure, conflictOf, isNotFound, loadFailure, validationErrors } from '../../shared/problems';
 import { SystemChoices } from '../../shared/system-choices.service';
@@ -26,6 +27,9 @@ import { EditSectionView } from './edit-section';
 import { type PathName, type PlacedError, type ServerError, describePath, isServerError, placeErrors, standing } from './error-paths';
 import { IdentitySection } from './identity-section';
 import { LeaveDialog } from './leave-dialog';
+
+/** "Three required fields": counts as words, as the sample writes them. */
+const NUMBERS: Readonly<Record<number, string>> = { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten' };
 
 const EMPTY: RecordDraft = { name: '', shortDescription: '', aliases: '', typeCode: '', classCode: '', ownerName: '', ownerEmail: '', values: {}, extraSections: [], extraFields: [] };
 
@@ -110,6 +114,9 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
   readonly recordId = computed(() => this.id());
   readonly attachments = computed(() => (this.files.hasValue() ? this.files.value() : []));
   protected readonly identityKey = IDENTITY.key;
+
+  /** Opened straight after Create (the create dialog says so): the page says the record is new. */
+  protected readonly created = signal(inject(Handover).take<boolean>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'created') === true);
 
   protected readonly saving = signal(false);
   protected readonly failure = signal<Failure | null>(null);
@@ -225,10 +232,26 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
   protected readonly required = computed(() => this.sections().flatMap((s) => s.items).filter((item) => item.field.required));
   protected readonly filled = computed(() => this.required().filter((item) => !this.isEmpty(item.field, this.draft().values[item.field.key])).length);
 
-  /** "Last saved 3 days ago by Marcus Lee". */
+  /** "Last saved 3 days ago by Marcus Lee", or "Created just now by Marcus Lee" for a new record. */
   protected readonly lastSaved = computed(() => {
     const record = this.baseline();
-    return record ? `Last saved ${ago(-daysFrom(this.now(), record.updatedAt))} by ${record.updatedBy}` : '';
+    if (!record) {
+      return '';
+    }
+
+    return this.created() ? `Created just now by ${record.createdBy}` : `Last saved ${ago(-daysFrom(this.now(), record.updatedAt))} by ${record.updatedBy}`;
+  });
+
+  /** The required fields still empty, in the page's order. */
+  protected readonly toFill = computed(() => this.required().filter((item) => this.isEmpty(item.field, this.draft().values[item.field.key])));
+
+  /** What the new record's notice says about its required fields. */
+  protected readonly toFillText = computed(() => {
+    const name = this.baseline()?.name ?? '';
+    const count = this.toFill().length;
+    return count === 0
+      ? 'Fill in what you know; you can save at any point.'
+      : `${count === 1 ? 'One required field is' : `${NUMBERS[count] ?? count} required fields are`} empty and marked below. You can save at any point; until ${count === 1 ? 'it is' : 'they are'} filled, ${name} counts as incomplete.`;
   });
 
   protected readonly recordLink = computed(() => [this.kind() === 'system' ? '/systems' : '/components', this.id()]);
@@ -501,6 +524,17 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     shown.error.fieldTree().focusBoundControl();
     if (this.document.activeElement === before) {
       this.jump(shown.name.section ?? IDENTITY.key);
+    }
+  }
+
+  /** "Go to the first required field" (a new record's notice). */
+  protected goToFirstRequired(): void {
+    const first = this.toFill()[0];
+    const input = first && this.document.getElementById(`w-${first.field.key}`)?.querySelector<HTMLElement>('input, select, textarea, [contenteditable="true"], button');
+    if (input) {
+      input.focus();
+    } else if (first) {
+      this.jump(this.sections().find((section) => section.items.includes(first))?.key ?? IDENTITY.key);
     }
   }
 

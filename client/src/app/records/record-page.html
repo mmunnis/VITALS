@@ -39,11 +39,15 @@
           <button class="btn" type="button" [disabled]="reviewedToday()" (click)="reviewDialog.open()">
             <app-icon name="check" /><span>{{ reviewedToday() ? 'Reviewed today' : 'Mark reviewed' }}</span>
           </button>
+          @if (r.kind === 'system' || (r.parentComponentId === null && parentSystem())) {
+            <button class="btn" type="button" (click)="createDialog.open()"><app-icon name="plus" />Add component</button>
+          }
           <a class="btn btn--primary" [routerLink]="['/' + (r.kind === 'system' ? 'systems' : 'components'), r.id, 'edit']"><app-icon name="edit" />Edit</a>
         }
       </div>
     </div>
     <app-review-dialog #reviewDialog [recordId]="r.id" [name]="r.name" [cycleDays]="cycleDays()" (reviewed)="reviewed($event)" />
+    <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
     @if (lookups.failed()) {
       <div class="note note--err" role="alert">

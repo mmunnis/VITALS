@@ -5,7 +5,11 @@
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Systems</h1>
       <p class="page-sub">Every system the department runs. Type a name, or what people call it.</p>
     </div>
+    @if (canEdit()) {
+      <div class="actions"><button class="btn btn--primary" type="button" (click)="create.open()"><app-icon name="plus" />New system</button></div>
+    }
   </div>
+  <app-create-dialog #create kind="system" />
 
   <section class="reg sreg" aria-labelledby="reg-title">
     <div class="reg__strip" aria-hidden="true">

@@ -334,6 +334,18 @@ describe('RecordPage: Mark reviewed', () => {
     expect(editLink(await open())?.getAttribute('href')).toBe(`/systems/${HARBOR_ID}/edit`);
   });
 
+  it('offers “Add component” on a system, which opens the dialog for it', async () => {
+    const page = await open();
+    const add = [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Add component')!;
+    add.click();
+    await harness.fixture.whenStable();
+
+    const dialog = page.querySelector('app-create-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('h2'))).toBe('Add component');
+    http.match((r) => r.url === '/api/v1/templates').forEach((r) => r.flush([]));
+  });
+
   it('keeps “Edit” from archived records', async () => {
     expect(editLink(await open(harbor({ isArchived: true })))).toBeUndefined();
   });

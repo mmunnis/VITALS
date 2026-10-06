@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { RecordResponse } from '../../api/types';
 import { typeInto } from '../../fields/editors/testing';
+import { Handover } from '../../shared/handover';
 import { supportDialogs, words } from '../../testing';
 import { FEED_ID, HARBOR_ID, SFTP_SECRET_ID, feed, harbor } from '../testing';
 import { editPageProviders, editUser, openEditPage, shownToasts } from './testing';
@@ -286,6 +287,31 @@ describe('EditPage', () => {
   it('says an archived record can’t be edited', async () => {
     const page = await openEditPage(harness, harborHr({ isArchived: true }));
     expect(words(page.querySelector('.regmsg__body p'))).toBe('This system is archived. Restore it before changing it.');
+  });
+
+  it('says a record just created is new, and goes to its first required field', async () => {
+    const fresh = harborHr({ name: 'Beacon Evidence', values: {}, createdBy: 'Marcus Lee' });
+    const required = { ...fresh.layout[2]!, fields: fresh.layout[2]!.fields.map((f) => ({ ...f, required: true })) };
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(Handover).give(HARBOR_ID, 'created', true);
+    void TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}/edit`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush({ ...fresh, layout: fresh.layout.map((s, i) => (i === 2 ? required : s)) });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
+    await vi.waitFor(() => expect(harness.routeNativeElement!.querySelector('[aria-labelledby="new-title"]')).not.toBeNull());
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('.edit-head'))).toBe('A New system Beacon Evidence Template: Vended System (v1) · Created just now View record');
+    expect(words(page.querySelector('[aria-labelledby="new-title"]'))).toBe(
+      'New Created just now New record — fill in what you know Beacon Evidence is saved, on Vended System v1. One required field is empty and marked below. ' +
+        'You can save at any point; until it is filled, Beacon Evidence counts as incomplete. Go to the first required field',
+    );
+    expect(words(page.querySelectorAll('.outline li')[3]!)).toBe('04 Support contacts 1 to fill');
+    expect(words(page.querySelector('.savebar__status'))).toBe('No unsaved changes Created just now by Marcus Lee');
+
+    await vi.waitFor(() => expect(page.querySelector('#w-supportContacts .emptybox button')).not.toBeNull());
+    button(page, 'Go to the first required field').click();
+    expect(document.activeElement).toBe(page.querySelector('#w-supportContacts .emptybox button'));
   });
 
   it('says when the record doesn’t exist', async () => {
