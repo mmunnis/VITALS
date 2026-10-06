@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { RecordResponse } from '../../api/types';
 import { typeInto } from '../../fields/editors/testing';
-import { words } from '../../testing';
+import { supportDialogs, words } from '../../testing';
 import { FEED_ID, HARBOR_ID, SFTP_SECRET_ID, feed, harbor } from '../testing';
 import { editPageProviders, editUser, openEditPage, shownToasts } from './testing';
 
@@ -23,6 +23,7 @@ describe('EditPage', () => {
   let harness: RouterTestingHarness;
 
   beforeEach(async () => {
+    supportDialogs();
     TestBed.configureTestingModule({ providers: editPageProviders() });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
@@ -294,5 +295,73 @@ describe('EditPage', () => {
     await harness.fixture.whenStable();
 
     expect(words(harness.routeNativeElement!.querySelector('h1'))).toBe('This record doesn’t exist or was deleted');
+  });
+
+  describe('unsaved changes', () => {
+    async function changed(): Promise<HTMLElement> {
+      const page = await openEditPage(harness, harborHr());
+      typeInto(page.querySelector('#w-vendorName input')!, 'Northwind');
+      await harness.fixture.whenStable();
+      return page;
+    }
+
+    it('asks before leaving, and stays when asked to', async () => {
+      const page = await changed();
+      const router = TestBed.inject(Router);
+      const leaving = router.navigateByUrl('/systems/other');
+      const dialog = page.querySelector('dialog')!;
+      await vi.waitFor(() => expect(dialog.hasAttribute('open')).toBe(true));
+      expect(words(dialog)).toBe(
+        'Leave without saving? You have 1 unsaved change to Harbor HR. VITALS doesn’t keep drafts, so leaving throws them away. Vendor Vendor name Leave and discard Stay',
+      );
+      expect(document.activeElement).toBe(button(dialog, 'Stay'));
+
+      button(dialog, 'Stay').click();
+      expect(await leaving).toBe(false);
+      expect(router.url).toBe(`/systems/${HARBOR_ID}/edit`);
+      expect(page.querySelector<HTMLInputElement>('#w-vendorName input')!.value).toBe('Northwind');
+    });
+
+    it('leaves and throws the changes away when asked to', async () => {
+      const page = await changed();
+      const router = TestBed.inject(Router);
+      const leaving = router.navigateByUrl(`/systems/${HARBOR_ID}`);
+      await vi.waitFor(() => expect(page.querySelector('dialog')!.hasAttribute('open')).toBe(true));
+
+      button(page.querySelector('dialog')!, 'Leave and discard').click();
+      expect(await leaving).toBe(true);
+      expect(router.url).toBe(`/systems/${HARBOR_ID}`);
+    });
+
+    it('leaves without asking when nothing changed', async () => {
+      await openEditPage(harness, harborHr());
+      expect(await TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}`)).toBe(true);
+    });
+
+    it('discards the changes after asking, and puts back what is saved', async () => {
+      const page = await changed();
+      button(page, 'Discard changes').click();
+      await harness.fixture.whenStable();
+      const dialog = page.querySelector('dialog')!;
+      expect(words(dialog.querySelector('h2'))).toBe('Discard your changes?');
+
+      button(dialog, 'Discard changes').click();
+      await vi.waitFor(() => expect(page.querySelector<HTMLInputElement>('#w-vendorName input')!.value).toBe('Northwind Cloud Systems'));
+      await harness.fixture.whenStable();
+      expect(words(page.querySelector('.savebar__status'))).toMatch(/^No unsaved changes/);
+      expect(document.activeElement?.id).toBe('edit-title');
+    });
+
+    it('asks the browser to confirm closing the tab only when there are changes', async () => {
+      const page = await openEditPage(harness, harborHr());
+      const quiet = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(quiet);
+      expect(quiet.defaultPrevented).toBe(false);
+
+      typeInto(page.querySelector('#w-vendorName input')!, 'Northwind');
+      const asking = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(asking);
+      expect(asking.defaultPrevented).toBe(true);
+    });
   });
 });

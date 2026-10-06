@@ -160,6 +160,9 @@
                 <button class="btn" type="button" (click)="discardUnstored()">Discard the new value</button>
                 <button class="btn btn--primary" type="button" [attr.aria-disabled]="saving()" (click)="retrySecrets()">Try again</button>
               } @else {
+                @if (dirty()) {
+                  <button class="btn" type="button" [attr.aria-disabled]="saving()" (click)="saving() || discard()">Discard changes</button>
+                }
                 <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving()">Save changes</button>
               }
             </div>
@@ -167,6 +170,7 @@
         </form>
         <app-edit-outline [entries]="outline()" [required]="required().length" [filled]="filled()" (jump)="jump($event)" />
       </div>
+      <app-leave-dialog [name]="r.name" [changes]="changes()" />
     }
   </section>
 } @else {

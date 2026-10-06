@@ -10,6 +10,7 @@ import { CLOCK } from '../../shared/dates';
 import { LookupsService } from '../../shared/lookups.service';
 import { RecordNames } from '../../shared/record-names.service';
 import { ToastService } from '../../shared/toast.service';
+import { unsavedChangesGuard } from '../../shared/unsaved-changes';
 import { EditPage } from './edit-page';
 
 const lookup = (code: string, label: string, reviewCycleDays: number | null = null): LookupValue => ({ code, label, sortOrder: 10, isActive: true, reviewCycleDays, inverseLabel: null });
@@ -39,8 +40,8 @@ export function editPageProviders() {
     provideHttpClientTesting(),
     provideRouter(
       [
-        { path: 'systems/:id/edit', component: EditPage, data: { kind: 'system' } },
-        { path: 'components/:id/edit', component: EditPage, data: { kind: 'component' } },
+        { path: 'systems/:id/edit', component: EditPage, data: { kind: 'system' }, canDeactivate: [unsavedChangesGuard] },
+        { path: 'components/:id/edit', component: EditPage, data: { kind: 'component' }, canDeactivate: [unsavedChangesGuard] },
         { path: 'systems/:id', component: RecordStub },
         { path: 'components/:id', component: RecordStub },
       ],

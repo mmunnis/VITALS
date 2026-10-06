@@ -1,6 +1,7 @@
 import type { Routes } from '@angular/router';
 import { authGuard, signedOutGuard } from './auth/auth.guard';
 import { Placeholder } from './shell/placeholder';
+import { unsavedChangesGuard } from './shared/unsaved-changes';
 import { Shell } from './shell/shell';
 import { SignIn } from './sign-in/sign-in';
 
@@ -25,9 +26,9 @@ export const routes: Routes = [
       { path: 'dashboard', component: Placeholder, data: { heading: 'Dashboard' }, title: 'Dashboard' },
       { path: 'systems', loadComponent: () => import('./systems/systems-list').then((m) => m.SystemsList), title: 'Systems' },
       { path: 'systems/:id', loadComponent: recordPage, data: { kind: 'system' }, title: 'System' },
-      { path: 'systems/:id/edit', loadComponent: editPage, data: { kind: 'system' }, title: 'Edit system' },
+      { path: 'systems/:id/edit', loadComponent: editPage, data: { kind: 'system' }, title: 'Edit system', canDeactivate: [unsavedChangesGuard] },
       { path: 'components/:id', loadComponent: recordPage, data: { kind: 'component' }, title: 'Component' },
-      { path: 'components/:id/edit', loadComponent: editPage, data: { kind: 'component' }, title: 'Edit component' },
+      { path: 'components/:id/edit', loadComponent: editPage, data: { kind: 'component' }, title: 'Edit component', canDeactivate: [unsavedChangesGuard] },
       { path: 'knowledge', loadComponent: () => import('./knowledge/knowledge-list').then((m) => m.KnowledgeList), title: 'Knowledge' },
       {
         path: 'knowledge/:id',

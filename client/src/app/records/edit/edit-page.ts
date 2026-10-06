@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { form, validateTree } from '@angular/forms/signals';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
@@ -18,12 +18,14 @@ import { Icon } from '../../shared/icon';
 import { actionFailure, conflictOf, isNotFound, loadFailure, validationErrors } from '../../shared/problems';
 import { SystemChoices } from '../../shared/system-choices.service';
 import { ToastService } from '../../shared/toast.service';
+import { UnsavedChanges, type UnsavedWork } from '../../shared/unsaved-changes';
 import { type RecordKind, RecordsService } from '../records.service';
 import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSections, recordDraft, updateRequest } from './edit-model';
 import { EditOutline, type OutlineEntry, type SectionStatus } from './edit-outline';
 import { EditSectionView } from './edit-section';
 import { type PathName, type PlacedError, type ServerError, describePath, isServerError, placeErrors, standing } from './error-paths';
 import { IdentitySection } from './identity-section';
+import { LeaveDialog } from './leave-dialog';
 
 const EMPTY: RecordDraft = { name: '', shortDescription: '', aliases: '', typeCode: '', classCode: '', ownerName: '', ownerEmail: '', values: {}, extraSections: [], extraFields: [] };
 
@@ -45,11 +47,12 @@ interface Failure {
  * over the draft, each field edited by its type's editor (FieldEditor). "Save changes" sends the whole record (PUT);
  * the API's problems are placed on their fields by path and listed at the top, and each section's count shows in the
  * outline; empty required fields never block a save. New secret values are stored after the record, one by one; one
- * that isn't stored stays on the page to try again. After a save the record's page opens, with a toast.
+ * that isn't stored stays on the page to try again. After a save the record's page opens, with a toast. Leaving with
+ * unsaved changes (another page, closing the tab, signing out) asks first; nothing is kept in the browser.
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [EditOutline, EditSectionView, Icon, IdentitySection, RouterLink],
+  imports: [EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
   providers: [
     provideFieldTypes(),
     { provide: EditContext, useExisting: forwardRef(() => EditPage) },
@@ -58,8 +61,9 @@ interface Failure {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './edit-page.html',
+  host: { '(window:beforeunload)': 'beforeUnload($event)' },
 })
-export class EditPage extends EditContext implements RecordContext {
+export class EditPage extends EditContext implements RecordContext, UnsavedWork {
   private readonly document = inject(DOCUMENT);
   private readonly title = inject(Title);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -71,6 +75,7 @@ export class EditPage extends EditContext implements RecordContext {
   private readonly toasts = inject(ToastService);
   private readonly now = inject(CLOCK);
   protected readonly types = inject(FIELD_TYPE_REGISTRY);
+  private readonly leaveDialog = viewChild(LeaveDialog);
 
   /** From the route: the record's id, and whether it is a system or a component. */
   readonly id = input.required<string>();
@@ -233,6 +238,7 @@ export class EditPage extends EditContext implements RecordContext {
 
   constructor() {
     super();
+    inject(DestroyRef).onDestroy(inject(UnsavedChanges).register(this));
 
     // The record arrives: it becomes the page's starting point (once per record; a save sets it from then on).
     effect(() => {
@@ -272,6 +278,40 @@ export class EditPage extends EditContext implements RecordContext {
         });
       }
     });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.dirty();
+  }
+
+  /** Asks before the page goes ("Leave without saving?"); true to leave. */
+  confirmLeave(): Promise<boolean> {
+    return this.leaveDialog()?.ask('leave') ?? Promise.resolve(true);
+  }
+
+  /** Closing or reloading the tab with unsaved changes: the browser asks with its own words. */
+  protected beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  /** "Discard changes": after asking, the record as it was read (or last saved) comes back, and nothing is pending. */
+  protected async discard(): Promise<void> {
+    if (!(await (this.leaveDialog()?.ask('discard') ?? Promise.resolve(false)))) {
+      return;
+    }
+
+    const record = this.baseline();
+    if (record) {
+      this.load(record);
+    }
+
+    this.secrets.discard();
+    this.failure.set(null);
+    this.savedAt.set(null);
+    this.focusLater('#edit-title');
   }
 
   /** Makes a record the page's starting point: its draft, with nothing changed and no problems. */
