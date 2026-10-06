@@ -41,7 +41,9 @@ public sealed record SampleKnowledgeEntry(
 /// <summary>
 /// The sample systems of spec 7, from the content brief: Harbor HR with its three components, six knowledge entries,
 /// certificates, secrets and a field added to it only; Permit Portal with a stale review; Keystone Access with a
-/// certificate about to expire; and the stub systems the links point at.
+/// certificate about to expire; and the stub systems the links point at. Sub-project 2 spec 3a adds SQLCLUS01, a
+/// two-node virtual SQL Server cluster on the Database server template, holding the Payroll database that Harbor HR
+/// and its Payroll export feed depend on (the approved sample <c>docs/design-samples/sub-project-2c/database-server.html</c>).
 /// </summary>
 public static class SampleData
 {
@@ -63,6 +65,8 @@ public static class SampleData
     public const string NightlyRosterSync = "Nightly roster sync";
     public const string SamlSignInConnector = "SAML sign-in connector";
     public const string ManagementConsole = "Management console";
+    public const string SqlClus01 = "SQLCLUS01";
+    public const string PayrollDatabase = "Payroll database";
 
     /// <summary>The PNG attached to Harbor HR, embedded in this assembly.</summary>
     public static Stream OpenArchitectureDiagram() =>
@@ -244,6 +248,71 @@ public static class SampleData
         }
         """);
 
+    public static RecordInput SqlClus01Input(SampleDates dates) => System(
+        SqlClus01,
+        "Two-node SQL Server cluster that holds the county’s application databases: payroll, permits and grants.",
+        SeededTemplates.DatabaseServerId,
+        "Infrastructure",
+        "A",
+        ("Nadia Kerr", "nadia.kerr@riverton.example"),
+        ["Production SQL cluster"],
+        $$"""
+        {
+          "longDescription": "<p>Applications connect to the generic host name <code>sqlclus01.corp.riverton.example</code> or one of its DNS aliases, never to a node, so a failover doesn’t change their connection strings.</p><p>Patching: one node at a time on the second Sunday of the month, after failing the databases over to the other node.</p>",
+          "clustered": true,
+          "genericHostName": "sqlclus01.corp.riverton.example",
+          "dnsAliases": ["sqlprod.corp.riverton.example", "payroll-db.corp.riverton.example"],
+          "engine": "SQL Server 2022 Enterprise, CU 14",
+          "instances": [
+            { "instance": "MSSQLSERVER", "port": "1433" },
+            { "instance": "REPORTING", "port": "14333" }
+          ],
+          "environments": [
+            { "host": "sqlclus01-n1.corp.riverton.example", "aliases": ["hrsql-p02.corp.riverton.example"], "platform": "virtual", "environment": "Production", "notes": "Its name before the 2025 move" },
+            { "host": "sqlclus01-n2.corp.riverton.example", "platform": "virtual", "environment": "Production" }
+          ],
+          "supportContacts": [
+            { "name": "DBA Team", "role": "Primary support (team)", "phone": "x4700", "email": "dba@riverton.example", "isInternal": true },
+            { "name": "Nadia Kerr", "role": "Database administrator", "phone": "x4721", "email": "nadia.kerr@riverton.example", "isInternal": true },
+            { "name": "Server Team", "role": "Virtual hosts and storage", "phone": "x4650", "email": "servers@riverton.example", "isInternal": true }
+          ],
+          "certificates": [
+            {
+              "subject": "sqlclus01.corp.riverton.example",
+              "issuer": "Riverton Internal CA",
+              "thumbprint": "4C:91:0E:7A:22:B8:5F:13:D0:6E:A9:41:7C:2B:88:E5:03:9D:61:F4",
+              "expiresOn": "{{dates.Iso(2026, 11, 20)}}",
+              "installedOn": "Both nodes (SQL Server TLS)",
+              "renewalNotes": "Request from the internal CA. Install on both nodes, then restart SQL Server one node at a time."
+            }
+          ],
+          "secrets": [
+            { "name": "svc_sqlbackup", "usedBy": "Nightly backup jobs", "location": "kv/infra/sql/backup", "owner": "Nadia Kerr", "expiresOn": "{{dates.Iso(2027, 1, 29)}}" }
+          ]
+        }
+        """);
+
+    public static RecordInput PayrollDatabaseInput(SampleDates dates) => Component(
+        PayrollDatabase,
+        "Pay runs, pay history and deductions for Harbor HR.",
+        SeededTemplates.DatabaseId,
+        "Infrastructure",
+        $$"""
+        {
+          "databaseName": "HarborPayroll",
+          "instance": "MSSQLSERVER",
+          "dataOwner": { "name": "Priya Raman", "role": "Payroll lead", "phone": "x4471", "email": "priya.raman@riverton.example", "isInternal": true },
+          "purpose": "Pay runs, pay history and deductions for Harbor HR. The Payroll export feed reads the closed payroll from it every night.",
+          "backupSchedule": "Full nightly at 01:00; log every 15 minutes",
+          "retention": "Full backups 35 days, log backups 7 days. Year-end copies 7 years.",
+          "maintenanceWindow": "Second Sunday of the month, 02:00–04:00 Central, with SQLCLUS01’s patching",
+          "restoreProcedure": "<ol><li>Tell Payroll (Priya Raman, x4471), then pause the Payroll export feed in the job console.</li><li>Restore the last full backup from <code>\\\\bkp01\\sql\\HarborPayroll</code> with <code>NORECOVERY</code>.</li><li>Apply the log backups up to the chosen time; the last one <code>WITH RECOVERY</code>.</li><li>Run <code>DBCC CHECKDB (HarborPayroll)</code>, and check last night’s pay run totals with Payroll.</li><li>Resume the export feed.</li></ol>",
+          "secrets": [
+            { "name": "sql_harbor_app", "usedBy": "Harbor HR’s database login", "location": "kv/apps/harbor/sql", "owner": "Nadia Kerr", "expiresOn": "{{dates.Iso(2027, 3, 31)}}" }
+          ]
+        }
+        """);
+
     /// <summary>The systems the sample links point at (spec 7): Vended, class C, a short description only.</summary>
     public static RecordInput StubInput(string name, string shortDescription) =>
         System(name, shortDescription, SeededTemplates.VendedSystemId, "Vended", "C", null, [], "{}");
@@ -255,9 +324,39 @@ public static class SampleData
         (PeopleTrack, "The HR system before Harbor HR. Retired in 2022."),
     ];
 
-    /// <summary>The six knowledge entries of the brief, newest first, with the record each belongs to.</summary>
+    /// <summary>
+    /// The six knowledge entries of the brief, newest first, with the record each belongs to; then the three of the 2c
+    /// database sample (on SQLCLUS01 and its Payroll database).
+    /// </summary>
     public static IReadOnlyList<(string RecordName, SampleKnowledgeEntry Entry)> KnowledgeEntries(SampleDates dates) =>
     [
+        (SqlClus01, new SampleKnowledgeEntry(
+            45,
+            "Applications lose their connection after a failover",
+            "<p>Right after the cluster fails over, some applications report “A network-related error occurred” for about a minute.</p>",
+            "<p>They connect to a node’s own name instead of the generic host name, so they follow the old node.</p>",
+            "<p>Change the connection string to <code>sqlclus01.corp.riverton.example</code> or one of its DNS aliases, then restart the application.</p>",
+            ["failover"],
+            "Nadia Kerr",
+            dates.At(2026, 9, 21, 15))),
+        (PayrollDatabase, new SampleKnowledgeEntry(
+            41,
+            "Year-end pay run fills the log drive",
+            "<p>The year-end pay run stops with “The transaction log for database HarborPayroll is full”.</p>",
+            "<p>The year-end run writes far more than a normal night, and the log backups can’t keep up.</p>",
+            "<p>Take a log backup at once, then grow the log drive by 20 GB before the next year-end run.</p>",
+            ["year-end", "disk"],
+            "Nadia Kerr",
+            dates.At(2026, 9, 17, 15))),
+        (SqlClus01, new SampleKnowledgeEntry(
+            39,
+            "Backups fail on the node that just became active",
+            "<p>The first nightly backup after a failover fails with “Cannot open backup device”.</p>",
+            "<p>The backup share’s permissions name each node, and only the old one was added.</p>",
+            "<p>Give both nodes’ computer accounts write access to <code>\\\\bkp01\\sql</code>, then run the backup job again.</p>",
+            ["backup"],
+            "Nadia Kerr",
+            dates.At(2026, 9, 15, 15))),
         (PayrollExportFeed, new SampleKnowledgeEntry(
             31,
             "Payroll export fails with SFTP timeout",
@@ -314,19 +413,26 @@ public static class SampleData
             dates.At(2025, 11, 3, 15))),
     ];
 
-    /// <summary>The reviews of the brief: Harbor HR 41 days ago, and Permit Portal 212 days ago (overdue).</summary>
+    /// <summary>The reviews of the brief: Harbor HR 41 days ago, SQLCLUS01 25 days ago, and Permit Portal 212 days ago (overdue).</summary>
     public static IReadOnlyList<(string RecordName, string ReviewedBy, DateTime ReviewedAt, string Note)> Reviews(SampleDates dates) =>
     [
         (HarborHr, "Dana Whitfield", dates.At(2026, 8, 23, 15), "Annual review with Northwind."),
+        (SqlClus01, "Nadia Kerr", dates.At(2026, 9, 8, 15), "Checked both nodes, the backups and the certificate."),
         (PermitPortal, "Jordan Castillo", dates.At(2026, 3, 5, 15), "Reviewed after the spring release."),
     ];
 
-    /// <summary>From, to, link type and note: Harbor HR depends on Riverton ERP, integrates with Active Directory, and replaced PeopleTrack.</summary>
+    /// <summary>
+    /// From, to, link type and note: Harbor HR depends on Riverton ERP, integrates with Active Directory, and replaced
+    /// PeopleTrack; Harbor HR and its Payroll export feed depend on the Payroll database; SQLCLUS01 depends on Active Directory.
+    /// </summary>
     public static IReadOnlyList<(string From, string To, string LinkType, string Note)> Links { get; } =
     [
         (HarborHr, RivertonErp, "depends-on", "The nightly roster sync reads employee records from the ERP."),
         (HarborHr, ActiveDirectory, "integrates-with", "Staff sign in through the SAML sign-in connector."),
         (PeopleTrack, HarborHr, "replaced-by", "Retired 2022."),
+        (HarborHr, PayrollDatabase, "depends-on", "Pay runs, pay history and deductions live here."),
+        (PayrollExportFeed, PayrollDatabase, "depends-on", "Reads the closed payroll every night at 01:30."),
+        (SqlClus01, ActiveDirectory, "depends-on", "Service accounts and the failover cluster’s sign-in."),
     ];
 
     private static RecordInput System(
