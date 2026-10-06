@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, linkedSignal, resource, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, NavigationSkipped, Router, RouterLink } from '@angular/router';
@@ -10,27 +10,35 @@ import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { provideFieldTypes } from '../fields/field-types';
 import { RecordContext } from '../fields/record-context';
+import { member } from '../fields/values';
 import { formatDay, formatMoment } from '../shared/dates';
 import { Handover } from '../shared/handover';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
+import { SEEDED_TEMPLATES } from '../shared/template-codes';
+import { TemplatesService } from '../shared/templates.service';
 import { ToastService } from '../shared/toast.service';
 import { ArchiveDialog } from './archive-dialog';
+import { DatabaseRack, type RackDatabase } from './database-rack';
+import { connectTo, dependents, inBatches, instanceText, isDatabase, isDatabaseServer, needingSystems, stepsIn } from './databases';
 import { CreateDialog } from './create-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
 import { AddLinkDialog } from './add-link-dialog';
 import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
-import { RecordPlate } from './record-plate';
+import { type PlateFact, RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
+import { RecordsService } from './records.service';
 import { RemoveLinkDialog } from './remove-link-dialog';
 import { ReviewDialog } from './review-dialog';
 import { templateChanges } from './template-diff';
 import { type UpgradeOutcome, countWord } from './template-update-page';
 
 export type RecordKind = 'system' | 'component';
+
+const NO_NOTES: Readonly<Record<string, string>> = {};
 
 /** An entry in the section outline. */
 interface OutlineItem {
@@ -49,7 +57,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AddLinkDialog, ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
+  imports: [AddLinkDialog, ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, DatabaseRack, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +74,8 @@ export class RecordPage implements RecordContext {
   private readonly auth = inject(AuthService);
   private readonly toasts = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly templates = inject(TemplatesService);
+  private readonly recordsService = inject(RecordsService);
 
   /** From the route: the record's id, and whether it is a system or a component. */
   readonly id = input.required<string>();
@@ -84,7 +94,14 @@ export class RecordPage implements RecordContext {
     params: { includeComponents: true },
   }));
 
-  protected readonly links = httpResource<RecordLink[]>(() => `${apiBase}/records/${encodeURIComponent(this.id())}/links`);
+  /**
+   * The record's links; a system's come with its components' (one read serves a database server's rack and the systems
+   * that need its databases), and the Links panel keeps the record's own.
+   */
+  protected readonly links = httpResource<RecordLink[]>(() => {
+    const url = `${apiBase}/records/${encodeURIComponent(this.id())}/links`;
+    return this.kind() === 'system' ? { url, params: { includeComponents: true } } : { url };
+  });
   protected readonly files = httpResource<Attachment[]>(() => `${apiBase}/records/${encodeURIComponent(this.id())}/attachments`);
 
   readonly recordId = computed(() => this.id());
@@ -101,12 +118,132 @@ export class RecordPage implements RecordContext {
   });
 
   protected readonly entryList = computed(() => (this.entries.hasValue() ? this.entries.value() : []));
-  protected readonly linkList = computed(() => (this.links.hasValue() ? this.links.value() : []));
+  private readonly allLinks = computed(() => (this.links.hasValue() ? this.links.value() : []));
+  protected readonly linkList = computed(() => this.allLinks().filter((link) => link.recordId === this.id()));
   /** The Links panel shows when there are links, on a component (its system), and to Editors who can add one. */
   protected readonly hasLinks = computed(() => this.linkList().length > 0 || this.loaded()?.kind === 'component' || (this.canEdit() && !this.loaded()?.isArchived));
 
   /** A link just added, flashed in the list. */
   protected readonly freshLink = signal<string | null>(null);
+
+  /** A database server's page (spec 2 section 3a): its databases are shown as the sample's rack, after its servers. */
+  protected readonly isServer = computed(() => !!this.loaded() && isDatabaseServer(this.loaded()!));
+
+  /** A database's page: who needs it, and where to connect. */
+  protected readonly isDatabasePage = computed(() => {
+    const record = this.loaded();
+    return !!record && record.kind === 'component' && isDatabase(record.templateId, record.templateName);
+  });
+
+  /** A database server's databases (its components on the Database template); the rest stay in Components. */
+  private readonly databaseNodes = computed(() =>
+    this.isServer() ? (this.loaded()?.components ?? []).filter((c) => isDatabase(c.templateId, this.templates.find(c.templateId)?.name)) : [],
+  );
+
+  protected readonly otherComponents = computed(() => (this.loaded()?.components ?? []).filter((c) => !this.databaseNodes().includes(c)));
+
+  /** Each database's record, for its name on the server, instance and data owner: four reads at a time. */
+  private readonly databaseRecords = resource({
+    params: () => (this.databaseNodes().length > 0 ? this.databaseNodes().map((c) => c.id) : undefined),
+    loader: ({ params }) => inBatches(params, 4, (id) => this.recordsService.get('component', id).catch(() => null)),
+  });
+
+  protected readonly rack = computed<RackDatabase[] | null>(() => {
+    if (!this.isServer()) {
+      return null;
+    }
+
+    const links = this.allLinks();
+    const records = this.databaseRecords.hasValue() ? (this.databaseRecords.value() ?? []) : [];
+    return this.databaseNodes().map((node) => {
+      const record = records.find((r) => r?.id === node.id);
+      return {
+        id: node.id,
+        name: node.name,
+        shortDescription: node.shortDescription,
+        databaseName: record ? member(record.values, 'databaseName') : null,
+        instance: record ? member(record.values, 'instance') : null,
+        dataOwner: record ? member(record.values['dataOwner'], 'name') : null,
+        required: dependents(links, node.id, (id) => this.templates.find(id)?.name ?? ''),
+      };
+    });
+  });
+
+  /** The systems that need this server's databases, or this database. */
+  protected readonly needs = computed(() => {
+    const record = this.loaded();
+    if (this.isServer()) {
+      return needingSystems(this.allLinks(), this.databaseNodes());
+    }
+
+    return record && this.isDatabasePage() ? needingSystems(this.linkList(), [record]) : null;
+  });
+
+  /** Where to connect: a server's generic host name, or for a database, its server's. */
+  protected readonly connect = computed(() => {
+    const record = this.loaded();
+    if (this.isServer()) {
+      return connectTo(record!);
+    }
+
+    const server = this.parentSystem();
+    if (!record || !this.isDatabasePage() || !server) {
+      return null;
+    }
+
+    const host = connectTo(server);
+    const name = member(record.values, 'databaseName');
+    const instance = instanceText(member(record.values, 'instance'), server);
+    return host ? { host: host.host, note: [`Generic host name of ${server.name}.`, name ? `Database ${name}${instance ? `, ${instance.charAt(0).toLowerCase()}${instance.slice(1)}` : ''}.` : null].filter(Boolean).join(' ') } : null;
+  });
+
+  protected readonly restore = computed(() => {
+    const record = this.loaded();
+    return record && this.isDatabasePage() && record.values['restoreProcedure'] ? { steps: stepsIn(record.values['restoreProcedure']) } : null;
+  });
+
+  /** A database server's plate counts its databases; a database's says who needs it. */
+  protected readonly facts = computed<PlateFact[]>(() => {
+    const needs = this.needs();
+    if (this.isServer()) {
+      const count = this.databaseNodes().length;
+      const systems = needs?.length ?? 0;
+      return [{ label: 'Databases', value: count === 1 ? '1 database' : `${count} databases`, sub: systems > 0 ? `Required by ${systems === 1 ? '1 system' : `${systems} systems`}` : 'No system links to them yet' }];
+    }
+
+    if (this.isDatabasePage() && needs) {
+      const components = needs.flatMap((s) => s.components);
+      return [
+        {
+          label: 'Required by',
+          value: needs.length > 0 ? needs.map((s) => s.name).join(', ') : 'Nothing yet',
+          sub: components.length > 0 ? `and ${needs.length === 1 ? 'its ' : ''}${components.join(', ')}` : null,
+        },
+      ];
+    }
+
+    return [];
+  });
+
+  /** On a database's plate: its instance and port under its name on the server. */
+  protected readonly pinnedNotes = computed<Readonly<Record<string, string>>>(() => {
+    const record = this.loaded();
+    const note = record && this.isDatabasePage() ? instanceText(member(record.values, 'instance'), this.parentSystem()) : null;
+    return note ? { databaseName: note } : NO_NOTES;
+  });
+
+  /** The index of the section the rack follows (the servers), or the last section. */
+  protected readonly rackAfter = computed(() => {
+    const index = this.sections().findIndex((s) => s.key === 'environments');
+    return index >= 0 ? index : this.sections().length - 1;
+  });
+
+  /** A section's number, counting the rack where it sits. */
+  protected sectionNumber(index: number): string {
+    return this.pad(index + (this.rack() !== null && index > this.rackAfter() ? 1 : 0));
+  }
+
+  protected readonly databaseTemplate = SEEDED_TEMPLATES.database;
 
   protected readonly outline = computed<OutlineItem[]>(() => {
     const record = this.loaded();
@@ -115,8 +252,13 @@ export class RecordPage implements RecordContext {
     }
 
     const items: OutlineItem[] = this.sections().map((s) => ({ id: `sec-${s.key}`, label: s.title, count: s.count }));
-    if (record.components.length > 0) {
-      items.push({ id: 'sec-panel-components', label: 'Components', count: record.components.reduce((n, c) => n + 1 + c.children.length, 0) });
+    if (this.rack() !== null) {
+      items.splice(this.rackAfter() + 1, 0, { id: 'sec-panel-databases', label: 'Databases', count: this.rack()!.length });
+    }
+
+    const others = this.otherComponents();
+    if (others.length > 0) {
+      items.push({ id: 'sec-panel-components', label: 'Components', count: others.reduce((n, c) => n + 1 + c.children.length, 0) });
     }
 
     if (this.hasLinks()) {
@@ -322,9 +464,9 @@ export class RecordPage implements RecordContext {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#rec-title')?.focus(), { injector: this.injector });
   }
 
-  /** The number of the next section after the template's: "07". */
+  /** The number of the next section after the template's (and the rack's): "07". */
   protected number(offset: number): string {
-    return String(this.sections().length + offset).padStart(2, '0');
+    return String(this.sections().length + (this.rack() !== null ? 1 : 0) + offset).padStart(2, '0');
   }
 
   protected pad(index: number): string {

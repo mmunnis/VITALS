@@ -207,6 +207,91 @@ export const HARBOR_LINKS: RecordLink[] = [
   link({ id: 'l2', direction: 'incoming', otherRecordId: 'pt', otherRecordName: 'PeopleTrack', otherRecordIsArchived: true, linkTypeCode: 'replaced-by', label: 'Replaces' }),
 ];
 
+export const SQL_ID = '0199b1a0-0000-7000-8000-0000000000cc';
+export const PAYROLL_DB_ID = '0199b1a0-0000-7000-8000-0000000000dd';
+export const DATABASE_SERVER_TEMPLATE = '5eed0000-0000-7000-8000-000000000006';
+export const DATABASE_TEMPLATE = '5eed0000-0000-7000-8000-000000000007';
+
+/** SQLCLUS01, much as the sample data has it: a two-node cluster holding the Payroll database. */
+export function sqlclus01(overrides: Partial<RecordResponse> = {}): RecordResponse {
+  return record({
+    id: SQL_ID,
+    name: 'SQLCLUS01',
+    aliases: ['Production SQL cluster'],
+    shortDescription: 'Two-node SQL Server cluster.',
+    typeCode: 'Infrastructure',
+    ownerName: 'Nadia Kerr',
+    ownerEmail: 'nadia.kerr@riverton.example',
+    templateId: DATABASE_SERVER_TEMPLATE,
+    templateName: 'Database server',
+    layout: [
+      section('overview', 'Overview', [field('longDescription', 'overview', 'Long description', 'richText')]),
+      section('databaseServer', 'Database server', [
+        field('clustered', 'databaseServer', 'Clustered', 'checkbox', { pinned: true }),
+        field('genericHostName', 'databaseServer', 'Generic host name', 'hostName', { pinned: true }),
+        field('instances', 'databaseServer', 'Instances', 'table', { settings: { columns: [{ key: 'instance', label: 'Instance', type: 'text' }, { key: 'port', label: 'Port', type: 'text' }] } }),
+      ]),
+      section('environments', 'Environments', [field('environments', 'environments', 'Servers', 'list', { settings: { itemType: 'server', itemSettings: { columns: ['host', 'aliases', 'platform', 'environment'] } } })]),
+      section('supportContacts', 'Support contacts', [field('supportContacts', 'supportContacts', 'Support contacts', 'list', { settings: { itemType: 'contact' } })]),
+    ],
+    values: {
+      longDescription: '<p>Applications connect to the generic host name.</p>',
+      clustered: true,
+      genericHostName: 'sqlclus01.corp.riverton.example',
+      instances: [{ id: 'i1', instance: 'MSSQLSERVER', port: '1433' }],
+      environments: [{ id: 'n1', host: 'sqlclus01-n1.corp.riverton.example', aliases: ['hrsql-p02.corp.riverton.example'], platform: 'virtual', environment: 'Production' }],
+      supportContacts: [{ id: 'c1', name: 'DBA Team', role: 'Primary support (team)', phone: 'x4700', isInternal: true }],
+    },
+    pinnedFields: ['clustered', 'genericHostName'],
+    components: [
+      { id: PAYROLL_DB_ID, parentComponentId: null, name: 'Payroll database', shortDescription: 'Pay runs for Harbor HR.', typeCode: 'Infrastructure', templateId: DATABASE_TEMPLATE, sortOrder: 0, nextReviewDue: '2027-01-01', isArchived: false, children: [] },
+    ],
+    expiring: [{ recordId: SQL_ID, recordName: 'SQLCLUS01', fieldKey: 'certificates', itemId: 'k1', kind: 'certificate', name: 'sqlclus01.corp.riverton.example', expiresOn: '2026-11-20' }],
+    ...overrides,
+  });
+}
+
+/** The Payroll database on SQLCLUS01. */
+export function payrollDb(overrides: Partial<RecordResponse> = {}): RecordResponse {
+  return record({
+    id: PAYROLL_DB_ID,
+    kind: 'component',
+    systemId: SQL_ID,
+    systemName: 'SQLCLUS01',
+    name: 'Payroll database',
+    aliases: [],
+    shortDescription: 'Pay runs for Harbor HR.',
+    typeCode: 'Infrastructure',
+    classCode: null,
+    ownerName: null,
+    ownerEmail: null,
+    templateId: DATABASE_TEMPLATE,
+    templateName: 'Database',
+    layout: [
+      section('database', 'Database', [
+        field('databaseName', 'database', 'Database name', 'text', { pinned: true }),
+        field('instance', 'database', 'Instance', 'text'),
+        field('dataOwner', 'database', 'Data owner', 'contact', { pinned: true }),
+      ]),
+      section('restore', 'Restore procedure', [field('restoreProcedure', 'restore', 'Restore procedure', 'richText')]),
+    ],
+    values: {
+      databaseName: 'HarborPayroll',
+      instance: 'MSSQLSERVER',
+      dataOwner: { id: 'o1', name: 'Priya Raman', role: 'Payroll lead', phone: 'x4471', isInternal: true },
+      restoreProcedure: '<ol><li>Tell Payroll.</li><li>Restore.</li></ol>',
+    },
+    pinnedFields: ['databaseName', 'dataOwner'],
+    ...overrides,
+  });
+}
+
+/** The Payroll database's links: Harbor HR and its Payroll export feed depend on it. */
+export const PAYROLL_DB_LINKS: RecordLink[] = [
+  link({ id: 'd1', recordId: PAYROLL_DB_ID, direction: 'incoming', otherRecordId: HARBOR_ID, otherRecordName: 'Harbor HR', otherRecordClassCode: 'A', label: 'Required by', note: 'Pay runs live here.' }),
+  link({ id: 'd2', recordId: PAYROLL_DB_ID, direction: 'incoming', otherRecordId: FEED_ID, otherRecordName: 'Payroll export feed', otherRecordKind: 'component', otherRecordSystemId: HARBOR_ID, otherRecordSystemName: 'Harbor HR', otherRecordClassCode: 'A', otherRecordTemplateId: 't-interface', label: 'Required by' }),
+];
+
 /** Whether the fake lookups report a failed read, and what "Try again" on the page calls (tests reset both). */
 export const lookupsFailed = signal(false);
 export const reloadLookups = vi.fn();

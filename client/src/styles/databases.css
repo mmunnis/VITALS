@@ -102,3 +102,7 @@
 /* Added for the built page: a host-name chip the API refused, and the box around it */
 .hosts.is-invalid { border-color: var(--c-red); }
 .hchip.is-invalid { border-color: var(--c-red); background: var(--c-red-soft); }
+
+/* Added for the built page: a host name in a plate cell wraps rather than being cut short */
+.cell .atag { max-width: 100%; }
+.cell .atag__v { white-space: normal; overflow-wrap: anywhere; }

@@ -6,6 +6,7 @@ import { telHref } from '../fields/types/contact';
 import { asArray, member } from '../fields/values';
 import { CopyButton } from '../shared/copy-button';
 import { CLOCK, daysFrom, formatShortDay, severityOf } from '../shared/dates';
+import { type NeedingSystem, throughText } from './databases';
 import { entryAnchor } from './knowledge-entries';
 import { WATCH_DAYS } from './record-plate';
 
@@ -15,7 +16,9 @@ export const TOP_PROBLEMS = 3;
 /**
  * The on-call plate beside the record (sub-project 2 spec 3): the production URL, who to call (a component without
  * contacts of its own shows its system's, saying so), the newest problems, and the certificates and secrets that have
- * expired or expire within 30 days (none on an archived record, which reminders leave out).
+ * expired or expire within 30 days (none on an archived record, which reminders leave out), or the next one to.
+ * A database server's and a database's pages add where to connect, the systems that need them (spec 2 section 9,
+ * from the databases' reverse links) and, for a database, its restore procedure.
  */
 @Component({
   selector: 'app-on-call',
@@ -28,6 +31,16 @@ export const TOP_PROBLEMS = 3;
         <span>{{ heading() }}</span>
       </div>
       <div class="oncall__body">
+        @if (connect(); as connect) {
+          <div class="oncall__sec">
+            <span class="label">Connect to</span>
+            <span class="oncall__url">
+              <span class="mono">{{ connect.host }}</span>
+              <app-copy-button [value]="connect.host" [label]="'host name ' + connect.host" />
+            </span>
+            <p class="oncall__note muted">{{ connect.note }}</p>
+          </div>
+        }
         @if (production(); as url) {
           <div class="oncall__sec">
             <span class="label">Production URL</span>
@@ -57,6 +70,26 @@ export const TOP_PROBLEMS = 3;
             <p class="oncall__note muted">No support contacts recorded yet.</p>
           }
         </div>
+        @if (needs(); as needs) {
+          <div class="oncall__sec">
+            <span class="label">{{ needsTitle() }}</span>
+            @if (needs.length > 0) {
+              <ul class="needs">
+                @for (system of needs; track system.id) {
+                  <li>
+                    <span class="cls" [attr.aria-label]="'Class ' + (system.classCode ?? 'not set')">{{ system.classCode ?? '–' }}</span>
+                    <a [routerLink]="['/systems', system.id]">{{ system.name }}</a>
+                    @if (via(system); as via) {
+                      <span class="via">{{ via }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="oncall__note muted">No system links to {{ record().kind === 'system' ? 'its databases' : 'it' }} yet.</p>
+            }
+          </div>
+        }
         @if (problems().length > 0) {
           <div class="oncall__sec">
             <span class="label">{{ problems().length === 1 ? 'Top problem' : 'Top problems' }}</span>
@@ -81,10 +114,21 @@ export const TOP_PROBLEMS = 3;
             </p>
           } @empty {
             @if (!record().isArchived) {
-              <p class="oncall__note muted">Nothing expires within {{ watchDays }} days.</p>
+              <p class="oncall__note muted">
+                Nothing expires within {{ watchDays }} days.
+                @if (next(); as next) {
+                  Next: <span class="mono">{{ next.name }}</span> on {{ next.when }}.
+                }
+              </p>
             }
           }
         </div>
+        @if (restore(); as restore) {
+          <div class="oncall__sec">
+            <span class="label">Restore</span>
+            <p class="oncall__note"><a [routerLink]="[]" fragment="sec-restore">Restore procedure</a>{{ restore.steps ? ' · ' + restore.steps + ' steps.' : '' }}</p>
+          </div>
+        }
       </div>
     </aside>
   `,
@@ -100,6 +144,17 @@ export class OnCall {
 
   /** The record's knowledge entries (its components' included), newest first. */
   readonly entries = input.required<readonly KnowledgeEntry[]>();
+
+  /** A database server's or a database's host to connect to, with a word on it. */
+  readonly connect = input<{ readonly host: string; readonly note: string } | null>(null);
+
+  /** The systems that need a database server's databases, or a database: null on other pages. */
+  readonly needs = input<readonly NeedingSystem[] | null>(null);
+
+  /** A database's restore procedure, when it has one: how many steps it has. */
+  readonly restore = input<{ readonly steps: number | null } | null>(null);
+
+  protected readonly needsTitle = computed(() => (this.record().kind === 'system' ? 'Systems that need it' : 'Required by'));
 
   protected readonly watchDays = WATCH_DAYS;
 
@@ -149,6 +204,25 @@ export class OnCall {
       })),
   );
 
+  /** When nothing is due within the window: the next certificate or secret to expire. */
+  protected readonly next = computed(() => {
+    const later = this.record()
+      .expiring.filter((item) => item.kind !== 'date')
+      .map((item) => ({ item, days: daysFrom(this.now(), item.expiresOn) }))
+      .filter(({ days }) => days > WATCH_DAYS)
+      .sort((a, b) => a.days - b.days)[0];
+    return later ? { name: later.item.name, when: formatShortDay(later.item.expiresOn) } : null;
+  });
+
+  /** "through the Payroll database", or for a database, "and its Payroll export feed". */
+  protected via(system: NeedingSystem): string | null {
+    if (this.record().kind === 'system') {
+      return `through ${throughText(system.through)}`;
+    }
+
+    return system.components.length > 0 ? `and its ${listed(system.components)}` : null;
+  }
+
   protected anchor(entry: KnowledgeEntry): string {
     return entryAnchor(entry);
   }
@@ -158,4 +232,9 @@ function people(value: unknown) {
   return asArray(value)
     .filter((contact) => member(contact, 'name') !== null)
     .map((contact) => ({ name: member(contact, 'name')!, role: member(contact, 'role'), phone: member(contact, 'phone'), tel: telHref(member(contact, 'phone')) }));
+}
+
+/** "a", "a and b", "a, b and c". */
+function listed(names: readonly string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }

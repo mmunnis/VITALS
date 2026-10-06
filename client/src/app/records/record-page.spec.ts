@@ -9,7 +9,7 @@ import { AuthService } from '../auth/auth.service';
 import { Handover } from '../shared/handover';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
-import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, feed, harbor, lookupsFailed, recordPageProviders, reloadLookups } from './testing';
+import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, PAYROLL_DB_ID, PAYROLL_DB_LINKS, SQL_ID, feed, harbor, link, lookupsFailed, payrollDb, recordPageProviders, reloadLookups, sqlclus01 } from './testing';
 
 const diagram: Attachment = {
   id: '0199b1a0-0000-7000-8000-00000000d1a6', recordId: HARBOR_ID, fileName: 'harbor-architecture.png', contentType: 'image/png',
@@ -37,7 +37,7 @@ describe('RecordPage: a system', () => {
     void harness.navigateByUrl(url);
     await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(system), { interval: 1 });
     http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush(entries);
-    http.expectOne(`/api/v1/records/${HARBOR_ID}/links`).flush(links);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links?includeComponents=true`).flush(links);
     http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush(files);
     await harness.fixture.whenStable();
     return harness.routeNativeElement!;
@@ -89,6 +89,13 @@ describe('RecordPage: a system', () => {
     expect(links[3]!.getAttribute('href')).toBe(`/systems/${HARBOR_ID}#sec-vendor`);
   });
 
+  it('keeps a system’s own links in its Links panel when its components’ links come back with them', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`, harbor(), HARBOR_ENTRIES, [...HARBOR_LINKS, link({ id: 'c1', recordId: FEED_ID, otherRecordId: 'bank', otherRecordName: 'Bank SFTP' })]);
+
+    expect([...page.querySelectorAll('#sec-panel-links .rel > li')].map((li) => words(li))).toEqual(['Depends on C Riverton ERP The roster sync reads the ERP.', 'Replaces C PeopleTrack Archived']);
+    expect(words(page.querySelector('#sec-panel-links .rsec__end'))).toBe('2 links');
+  });
+
   it('lists components, links, attachments and knowledge entries, newest first', async () => {
     const page = await open(`/systems/${HARBOR_ID}`);
 
@@ -133,7 +140,7 @@ describe('RecordPage: a system', () => {
   it('goes to a section that arrives after the record', async () => {
     void harness.navigateByUrl(`/systems/${HARBOR_ID}#sec-panel-knowledge`);
     await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor()), { interval: 1 });
-    http.expectOne(`/api/v1/records/${HARBOR_ID}/links`).flush([]);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links?includeComponents=true`).flush([]);
     http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
     TestBed.tick();
     expect(harness.routeNativeElement?.querySelector('#sec-panel-knowledge')).toBeNull();
@@ -446,7 +453,7 @@ describe('RecordPage: Mark reviewed', () => {
     const show2 = show;
     void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
     await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor()), { interval: 1 });
-    http.expectOne(`/api/v1/records/${HARBOR_ID}/links`).flush(HARBOR_LINKS);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links?includeComponents=true`).flush(HARBOR_LINKS);
     http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
     await harness.fixture.whenStable();
     const page = harness.routeNativeElement!;
@@ -530,5 +537,80 @@ describe('RecordPage: Mark reviewed', () => {
 
     expect(page.querySelector('dialog [role="alert"]')?.textContent?.trim()).toBe('This record is archived. Restore it before reviewing it.');
     expect(page.querySelector('dialog')!.hasAttribute('open')).toBe(true);
+  });
+});
+
+describe('RecordPage: database platforms', () => {
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    supportDialogs();
+    TestBed.configureTestingModule({ providers: [...recordPageProviders, { provide: AuthService, useValue: { user } }] });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  async function openServer(): Promise<HTMLElement> {
+    void harness.navigateByUrl(`/systems/${SQL_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${SQL_ID}`).flush(sqlclus01()), { interval: 1 });
+    await vi.waitFor(() => http.expectOne(`/api/v1/records/${SQL_ID}/links?includeComponents=true`).flush(PAYROLL_DB_LINKS));
+    await vi.waitFor(() => http.expectOne(`/api/v1/components/${PAYROLL_DB_ID}`).flush(payrollDb()));
+    http.match((r) => r.url.startsWith(`/api/v1/records/${SQL_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    return harness.routeNativeElement!;
+  }
+
+  it('shows a database server’s databases after its servers, each with the systems that need it', async () => {
+    const page = await openServer();
+
+    expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual(['Overview', 'Database server', 'Environments', 'Databases', 'Support contacts', 'Links']);
+    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06']);
+    expect(words(page.querySelector('#sec-panel-databases .rsec__end'))).toBe('1 database · required by 1 system Add database');
+    expect(words(page.querySelector('.dbs > li'))).toBe('DB Payroll database HarborPayroll MSSQLSERVER Data owner: Priya Raman Pay runs for Harbor HR. Required by A Harbor HR INT Payroll export feed · Harbor HR');
+    expect(page.querySelector('.dbs a')?.getAttribute('href')).toBe(`/components/${PAYROLL_DB_ID}`);
+    expect([...page.querySelectorAll('.secnav a')].map((a) => words(a))).toContain('Databases 1');
+  });
+
+  it('says on its plate and on call how many databases it has, who needs them and where to connect', async () => {
+    const page = await openServer();
+
+    expect(words([...page.querySelectorAll('.plate__grid .cell')].find((c) => c.textContent?.includes('Databases')))).toBe('Databases 1 database Required by 1 system');
+    const sections = [...page.querySelectorAll('.oncall__sec')].map((s) => words(s));
+    expect(sections[0]).toBe('Connect to sqlclus01.corp.riverton.example Generic host name. Instance MSSQLSERVER on port 1433.');
+    expect(sections).toContain('Systems that need it A Harbor HR through the Payroll database');
+    expect(sections.find((s) => s.startsWith('Watch'))).toBe('Watch Nothing expires within 30 days. Next: sqlclus01.corp.riverton.example on Nov 20.');
+  });
+
+  it('opens “Add component” with the Database template chosen from “Add database”', async () => {
+    const page = await openServer();
+
+    page.querySelector<HTMLButtonElement>('#sec-panel-databases .rsec__end button')!.click();
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('app-create-dialog dialog')?.hasAttribute('open')).toBe(true);
+    http.match((r) => r.url === '/api/v1/templates').forEach((r) => r.flush([]));
+  });
+
+  it('says on a database’s page who needs it, where to connect and how to restore it', async () => {
+    void harness.navigateByUrl(`/components/${PAYROLL_DB_ID}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/components/${PAYROLL_DB_ID}`).flush(payrollDb()), { interval: 1 });
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${SQL_ID}`).flush(sqlclus01()));
+    http.expectOne(`/api/v1/records/${PAYROLL_DB_ID}/links`).flush(PAYROLL_DB_LINKS);
+    http.match((r) => r.url.startsWith(`/api/v1/records/${PAYROLL_DB_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    const cells = [...page.querySelectorAll('.plate__grid .cell')].map((cell) => words(cell));
+    expect(cells.slice(0, 2)).toEqual(['Database name HarborPayroll Instance MSSQLSERVER, port 1433', 'Data owner Priya Raman Payroll lead · x4471']);
+    expect(cells).toContain('Required by Harbor HR and its Payroll export feed');
+    const sections = [...page.querySelectorAll('.oncall__sec')].map((s) => words(s));
+    expect(sections[0]).toBe('Connect to sqlclus01.corp.riverton.example Generic host name of SQLCLUS01. Database HarborPayroll, instance MSSQLSERVER, port 1433.');
+    expect(sections).toContain('Required by A Harbor HR and its Payroll export feed');
+    expect(sections).toContain('Restore Restore procedure · 2 steps.');
+    expect(page.querySelector('#sec-restore .prose .rte')?.innerHTML).toBe('<ol><li>Tell Payroll.</li><li>Restore.</li></ol>');
   });
 });

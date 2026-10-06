@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import type { LayoutField, RecordResponse } from '../api/types';
 import { FieldValue } from '../fields/field-value';
+import { member } from '../fields/values';
 import { CLOCK, ago, daysAgo, daysFrom, formatDay, formatShortDay } from '../shared/dates';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
@@ -11,8 +12,15 @@ import { TemplatesService } from '../shared/templates.service';
 export const WATCH_DAYS = 30;
 
 type Cell =
-  | { readonly kind: 'pinned'; readonly field: LayoutField; readonly value: unknown }
+  | { readonly kind: 'pinned'; readonly field: LayoutField; readonly value: unknown; readonly sub: string | null }
   | { readonly kind: 'text'; readonly label: string; readonly value: string; readonly sub: string | null; readonly mono?: boolean };
+
+/** A fact the page adds to the plate for a kind of record ("Databases: 4 databases, required by 3 systems"). */
+export interface PlateFact {
+  readonly label: string;
+  readonly value: string;
+  readonly sub: string | null;
+}
 
 /** How the review stands, for the plate's foot. */
 export interface ReviewStatus {
@@ -76,7 +84,12 @@ export interface ReviewStatus {
                 @switch (cell.kind) {
                   @case ('pinned') {
                     <dt class="label">{{ cell.field.label }}</dt>
-                    <dd><app-field-value [field]="cell.field" [value]="cell.value" /></dd>
+                    <dd>
+                      <app-field-value [field]="cell.field" [value]="cell.value" />
+                      @if (cell.sub) {
+                        <span class="cell-sub">{{ cell.sub }}</span>
+                      }
+                    </dd>
                   }
                   @case ('text') {
                     <dt class="label">{{ cell.label }}</dt>
@@ -118,6 +131,12 @@ export class RecordPlate {
   /** For a component: its system, whose class and (when the component has none) owner apply. */
   readonly system = input<RecordResponse | undefined>();
 
+  /** Facts the page adds for this kind of record, after the review dates. */
+  readonly facts = input<readonly PlateFact[]>([]);
+
+  /** A line under a pinned field, by its key ("Instance MSSQLSERVER, port 1433" under a database's name). */
+  readonly pinnedNotes = input<Readonly<Record<string, string>>>({});
+
   /** A system's own class; a component takes its system's. */
   protected readonly classCode = computed(() => (this.record().kind === 'system' ? this.record().classCode : this.system()?.classCode) ?? null);
 
@@ -148,14 +167,15 @@ export class RecordPlate {
     const pinned: Cell[] = r.pinnedFields
       .map((key) => fields.find((f) => f.key === key))
       .filter((field): field is LayoutField => field !== undefined)
-      .map((field) => ({ kind: 'pinned', field, value: r.values[field.key] }));
+      .map((field) => this.pinnedCell(field, r.values[field.key]));
     const template = this.templates.find(r.templateId);
     const type: Cell = { kind: 'text', label: 'Type', value: r.typeCode ? this.lookups.label('SystemType', r.typeCode) : 'Not set', sub: null };
     const newer = r.templateCurrentVersion > r.templateVersion ? `Version ${r.templateCurrentVersion} is available` : null;
     const templateCell: Cell = { kind: 'text', label: 'Template', value: `${r.templateName} (v${r.templateVersion})`, sub: newer ?? template?.description ?? null };
     // As in the samples: pinned fields lead the first row with type and template; without them the owner does.
     const first = pinned.length > 0 ? [...pinned, type, templateCell, this.ownerCell()] : [this.ownerCell(), type, templateCell];
-    const cells: Cell[] = [...first, this.lastReviewCell(), this.nextReviewCell()];
+    const facts: Cell[] = this.facts().map((fact) => ({ kind: 'text', ...fact }));
+    const cells: Cell[] = [...first, this.lastReviewCell(), this.nextReviewCell(), ...facts];
     return cells.length % 3 === 0 ? cells : [...cells, this.expiringCell()];
   });
 
@@ -182,6 +202,19 @@ export class RecordPlate {
 
     return { tone: 'go', label: 'In cycle', detail: r.lastReviewedAt ? `${due} days to review` : `first review in ${due} d` };
   });
+
+  /**
+   * A pinned field, shown by its type; a contact (a database's data owner) as its name, with its role and phone under
+   * it, as the owner is. A page may add a line under a pinned field.
+   */
+  private pinnedCell(field: LayoutField, value: unknown): Cell {
+    if (field.type === 'contact') {
+      const sub = [member(value, 'role'), member(value, 'phone')].filter(Boolean).join(' · ');
+      return { kind: 'text', label: field.label, value: member(value, 'name') ?? 'Not set', sub: this.pinnedNotes()[field.key] ?? (sub || null) };
+    }
+
+    return { kind: 'pinned', field, value, sub: this.pinnedNotes()[field.key] ?? null };
+  }
 
   private ownerCell(): Cell {
     const r = this.record();
