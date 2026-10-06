@@ -19,6 +19,10 @@ internal static class JsonRead
         return string.IsNullOrEmpty(s) ? null : s;
     }
 
+    /// <summary>A JSON array of strings as a list; null when it is not one.</summary>
+    public static IReadOnlyList<string>? Strings(JsonNode? node) =>
+        node is JsonArray array && array.All(IsString) ? array.Select(item => String(item)!).ToList() : null;
+
     public static Guid? Guid(JsonNode? node) => System.Guid.TryParse(String(node), out var g) ? g : null;
 
     public static decimal? Decimal(JsonNode? node) =>

@@ -53,6 +53,17 @@ public static class ReferenceData
         [KnowledgeEntryService.CounterName],
         [SeededTemplates.VendedSystem, SeededTemplates.DevelopedSystem, SeededTemplates.Interface, SeededTemplates.Integration, SeededTemplates.ScheduledJob]);
 
+    /// <summary>
+    /// Version 2 (sub-project 2 spec 3a): the Infrastructure system type and the Database server and Database templates.
+    /// A database that already has version 1 gets only these.
+    /// </summary>
+    public static ReferenceDataVersion Version2 { get; } = new(
+        2,
+        [new(LookupCategories.SystemType, new LookupValue("Infrastructure", "Infrastructure", 30))],
+        [],
+        [],
+        [SeededTemplates.DatabaseServer, SeededTemplates.Database]);
+
     /// <summary>Every version, oldest first. The last one's number is the version a fully seeded database records.</summary>
-    public static IReadOnlyList<ReferenceDataVersion> Versions { get; } = [Version1];
+    public static IReadOnlyList<ReferenceDataVersion> Versions { get; } = [Version1, Version2];
 }

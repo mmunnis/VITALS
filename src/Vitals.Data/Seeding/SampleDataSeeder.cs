@@ -116,6 +116,8 @@ public sealed class SampleDataSeeder(
         await SystemAsync(SampleData.PermitPortalInput(), ids, cancellationToken);
         var keystone = await SystemAsync(SampleData.KeystoneAccessInput(), ids, cancellationToken);
         await ComponentAsync(keystone, SampleData.ManagementConsoleInput(dates), ids, cancellationToken);
+        var cluster = await SystemAsync(SampleData.SqlClus01Input(dates), ids, cancellationToken);
+        await ComponentAsync(cluster, SampleData.PayrollDatabaseInput(dates), ids, cancellationToken);
         foreach (var (name, shortDescription) in SampleData.Stubs)
         {
             await SystemAsync(SampleData.StubInput(name, shortDescription), ids, cancellationToken);

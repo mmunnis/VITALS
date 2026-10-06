@@ -254,6 +254,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The record picker: active systems, then components, whose name or an alias contains q (ignoring case; names that start with it first), then host names that start with q, each saying where it sits. q is trimmed, at most 100 characters; under 2 characters finds nothing. limit (1 to 50, default 20) applies to each of the three. */
+        get: operations["LookupRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/{id}/restore": {
         parameters: {
             query?: never;
@@ -475,7 +492,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A record's links in both directions: outgoing first, then by label and the other record's name. */
+        /** A record's links in both directions: outgoing first, then by label and the other record's name. includeComponents adds the links of the components below it, each with its recordId. */
         get: operations["ListLinks"];
         put?: never;
         /** Links the record to another one. "PeopleTrack replaces Harbor HR" is posted on Harbor HR as replaced-by. */
@@ -586,6 +603,23 @@ export interface paths {
         put?: never;
         /** Attaches a file to the record: one multipart part named file. Allowed by default: png, jpg, jpeg, gif, webp, pdf, docx, xlsx, pptx, txt, csv, vsdx, zip; the content must match the extension. The size limit is Storage:MaxAttachmentBytes (25 MB by default). */
         post: operations["UploadAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attachments/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The size limit and the allowed file types of an upload (Storage:MaxAttachmentBytes and Storage:AllowedExtensions), for refusing a file before it is sent. */
+        get: operations["GetUploadLimits"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -797,6 +831,8 @@ export interface components {
         HealthResponse: {
             status: string;
         };
+        /** @enum {string} */
+        HostSourceKind: "server" | "serverAlias" | "field";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -889,6 +925,8 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        /** @enum {string} */
+        LookupMatch: "name" | "alias" | "host";
         LookupValueRequest: {
             code: string;
             label: string;
@@ -981,15 +1019,48 @@ export interface components {
         RecordLinkResponse: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            recordId: string;
             direction: components["schemas"]["LinkDirection"];
             /** Format: uuid */
             otherRecordId: string;
             otherRecordName: string;
             otherRecordKind: components["schemas"]["RecordKind"];
             otherRecordIsArchived: boolean;
+            /** Format: uuid */
+            otherRecordSystemId: null | string;
+            otherRecordSystemName: null | string;
+            otherRecordClassCode: null | string;
+            /** Format: uuid */
+            otherRecordTemplateId: string;
             linkTypeCode: string;
             label: string;
             note: null | string;
+        };
+        RecordLookupHostResponse: {
+            name: string;
+            fieldKey: string;
+            fieldLabel: string;
+            source: components["schemas"]["HostSourceKind"];
+            serverHost: null | string;
+        };
+        RecordLookupItemResponse: {
+            /** Format: uuid */
+            recordId: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: null | string;
+            systemName: null | string;
+            shortDescription: null | string;
+            classCode: null | string;
+            typeCode: null | string;
+            /** Format: uuid */
+            templateId: string;
+            templateName: string;
+            match: components["schemas"]["LookupMatch"];
+            alias: null | string;
+            host: null | components["schemas"]["RecordLookupHostResponse"];
         };
         RecordResponse: {
             /** Format: uuid */
@@ -1218,6 +1289,12 @@ export interface components {
             errors: {
                 [key: string]: string[];
             };
+        };
+        UploadLimitsResponse: {
+            /** Format: int64 */
+            maxBytes: number;
+            maxSizeText: string;
+            extensions: string[];
         };
         UserSummary: {
             /** Format: uuid */
@@ -2322,6 +2399,56 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LookupRecords: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLookupItemResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3783,7 +3910,9 @@ export interface operations {
     };
     ListLinks: {
         parameters: {
-            query?: never;
+            query?: {
+                includeComponents?: boolean;
+            };
             header?: never;
             path: {
                 recordId: string;
@@ -4594,6 +4723,44 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUploadLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadLimitsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

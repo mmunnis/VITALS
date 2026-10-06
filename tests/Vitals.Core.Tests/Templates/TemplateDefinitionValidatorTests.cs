@@ -150,4 +150,17 @@ public class TemplateDefinitionValidatorTests
         Assert.Equal("fields[0].type", error.Path);
         Assert.Equal("The type of a core field cannot change.", error.Message);
     }
+
+    [Fact]
+    public void Server_columns_chosen_for_the_core_environments_are_checked()
+    {
+        var template = new TemplateDefinition
+        {
+            Fields = [SampleTemplates.Field("environments", "list", section: "environments", settingsJson: """{"itemType":"server","itemSettings":{"columns":["host","racks"]}}""")],
+        };
+
+        var error = Assert.Single(_validator.Validate(template));
+
+        Assert.Equal("fields[0].settings.itemSettings.columns[1]", error.Path);
+    }
 }

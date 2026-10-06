@@ -15,12 +15,12 @@ public static class LinkEndpoints
     {
         var ofRecord = api.MapGroup("/records/{recordId:guid}/links").WithTags("Links");
 
-        ofRecord.MapGet("", async (Guid recordId, LinkService service, CancellationToken cancellationToken) =>
-                ApiResults.Ok(await service.ListForRecordAsync(recordId, cancellationToken), list => list.Select(RecordLinkResponse.From).ToList()))
+        ofRecord.MapGet("", async (Guid recordId, LinkService service, CancellationToken cancellationToken, bool includeComponents = false) =>
+                ApiResults.Ok(await service.ListForRecordAsync(recordId, includeComponents, cancellationToken), list => list.Select(RecordLinkResponse.From).ToList()))
             .Produces<List<RecordLinkResponse>>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("ListLinks")
-            .WithSummary("A record's links in both directions: outgoing first, then by label and the other record's name.");
+            .WithSummary("A record's links in both directions: outgoing first, then by label and the other record's name. includeComponents adds the links of the components below it, each with its recordId.");
 
         ofRecord.MapPost("", async (Guid recordId, CreateLinkRequest request, LinkService service, CancellationToken cancellationToken) =>
                 ApiResults.Created(

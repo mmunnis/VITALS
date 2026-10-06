@@ -69,7 +69,7 @@ test('the keyboard moves through the Systems list’s filters in order, then int
 
   expect(order).toEqual([
     'f-type',
-    'Class A, 3 systems',
+    'Class A, 4 systems',
     'Class B, no systems',
     'Class C, 2 systems',
     'Class D, no systems',

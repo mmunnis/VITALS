@@ -184,9 +184,27 @@ export const HARBOR_ENTRIES: KnowledgeEntry[] = [
   entry(19, 'Benefits page loads blank in Edge', undefined, undefined, { createdAt: '2026-04-08T15:00:00Z' }),
 ];
 
+/** A link as Harbor HR sees it (the other record is a system unless the overrides say otherwise). */
+export function link(overrides: Partial<RecordLink> & Pick<RecordLink, 'id' | 'otherRecordId' | 'otherRecordName'>): RecordLink {
+  return {
+    recordId: HARBOR_ID,
+    direction: 'outgoing',
+    otherRecordKind: 'system',
+    otherRecordIsArchived: false,
+    otherRecordSystemId: null,
+    otherRecordSystemName: null,
+    otherRecordClassCode: 'C',
+    otherRecordTemplateId: 't-vended',
+    linkTypeCode: 'depends-on',
+    label: 'Depends on',
+    note: null,
+    ...overrides,
+  };
+}
+
 export const HARBOR_LINKS: RecordLink[] = [
-  { id: 'l1', direction: 'outgoing', otherRecordId: 'erp', otherRecordName: 'Riverton ERP', otherRecordKind: 'system', otherRecordIsArchived: false, linkTypeCode: 'depends-on', label: 'Depends on', note: 'The roster sync reads the ERP.' },
-  { id: 'l2', direction: 'incoming', otherRecordId: 'pt', otherRecordName: 'PeopleTrack', otherRecordKind: 'system', otherRecordIsArchived: true, linkTypeCode: 'replaced-by', label: 'Replaces', note: null },
+  link({ id: 'l1', otherRecordId: 'erp', otherRecordName: 'Riverton ERP', note: 'The roster sync reads the ERP.' }),
+  link({ id: 'l2', direction: 'incoming', otherRecordId: 'pt', otherRecordName: 'PeopleTrack', otherRecordIsArchived: true, linkTypeCode: 'replaced-by', label: 'Replaces' }),
 ];
 
 /** Whether the fake lookups report a failed read, and what "Try again" on the page calls (tests reset both). */

@@ -45,13 +45,13 @@ public sealed class ReferenceDataSeederTests : IDisposable
         [new SeedTemplate(Guid.Parse("5eed0000-0000-7000-8000-0000000000f2"), "Database", TemplateAppliesTo.Component, "A database.", """{ "sections": [], "fields": [] }""")]);
 
     [Fact]
-    public async Task A_new_database_gets_the_lookups_settings_counter_and_templates_of_version_1()
+    public async Task A_new_database_gets_the_lookups_settings_counter_and_templates_of_versions_1_and_2()
     {
         var result = await SeedAsync();
 
-        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(result));
+        Assert.Equal((0, 2, 13, 2, 1, 7), Counts(result));
         Assert.Empty(result.TemplatesSkipped);
-        Assert.Equal(["Vended", "Developed"], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => v.Code));
+        Assert.Equal(["Vended", "Developed", "Infrastructure"], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => v.Code));
         Assert.Equal(
             [("A", 90), ("B", 180), ("C", 365), ("D", 365)],
             (await LookupsAsync(LookupCategories.SystemClass)).Values.Select(v => (v.Code, v.ReviewCycleDays!.Value)));
@@ -59,19 +59,21 @@ public sealed class ReferenceDataSeederTests : IDisposable
         Assert.Equal(
             [("depends-on", "Depends on", "Required by"), ("integrates-with", "Integrates with", "Integrated with"), ("replaced-by", "Replaced by", "Replaces")],
             (await LookupsAsync(LookupCategories.LinkType)).Values.Select(v => (v.Code, v.Label, v.InverseLabel!)));
-        Assert.Equal(1, (await LookupsAsync(LookupCategories.SystemType)).Version);
+        Assert.Equal(2, (await LookupsAsync(LookupCategories.SystemType)).Version);
 
         var settings = await _host.RunAsync<SettingsService, SettingsSnapshot>(s => s.GetAsync());
         Assert.Equal((365, 1L), (settings.Values.DefaultReviewCycleDays, settings.Version));
         Assert.Equal([90, 30, 7], settings.Values.ExpiryReminderWindows);
         Assert.Equal(
-            ("1", 0L),
+            ("2", 0L),
             await _host.ReadAsync(async db => (
                 (await db.AppSettings.SingleAsync(s => s.Key == ReferenceDataSeeder.VersionKey)).Value,
                 (await db.Counters.SingleAsync(c => c.Name == KnowledgeEntryService.CounterName)).Value)));
 
         Assert.Equal(
             [
+                (SeededTemplates.DatabaseId, "Database", TemplateAppliesTo.Component),
+                (SeededTemplates.DatabaseServerId, "Database server", TemplateAppliesTo.System),
                 (SeededTemplates.DevelopedSystemId, "Developed System", TemplateAppliesTo.System),
                 (SeededTemplates.IntegrationId, "Integration", TemplateAppliesTo.Component),
                 (SeededTemplates.InterfaceId, "Interface", TemplateAppliesTo.Component),
@@ -86,7 +88,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
     {
         await SeedAsync();
 
-        foreach (var id in new[] { SeededTemplates.VendedSystemId, SeededTemplates.DevelopedSystemId, SeededTemplates.InterfaceId, SeededTemplates.IntegrationId, SeededTemplates.ScheduledJobId })
+        foreach (var id in new[] { SeededTemplates.VendedSystemId, SeededTemplates.DevelopedSystemId, SeededTemplates.InterfaceId, SeededTemplates.IntegrationId, SeededTemplates.ScheduledJobId, SeededTemplates.DatabaseServerId, SeededTemplates.DatabaseId })
         {
             var template = await _host.RunAsync<TemplateService, TemplateDetails>(async t => (await t.GetAsync(id)).Value!);
             var layout = EffectiveLayout.Build(template.Definition, new RecordDocument());
@@ -117,6 +119,57 @@ public sealed class ReferenceDataSeederTests : IDisposable
     }
 
     [Fact]
+    public async Task A_database_at_version_1_gets_only_the_items_of_version_2()
+    {
+        await SeedAsync(ReferenceData.Version1);
+        var renamed = await _host.RunAsync<LookupService, OperationResult<LookupList>>(async l =>
+        {
+            var types = (await l.ListAsync(LookupCategories.SystemType, includeInactive: true)).Value!;
+            return await l.ReplaceCategoryAsync(LookupCategories.SystemType, types.Values.Select(v => v.Code == "Vended" ? v with { Label = "Bought in" } : v).ToList(), types.Version);
+        });
+        Assert.True(renamed.IsOk);
+
+        var result = await SeedAsync();
+
+        Assert.Equal((1, 2, 1, 0, 0, 2), Counts(result));
+        Assert.Equal([("Vended", "Bought in"), ("Developed", "Developed"), ("Infrastructure", "Infrastructure")], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => (v.Code, v.Label)));
+        Assert.Equal(7, (await TemplatesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task The_database_server_template_pins_clustered_and_the_generic_host_name_and_shows_four_server_columns()
+    {
+        await SeedAsync();
+
+        var template = await _host.RunAsync<TemplateService, TemplateDetails>(async t => (await t.GetAsync(SeededTemplates.DatabaseServerId)).Value!);
+        var layout = EffectiveLayout.Build(template.Definition, new RecordDocument());
+        var fields = layout.Sections.SelectMany(s => s.Fields).ToDictionary(f => f.Definition.Key, f => f.Definition);
+
+        Assert.Equal(TemplateAppliesTo.System, template.AppliesTo);
+        Assert.Equal(["overview", "databaseServer", "environments", "supportContacts", "certificatesAndSecrets"], layout.Sections.Select(s => s.Section.Key));
+        Assert.Equal(["clustered", "genericHostName"], fields.Values.Where(f => f.Pinned).Select(f => f.Key));
+        Assert.Equal(("checkbox", "hostName", "hostName", "table"), (fields["clustered"].Type, fields["genericHostName"].Type, fields["dnsAliases"].Settings!["itemType"]!.GetValue<string>(), fields["instances"].Type));
+        Assert.Equal(["host", "aliases", "platform", "environment"], Vitals.Core.Fields.Types.ServerFieldType.ColumnsOf(fields[CoreFields.Environments] with { Settings = fields[CoreFields.Environments].Settings!["itemSettings"]!.AsObject() }));
+        Assert.True(fields[CoreFields.SupportContacts].Required);
+    }
+
+    [Fact]
+    public async Task The_database_template_is_a_component_with_its_name_and_data_owner_pinned()
+    {
+        await SeedAsync();
+
+        var template = await _host.RunAsync<TemplateService, TemplateDetails>(async t => (await t.GetAsync(SeededTemplates.DatabaseId)).Value!);
+        var fields = EffectiveLayout.Build(template.Definition, new RecordDocument()).Sections.SelectMany(s => s.Fields).ToDictionary(f => f.Definition.Key, f => f.Definition);
+
+        Assert.Equal(TemplateAppliesTo.Component, template.AppliesTo);
+        Assert.Equal(["databaseName", "dataOwner"], fields.Values.Where(f => f.Pinned).Select(f => f.Key));
+        Assert.Equal(
+            [("databaseName", "text"), ("instance", "text"), ("dataOwner", "contact"), ("purpose", "text"), ("backupSchedule", "text"), ("retention", "text"), ("maintenanceWindow", "text"), ("restoreProcedure", "richText")],
+            fields.Values.Where(f => f.Section is "database" or "restore").Select(f => (f.Key, f.Type)));
+        Assert.False(fields[CoreFields.SupportContacts].Required);
+    }
+
+    [Fact]
     public async Task Seeding_again_changes_nothing()
     {
         await SeedAsync();
@@ -124,7 +177,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
 
         var again = await SeedAsync();
 
-        Assert.Equal((1, 1, 0, 0, 0, 0), Counts(again));
+        Assert.Equal((2, 2, 0, 0, 0, 0), Counts(again));
         Assert.Equal(events, await _host.ReadAsync(db => db.AuditEvents.CountAsync()));
         Assert.Equal(1, (await LookupsAsync(LookupCategories.Environment)).Version);
     }
@@ -136,9 +189,10 @@ public sealed class ReferenceDataSeederTests : IDisposable
 
         var events = await _host.ReadAsync(db => db.AuditEvents.AsNoTracking().ToListAsync());
 
-        Assert.All(events, e => Assert.Equal(("System", null, AuditAction.Create), (e.UserName, e.UserId, e.Action)));
-        Assert.Equal(12, events.Count(e => e.EntityType == AuditEntityTypes.LookupValue));
-        Assert.Equal(5, events.Count(e => e.EntityType == AuditEntityTypes.Template));
+        Assert.All(events, e => Assert.Equal(("System", null), (e.UserName, e.UserId)));
+        Assert.All(events.Where(e => e.EntityId != ReferenceDataSeeder.VersionKey), e => Assert.Equal(AuditAction.Create, e.Action));
+        Assert.Equal(13, events.Count(e => e.EntityType == AuditEntityTypes.LookupValue));
+        Assert.Equal(7, events.Count(e => e.EntityType == AuditEntityTypes.Template));
         Assert.Contains(events, e => e.EntityType == AuditEntityTypes.Setting && e.EntityId == ReferenceDataSeeder.VersionKey);
     }
 
@@ -157,7 +211,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
 
         Assert.Equal([("Development", "Development"), ("Production", "Live")], (await LookupsAsync(LookupCategories.Environment)).Values.Select(v => (v.Code, v.Label)));
         Assert.True((await TemplatesAsync()).Single(t => t.Id == SeededTemplates.ScheduledJobId).IsArchived);
-        Assert.Equal(5, (await TemplatesAsync()).Count);
+        Assert.Equal(7, (await TemplatesAsync()).Count);
     }
 
     [Fact]
@@ -195,9 +249,9 @@ public sealed class ReferenceDataSeederTests : IDisposable
 
         var result = await SeedAsync();
 
-        Assert.Equal((0, 1, 11, 1, 1, 4), Counts(result));
+        Assert.Equal((0, 2, 12, 1, 1, 6), Counts(result));
         Assert.Equal(["Interface"], result.TemplatesSkipped);
-        Assert.Equal([("vended", "Bought in"), ("Developed", "Developed")], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => (v.Code, v.Label)));
+        Assert.Equal([("vended", "Bought in"), ("Developed", "Developed"), ("Infrastructure", "Infrastructure")], (await LookupsAsync(LookupCategories.SystemType)).Values.Select(v => (v.Code, v.Label)));
         Assert.Equal("Our own.", (await TemplatesAsync()).Single(t => t.Name == "Interface").Description);
         Assert.Equal(180, (await _host.RunAsync<SettingsService, SettingsSnapshot>(s => s.GetAsync())).Values.DefaultReviewCycleDays);
     }
@@ -259,7 +313,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
             return await db.SaveChangesAsync();
         });
 
-        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(await SeedAsync()));
+        Assert.Equal((0, 2, 13, 2, 1, 7), Counts(await SeedAsync()));
     }
 
     [Fact]
@@ -293,7 +347,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
         Assert.Equal((9, 9, 0, 0, 0, 0), Counts(result));
         var warning = Assert.Single(_host.Logs.Entries, e => e.Level == LogLevel.Warning && e.Category == typeof(ReferenceDataSeeder).FullName);
         Assert.Contains("version 9", warning.Message, StringComparison.Ordinal);
-        Assert.Contains("version 1", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("version 2", warning.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -311,9 +365,9 @@ public sealed class ReferenceDataSeederTests : IDisposable
             return seeder.SeedAsync();
         });
 
-        Assert.Equal((0, 1, 0, 0, 0, 0), Counts(result));
-        Assert.Equal(12, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
-        Assert.Equal(5, (await TemplatesAsync()).Count);
+        Assert.Equal((0, 2, 0, 0, 0, 0), Counts(result));
+        Assert.Equal(13, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
+        Assert.Equal(7, (await TemplatesAsync()).Count);
     }
 
     [Fact]
@@ -330,8 +384,8 @@ public sealed class ReferenceDataSeederTests : IDisposable
             return seeder.SeedAsync();
         });
 
-        Assert.Equal((0, 1, 0, 0, 0, 0), Counts(result));
-        Assert.Equal(5, (await TemplatesAsync()).Count);
+        Assert.Equal((0, 2, 0, 0, 0, 0), Counts(result));
+        Assert.Equal(7, (await TemplatesAsync()).Count);
     }
 
     [Fact]
@@ -365,10 +419,11 @@ public sealed class ReferenceDataSeederTests : IDisposable
             return seeder.SeedAsync();
         });
 
-        Assert.Equal(2, attempts);
-        Assert.Equal((0, 1, 12, 2, 1, 5), Counts(result));
-        Assert.Equal(12, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
-        Assert.Equal(5, (await TemplatesAsync()).Count);
+        // Version 1 twice, then version 2 once.
+        Assert.Equal(3, attempts);
+        Assert.Equal((0, 2, 13, 2, 1, 7), Counts(result));
+        Assert.Equal(13, await _host.ReadAsync(db => db.LookupValues.CountAsync()));
+        Assert.Equal(7, (await TemplatesAsync()).Count);
     }
 
     [Fact]
@@ -427,7 +482,7 @@ public sealed class ReferenceDataSeederTests : IDisposable
     [Fact]
     public void Seeded_template_definitions_read_back_as_written()
     {
-        foreach (var template in ReferenceData.Version1.Templates)
+        foreach (var template in ReferenceData.Versions.SelectMany(v => v.Templates))
         {
             var definition = JsonSerializer.Deserialize<TemplateDefinition>(template.DefinitionJson, StrictOptions)!;
             var written = JsonNode.Parse(template.DefinitionJson)!;

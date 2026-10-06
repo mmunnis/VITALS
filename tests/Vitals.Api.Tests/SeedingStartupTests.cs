@@ -35,7 +35,7 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
         var settings = await (await admin.Client.GetAsync("/api/v1/settings")).JsonAsync();
 
         Assert.Equal(
-            ["Developed System", "Integration", "Interface", "Scheduled Job", "Vended System"],
+            ["Database", "Database server", "Developed System", "Integration", "Interface", "Scheduled Job", "Vended System"],
             templates.Select(t => t!["name"]!.GetValue<string>()));
         Assert.Equal(Vitals.Data.Seeding.SeededTemplates.VendedSystemId, templates.Single(t => t!["name"]!.GetValue<string>() == "Vended System")!.Id());
         Assert.Equal(
@@ -61,7 +61,7 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
 
         var systems = await ItemsAsync(admin, "/api/v1/systems");
         Assert.Equal(
-            ["Active Directory", "Harbor HR", "Keystone Access", "Permit Portal", "Riverton ERP"],
+            ["Active Directory", "Harbor HR", "Keystone Access", "Permit Portal", "Riverton ERP", "SQLCLUS01"],
             systems.Select(s => s!["name"]!.GetValue<string>()).Order(StringComparer.Ordinal));
 
         var harborId = systems.Single(s => s!["name"]!.GetValue<string>() == SampleData.HarborHr)!.Id();
@@ -138,7 +138,7 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
 
         using var scope = host.Services.CreateScope();
 
-        Assert.Equal(10, await scope.ServiceProvider.GetRequiredService<VitalsDbContext>().Records.CountAsync());
+        Assert.Equal(12, await scope.ServiceProvider.GetRequiredService<VitalsDbContext>().Records.CountAsync());
         Assert.DoesNotContain(logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("outside Development", StringComparison.Ordinal));
     }
 

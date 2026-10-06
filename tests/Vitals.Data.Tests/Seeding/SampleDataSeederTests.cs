@@ -42,16 +42,16 @@ public sealed class SampleDataSeederTests : IDisposable
 
         var records = await _host.ReadAsync(db => db.Records.AsNoTracking().ToListAsync());
         Assert.Equal(
-            ["Active Directory", "Harbor HR", "Keystone Access", "PeopleTrack", "Permit Portal", "Riverton ERP"],
+            ["Active Directory", "Harbor HR", "Keystone Access", "PeopleTrack", "Permit Portal", "Riverton ERP", "SQLCLUS01"],
             records.OfType<SystemRecord>().Select(r => r.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
-            [("Harbor HR", "Nightly roster sync"), ("Harbor HR", "Payroll export feed"), ("Harbor HR", "SAML sign-in connector"), ("Keystone Access", "Management console")],
+            [("Harbor HR", "Nightly roster sync"), ("Harbor HR", "Payroll export feed"), ("Harbor HR", "SAML sign-in connector"), ("Keystone Access", "Management console"), ("SQLCLUS01", "Payroll database")],
             records.OfType<ComponentRecord>().Select(c => (records.Single(r => r.Id == c.SystemId).Name, c.Name)).Order());
         var harbor = records.OfType<SystemRecord>().Single(r => r.Name == SampleData.HarborHr);
         Assert.Equal(("Vended", "A", "Dana Whitfield", "dana.whitfield@riverton.example", SeededTemplates.VendedSystemId), (harbor.TypeCode, harbor.ClassCode, harbor.OwnerName, harbor.OwnerEmail, harbor.TemplateId));
         Assert.Equal(["HRIS", "Harbor", "the HR system"], harbor.Aliases);
         Assert.Equal(
-            [("Payroll export feed", SeededTemplates.InterfaceId, "Developed"), ("Nightly roster sync", SeededTemplates.ScheduledJobId, "Developed"), ("SAML sign-in connector", SeededTemplates.IntegrationId, "Vended"), ("Management console", SeededTemplates.IntegrationId, "Vended")],
+            [("Payroll export feed", SeededTemplates.InterfaceId, "Developed"), ("Nightly roster sync", SeededTemplates.ScheduledJobId, "Developed"), ("SAML sign-in connector", SeededTemplates.IntegrationId, "Vended"), ("Management console", SeededTemplates.IntegrationId, "Vended"), ("Payroll database", SeededTemplates.DatabaseId, "Infrastructure")],
             records.OfType<ComponentRecord>().OrderBy(c => c.CreatedAt).ThenBy(c => c.Id).Select(c => (c.Name, c.TemplateId, c.TypeCode!)));
         Assert.Equal(("Developed", "A", "Jordan Castillo"), records.Where(r => r.Name == SampleData.PermitPortal).Select(r => (r.TypeCode!, ((SystemRecord)r).ClassCode!, r.OwnerName!)).Single());
         Assert.All(
@@ -96,9 +96,12 @@ public sealed class SampleDataSeederTests : IDisposable
                 (24, "Nightly roster sync", "Dana Whitfield", Today.AddDays(-105)),
                 (27, "SAML sign-in connector", "Dana Whitfield", Today.AddDays(-62)),
                 (31, "Payroll export feed", "Marcus Lee", Today.AddDays(-21)),
+                (39, "SQLCLUS01", "Nadia Kerr", Today.AddDays(-18)),
+                (41, "Payroll database", "Nadia Kerr", Today.AddDays(-16)),
+                (45, "SQLCLUS01", "Nadia Kerr", Today.AddDays(-12)),
             ],
             entries.OrderBy(e => e.Number).Select(e => ((int)e.Number, e.Record, e.CreatedBy, DateOnly.FromDateTime(e.CreatedAt))));
-        Assert.Equal(31, await _host.ReadAsync(async db => (await db.Counters.SingleAsync(c => c.Name == KnowledgeEntryService.CounterName)).Value));
+        Assert.Equal(45, await _host.ReadAsync(async db => (await db.Counters.SingleAsync(c => c.Name == KnowledgeEntryService.CounterName)).Value));
 
         var harbor = await RecordAsync(SampleData.HarborHr);
         var listed = await _host.RunAsync<KnowledgeEntryService, IReadOnlyList<KnowledgeEntryDetails>>(async k => (await k.ListForRecordAsync(harbor.Id, includeComponents: true)).Value!);
@@ -114,7 +117,7 @@ public sealed class SampleDataSeederTests : IDisposable
         var created = await _host.RunAsync<KnowledgeEntryService, OperationResult<KnowledgeEntryDetails>>(k =>
             k.CreateAsync(harbor.Id, new KnowledgeEntryInput { Title = "A new entry", Solution = "<p>Fixed.</p>" }));
 
-        Assert.Equal("KB-0032", created.Value!.DisplayNumber);
+        Assert.Equal("KB-0046", created.Value!.DisplayNumber);
     }
 
     [Fact]
@@ -135,7 +138,11 @@ public sealed class SampleDataSeederTests : IDisposable
         Assert.Equal((Today.AddDays(-212), Today.AddDays(-122)), (DateOnly.FromDateTime(permit.LastReviewedAt!.Value), permit.NextReviewDue));
         Assert.True(permit.NextReviewDue < Today, "Permit Portal's review is overdue.");
         Assert.Equal(Today.AddDays(90), (await RecordAsync(SampleData.KeystoneAccess)).NextReviewDue);
-        Assert.Equal(2, await _host.ReadAsync(db => db.Reviews.CountAsync()));
+        var cluster = await RecordAsync(SampleData.SqlClus01);
+        Assert.Equal((Today.AddDays(-25), Today.AddDays(65)), (DateOnly.FromDateTime(cluster.LastReviewedAt!.Value), cluster.NextReviewDue));
+        Assert.Equal(Today.AddDays(48), watches.Single(w => w.Name == "sqlclus01.corp.riverton.example").ExpiresOn);
+        Assert.Equal(Today.AddDays(179), watches.Single(w => w.Name == "sql_harbor_app").ExpiresOn);
+        Assert.Equal(3, await _host.ReadAsync(db => db.Reviews.CountAsync()));
     }
 
     [Fact]
@@ -168,7 +175,7 @@ public sealed class SampleDataSeederTests : IDisposable
 
         var links = await _host.RunAsync<LinkService, IReadOnlyList<RecordLinkView>>(async l => (await l.ListForRecordAsync(harbor.Id)).Value!);
         Assert.Equal(
-            [("Depends on", "Riverton ERP", false), ("Integrates with", "Active Directory", false), ("Replaces", "PeopleTrack", true)],
+            [("Depends on", "Payroll database", false), ("Depends on", "Riverton ERP", false), ("Integrates with", "Active Directory", false), ("Replaces", "PeopleTrack", true)],
             links.Select(l => (l.Label, l.OtherRecordName, l.OtherRecordIsArchived)));
 
         var attachment = Assert.Single(await _host.RunAsync<AttachmentService, IReadOnlyList<AttachmentDetails>>(async a => (await a.ListAsync(harbor.Id)).Value!));
@@ -185,11 +192,11 @@ public sealed class SampleDataSeederTests : IDisposable
         var events = await _host.ReadAsync(db => db.AuditEvents.AsNoTracking().Where(e => e.EntityType != AuditEntityTypes.LookupValue && e.EntityType != AuditEntityTypes.Template && e.EntityType != AuditEntityTypes.TemplateVersion && e.EntityType != AuditEntityTypes.Setting).ToListAsync());
 
         Assert.All(events, e => Assert.Equal("System", e.UserName));
-        Assert.Equal(6, events.Count(e => e.EntityType == AuditEntityTypes.System && e.Action == AuditAction.Create));
-        Assert.Equal(4, events.Count(e => e.EntityType == AuditEntityTypes.Component && e.Action == AuditAction.Create));
-        Assert.Equal(6, events.Count(e => e.EntityType == AuditEntityTypes.KnowledgeEntry));
-        Assert.Equal(2, events.Count(e => e.EntityType == AuditEntityTypes.Review && e.Action == AuditAction.Review));
-        Assert.Equal(3, events.Count(e => e.EntityType == AuditEntityTypes.Link));
+        Assert.Equal(7, events.Count(e => e.EntityType == AuditEntityTypes.System && e.Action == AuditAction.Create));
+        Assert.Equal(5, events.Count(e => e.EntityType == AuditEntityTypes.Component && e.Action == AuditAction.Create));
+        Assert.Equal(9, events.Count(e => e.EntityType == AuditEntityTypes.KnowledgeEntry));
+        Assert.Equal(3, events.Count(e => e.EntityType == AuditEntityTypes.Review && e.Action == AuditAction.Review));
+        Assert.Equal(6, events.Count(e => e.EntityType == AuditEntityTypes.Link));
         Assert.Single(events, e => e.EntityType == AuditEntityTypes.System && e.Action == AuditAction.Archive);
         Assert.Single(events, e => e.EntityType == AuditEntityTypes.SecretValue && e.Action == AuditAction.Create);
         Assert.Single(events, e => e.EntityType == AuditEntityTypes.Attachment && e.Action == AuditAction.Create);
@@ -209,7 +216,7 @@ public sealed class SampleDataSeederTests : IDisposable
 
         Assert.False(added);
         Assert.Equal(1, await _host.ReadAsync(db => db.Records.CountAsync(r => r.Name == SampleData.HarborHr)));
-        Assert.Equal(6, await _host.ReadAsync(db => db.KnowledgeEntries.CountAsync()));
+        Assert.Equal(9, await _host.ReadAsync(db => db.KnowledgeEntries.CountAsync()));
     }
 
     [Fact]
@@ -226,8 +233,8 @@ public sealed class SampleDataSeederTests : IDisposable
 
         Assert.True(added);
         Assert.Equal(2, attempts);
-        Assert.Equal(10, await _host.ReadAsync(db => db.Records.CountAsync()));
-        Assert.Equal(6, await _host.ReadAsync(db => db.KnowledgeEntries.CountAsync()));
+        Assert.Equal(12, await _host.ReadAsync(db => db.Records.CountAsync()));
+        Assert.Equal(9, await _host.ReadAsync(db => db.KnowledgeEntries.CountAsync()));
     }
 
     [Fact]
@@ -269,6 +276,28 @@ public sealed class SampleDataSeederTests : IDisposable
         Assert.Equal(0, await _host.ReadAsync(db => db.Records.CountAsync()));
         Assert.Equal(events, await _host.ReadAsync(db => db.AuditEvents.CountAsync()));
         Assert.Empty(Directory.Exists(_host.AttachmentsPath) ? Directory.GetFiles(_host.AttachmentsPath) : []);
+    }
+
+    [Fact]
+    public async Task Sqlclus01_is_a_two_node_virtual_cluster_holding_the_payroll_database()
+    {
+        await SeedAsync();
+        var cluster = await DetailsAsync(SampleData.SqlClus01);
+        var payroll = await DetailsAsync(SampleData.PayrollDatabase);
+
+        Assert.Equal((SeededTemplates.DatabaseServerId, "Infrastructure", "A", "Nadia Kerr"), (cluster.TemplateId, cluster.TypeCode, cluster.ClassCode, cluster.OwnerName));
+        Assert.Empty(cluster.MissingRequired);
+        Assert.Equal(
+            ["sqlclus01-n1.corp.riverton.example", "sqlclus01-n2.corp.riverton.example"],
+            cluster.Document.Values["environments"]!.AsArray().Select(s => s!["host"]!.GetValue<string>()));
+        Assert.All(cluster.Document.Values["environments"]!.AsArray(), s => Assert.Equal("virtual", s!["platform"]!.GetValue<string>()));
+        Assert.Equal(
+            ["hrsql-p02.corp.riverton.example", "payroll-db.corp.riverton.example", "sqlclus01-n1.corp.riverton.example", "sqlclus01-n2.corp.riverton.example", "sqlclus01.corp.riverton.example", "sqlprod.corp.riverton.example"],
+            await _host.ReadAsync(db => db.FieldIndex.AsNoTracking().Where(t => t.RecordId == cluster.Id && t.TermKind == Vitals.Core.Fields.IndexTermKind.Host).Select(t => t.Value).OrderBy(v => v).ToListAsync()));
+        Assert.Equal((cluster.Id, SeededTemplates.DatabaseId, "HarborPayroll"), (payroll.SystemId, payroll.TemplateId, payroll.Document.Values["databaseName"]!.GetValue<string>()));
+
+        var required = await _host.RunAsync<LinkService, IReadOnlyList<RecordLinkView>>(async l => (await l.ListForRecordAsync(payroll.Id)).Value!);
+        Assert.Equal([("Required by", "Harbor HR"), ("Required by", "Payroll export feed")], required.Select(l => (l.Label, l.OtherRecordName)));
     }
 
     private static string RecordValues(RecordEntity record) => RecordDocument.FromJson(record.Document).Values.ToJsonString();

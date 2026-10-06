@@ -26,4 +26,39 @@ public class CoreFieldsTests
         Assert.True(field.Required);
         Assert.Equal("list", field.Type);
     }
+
+    [Fact]
+    public void A_template_may_choose_the_server_columns_of_its_environments()
+    {
+        var template = new TemplateDefinition
+        {
+            Fields =
+            [
+                new FieldDefinition
+                {
+                    Key = "environments",
+                    Section = "environments",
+                    Label = "Servers",
+                    Type = "list",
+                    Settings = F.Obj("""{"itemType":"server","itemSettings":{"columns":["host","aliases","platform","environment"]}}"""),
+                    Order = 10,
+                },
+            ],
+        };
+
+        var field = CoreFields.WithCore(template).Fields.Single(f => f.Key == "environments");
+
+        Assert.Equal("""{"itemType":"server","itemSettings":{"columns":["host","aliases","platform","environment"]}}""", field.Settings!.ToJsonString());
+    }
+
+    [Fact]
+    public void Settings_of_another_item_type_are_not_taken()
+    {
+        var template = new TemplateDefinition
+        {
+            Fields = [new FieldDefinition { Key = "environments", Section = "environments", Label = "Servers", Type = "list", Settings = F.Obj("""{"itemType":"hostName"}""") }],
+        };
+
+        Assert.Equal("""{"itemType":"server"}""", CoreFields.WithCore(template).Fields.Single(f => f.Key == "environments").Settings!.ToJsonString());
+    }
 }

@@ -43,12 +43,15 @@ public class SampleContentTests
     }
 
     [Fact]
-    public void The_knowledge_entries_are_the_briefs_six()
+    public void The_knowledge_entries_are_the_database_samples_three_and_the_briefs_six()
     {
         var entries = SampleData.KnowledgeEntries(new SampleDates(SampleDates.BriefToday));
 
         Assert.Equal(
             [
+                (45L, "SQLCLUS01", "Nadia Kerr", new DateTime(2026, 9, 21, 15, 0, 0)),
+                (41L, "Payroll database", "Nadia Kerr", new DateTime(2026, 9, 17, 15, 0, 0)),
+                (39L, "SQLCLUS01", "Nadia Kerr", new DateTime(2026, 9, 15, 15, 0, 0)),
                 (31L, "Payroll export feed", "Marcus Lee", new DateTime(2026, 9, 12, 15, 0, 0)),
                 (27L, "SAML sign-in connector", "Dana Whitfield", new DateTime(2026, 8, 2, 15, 0, 0)),
                 (24L, "Nightly roster sync", "Dana Whitfield", new DateTime(2026, 6, 20, 15, 0, 0)),
@@ -69,6 +72,7 @@ public class SampleContentTests
             {
                 SampleData.HarborHrInput(dates), SampleData.PayrollExportFeedInput(dates), SampleData.NightlyRosterSyncInput(), SampleData.SamlSignInConnectorInput(),
                 SampleData.PermitPortalInput(), SampleData.KeystoneAccessInput(), SampleData.ManagementConsoleInput(dates),
+                SampleData.SqlClus01Input(dates), SampleData.PayrollDatabaseInput(dates),
             }.Select(i => $"{i.OwnerEmail} {i.Document}")
             .Concat(SampleData.KnowledgeEntries(dates).Select(e => $"{e.Entry.Symptoms} {e.Entry.Cause} {e.Entry.Solution}")));
 

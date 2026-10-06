@@ -5,12 +5,19 @@ using Vitals.Data.Records;
 
 namespace Vitals.Api.Endpoints;
 
-/// <summary>Actions on a system or a component alike (spec 5, records/{id}): restore and the template upgrade.</summary>
+/// <summary>Systems and components alike (spec 5, records/…): the record picker's lookup, restore and the template upgrade.</summary>
 public static class RecordEndpoints
 {
     public static RouteGroupBuilder MapRecordEndpoints(this RouteGroupBuilder api)
     {
         var records = api.MapGroup("/records").WithTags("Records");
+
+        records.MapGet("/lookup", async (RecordService service, CancellationToken cancellationToken, string? q = null, int limit = RecordService.DefaultLookupLimit) =>
+                ApiResults.Ok(await service.LookupAsync(new RecordLookupQuery(q, limit), cancellationToken), list => list.Select(RecordLookupItemResponse.From).ToList()))
+            .Produces<List<RecordLookupItemResponse>>()
+            .ProducesValidationProblem()
+            .WithName("LookupRecords")
+            .WithSummary("The record picker: active systems, then components, whose name or an alias contains q (ignoring case; names that start with it first), then host names that start with q, each saying where it sits. q is trimmed, at most 100 characters; under 2 characters finds nothing. limit (1 to 50, default 20) applies to each of the three.");
 
         records.MapPost("/{id:guid}/restore", async (Guid id, RecordService service, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await service.RestoreAsync(id, cancellationToken), RecordResponse.From))
