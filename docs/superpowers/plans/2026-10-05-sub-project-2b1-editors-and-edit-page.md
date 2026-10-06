@@ -9092,7 +9092,11 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-To be filled in when the branch merges (with plan 2b-2): delivery, final counts, divergences from the plan, still open.
+- **Delivery:** plan 2b-1 ships as its own pull request from `feature/2b-editing`. Plan 2b-2 follows on a branch from main after it merges.
+- **Final counts:** Core 429, Data 588, Api 666, with 0 warnings. The client has 457 tests, lint is clean and `check:api` is up to date. The build's checks pass: no inline script, no `eval` or `new Function`, and bundles within budget. Playwright passes 21 tests.
+- **Divergences:** none in the code. Every task was applied verbatim, and every fails-first step failed as written. Commit trailers name the model that wrote each commit. The first `npm run e2e` failed because this machine had no Playwright headless shell; `npm run e2e:install` fixed it.
+- **Reviews:** none, as Michael chose on 2026-10-05. The plan's code was reviewed while it was written.
+- **Still open:** see "Next: plan 2b-2".
 
 ## Next: plan 2b-2
 
