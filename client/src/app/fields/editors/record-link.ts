@@ -26,7 +26,7 @@ import { FieldEditorBase, FieldErrorsView, FieldMarksView, as, describedBy, mess
       <div class="fgrid" [class.fgrid--tight]="ariaLabel()">
         <div class="field">
           <label [class]="ariaLabel() ? 'sr-only' : 'help'" [for]="id + '-record'">{{ labels.recordId }}</label>
-          <span class="select select--block">
+          <span class="select select--block select--lg">
             <select [id]="id + '-record'" [formField]="recordId()" [attr.aria-invalid]="recordErrors().length > 0 || null" [attr.aria-describedby]="recordErrors().length > 0 ? id + '-record-err' : null">
               <option value="">Choose a system</option>
               @for (choice of choices(); track choice.id) {
@@ -39,7 +39,7 @@ import { FieldEditorBase, FieldErrorsView, FieldMarksView, as, describedBy, mess
         </div>
         <div class="field">
           <label [class]="ariaLabel() ? 'sr-only' : 'help'" [for]="id + '-type'">{{ labels.linkType }}</label>
-          <span class="select select--block">
+          <span class="select select--block select--lg">
             <select [id]="id + '-type'" [formField]="linkType()" [attr.aria-invalid]="typeErrors().length > 0 || null" [attr.aria-describedby]="typeErrors().length > 0 ? id + '-type-err' : null">
               <option value="">No link type</option>
               @for (type of linkTypes(); track type.code) {

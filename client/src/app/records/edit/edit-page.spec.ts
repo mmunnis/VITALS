@@ -323,6 +323,56 @@ describe('EditPage', () => {
     expect(words(harness.routeNativeElement!.querySelector('h1'))).toBe('This record doesn’t exist or was deleted');
   });
 
+  describe('adding a field to this record', () => {
+    const fieldTypes = [
+      { key: 'text', displayName: 'Text', description: 'Plain text, on one line or several.', isSensitive: false, isScalar: true, settingsSchema: {} },
+      { key: 'list', displayName: 'List', description: 'A repeating list of one kind of value.', isSensitive: false, isScalar: false, settingsSchema: {} },
+      { key: 'hologram', displayName: 'Hologram', description: 'Not known here.', isSensitive: false, isScalar: false, settingsSchema: {} },
+    ];
+
+    it('asks for a type, then its label and section, and adds the field empty to the record', async () => {
+      const page = await openEditPage(harness, harborHr());
+      button(page, 'Add field to this record').click();
+      (await vi.waitFor(() => http.expectOne('/api/v1/field-types'))).flush(fieldTypes);
+      await harness.fixture.whenStable();
+      const dialog = page.querySelector('app-add-field-dialog dialog')!;
+
+      expect(words(dialog.querySelector('#af-lede'))).toBe('The field is added to Harbor HR only. To add it to every Vended System, edit the template instead.');
+      expect([...dialog.querySelectorAll('.type')].map((tile) => words(tile))).toEqual(['TXT Text Plain text, on one line or several.', 'LIST List A repeating list of one kind of value.']);
+
+      (dialog.querySelector('.type') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      expect([...dialog.querySelectorAll<HTMLOptionElement>('#af-section option')].map((o) => o.textContent?.trim())).toEqual([
+        'Overview', 'Environments', 'Support contacts', 'Vendor', 'License and contract', 'Certificates and secrets', 'Operations', 'A new section…',
+      ]);
+      button(dialog as HTMLElement, 'Add field').click();
+      await harness.fixture.whenStable();
+      expect(words(dialog.querySelector('.ferror'))).toBe('Enter a label.');
+
+      typeInto(dialog.querySelector('#af-label')!, 'Disaster recovery site');
+      const section = dialog.querySelector<HTMLSelectElement>('#af-section')!;
+      section.value = '';
+      section.dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+      typeInto(dialog.querySelector('#af-section-title')!, 'Continuity');
+      button(dialog as HTMLElement, 'Add field').click();
+      await harness.fixture.whenStable();
+
+      expect(dialog.hasAttribute('open')).toBe(false);
+      expect(words(page.querySelector('#es-continuity .fset__head'))).toBe(
+        '09 Continuity This record only Edited Not part of the Vended System template. Other records don’t get these fields.',
+      );
+      await vi.waitFor(() => expect(document.activeElement).toBe(page.querySelector('#w-disasterRecoverySite input')));
+      expect(words(page.querySelector('.edit-head__meta'))).toBe('Template: Vended System (v1) · 2 fields added to this record');
+      expect(words(page.querySelector('.savebar__status'))).toContain('1 unsaved change');
+
+      button(page, 'Remove “Disaster recovery site”').click();
+      await harness.fixture.whenStable();
+      expect(page.querySelector('#es-continuity')).toBeNull();
+      expect(words(page.querySelector('.savebar__status'))).toContain('No unsaved changes');
+    });
+  });
+
   describe('unsaved changes', () => {
     async function changed(): Promise<HTMLElement> {
       const page = await openEditPage(harness, harborHr());

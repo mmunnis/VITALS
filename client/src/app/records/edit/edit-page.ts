@@ -21,7 +21,8 @@ import { SystemChoices } from '../../shared/system-choices.service';
 import { ToastService } from '../../shared/toast.service';
 import { UnsavedChanges, type UnsavedWork } from '../../shared/unsaved-changes';
 import { type RecordKind, RecordsService } from '../records.service';
-import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSections, recordDraft, updateRequest } from './edit-model';
+import { AddFieldDialog, type AddedField } from './add-field-dialog';
+import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSections, emptyValue, recordDraft, updateRequest } from './edit-model';
 import { EditOutline, type OutlineEntry, type SectionStatus } from './edit-outline';
 import { EditSectionView } from './edit-section';
 import { type PathName, type PlacedError, type ServerError, describePath, isServerError, placeErrors, standing } from './error-paths';
@@ -56,7 +57,7 @@ interface Failure {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
+  imports: [AddFieldDialog, EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
   providers: [
     provideFieldTypes(),
     { provide: EditContext, useExisting: forwardRef(() => EditPage) },
@@ -527,6 +528,48 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     }
   }
 
+  /** Every field key the record has: a field added here needs a key of its own. */
+  protected readonly fieldKeys = computed(() => {
+    const record = this.baseline();
+    return new Set([...(record?.layout.flatMap((s) => s.fields.map((f) => f.key)) ?? []), ...this.draft().extraFields.map((f) => f.key), ...Object.keys(this.draft().values)]);
+  });
+
+  /** Every section key the record has, its own sections with no fields included. */
+  protected readonly sectionKeys = computed(() => new Set([...(this.baseline()?.layout.map((s) => s.key) ?? []), ...this.draft().extraSections.map((s) => s.key)]));
+
+  /** Fields added on this page, which can be taken off again before saving. */
+  protected readonly removable = computed(() => {
+    const saved = new Set(this.baseline()?.extraFields.map((field) => field.key) ?? []);
+    return (key: string) => !saved.has(key) && this.draft().extraFields.some((field) => field.key === key);
+  });
+
+  /** "Add field to this record" added a field (and maybe its section): it joins the draft, empty, and takes focus. */
+  protected fieldAdded(added: AddedField): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      extraSections: added.section ? [...draft.extraSections, added.section] : draft.extraSections,
+      extraFields: [...draft.extraFields, added.field],
+      values: { ...draft.values, [added.field.key]: emptyValue(added.field, this.types) },
+    }));
+    this.focusSoon(`#w-${added.field.key} app-field-editor :is(input, select, textarea, [contenteditable="true"], button)`);
+  }
+
+  /** Takes off a field added on this page, and its section when that was added with it and is now empty. */
+  protected removeField(key: string): void {
+    const savedSections = new Set(this.baseline()?.extraSections.map((section) => section.key) ?? []);
+    this.draft.update((draft) => {
+      const field = draft.extraFields.find((f) => f.key === key);
+      const extraFields = draft.extraFields.filter((f) => f.key !== key);
+      const values = { ...draft.values };
+      delete values[key];
+      const extraSections = draft.extraSections.filter(
+        (section) => savedSections.has(section.key) || section.key !== field?.section || extraFields.some((f) => f.section === section.key),
+      );
+      return { ...draft, extraFields, extraSections, values };
+    });
+    this.focusLater('.addfield');
+  }
+
   /** "Go to the first required field" (a new record's notice). */
   protected goToFirstRequired(): void {
     const first = this.toFill()[0];
@@ -558,6 +601,20 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   private focusLater(selector: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  /** Puts focus on an element once it is on the page (a new field's editor loads first). */
+  private focusSoon(selector: string): void {
+    afterNextRender(() => this.focusWhenThere(selector, 20), { injector: this.injector });
+  }
+
+  private focusWhenThere(selector: string, tries: number): void {
+    const target = this.host.nativeElement.querySelector<HTMLElement>(selector);
+    if (target) {
+      target.focus();
+    } else if (tries > 0) {
+      setTimeout(() => this.focusWhenThere(selector, tries - 1), 25);
+    }
   }
 }
 

@@ -147,8 +147,19 @@
           <app-identity-section [draft]="form" [kind]="r.kind" [system]="system()" [edited]="changedColumns()" [status]="status(identityKey)" />
 
           @for (section of sections(); track section.key; let i = $index) {
-            <app-edit-section [section]="section" [number]="number(i)" [values]="form.values" [marks]="marks()" [status]="status(section.key)" [templateName]="r.templateName" />
+            <app-edit-section
+              [section]="section"
+              [number]="number(i)"
+              [values]="form.values"
+              [marks]="marks()"
+              [status]="status(section.key)"
+              [templateName]="r.templateName"
+              [removable]="removable()"
+              (removed)="removeField($event)"
+            />
           }
+
+          <button class="addfield" type="button" (click)="addField.open()"><app-icon name="plus" />Add field to this record</button>
 
           <div class="savebar" role="region" aria-label="Save">
             <div class="savebar__status">
@@ -185,6 +196,7 @@
         <app-edit-outline [entries]="outline()" [required]="required().length" [filled]="filled()" (jump)="jump($event)" />
       </div>
       <app-leave-dialog [name]="r.name" [changes]="changes()" />
+      <app-add-field-dialog #addField [name]="r.name" [templateName]="r.templateName" [sections]="sections()" [fieldKeys]="fieldKeys()" [sectionKeys]="sectionKeys()" (added)="fieldAdded($event)" />
     }
   </section>
 } @else {
