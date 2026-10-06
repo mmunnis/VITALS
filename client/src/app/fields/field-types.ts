@@ -1,6 +1,6 @@
 import { type Provider, inject } from '@angular/core';
 import { booleanDraft, ipsDraft, newId, numberDraft, OBJECT_PARTS, objectDraft, textDraft } from './drafts';
-import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf, isKnownType, readOnlyEditor } from './field-type';
+import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf, isKnownType } from './field-type';
 import { AttachmentDisplay } from './types/attachment';
 import { CertificateDisplay } from './types/certificate';
 import { CheckboxDisplay } from './types/checkbox';
@@ -73,7 +73,8 @@ export const FIELD_TYPES: FieldTypes = {
   // The server counts any non-empty text as a value, white space included (RichTextFieldType.HasValue).
   richText: {
     display: RichTextDisplay,
-    editor: readOnlyEditor,
+    // Tiptap is loaded with this editor only, so it stays out of the main bundle.
+    editor: () => import('./editors/rich-text').then((m) => m.RichTextEditor),
     isEmpty: (value) => typeof value !== 'string' || value.length === 0,
     layout: wide,
     toDraft: asText,

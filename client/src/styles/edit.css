@@ -567,3 +567,28 @@ fieldset.plain:disabled .input, fieldset.plain:disabled .tplcard, fieldset.plain
 /* Added for the built editors: the rows of a list of plain values */
 .lrows { display: flex; flex-direction: column; gap: var(--s-2); }
 .lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); align-items: start; }
+
+/* Added for the rich-text editor (Tiptap): the rules ProseMirror needs, which Tiptap would otherwise inject into the
+   page, the placeholder, a pressed format, a field with a problem, and the link address row */
+.ProseMirror { position: relative; word-wrap: break-word; white-space: pre-wrap; white-space: break-spaces; font-variant-ligatures: none; font-feature-settings: "liga" 0; }
+.ProseMirror [contenteditable="false"] { white-space: normal; }
+.ProseMirror [contenteditable="false"] [contenteditable="true"] { white-space: pre-wrap; }
+.ProseMirror pre { white-space: pre-wrap; }
+img.ProseMirror-separator { display: inline !important; border: none !important; margin: 0 !important; width: 0 !important; height: 0 !important; }
+.ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; margin: 0; }
+.ProseMirror-gapcursor::after { content: ""; display: block; position: absolute; top: calc(-1 * var(--line-2)); width: var(--s-5); border-top: var(--line) solid var(--c-ink); animation: pm-cursor-blink 1.1s steps(2, start) infinite; }
+@keyframes pm-cursor-blink { to { visibility: hidden; } }
+.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection * { caret-color: transparent; }
+.rtx__area.rte { max-width: none; }
+.rtx__area.rte > * + * { margin-top: 0; }
+.rtx__area p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--c-steel); }
+.rtx__area .tableWrapper { overflow-x: auto; }
+.rtx__btn[aria-pressed="true"] { background: var(--c-block); color: var(--c-on-block); }
+.rtx.is-invalid { border-color: var(--c-red); box-shadow: inset var(--line-3) 0 0 var(--c-red); }
+.rtx__link { display: flex; align-items: flex-end; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-2); border-bottom: var(--line) solid var(--c-hairline); background: var(--c-panel); }
+.rtx__link .field { flex: 1 1 var(--qbox-w); }
+@media (forced-colors: active) {
+  .rtx__btn[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}

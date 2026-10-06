@@ -8,6 +8,7 @@ import { filter } from 'rxjs';
 import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
+import { provideFieldTypes } from '../fields/field-types';
 import { RecordContext } from '../fields/record-context';
 import { formatDay } from '../shared/dates';
 import { Icon } from '../shared/icon';
@@ -42,7 +43,8 @@ interface OutlineItem {
 @Component({
   selector: 'app-record-page',
   imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
-  providers: [{ provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
+  // The field types (and every display) load with the record screens, not with the sign-in page.
+  providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './record-page.html',
 })
