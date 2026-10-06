@@ -5,8 +5,7 @@ import type { Attachment, LookupValue } from '../../api/types';
 import { CLOCK } from '../../shared/dates';
 import { LookupsService } from '../../shared/lookups.service';
 import { RecordNames } from '../../shared/record-names.service';
-import { SystemChoices } from '../../shared/system-choices.service';
-import { words } from '../../testing';
+import { lookupItem, words } from '../../testing';
 import { EditContext } from '../edit-context';
 import { provideFieldTypes } from '../field-types';
 import { TestEditContext, part, placeErrors, renderEditor, typeInto } from './testing';
@@ -35,7 +34,6 @@ describe('the composite editors', () => {
         { provide: CLOCK, useValue: () => new Date('2026-10-03T12:00:00Z') },
         { provide: LookupsService, useValue: { values: (category: string) => values[category] ?? [], label: (_c: string, code: string) => code } },
         { provide: RecordNames, useValue: { find } },
-        SystemChoices,
       ],
     });
     context = TestBed.inject(EditContext) as TestEditContext;
@@ -290,30 +288,55 @@ describe('the composite editors', () => {
   });
 
   describe('links to a system', () => {
-    it('chooses a system by name and a link type, and names a component it already points at', async () => {
-      find.mockResolvedValue({ id: 'comp-1', name: 'Payroll export feed', kind: 'component' });
+    it('shows the record the field points at, with its link type, and changes it with the record picker', async () => {
+      find.mockResolvedValue({ id: 'comp-1', name: 'Payroll export feed', kind: 'component', templateId: '5eed0000-0000-7000-8000-000000000003', templateName: 'Interface', systemName: 'Harbor HR' });
       const http = TestBed.inject(HttpTestingController);
-      const rendered = renderEditor('recordLink', { id: 'l-1', recordId: 'comp-1', linkType: 'depends-on' }, { label: 'Upstream system' });
-      const systems = await vi.waitFor(() => http.expectOne((r) => r.url === '/api/v1/systems' && r.params.get('pageSize') === '200'));
-      systems.flush({
-        items: [{ id: 'sys-1', name: 'Active Directory' }, { id: 'sys-2', name: 'Keystone Access' }],
-        total: 2,
-        page: 1,
-        pageSize: 200,
-      });
-      const editor = await rendered;
+      const editor = await renderEditor('recordLink', { id: 'l-1', recordId: 'comp-1', linkType: 'depends-on' }, { label: 'Upstream system', help: 'A field links one way.' });
+      await vi.waitFor(() => expect(editor.element.querySelector('.target')).not.toBeNull());
       await editor.settle();
-      const [record, type] = [...editor.element.querySelectorAll('select')];
 
-      expect([...record!.options].map((o) => o.textContent?.trim())).toEqual(['Choose a system', 'Active Directory', 'Keystone Access', 'Payroll export feed (component)']);
-      expect(record!.value).toBe('comp-1');
-      expect([...type!.options].map((o) => o.textContent?.trim())).toEqual(['No link type', 'Depends on', 'Replaced by']);
+      expect(words(editor.element.querySelector('.target'))).toBe('IFC Payroll export feed Interface in Harbor HR Change the record Upstream system links to');
+      const type = editor.element.querySelector('select')!;
+      expect([...type.options].map((o) => o.textContent?.trim())).toEqual(['No link type', 'Depends on', 'Replaced by']);
+      expect(type.value).toBe('depends-on');
 
-      record!.value = 'sys-2';
-      record!.dispatchEvent(new Event('input'));
-      record!.dispatchEvent(new Event('change'));
+      editor.element.querySelector<HTMLButtonElement>('.target .btn')!.click();
+      await editor.settle();
+      const box = editor.element.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+      expect(box.value).toBe('Payroll export feed');
+      expect(box.getAttribute('aria-labelledby')).toMatch(/-l$/);
+      (await vi.waitFor(() => http.expectOne((r) => r.url === '/api/v1/records/lookup'))).flush([
+        lookupItem({ recordId: 'sys-2', name: 'Keystone Access' }),
+      ]);
+      await editor.settle();
+      editor.element.querySelector<HTMLElement>('.opt')!.click();
+      await editor.settle();
+
       expect(editor.value()).toMatchObject({ id: 'l-1', recordId: 'sys-2', linkType: 'depends-on' });
+      expect(words(editor.element.querySelector('.target'))).toBe('A Keystone Access System, class A Change the record Upstream system links to');
       http.verify();
+    });
+
+    it('says when the record it points at no longer exists', async () => {
+      find.mockResolvedValue(null);
+      const editor = await renderEditor('recordLink', { id: 'l-1', recordId: 'gone-1', linkType: '' });
+      await vi.waitFor(() => expect(editor.element.querySelector('.target')).not.toBeNull());
+
+      expect(words(editor.element.querySelector('.target'))).toBe('? A record that no longer exists gone-1 Change');
+    });
+
+    it('puts the picker in an empty field, leaving out the record being edited', async () => {
+      const editor = await renderEditor('recordLink', null, { label: 'Upstream system' });
+      const http = TestBed.inject(HttpTestingController);
+      const box = editor.element.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+      expect(box.placeholder).toBe('Find a system, component, database or host name');
+
+      box.value = 'rec';
+      box.dispatchEvent(new Event('input'));
+      (await vi.waitFor(() => http.expectOne((r) => r.url === '/api/v1/records/lookup'))).flush([lookupItem({ recordId: 'rec-1', name: 'This record' }), lookupItem({ recordId: 'erp', name: 'Riverton ERP' })]);
+      await editor.settle();
+
+      expect([...editor.element.querySelectorAll('.opt__name')].map((name) => words(name))).toEqual(['Riverton ERP']);
     });
   });
 });
