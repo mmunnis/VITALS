@@ -35,7 +35,7 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
         var settings = await (await admin.Client.GetAsync("/api/v1/settings")).JsonAsync();
 
         Assert.Equal(
-            ["Developed System", "Integration", "Interface", "Scheduled Job", "Vended System"],
+            ["Database", "Database server", "Developed System", "Integration", "Interface", "Scheduled Job", "Vended System"],
             templates.Select(t => t!["name"]!.GetValue<string>()));
         Assert.Equal(Vitals.Data.Seeding.SeededTemplates.VendedSystemId, templates.Single(t => t!["name"]!.GetValue<string>() == "Vended System")!.Id());
         Assert.Equal(
