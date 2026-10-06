@@ -5,7 +5,10 @@ namespace Vitals.Core.Templates;
 
 /// <summary>
 /// Sections and fields every template has (spec 4.2). Templates may override label, help, order,
-/// required and pinned for core fields, but never their type, section or settings.
+/// required and pinned for core fields, but never their type or section. Their settings stay the core ones, except
+/// that a re-declared core list of the same item type keeps its own item settings: a template chooses the server
+/// columns of its environments (sub-project 2 spec 3a). Any other list setting a template re-declares is checked by the
+/// validator and then left out.
 /// </summary>
 public static class CoreFields
 {
@@ -52,11 +55,17 @@ public static class CoreFields
             }
 
             fields.Add(field.Key is { } key && coreFields.Remove(key, out var core)
-                ? core with { Label = field.Label, Help = field.Help, Order = field.Order, Required = field.Required, Pinned = field.Pinned }
+                ? core with { Label = field.Label, Help = field.Help, Order = field.Order, Required = field.Required, Pinned = field.Pinned, Settings = SettingsOf(core, field) }
                 : field);
         }
 
         fields.AddRange(CreateFields().Where(f => coreFields.ContainsKey(f.Key)));
         return new TemplateDefinition { Sections = sections, Fields = fields };
     }
+
+    /// <summary>The core settings, with the declared item settings when the declaration keeps the core shape.</summary>
+    private static JsonObject? SettingsOf(FieldDefinition core, FieldDefinition declared) =>
+        declared.Settings?["itemSettings"] is JsonObject itemSettings && FieldShape.SameShape(core, declared)
+            ? new JsonObject { ["itemType"] = core.Settings?["itemType"]?.DeepClone(), ["itemSettings"] = itemSettings.DeepClone() }
+            : core.Settings;
 }
