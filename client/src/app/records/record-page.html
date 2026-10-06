@@ -36,6 +36,7 @@
       </nav>
       <div class="actions">
         @if (canEdit() && !r.isArchived) {
+          <button class="btn" type="button" (click)="archiveDialog.open('archive')"><app-icon name="archive" />Archive {{ r.kind }}</button>
           <button class="btn" type="button" [disabled]="reviewedToday()" (click)="reviewDialog.open()">
             <app-icon name="check" /><span>{{ reviewedToday() ? 'Reviewed today' : 'Mark reviewed' }}</span>
           </button>
@@ -47,6 +48,7 @@
       </div>
     </div>
     <app-review-dialog #reviewDialog [recordId]="r.id" [name]="r.name" [cycleDays]="cycleDays()" (reviewed)="reviewed($event)" />
+    <app-archive-dialog #archiveDialog [record]="r" [system]="parentSystem()" (done)="archiveChanged($event)" />
     <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
     @if (lookups.failed()) {
@@ -118,9 +120,12 @@
       <div class="arch" role="region" aria-labelledby="arch-title">
         <div class="arch__k hatch" aria-hidden="true"><span>Archived</span></div>
         <div class="arch__txt">
-          <strong id="arch-title">This {{ r.kind }} is archived</strong>
-          <p>It reads as before, but nothing on it can change until it is restored. Its certificates and secrets no longer count toward expiry reminders.</p>
+          <strong id="arch-title" tabindex="-1">This {{ r.kind }} is archived</strong>
+          <p>{{ archivedText() }}</p>
         </div>
+        @if (canEdit()) {
+          <div class="arch__act"><button class="btn" type="button" (click)="archiveDialog.open('restore')"><app-icon name="retry" />Restore</button></div>
+        }
       </div>
     }
 

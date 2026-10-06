@@ -10,12 +10,13 @@ import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { provideFieldTypes } from '../fields/field-types';
 import { RecordContext } from '../fields/record-context';
-import { formatDay } from '../shared/dates';
+import { formatDay, formatMoment } from '../shared/dates';
 import { Handover } from '../shared/handover';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
+import { ArchiveDialog } from './archive-dialog';
 import { CreateDialog } from './create-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
@@ -46,7 +47,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
+  imports: [ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -260,6 +261,35 @@ export class RecordPage implements RecordContext {
       this.host.nativeElement.querySelectorAll('.record__main .rsec').forEach((section) => observer.observe(section));
       onCleanup(() => observer.disconnect());
     });
+  }
+
+  /**
+   * What the archived banner says: who archived the record and its components, when, and what that means. (Archiving
+   * is the last change an archived record has, so its "updated" columns say who and when.)
+   */
+  protected readonly archivedText = computed(() => {
+    const r = this.loaded();
+    if (!r) {
+      return '';
+    }
+
+    const count = r.components.reduce((n, c) => n + 1 + c.children.length, 0);
+    const parts = r.kind === 'system' ? 'component' : 'sub-component';
+    const what = count === 0 ? r.name : `${r.name} and its ${count === 1 ? `1 ${parts}` : `${count} ${parts}s`}`;
+    const they = count === 0 ? ['It reads', 'it', 'it is', 'It is'] : ['They read', 'them', 'they are', 'They are'];
+    return `${r.updatedBy} archived ${what} on ${formatMoment(r.updatedAt)}. ${they[0]} as before, but nothing on ${they[1]} can change until ${they[2]} restored. ${they[3]} left out of the Systems list unless “Show archived” is on, and out of expiry reminders.`;
+  });
+
+  /** The record was archived or restored: the page shows it as it is now, and says so. */
+  protected archiveChanged(changed: RecordResponse): void {
+    const count = changed.components.reduce((n, c) => n + 1 + c.children.length, 0);
+    this.record.update(() => changed);
+    this.toasts.show(
+      changed.isArchived
+        ? `Archived ${changed.name}${count === 0 ? '' : ` and its ${count === 1 ? '1 component' : `${count} components`}`}.`
+        : `Restored ${changed.name}.`,
+    );
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(changed.isArchived ? '#arch-title' : '#rec-title')?.focus(), { injector: this.injector });
   }
 
   /** A review was recorded: the plate shows the new dates at once, and focus returns to the record's name. */

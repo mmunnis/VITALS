@@ -398,6 +398,50 @@ describe('RecordPage: Mark reviewed', () => {
     expect(page.querySelector('[aria-labelledby="done-title"]')).toBeNull();
   });
 
+  it('archives the system with its components after naming them, and restores the same batch', async () => {
+    const page = await open();
+    const button = (name: string) => [...page.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!;
+    button('Archive system').click();
+    await harness.fixture.whenStable();
+    const dialog = page.querySelector('app-archive-dialog dialog')!;
+
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('#ar-lede'))).toBe('Harbor HR and its 1 component are archived together, as one batch. They stay readable, and restoring Harbor HR brings both back.');
+    expect([...dialog.querySelectorAll('.manifest li')].map((li) => words(li))).toEqual([
+      'A Harbor HR Vended System',
+      'Payroll export feed Developed · holds svc_harbor_sftp Interface',
+    ]);
+    expect(words(dialog.querySelector('.callout'))).toBe(
+      'Two items expire within 30 days and will get no reminders The certificate harbor.riverton.example expires Oct 15. The secret svc_harbor_sftp on Payroll export feed expires Oct 31.',
+    );
+    expect(document.activeElement?.textContent?.trim()).toBe('Cancel');
+
+    button('Archive Harbor HR').click();
+    const remove = await vi.waitFor(() => http.expectOne({ method: 'DELETE', url: `/api/v1/systems/${HARBOR_ID}` }));
+    remove.flush(harbor({ isArchived: true, updatedBy: 'Marcus Lee', updatedAt: '2026-10-03T15:00:00Z' }));
+    await vi.waitFor(() => expect(page.querySelector('.arch')).not.toBeNull());
+    await harness.fixture.whenStable();
+
+    expect(words(page.querySelector('.arch'))).toBe(
+      'Archived This system is archived Marcus Lee archived Harbor HR and its 1 component on Oct 3, 2026. They read as before, but nothing on them can change until they are restored. ' +
+        'They are left out of the Systems list unless “Show archived” is on, and out of expiry reminders. Restore',
+    );
+    expect(show).toHaveBeenCalledWith('Archived Harbor HR and its 1 component.');
+    expect(document.activeElement?.id).toBe('arch-title');
+
+    button('Restore').click();
+    await harness.fixture.whenStable();
+    expect(words(dialog.querySelector('#ar-lede'))).toBe('Restores Harbor HR and the 1 component archived with it.');
+    expect(words(dialog.querySelector('.manifest__strip'))).toBe('Archived together on Oct 3, 2026 2 records');
+    button('Restore Harbor HR').click();
+    (await vi.waitFor(() => http.expectOne({ method: 'POST', url: `/api/v1/records/${HARBOR_ID}/restore` }))).flush(
+      { title: 'A system named Harbor HR already exists.', status: 409 },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await vi.waitFor(() => expect(words(dialog.querySelector('.dlg-err'))).toBe('A system named Harbor HR already exists.'));
+    expect(dialog.hasAttribute('open')).toBe(true);
+  });
+
   it('keeps “Edit” from archived records', async () => {
     expect(editLink(await open(harbor({ isArchived: true })))).toBeUndefined();
   });
