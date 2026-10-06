@@ -261,3 +261,17 @@
   --col-where: 300px;
   --col-date: 168px;
 }
+
+/* Sub-project 2b sizes, from the 2b samples (docs/design-samples/sub-project-2b/, approved 2026-10-05). Nothing above is
+   changed. */
+:root {
+  --classplate: 56px;
+  --fs-notice: 40px;
+  --tree-indent: 28px;
+  --review-max: 1180px;
+  --col-mark: 44px;
+  --col-chg-field: 300px;
+  --changes-w: 420px;
+  --tplcard-min: 220px;
+  --plist-k: 300px;
+}
