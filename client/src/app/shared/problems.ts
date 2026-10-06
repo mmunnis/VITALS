@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { ProblemDetails } from '../api/types';
+import type { ConflictProblem, ProblemDetails } from '../api/types';
 
 /**
  * What to tell people when a read fails (sub-project 2 spec 6), in the place that failed: the page around it keeps
@@ -47,4 +47,30 @@ function titleOf(error: unknown): string | null {
   }
 
   return null;
+}
+
+/** A refused save's problems by path (a 400 with `errors`), or null for any other failure. */
+export function validationErrors(error: unknown): Readonly<Record<string, readonly string[]>> | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 400 || !error.error || typeof error.error !== 'object') {
+    return null;
+  }
+
+  const errors = (error.error as { errors?: unknown }).errors;
+  return errors && typeof errors === 'object' && Object.keys(errors).length > 0 ? (errors as Record<string, readonly string[]>) : null;
+}
+
+/**
+ * A 409: someone else saved first when it carries the record's current stamp (spec 2, section 3, "Conflicts"), or a
+ * refusal to show as it is (archived meanwhile, a name taken). Null for any other failure.
+ */
+export function conflictOf(error: unknown): { readonly stamp: string | null; readonly title: string } | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return null;
+  }
+
+  const problem = (error.error && typeof error.error === 'object' ? error.error : {}) as ConflictProblem;
+  return {
+    stamp: typeof problem.currentConcurrencyStamp === 'string' ? problem.currentConcurrencyStamp : null,
+    title: titleOf(error) ?? 'Someone else changed this record.',
+  };
 }
