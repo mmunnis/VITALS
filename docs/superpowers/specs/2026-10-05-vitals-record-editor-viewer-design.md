@@ -257,7 +257,14 @@ If another gap shows up during planning, it is added in that phase's plan and re
 
 ## 9. Open points to settle in the phase plans
 
-- **2c samples first:** the upload states, the record picker and the database server's page and edit form get HTML samples for Michael's approval before the 2c plan. The "Add knowledge entry" dialog is already in the approved sample.
+- **2c samples approved** (2026-10-06, `docs/design-samples/sub-project-2c/`), together with these choices:
+  - **Size and type checks:** the browser refuses a wrong file type or an over-limit size before uploading. A small endpoint, open to Readers, tells the client the allowed extensions and the size limit.
+  - **Uploads into an attachment field** are stored at once. Discarding the edit leaves the file in the record's Attachments.
+  - **Alt text is required** when an image is inserted into rich text.
+  - **On-call panels:** a database server's panel lists "Systems that need it", and a database's panel lists "Required by", both gathered from the databases' reverse links.
+  - **Two uploads run at a time.**
+  - **The picker** hides the record itself, tags records that are already linked, and refuses a duplicate link of the same type.
+- **2c samples first (done):** the upload states, the record picker and the database server's page and edit form get HTML samples for Michael's approval before the 2c plan. The "Add knowledge entry" dialog is already in the approved sample.
 
 - **Size of 2a:** 2a is large: three small API additions plus a new list, two record pages, the field-type displays, the Knowledge list, the theme, the retry, and Playwright and axe. Its plan uses internal checkpoints (API, then the shared pieces and field displays, then the screens, then the end-to-end tests), each committed with the suite green. If the plan exceeds about 12 tasks, it is split into 2a-1 and 2a-2.
 
