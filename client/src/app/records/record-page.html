@@ -43,6 +43,7 @@
           @if (r.kind === 'system' || (r.parentComponentId === null && parentSystem())) {
             <button class="btn" type="button" (click)="createDialog.open()"><app-icon name="plus" />Add component</button>
           }
+          <button class="btn" type="button" (click)="knowledgeDialog.open()"><app-icon name="plus" />Add knowledge entry</button>
           <a class="btn btn--primary" [routerLink]="['/' + (r.kind === 'system' ? 'systems' : 'components'), r.id, 'edit']"><app-icon name="edit" />Edit</a>
         }
       </div>
@@ -51,6 +52,7 @@
     <app-archive-dialog #archiveDialog [record]="r" [system]="parentSystem()" (done)="archiveChanged($event)" />
     <app-add-link-dialog #addLinkDialog [record]="r" [system]="parentSystem()" [links]="linkList()" (added)="linkAdded($event)" />
     <app-remove-link-dialog #removeLinkDialog [record]="r" [system]="parentSystem()" (removed)="linkRemoved($event)" />
+    <app-knowledge-dialog #knowledgeDialog [record]="r" (saved)="entrySaved($event, !knowledgeDialog.wasEditing)" />
     <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
     @if (lookups.failed()) {
@@ -219,18 +221,27 @@
           </section>
         }
 
-        @if (entryList().length > 0 || entries.error()) {
+        @if (hasKnowledge()) {
           <section class="rsec" id="sec-panel-knowledge" aria-labelledby="h-panel-knowledge">
             <div class="rsec__head">
               <span class="rsec__no">{{ number(1 + (otherComponents().length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0) + (attachments().length > 0 ? 1 : 0)) }}</span>
               <h2 class="rsec__title" id="h-panel-knowledge" tabindex="-1">Common problems and solutions</h2>
-              <span class="rsec__end">Newest first</span>
+              <span class="rsec__end">
+                @if (entryList().length > 0) {
+                  <span>Newest first</span>
+                }
+                @if (canEdit() && !r.isArchived) {
+                  <button class="btn btn--sm" type="button" (click)="knowledgeDialog.open()"><app-icon name="plus" size="xs" />Add knowledge entry</button>
+                }
+              </span>
             </div>
             <div class="rsec__body rsec__body--flush">
               @if (entries.error()) {
                 <p class="rsec__group">The knowledge entries didn’t load. <button class="linkbtn" type="button" (click)="entries.reload()">Try again</button></p>
+              } @else if (entryList().length === 0) {
+                <p class="rsec__group muted">No problems recorded yet. When someone fixes something on {{ r.name }}, choose “Add knowledge entry” and write down the symptoms, the cause and the fix.</p>
               } @else {
-                <app-knowledge-entries [entries]="entryList()" [recordId]="r.id" />
+                <app-knowledge-entries [entries]="entryList()" [recordId]="r.id" [canEdit]="canEdit() && !r.isArchived" (edit)="knowledgeDialog.edit($event)" />
               }
             </div>
           </section>
