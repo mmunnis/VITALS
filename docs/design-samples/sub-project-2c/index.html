@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sub-project 2c screens</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sub-project 2c screens</h1>
+  <p class="lede">Uploading files, the record picker behind “Add link”, and the new database platforms. They use Direction A’s tokens unchanged (only a few new size tokens), the 2a app shell and the 2b notice plates and dialogs. Two shapes are new: the intake list, where each file has its own meter made of the secret countdown’s ticks, and the database rack, where every database shows the systems that need it. Each sample has controls at the top for its states.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · Harbor HR › Attachments, and the edit page</span>
+      <h2><a href="uploads.html">Uploading files</a></h2>
+      <p>A drop bay and “Add files” on the record page; several files at once, each with its own progress; files the API refuses, with what to do; a network failure with Try again; delete, and why a file in use can’t be deleted. On the edit page: an attachment field and inserting an image into rich text. “Add files” takes real files from your computer.</p>
+      <div class="screens">
+        <a href="uploads.html#panel">Attachments</a>
+        <a href="uploads.html#drag">Dragging</a>
+        <a href="uploads.html#uploading">Uploading</a>
+        <a href="uploads.html#refused">Refused</a>
+        <a href="uploads.html#network">Network failure</a>
+        <a href="uploads.html#done">Done</a>
+        <a href="uploads.html#delete">Delete</a>
+        <a href="uploads.html#inuse">Delete, in use</a>
+        <a href="uploads.html#field">Attachment field</a>
+        <a href="uploads.html#image">Insert image</a>
+        <a href="uploads.html#inserted">Image inserted</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · Harbor HR › Links</span>
+      <h2><a href="record-picker.html">Record picker</a></h2>
+      <p>“Add link”: the link type with what the other record shows, the picker’s results grouped as systems, components and databases, and host names, then the chosen record and how the link reads on both records. Removing a link, and the same picker in a “Link to a system” field. The picker is live: try “sql”, “hrsql” or “ad”.</p>
+      <div class="screens">
+        <a href="record-picker.html#open">Opened</a>
+        <a href="record-picker.html#short">Too short</a>
+        <a href="record-picker.html#results">Results</a>
+        <a href="record-picker.html#hosts">Host names</a>
+        <a href="record-picker.html#none">No matches</a>
+        <a href="record-picker.html#chosen">Chosen</a>
+        <a href="record-picker.html#added">Added</a>
+        <a href="record-picker.html#remove">Remove link</a>
+        <a href="record-picker.html#field">Link field</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · SQLCLUS01 and its Payroll database</span>
+      <h2><a href="database-server.html">Database server</a></h2>
+      <p>A two-node virtual cluster on the Database server template: “Clustered” and the generic host name pinned in the header, DNS aliases, instances, its servers with only host, aliases, platform and environment, and its databases with the systems that need each one. Its edit page, and the Payroll database’s own page.</p>
+      <div class="screens">
+        <a href="database-server.html#server">SQLCLUS01</a>
+        <a href="database-server.html#edit">SQLCLUS01, editing</a>
+        <a href="database-server.html#payroll">Payroll database</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Uploads:</strong> with four files going up at once, can you tell which are done, which are still going, and what to do about the ones that failed?</li>
+      <li><strong>Picker:</strong> is it clear, before you save, which record the link goes to, especially when you found it by a host name or a DNS alias?</li>
+      <li><strong>Both ways:</strong> does “How it will read” make the other side of the link (Required by, Integrated with, Replaces) obvious?</li>
+      <li><strong>Outage:</strong> on SQLCLUS01, how fast do you see which systems stop if it stops, and what to connect to?</li>
+      <li><strong>Keyboard:</strong> in Add link, Tab to the search box, type, use the arrow keys and Enter, and Esc to close the list.</li>
+      <li><strong>Phone:</strong> narrow the window to about 390px wide. Try light and dark.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Host names use the seeded data’s <code>riverton.example</code> domain, so Harbor HR reads slightly differently from the 2b samples. Only Harbor HR, the Payroll export feed, SQLCLUS01 and the Payroll database have pages here. Control borders use <code>--c-steel</code>. The 2c samples share their theme choice with each other.</p>
+  </section>
+</main>
+</body>
+</html>
