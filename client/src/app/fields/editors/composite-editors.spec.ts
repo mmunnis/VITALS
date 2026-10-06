@@ -143,13 +143,33 @@ describe('the composite editors', () => {
       expect(words(editor.element.querySelector('td.col-ip .ferror'))).toBe('10.20.4.311 is not a valid IPv4 address.');
     });
 
+    it('asks only for the parts a template chooses, with DNS aliases as chips and the platform as Physical or Virtual', async () => {
+      const cluster = { id: 's-n1', host: 'sqlclus01-n1.corp.riverton.example', aliases: ['hrsql-p02.corp.riverton.example'], platform: 'virtual', environment: 'Production', role: 'Kept', notes: 'Its name before the 2025 move' };
+      const editor = await renderEditor('server', [cluster], { list: true, settings: { columns: ['host', 'aliases', 'platform', 'environment'] } });
+      const row = editor.element.querySelector('tbody tr')!;
+
+      expect(words(editor.element.querySelector('thead'))).toBe('Environment Host name * (required) DNS aliases Platform Order and remove');
+      expect(words(editor.element.querySelector('.colnote'))).toBe('This template asks for host, DNS aliases, platform and environment. IP, role and URL aren’t used here.');
+      expect([...row.querySelectorAll('.hchip__v')].map((chip) => chip.textContent)).toEqual(['hrsql-p02.corp.riverton.example']);
+      expect(row.querySelector<HTMLInputElement>('.lampsel input[value="virtual"]')!.checked).toBe(true);
+      expect(row.querySelector('[aria-label="Notes, row 1"]')).toBeNull();
+
+      row.querySelector<HTMLInputElement>('.lampsel input[value="physical"]')!.click();
+      const box = row.querySelector<HTMLInputElement>('.hosts input')!;
+      typeInto(box, 'sqlprod.corp.riverton.example');
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await editor.settle();
+
+      expect(JSON.parse(JSON.stringify(editor.value()))).toEqual([{ ...cluster, platform: 'physical', aliases: ['hrsql-p02.corp.riverton.example', 'sqlprod.corp.riverton.example'], ips: '', url: '' }]);
+    });
+
     it('adds a server with an id of its own, and offers the first one when there are none', async () => {
       const editor = await renderEditor('server', [], { list: true });
       expect(words(editor.element.querySelector('.emptybox'))).toContain('No servers yet.');
 
       editor.element.querySelector<HTMLButtonElement>('.emptybox button')!.click();
       await editor.settle();
-      expect(JSON.parse(JSON.stringify(editor.value()))).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), host: '', ips: '', role: '', environment: '', url: '', notes: '' }]);
+      expect(JSON.parse(JSON.stringify(editor.value()))).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), host: '', platform: '', ips: '', aliases: [], role: '', environment: '', url: '', notes: '' }]);
       expect(document.activeElement?.id).toMatch(/-0-host$/);
     });
   });

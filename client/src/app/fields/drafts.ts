@@ -52,7 +52,7 @@ export const OBJECT_PARTS = {
   externalReference: ['source', 'externalId', 'name', 'url'],
   recordLink: ['recordId', 'linkType'],
   contact: ['name', 'role', 'phone', 'email', 'directoryUrl'],
-  server: ['host', 'role', 'environment', 'url', 'notes'],
+  server: ['host', 'platform', 'role', 'environment', 'url', 'notes'],
   certificate: ['subject', 'issuer', 'thumbprint', 'expiresOn', 'installedOn', 'renewalNotes'],
   secret: ['name', 'usedBy', 'location', 'owner', 'expiresOn'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
@@ -60,6 +60,11 @@ export const OBJECT_PARTS = {
 /** A server's IP addresses as one text, "10.20.4.11, 10.20.4.12" (the server splits it again on save). */
 export function ipsDraft(value: unknown): string {
   return typeof value === 'string' ? value : asArray(value).filter((ip): ip is string => typeof ip === 'string').join(', ');
+}
+
+/** A server's DNS aliases (or any list of host names) as the chips editor holds them: the names, in order. */
+export function namesDraft(value: unknown): string[] {
+  return asArray(value).filter((name): name is string => typeof name === 'string');
 }
 
 /** Read-model parts the server works out itself and ignores on a save. */

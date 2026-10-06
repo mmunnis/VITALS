@@ -1,5 +1,5 @@
 import { type Provider, inject } from '@angular/core';
-import { booleanDraft, ipsDraft, newId, numberDraft, OBJECT_PARTS, objectDraft, textDraft } from './drafts';
+import { booleanDraft, ipsDraft, namesDraft, newId, numberDraft, OBJECT_PARTS, objectDraft, textDraft } from './drafts';
 import { FIELD_TYPE_REGISTRY, type FieldLayout, type FieldShape, type FieldTypeEntry, type FieldTypes, UNKNOWN_FIELD_TYPE, entryOf, isKnownType } from './field-type';
 import { AttachmentDisplay } from './types/attachment';
 import { CertificateDisplay } from './types/certificate';
@@ -156,7 +156,7 @@ export const FIELD_TYPES: FieldTypes = {
     editor: () => import('./editors/server').then((m) => m.ServerEditor),
     isEmpty: (value) => member(value, 'host') === null,
     layout: block,
-    toDraft: (value) => ({ ...objectDraft(value, OBJECT_PARTS.server), ips: ipsDraft(asRecord(value)?.['ips']) }),
+    toDraft: (value) => ({ ...objectDraft(value, OBJECT_PARTS.server), ips: ipsDraft(asRecord(value)?.['ips']), aliases: namesDraft(asRecord(value)?.['aliases']) }),
   },
   certificate: {
     display: CertificateDisplay,

@@ -8,7 +8,7 @@ export const PART_LABELS: Readonly<Record<string, Readonly<Record<string, string
   recordLink: { recordId: 'System', linkType: 'Link type' },
   attachment: { attachmentIds: 'Files' },
   contact: { name: 'Name', role: 'Role', phone: 'Phone', email: 'Email', directoryUrl: 'Directory link', isInternal: 'Internal' },
-  server: { environment: 'Environment', host: 'Host name', ips: 'IP address', role: 'Role', url: 'URL', notes: 'Notes' },
+  server: { environment: 'Environment', host: 'Host name', aliases: 'DNS aliases', platform: 'Platform', ips: 'IP address', role: 'Role', url: 'URL', notes: 'Notes' },
   certificate: { subject: 'Subject', issuer: 'Issuer', thumbprint: 'Thumbprint', expiresOn: 'Expires', installedOn: 'Installed on', renewalNotes: 'Renewal notes' },
   secret: { name: 'Name', usedBy: 'Used by', location: 'Vault location', owner: 'Owner', expiresOn: 'Expires' },
 };

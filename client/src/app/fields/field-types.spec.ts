@@ -5,6 +5,7 @@ import { LookupsService } from '../shared/lookups.service';
 import { RecordNames } from '../shared/record-names.service';
 import { FIELD_TYPE_REGISTRY, type FieldShape, type FieldTypeEntry } from './field-type';
 import { FIELD_TYPES, UNKNOWN_FIELD_TYPE, fieldType as registryEntry, isEmptyValue as registryIsEmpty, layoutOf as registryLayout, provideFieldTypes } from './field-types';
+import { words } from '../testing';
 import { renderValue, shownText } from './testing';
 
 describe('the field-type registry', () => {
@@ -131,8 +132,10 @@ describe('the field-type registry', () => {
       expect(shownText(await renderValue('date', '31/01/2027'))).toBe('31/01/2027');
     });
 
-    it('shows a checkbox as Yes or No', async () => {
-      expect(shownText(await renderValue('checkbox', true))).toBe('Yes');
+    it('shows a checkbox as Yes, with its lamp lit, or No', async () => {
+      const yes = await renderValue('checkbox', true);
+      expect(shownText(yes)).toBe('Yes');
+      expect(yes.querySelector('.yes')).not.toBeNull();
       expect(shownText(await renderValue('checkbox', false))).toBe('No');
     });
 
@@ -167,6 +170,14 @@ describe('the field-type registry', () => {
       const host = await renderValue('hostName', 'sftp.northwind.example');
       expect(host.querySelector('.atag__v')?.textContent).toBe('sftp.northwind.example');
       expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Copy host name');
+      expect(host.querySelector('.atag__k')?.textContent).toBe('HOST');
+    });
+
+    it('shows a list of DNS aliases side by side, each tagged ALIAS', async () => {
+      const page = await renderValue('list', ['sqlprod.corp.riverton.example', 'payroll-db.corp.riverton.example'], { itemType: 'hostName' }, 'DNS aliases');
+
+      expect(page.querySelector('.hosttags')).not.toBeNull();
+      expect([...page.querySelectorAll('.atag')].map((tag) => words(tag))).toEqual(['ALIAS sqlprod.corp.riverton.example', 'ALIAS payroll-db.corp.riverton.example']);
     });
 
     it('shows an external reference’s ID and name, linked only to a web address', async () => {

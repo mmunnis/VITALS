@@ -4,6 +4,7 @@ import { FieldEditor } from '../field-editor';
 import { type EditField, FIELD_TYPE_REGISTRY, entryOf, isKnownType } from '../field-type';
 import { itemShape } from '../types/list';
 import { FieldErrorsView, FieldMarksView, describedBy } from './editor-base';
+import { HostList } from './host-list';
 import { ItemActions, ItemsEditorBase, addItem } from './items';
 import { UnknownEditor } from './unknown';
 
@@ -23,18 +24,31 @@ const NOUNS: Readonly<Record<string, string>> = {
 
 /**
  * A list of one type of value. Items whose type brings its own table or cards (servers, contacts, certificates and
- * secrets) are edited by that type's editor, all together, as the reading page shows them; any other item is a row
- * with its own editor, moved with the arrows. A list whose item type this version can't edit is kept as it is.
+ * secrets) are edited by that type's editor, all together, as the reading page shows them; host names are chips in one
+ * box (the database server sample's DNS aliases); any other item is a row with its own editor, moved with the arrows. A
+ * list whose item type this version can't edit is kept as it is.
  */
 @Component({
   selector: 'app-list-editor',
-  imports: [FieldEditor, FieldErrorsView, FieldMarksView, Icon, ItemActions, UnknownEditor],
+  imports: [FieldEditor, FieldErrorsView, FieldMarksView, HostList, Icon, ItemActions, UnknownEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!editable()) {
       <app-unknown-editor [field]="field()" [control]="control()" [marks]="marks()" [ariaLabel]="ariaLabel()" />
     } @else if (block()) {
       <app-field-editor [field]="itemField()" [control]="control()" [marks]="marks()" [ariaLabel]="ariaLabel()" />
+    } @else if (item().type === 'hostName') {
+      <div class="field" [class.is-local]="marks()?.local">
+        @if (ariaLabel()) {
+          <app-host-list [control]="control()" [label]="ariaLabel()!" [id]="id" />
+        } @else {
+          <label class="flabel" [for]="id">{{ field().label }}<app-field-marks [marks]="marks()" /></label>
+          <app-host-list [control]="control()" [label]="field().label" [id]="id" [describedByExtra]="field().help ? id + '-help' : null" />
+          @if (field().help) {
+            <p class="help" [id]="id + '-help'">{{ field().help }}</p>
+          }
+        }
+      </div>
     } @else {
       <fieldset class="field" [class.is-local]="marks()?.local" [attr.aria-describedby]="describedBy()">
         @if (ariaLabel(); as name) {
@@ -70,7 +84,7 @@ const NOUNS: Readonly<Record<string, string>> = {
 export class ListEditor extends ItemsEditorBase {
   private readonly registry = inject(FIELD_TYPE_REGISTRY);
 
-  private readonly item = computed(() => itemShape(this.field()));
+  protected readonly item = computed(() => itemShape(this.field()));
   protected readonly itemType = 'list';
   protected readonly firstPart = '';
 

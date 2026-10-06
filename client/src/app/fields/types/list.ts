@@ -12,7 +12,8 @@ export function itemShape(list: FieldShape): FieldShape {
 
 /**
  * A list. Items whose type brings its own table or plates (servers, contacts, certificates, secrets) are shown that way,
- * all together; any other item type is a plain list of values, each shown by its type.
+ * all together; host names wrap side by side on their tags; any other item type is a plain list of values, each shown
+ * by its type.
  */
 @Component({
   selector: 'app-list-display',
@@ -21,6 +22,12 @@ export function itemShape(list: FieldShape): FieldShape {
   template: `
     @if (block()) {
       <ng-container *ngComponentOutlet="itemEntry().display; inputs: { value: items(), field: item() }" />
+    } @else if (item().type === 'hostName') {
+      <span class="hosttags">
+        @for (value of items(); track $index) {
+          <app-field-value [field]="item()" [value]="value" />
+        }
+      </span>
     } @else {
       <ul class="vlist">
         @for (value of items(); track $index) {
