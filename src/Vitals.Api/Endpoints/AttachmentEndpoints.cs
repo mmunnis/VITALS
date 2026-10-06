@@ -78,6 +78,11 @@ public static class AttachmentEndpoints
 
         var attachments = api.MapGroup("/attachments").WithTags("Attachments");
 
+        attachments.MapGet("/limits", (IOptions<StorageOptions> options) => TypedResults.Ok(UploadLimitsResponse.From(options.Value)))
+            .Produces<UploadLimitsResponse>()
+            .WithName("GetUploadLimits")
+            .WithSummary("The size limit and the allowed file types of an upload (Storage:MaxAttachmentBytes and Storage:AllowedExtensions), for refusing a file before it is sent.");
+
         attachments.MapGet("/{id:guid}", async (Guid id, AttachmentService service, HttpResponse response, CancellationToken cancellationToken) =>
             {
                 var opened = await service.OpenAsync(id, cancellationToken);

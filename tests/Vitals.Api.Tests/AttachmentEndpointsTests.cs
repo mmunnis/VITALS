@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Vitals.Api.Auth;
 using Vitals.Api.Tests.Support;
+using Vitals.Data.Attachments;
 
 namespace Vitals.Api.Tests;
 
@@ -129,6 +130,29 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
 
         Assert.Equal("The file is larger than the limit of 1 MB.", await refused.ProblemTitleAsync(HttpStatusCode.RequestEntityTooLarge));
         Assert.Equal(["The file is larger than the limit of 1 MB."], errors["file"]);
+    }
+
+    [Fact]
+    public async Task Readers_learn_the_size_limit_and_the_allowed_types_before_they_upload()
+    {
+        var limited = factory.With(("Storage:MaxAttachmentBytes", "1048576"), ("Storage:AllowedExtensions:0", ".PNG"), ("Storage:AllowedExtensions:1", "pdf"));
+        var reader = await ApiSession.WithRoleAsync(limited, Roles.Reader);
+
+        var limits = await (await reader.Client.GetAsync("/api/v1/attachments/limits")).JsonAsync();
+        var defaults = await (await (await ApiSession.WithRoleAsync(factory, Roles.Reader)).Client.GetAsync("/api/v1/attachments/limits")).JsonAsync();
+
+        Assert.Equal((1048576L, "1 MB"), (limits["maxBytes"]!.GetValue<long>(), limits["maxSizeText"]!.GetValue<string>()));
+        Assert.Equal(["png", "pdf"], limits["extensions"]!.AsArray().Select(e => e!.GetValue<string>()));
+        Assert.Equal((26214400L, "25 MB"), (defaults["maxBytes"]!.GetValue<long>(), defaults["maxSizeText"]!.GetValue<string>()));
+        Assert.Equal(StorageOptions.DefaultExtensions, defaults["extensions"]!.AsArray().Select(e => e!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Signed_out_visitors_cannot_read_the_upload_limits()
+    {
+        var anonymous = await ApiSession.StartAsync(factory);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.Client.GetAsync("/api/v1/attachments/limits")).StatusCode);
     }
 
     [Fact]

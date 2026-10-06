@@ -23,3 +23,15 @@ public sealed record AttachmentResponse(
     public static AttachmentResponse From(AttachmentDetails a) =>
         new(a.Id, a.RecordId, a.FileName, a.ContentType, a.SizeBytes, a.Sha256, a.Inline, a.UploadedAt, a.UploadedBy);
 }
+
+/// <summary>
+/// What an upload may be (Storage settings), so a browser can refuse a file before sending it. The API still checks
+/// every upload, its content included.
+/// </summary>
+/// <param name="MaxBytes">The largest file accepted, in bytes.</param>
+/// <param name="MaxSizeText">The same, as people read it: "25 MB".</param>
+/// <param name="Extensions">The allowed file extensions, lower case, without a dot.</param>
+public sealed record UploadLimitsResponse(long MaxBytes, string MaxSizeText, IReadOnlyList<string> Extensions)
+{
+    public static UploadLimitsResponse From(StorageOptions storage) => new(storage.MaxAttachmentBytes, storage.MaxSizeText, storage.Extensions);
+}
