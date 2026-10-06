@@ -32,9 +32,15 @@
         <app-icon name="chev" size="xs" /><a [routerLink]="['/systems', r.systemId]">{{ r.systemName }}</a>
       }
       <app-icon name="chev" size="xs" /><a [routerLink]="recordLink()">{{ r.name }}</a>
-      <app-icon name="chev" size="xs" /><span aria-current="page">Edit</span>
+      @if (reviewing()) {
+        <app-icon name="chev" size="xs" /><button class="linkbtn" type="button" (click)="backToEditing()">Edit</button>
+        <app-icon name="chev" size="xs" /><span aria-current="page">Review changes</span>
+      } @else {
+        <app-icon name="chev" size="xs" /><span aria-current="page">Edit</span>
+      }
     </nav>
 
+    <app-leave-dialog [name]="r.name" [changes]="changes()" />
     @if (!canEdit() || r.isArchived) {
       <div class="reg">
         <div class="regmsg">
@@ -46,6 +52,16 @@
           </div>
         </div>
       </div>
+    } @else if (reviewing() && conflict(); as theirs) {
+      <app-conflict-review
+        [recordName]="r.name"
+        [differences]="conflicts()"
+        [by]="theirs.updatedBy"
+        [at]="conflictAt()"
+        [startedAt]="startedAt()"
+        (back)="backToEditing()"
+        (saved)="saveChoices($event)"
+      />
     } @else {
       <div class="edit">
         <form class="edit__form" novalidate (submit)="save($event)">
@@ -91,6 +107,22 @@
                 @if (toFill().length > 0) {
                   <div class="notice__act"><button class="btn" type="button" (click)="goToFirstRequired()">Go to the first required field</button></div>
                 }
+              </section>
+            }
+            @if (conflict() && conflictNotice()) {
+              <section class="notice notice--warn" aria-labelledby="conflict-title">
+                <div class="notice__k"><span class="notice__who" aria-hidden="true">{{ initialsOf(conflict()!.updatedBy) }}</span><span class="notice__small">Saved {{ conflictAt() }}</span></div>
+                <div class="notice__txt">
+                  <h2 id="conflict-title" tabindex="-1">{{ conflict()!.updatedBy }} saved this record at {{ conflictAt() }} while you were editing</h2>
+                  <p>
+                    Nothing was overwritten, and {{ changes().length === 1 ? 'your change is' : 'your ' + changes().length + ' changes are' }} still here. Before you save, compare their
+                    changes with yours{{ bothChanged() > 0 ? ': you both changed ' + (bothChanged() === 1 ? '1 of the same fields' : bothChanged() + ' of the same fields') : '' }}.
+                  </p>
+                </div>
+                <div class="notice__act">
+                  <button class="btn btn--primary" type="button" (click)="review()">Review their changes</button>
+                  <button class="btn" type="button" (click)="conflictNotice.set(false)">Keep editing</button>
+                </div>
               </section>
             }
             @if (errors().length > 0) {
@@ -170,13 +202,16 @@
                 <span class="muted">Everything else saved at {{ savedAt() }}</span>
               } @else if (dirty()) {
                 <span class="dirty">{{ changes().length === 1 ? '1 unsaved change' : changes().length + ' unsaved changes' }}</span>
+                @if (conflict(); as theirs) {
+                  <span class="muted">{{ theirs.updatedBy }} saved at {{ conflictAt() }}. Saving shows their changes first.</span>
+                }
               } @else {
                 <span class="clean">No unsaved changes</span>
               }
               @if (errors().length > 0 && !saving()) {
                 <a class="errcount" href="#err-summary" (click)="goToSummary($event)"><app-icon name="alert" size="xs" />{{ errors().length === 1 ? '1 error' : errors().length + ' errors' }} to fix</a>
               }
-              @if (!saving() && !secretsOnly()) {
+              @if (!saving() && !secretsOnly() && !conflict()) {
                 <span class="muted">{{ lastSaved() }}</span>
               }
             </div>
@@ -188,14 +223,13 @@
                 @if (dirty()) {
                   <button class="btn" type="button" [attr.aria-disabled]="saving()" (click)="saving() || discard()">Discard changes</button>
                 }
-                <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving()">Save changes</button>
+                <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving()">{{ conflict() ? 'Review and save' : 'Save changes' }}</button>
               }
             </div>
           </div>
         </form>
         <app-edit-outline [entries]="outline()" [required]="required().length" [filled]="filled()" (jump)="jump($event)" />
       </div>
-      <app-leave-dialog [name]="r.name" [changes]="changes()" />
       <app-add-field-dialog #addField [name]="r.name" [templateName]="r.templateName" [sections]="sections()" [fieldKeys]="fieldKeys()" [sectionKeys]="sectionKeys()" (added)="fieldAdded($event)" />
     }
   </section>

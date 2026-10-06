@@ -323,6 +323,80 @@ describe('EditPage', () => {
     expect(words(harness.routeNativeElement!.querySelector('h1'))).toBe('This record doesn’t exist or was deleted');
   });
 
+  describe('someone else saved first', () => {
+    it('says so, keeps the edits, and saves after a review of their changes beside yours', async () => {
+      const page = await openEditPage(harness, harborHr());
+      typeInto(page.querySelector('#w-vendorName input')!, 'Northwind LLC');
+      typeInto(page.querySelector('#w-maintenanceWindow input')!, 'Sundays 01:00–05:00 Central');
+      button(page, 'Save changes').click();
+      (await vi.waitFor(() => http.expectOne({ method: 'PUT', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(
+        { title: 'Someone else changed this record. Reload it and make your changes again.', status: 409, currentConcurrencyStamp: 'stamp-2' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      const theirs = harborHr({
+        values: { ...harborHr().values, vendorName: 'Northwind Inc.', renewalDate: '2028-06-30' },
+        updatedBy: 'Dana Whitfield',
+        updatedAt: '2026-10-03T19:14:00Z',
+        concurrencyStamp: 'stamp-2',
+      });
+      (await vi.waitFor(() => http.expectOne({ method: 'GET', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(theirs);
+      await vi.waitFor(() => expect(page.querySelector('#conflict-title')).not.toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(words(page.querySelector('[aria-labelledby="conflict-title"] .notice__txt'))).toMatch(
+        /^Dana Whitfield saved this record at \d{1,2}:14 [AP]M while you were editing Nothing was overwritten, and your 2 changes are still here\. Before you save, compare their changes with yours: you both changed 1 of the same fields\.$/,
+      );
+      expect(document.activeElement?.id).toBe('conflict-title');
+      expect(page.querySelector<HTMLInputElement>('#w-vendorName input')!.value).toBe('Northwind LLC');
+      expect(button(page, 'Review and save')).toBeDefined();
+
+      button(page, 'Review their changes').click();
+      await harness.fixture.whenStable();
+      expect(document.activeElement?.id).toBe('review-title');
+      expect([...page.querySelectorAll('.cmpgroup h2')].map((h) => words(h))).toEqual(['Changed by both of you', 'Changed only by Dana Whitfield', 'Changed only by you']);
+      expect([...page.querySelectorAll('.cmp .cmp__field')].map((f) => words(f))).toEqual(['Vendor name', 'Renewal date', 'Maintenance window']);
+      expect(words(page.querySelector('#cmp-vendorName legend'))).toBe('Vendor name Vendor · before either change: Northwind Cloud Systems');
+      expect([...page.querySelectorAll('#cmp-vendorName .diff')].map((d) => d.textContent)).toEqual(['Inc.', 'LLC']);
+      expect(words(page.querySelector('.review .savebar__status'))).toBe('1 field needs your choice 2 more are set for you');
+
+      button(page, 'Save with these choices').click();
+      await harness.fixture.whenStable();
+      expect(page.querySelector('#cmp-vendorName')!.classList).toContain('is-missing');
+      expect(document.activeElement).toBe(page.querySelector('#cmp-vendorName input'));
+
+      page.querySelectorAll<HTMLInputElement>('#cmp-vendorName input')[1]!.click();
+      await harness.fixture.whenStable();
+      button(page, 'Save with these choices').click();
+      const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: `/api/v1/systems/${HARBOR_ID}` }));
+      expect(put.request.body).toMatchObject({
+        concurrencyStamp: 'stamp-2',
+        values: expect.objectContaining({ vendorName: 'Northwind LLC', renewalDate: '2028-06-30', maintenanceWindow: 'Sundays 01:00–05:00 Central' }),
+      });
+      put.flush({ ...theirs, concurrencyStamp: 'stamp-3' });
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(`/systems/${HARBOR_ID}`));
+    });
+    it('asks before leaving while their changes are reviewed', async () => {
+      const page = await openEditPage(harness, harborHr());
+      typeInto(page.querySelector('#w-vendorName input')!, 'Northwind LLC');
+      button(page, 'Save changes').click();
+      (await vi.waitFor(() => http.expectOne({ method: 'PUT', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(
+        { title: 'Someone else changed this record. Reload it and make your changes again.', status: 409, currentConcurrencyStamp: 'stamp-2' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      (await vi.waitFor(() => http.expectOne({ method: 'GET', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(harborHr({ updatedBy: 'Dana Whitfield', concurrencyStamp: 'stamp-2' }));
+      await vi.waitFor(() => expect(page.querySelector('#conflict-title')).not.toBeNull());
+      button(page, 'Review their changes').click();
+      await harness.fixture.whenStable();
+
+      const leaving = TestBed.inject(Router).navigateByUrl('/systems/other');
+      const dialog = page.querySelector('dialog')!;
+      await vi.waitFor(() => expect(dialog.hasAttribute('open')).toBe(true));
+      button(dialog, 'Stay').click();
+      expect(await leaving).toBe(false);
+      expect(page.querySelector('#review-title')).not.toBeNull();
+    });
+  });
+
   describe('adding a field to this record', () => {
     const fieldTypes = [
       { key: 'text', displayName: 'Text', description: 'Plain text, on one line or several.', isSensitive: false, isScalar: true, settingsSchema: {} },

@@ -7,6 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type Attachment, apiBase, type RecordResponse } from '../../api/types';
 import { AuthService } from '../../auth/auth.service';
 import { cleanValue, copyDraft, sameValue } from '../../fields/drafts';
+import { initials } from '../../fields/editors/contact';
 import { EditContext, PendingSecrets } from '../../fields/edit-context';
 import { FIELD_TYPE_REGISTRY, type FieldMarks, entryOf } from '../../fields/field-type';
 import { provideFieldTypes } from '../../fields/field-types';
@@ -22,6 +23,8 @@ import { ToastService } from '../../shared/toast.service';
 import { UnsavedChanges, type UnsavedWork } from '../../shared/unsaved-changes';
 import { type RecordKind, RecordsService } from '../records.service';
 import { AddFieldDialog, type AddedField } from './add-field-dialog';
+import { type Side, differences, merge } from './conflict';
+import { ConflictReview } from './conflict-review';
 import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSections, emptyValue, recordDraft, updateRequest } from './edit-model';
 import { EditOutline, type OutlineEntry, type SectionStatus } from './edit-outline';
 import { EditSectionView } from './edit-section';
@@ -57,7 +60,7 @@ interface Failure {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [AddFieldDialog, EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
+  imports: [AddFieldDialog, ConflictReview, EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
   providers: [
     provideFieldTypes(),
     { provide: EditContext, useExisting: forwardRef(() => EditPage) },
@@ -123,6 +126,18 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
   protected readonly failure = signal<Failure | null>(null);
   protected readonly changesOpen = signal(false);
 
+  /** Someone else saved the record while the person was editing (a 409 with the current stamp): what they saved. */
+  protected readonly conflict = signal<RecordResponse | null>(null);
+
+  /** Whether the conflict's notice is shown ("Keep editing" puts it away; saving still shows their changes first). */
+  protected readonly conflictNotice = signal(false);
+
+  /** "Review their changes": theirs beside the person's own, field by field. */
+  protected readonly reviewing = signal(false);
+
+  /** When the person started editing this record ("2:06 PM"). */
+  protected readonly startedAt = signal('');
+
   /** When the record's values were saved but a secret value wasn't: the time the record was saved. */
   protected readonly savedAt = signal<string | null>(null);
 
@@ -161,6 +176,24 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   /** Secrets whose new value wasn't stored. */
   protected readonly notStored = computed(() => this.unsentSecrets().filter((secret) => secret.state === 'failed'));
+
+  /** What differs between the person's form and the record someone else saved, field by field. */
+  protected readonly conflicts = computed(() => {
+    const theirs = this.conflict();
+    if (!theirs) {
+      return [];
+    }
+
+    const theirsDraft = recordDraft(theirs, this.types);
+    return differences(this.start(), this.draft(), theirsDraft, { mine: this.sections(), theirs: editSections(theirs, theirsDraft, this.types) }, this.types);
+  });
+
+  protected readonly initialsOf = initials;
+  protected readonly bothChanged = computed(() => this.conflicts().filter((d) => d.changedBy === 'both').length);
+  protected readonly conflictAt = computed(() => {
+    const theirs = this.conflict();
+    return theirs ? formatTime(new Date(theirs.updatedAt)) : '';
+  });
 
   private readonly changedKeys = computed(() => new Set(this.changes().map((change) => change.key)));
 
@@ -310,7 +343,7 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   /** Asks before the page goes ("Leave without saving?"); true to leave. */
   confirmLeave(): Promise<boolean> {
-    return this.leaveDialog()?.ask('leave') ?? Promise.resolve(true);
+    return this.leaveDialog()?.ask('leave') ?? Promise.resolve(!this.dirty());
   }
 
   /** Closing or reloading the tab with unsaved changes: the browser asks with its own words. */
@@ -340,6 +373,10 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   /** Makes a record the page's starting point: its draft, with nothing changed and no problems. */
   private load(record: RecordResponse): void {
+    if (!this.startedAt()) {
+      this.startedAt.set(formatTime(this.now()));
+    }
+
     const draft = recordDraft(record, this.types);
     this.baseline.set(record);
     this.start.set(draft);
@@ -365,6 +402,11 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     event?.preventDefault();
     const record = this.baseline();
     if (!record || this.saving()) {
+      return;
+    }
+
+    if (this.conflict()) {
+      this.review();
       return;
     }
 
@@ -446,15 +488,62 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     }
 
     const conflict = conflictOf(error);
-    this.failure.set({
-      title: `${record.name} wasn’t saved`,
-      text: conflict?.stamp
-        ? 'Someone else saved this record while you were editing. Your changes are still here; open the record in a new tab to see theirs.'
-        : conflict
-          ? conflict.title
-          : actionFailure(error, 'edit records'),
-    });
+    if (conflict?.stamp) {
+      void this.conflictWith(record);
+      return;
+    }
+
+    this.failure.set({ title: `${record.name} wasn’t saved`, text: conflict ? conflict.title : actionFailure(error, 'edit records') });
     this.focusLater('#failure-title');
+  }
+
+  /**
+   * Someone else saved first: the record is read again to learn who and when (spec 2, section 3), and the page says so,
+   * keeping every edit. Saving from here shows their changes first.
+   */
+  private async conflictWith(record: RecordResponse): Promise<void> {
+    try {
+      this.conflict.set(await this.records.get(this.kind(), record.id));
+      this.conflictNotice.set(true);
+      this.focusLater('#conflict-title');
+    } catch (error) {
+      this.failure.set({ title: `${record.name} wasn’t saved`, text: `Someone else saved this record while you were editing, and it couldn’t be read again: ${actionFailure(error, 'read records')}` });
+      this.focusLater('#failure-title');
+    }
+  }
+
+  /** "Review their changes". */
+  protected review(): void {
+    this.reviewing.set(true);
+    this.focusLater('#review-title');
+  }
+
+  /** "Back to editing" from the review. */
+  protected backToEditing(): void {
+    this.reviewing.set(false);
+    this.focusLater('#edit-title');
+  }
+
+  /**
+   * "Save with these choices": the record someone else saved becomes the starting point, with the person's chosen
+   * values on it, and that is saved with their stamp.
+   */
+  protected async saveChoices(choices: ReadonlyMap<string, Side>): Promise<void> {
+    const theirs = this.conflict();
+    if (!theirs) {
+      return;
+    }
+
+    const theirsDraft = recordDraft(theirs, this.types);
+    const merged = merge(this.start(), this.draft(), theirsDraft, choices);
+    this.baseline.set(theirs);
+    this.start.set(theirsDraft);
+    this.draft.set(merged);
+    this.placed.set([]);
+    this.conflict.set(null);
+    this.conflictNotice.set(false);
+    this.reviewing.set(false);
+    await this.save();
   }
 
   /** Sends each new secret value; true when every one was stored. One that fails stays on the page with the reason. */
