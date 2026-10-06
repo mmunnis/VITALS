@@ -543,3 +543,6 @@ fieldset.plain:disabled .input, fieldset.plain:disabled .tplcard, fieldset.plain
 .notices:empty { display: none; }
 .ferror__fix { display: block; margin-top: var(--s-0); font-weight: 400; color: var(--c-ink); }
 .arch__txt strong:focus { outline: none; }
+
+/* Added for the built editors: parts of one value side by side in a list row or a table cell */
+.fgrid--tight { gap: var(--s-2); }

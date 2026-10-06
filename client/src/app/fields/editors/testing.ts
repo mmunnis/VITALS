@@ -82,6 +82,11 @@ export async function placeErrors(tree: FieldTree<unknown>, errors: readonly { r
   });
 }
 
+/** The node of one part of an object value, for placing messages in tests. */
+export function part(control: FieldTree<unknown>, name: string): FieldTree<unknown> {
+  return (control as unknown as Record<string, FieldTree<unknown>>)[name]!;
+}
+
 /** Types into an input or text area as a person does. */
 export function typeInto(input: HTMLInputElement | HTMLTextAreaElement, text: string): void {
   input.value = text;

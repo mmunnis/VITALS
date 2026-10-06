@@ -65,7 +65,7 @@ function tableDraft(value: unknown, field: FieldShape, types: FieldTypes): unkno
 export const FIELD_TYPES: FieldTypes = {
   text: {
     display: TextDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/text').then((m) => m.TextEditor),
     isEmpty: blank,
     layout: (field) => (settingsOf(field)['multiline'] === true ? 'wide' : 'inline'),
     toDraft: asText,
@@ -80,7 +80,7 @@ export const FIELD_TYPES: FieldTypes = {
   },
   number: {
     display: NumberDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/number').then((m) => m.NumberEditor),
     isEmpty: (value) => typeof value !== 'number',
     layout: inline,
     toDraft: numberDraft,
@@ -88,21 +88,21 @@ export const FIELD_TYPES: FieldTypes = {
   // Unlike the server (which counts only a parseable date), a malformed legacy date is a value: the page shows it as it is.
   date: {
     display: DateDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/date').then((m) => m.DateEditor),
     isEmpty: blank,
     layout: inline,
     toDraft: asText,
   },
   checkbox: {
     display: CheckboxDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/checkbox').then((m) => m.CheckboxEditor),
     isEmpty: (value) => typeof value !== 'boolean',
     layout: inline,
     toDraft: booleanDraft,
   },
   url: {
     display: UrlDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/url').then((m) => m.UrlEditor),
     isEmpty: (value) => (member(value, 'url') ?? text(value)) === null,
     layout: inline,
     // A plain string is the address (the server accepts one too).
@@ -110,21 +110,21 @@ export const FIELD_TYPES: FieldTypes = {
   },
   ipAddress: {
     display: IpAddressDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/text').then((m) => m.TextEditor),
     isEmpty: blank,
     layout: inline,
     toDraft: asText,
   },
   hostName: {
     display: HostNameDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/text').then((m) => m.TextEditor),
     isEmpty: blank,
     layout: inline,
     toDraft: asText,
   },
   externalReference: {
     display: ExternalReferenceDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/external-reference').then((m) => m.ExternalReferenceEditor),
     isEmpty: (value) => member(value, 'externalId') === null,
     layout: inline,
     toDraft: asObject(OBJECT_PARTS.externalReference),
