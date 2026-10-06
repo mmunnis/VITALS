@@ -223,7 +223,9 @@
               @if (errors().length > 0 && !saving()) {
                 <a class="errcount" href="#err-summary" (click)="goToSummary($event)"><app-icon name="alert" size="xs" />{{ errors().length === 1 ? '1 error' : errors().length + ' errors' }} to fix</a>
               }
-              @if (!saving() && !secretsOnly() && !conflict()) {
+              @if (fieldUploads() > 0 && !saving()) {
+                <span class="muted">{{ waitText() }}</span>
+              } @else if (!saving() && !secretsOnly() && !conflict()) {
                 <span class="muted">{{ lastSaved() }}</span>
               }
             </div>
@@ -235,7 +237,7 @@
                 @if (dirty()) {
                   <button class="btn" type="button" [attr.aria-disabled]="saving()" (click)="saving() || discard()">Discard changes</button>
                 }
-                <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving()">{{ conflict() ? 'Review and save' : 'Save changes' }}</button>
+                <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving() || fieldUploads() > 0">{{ conflict() ? 'Review and save' : 'Save changes' }}</button>
               }
             </div>
           </div>

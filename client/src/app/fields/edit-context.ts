@@ -86,11 +86,13 @@ function keyOf(fieldKey: string, valueId: string): string {
 }
 
 /**
- * What the editors on one edit page share, provided by that page: the record's id and its attachments (an attachment
- * field offers the record's files), the secret values typed so far, and sending the refused ones again.
+ * What the editors on one edit page share, provided by that page: the record's id and name and its attachments (an
+ * attachment field offers the record's files, and uploads new ones to it), the secret values typed so far, and sending
+ * the refused ones again.
  */
 export abstract class EditContext {
   abstract readonly recordId: Signal<string>;
+  abstract readonly recordName: Signal<string>;
   abstract readonly attachments: Signal<readonly Attachment[]>;
   abstract readonly secrets: PendingSecrets;
 
