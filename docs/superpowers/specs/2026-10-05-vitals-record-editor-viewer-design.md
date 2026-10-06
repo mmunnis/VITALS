@@ -101,8 +101,52 @@ Each phase ends with a pull request that leaves a working app. Each phase starts
   - Upload from the record page and from the edit page's attachment fields, with progress and the API's refusals (type, size, content) shown plainly.
   - Delete when the record no longer uses the file.
   - Rich-text images use `attachment:{id}`.
-- **Links:** add (type, target record picked by name) and remove from the record page. Links can point at components, but `GET systems?q=` finds only systems. The 2c plan adds a small record lookup by name (systems and components), or limits the picker to systems, and records which.
+- **Links:** add (type, then the target picked with the record picker) and remove, from the record page.
+- **The record picker** (decided with Michael on 2026-10-06) searches three things and shows each result with its kind:
+  - systems, by name or alias;
+  - components, including databases, shown as "Payroll database · SQLCLUS01";
+  - host names (server hosts, DNS aliases and a cluster's generic host name), shown as "hrsql-p01 · server in Harbor HR › Payroll export feed".
+
+  A link always points at a record, so choosing a host name links to the record that lists it. The "Link to a system" field uses the same picker.
+- **Database platforms:** section 3a below.
 - **End-to-end tests:** the 2b and 2c flows join the Playwright suite (section 7).
+
+### 3a. Database platforms (2c, decided with Michael on 2026-10-06)
+
+Database servers and clusters are often shared by many systems. Some are clustered behind a generic host name, some are physical and some are virtual, and one server or cluster can hold many databases. They are modelled with what VITALS already has: records, components, links and the host-name index.
+
+- **A third system type, Infrastructure,** next to Vended and Developed. Database servers and clusters are systems of this type, so the Systems list's type filter shows them on their own.
+- **The Database server template** (a system template, Infrastructure):
+  - **Pinned in the header:** "Clustered" (checkbox) and "Generic host name" (host name; the name that fronts a cluster).
+  - **DNS aliases:** a list of host names that point at the server or cluster as a whole.
+  - **Engine and version:** text, for example "SQL Server 2022".
+  - **Instances:** a table of instance name and port.
+  - **Core fields** as in every template. Environments lists the servers behind it, using the server columns this template chooses (below). Support contacts, and certificates and secrets, are included as well.
+- **The Database template** (a component template), one component per database, so a server or cluster can hold any number. Its fields are:
+  - database name;
+  - purpose;
+  - data owner;
+  - backup schedule;
+  - retention;
+  - restore procedure (rich text);
+  - maintenance window;
+  - certificates and secrets.
+- **Applications link to the databases they use,** for example Harbor HR "Depends on" the Payroll database. Links show on both sides, so a database server's page shows which systems depend on each of its databases.
+- **The Server field type gains two optional properties, for every record:**
+  - `platform`: `physical` or `virtual`;
+  - `aliases`: DNS aliases, as a list of host names that are validated and indexed like `host`.
+
+  Existing values are unaffected.
+- **A new setting on the Server field type, `columns`,** chooses which of host, aliases, platform, IP, role, environment, URL and notes a template shows. The default is today's set (host, IP, role, environment, URL, notes). The Database server template shows host, aliases, platform and environment, so no IP, role or URL is asked for.
+- **Host-name search:** the generic host name, every server behind it and every DNS alias go into the host index (`FieldIndex`, `Host`), so the record picker finds the database server's record from any of them.
+- **Reference data version 2** adds:
+  - the Infrastructure system type;
+  - the two templates, with fixed ids `5eed0000-0000-7000-8000-000000000006` (Database server) and `…07` (Database).
+
+  It is applied once to existing databases, like version 1 (Phase 5a). Items an administrator later deletes are never re-created.
+- **Sample data:** new development databases also get "SQLCLUS01", a two-node virtual cluster with a generic host name and a DNS alias, holding the "Payroll database". Harbor HR links to that database.
+- **Existing records:** nothing moves on its own. A database recorded only as a server row stays as it is until someone creates a Database component for it.
+- **Later:** other kinds of shared infrastructure (load balancers, file servers, application server farms) can be added as further Infrastructure templates through the template API or the admin sub-project.
 
 ## 4. Client architecture
 
@@ -136,7 +180,17 @@ All three are in 2a. They are documented in OpenAPI by the existing conventions 
    - Each item has its id, number, title, the record's id, name and kind, the parent system's name for a component, and the entry's `createdAt`. "Newest first" means by `createdAt`, then by number.
    - Entries on archived records are left out; the 2a screen has no archived switch.
 
-Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. If a gap shows up during planning, it is added in that phase's plan and recorded in its decisions.
+Nothing else on the server changes in 2a, and 2b uses the existing endpoints.
+
+**2c additions:**
+4. **`GET records/lookup?q=&limit=`:** the record picker (section 3, 2c). Readers can use it.
+   - **Matching:** it finds active systems and components by part of the name or an alias, and host names by the start of the name or the whole name.
+   - **Results:** each has the record's id, name and kind, the parent system's name for a component, its template's name, and, for a host match, the host name that matched and the field it came from.
+   - **Limits:** `q` is trimmed and capped as `GET systems?q=` is. The page size is small (20 by default).
+5. **The Server field type's `platform`, `aliases` and `columns` setting** (section 3a). These go in `Vitals.Core`, and display and editor support goes in the client.
+6. **Reference data version 2 and the sample database cluster** (section 3a).
+
+If another gap shows up during planning, it is added in that phase's plan and recorded in its decisions.
 
 ## 6. Errors and safety
 
@@ -202,6 +256,8 @@ Nothing else on the server changes in 2a. 2b and 2c use the existing endpoints. 
 - Offline use, drafts stored in the browser, and real-time collaboration.
 
 ## 9. Open points to settle in the phase plans
+
+- **2c samples first:** the upload states, the record picker and the database server's page and edit form get HTML samples for Michael's approval before the 2c plan. The "Add knowledge entry" dialog is already in the approved sample.
 
 - **Size of 2a:** 2a is large: three small API additions plus a new list, two record pages, the field-type displays, the Knowledge list, the theme, the retry, and Playwright and axe. Its plan uses internal checkpoints (API, then the shared pieces and field displays, then the screens, then the end-to-end tests), each committed with the suite green. If the plan exceeds about 12 tasks, it is split into 2a-1 and 2a-2.
 
