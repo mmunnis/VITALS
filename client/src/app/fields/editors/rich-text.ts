@@ -7,7 +7,9 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { apiBase } from '../../api/types';
 import { Icon, type IconName } from '../../shared/icon';
+import { EditContext } from '../edit-context';
 import { FieldEditorBase, FieldErrorsView, FieldMarksView, describedBy, messagesOf } from './editor-base';
+import { type ChosenImage, InsertImage } from './insert-image';
 
 /** Link addresses the server keeps (spec 1, 11): web, mail and a record's own files. */
 const ALLOWED_LINK = /^(https?:|mailto:|attachment:)/i;
@@ -90,7 +92,7 @@ interface ToolbarButton {
   readonly run: (editor: Editor) => void;
 }
 
-/** The sample's toolbar: bold and italic, the two lists, then link and code. */
+/** The sample's toolbar: bold and italic, the two lists, then link and code (and, on the edit page, Insert image). */
 const TOOLBAR: readonly (ToolbarButton | 'sep')[] = [
   { label: 'Bold', icon: 'bold', active: (e) => e.isActive('bold'), run: (e) => e.chain().focus().toggleBold().run() },
   { label: 'Italic', icon: 'italic', active: (e) => e.isActive('italic'), run: (e) => e.chain().focus().toggleItalic().run() },
@@ -102,6 +104,9 @@ const TOOLBAR: readonly (ToolbarButton | 'sep')[] = [
   { label: 'Code', icon: 'code', active: (e) => e.isActive('code'), run: (e) => e.chain().focus().toggleCode().run() },
 ];
 
+/** Insert image: on the edit page only, where the record's files are (the approved sample uploads.html). */
+const IMAGE: readonly (ToolbarButton | 'sep')[] = ['sep', { label: 'Insert image', icon: 'image', active: () => false, run: () => undefined }];
+
 /**
  * Rich text in Tiptap (MIT, loaded only with the edit page's rich-text fields), limited to the server's sanitized subset.
  * It writes the HTML into the draft as it changes ('' when empty) and takes a new value from outside (Discard, a
@@ -109,7 +114,7 @@ const TOOLBAR: readonly (ToolbarButton | 'sep')[] = [
  */
 @Component({
   selector: 'app-rich-text-editor',
-  imports: [FieldErrorsView, FieldMarksView, Icon],
+  imports: [FieldErrorsView, FieldMarksView, Icon, InsertImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="field" [class.is-local]="marks()?.local">
@@ -148,21 +153,28 @@ const TOOLBAR: readonly (ToolbarButton | 'sep')[] = [
       }
       <app-field-errors [for]="id + '-err'" [errors]="errors()" />
     </div>
+    @if (images) {
+      <app-insert-image [field]="ariaLabel() ?? field().label" (inserted)="insertImage($event)" />
+    }
   `,
 })
 export class RichTextEditor extends FieldEditorBase {
   private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly insertDialog = viewChild(InsertImage);
 
-  protected readonly toolbar = TOOLBAR;
+  /** On the edit page, images come from the record's own files. */
+  protected readonly images = inject(EditContext, { optional: true }) !== null;
+
+  protected readonly toolbar = this.images ? [...TOOLBAR, ...IMAGE] : TOOLBAR;
   protected readonly errors = computed(() => messagesOf(this.control()));
 
   /** The toolbar's one tab stop (its first button until the arrow keys move it). */
   protected readonly stop = signal(0);
 
   /** Whether each toolbar button's format is on where the cursor is. */
-  protected readonly pressed = signal<readonly (boolean | null)[]>(TOOLBAR.map(() => null));
+  protected readonly pressed = signal<readonly (boolean | null)[]>(this.toolbar.map(() => null));
 
   protected readonly linking = signal(false);
   protected readonly linkHref = signal('');
@@ -236,13 +248,18 @@ export class RichTextEditor extends FieldEditorBase {
         this.written = editor.isEmpty ? '' : editor.getHTML();
         this.control()().value.set(this.written);
       },
-      onTransaction: ({ editor }) => this.pressed.set(TOOLBAR.map((button) => (button === 'sep' ? null : button.active(editor)))),
+      onTransaction: ({ editor }) => this.pressed.set(this.toolbar.map((button) => (button === 'sep' ? null : button.active(editor)))),
     });
   }
 
   protected press(button: ToolbarButton, index: number): void {
     this.stop.set(index);
     if (!this.editor) {
+      return;
+    }
+
+    if (button.icon === 'image') {
+      this.insertDialog()?.open();
       return;
     }
 
@@ -270,6 +287,11 @@ export class RichTextEditor extends FieldEditorBase {
     this.linking.set(false);
   }
 
+  /** Puts the chosen image where the cursor was, as `attachment:{id}` with its alt text. */
+  protected insertImage(image: ChosenImage): void {
+    this.editor?.chain().focus().setImage({ src: `attachment:${image.id}`, alt: image.alt }).run();
+  }
+
   protected closeLink(): void {
     this.linking.set(false);
     this.editor?.commands.focus();
@@ -292,7 +314,7 @@ export class RichTextEditor extends FieldEditorBase {
     if (next !== null) {
       event.preventDefault();
       buttons[next]!.focus();
-      this.stop.set(TOOLBAR.indexOf(TOOLBAR.filter((b) => b !== 'sep')[next]!));
+      this.stop.set(this.toolbar.indexOf(this.toolbar.filter((b) => b !== 'sep')[next]!));
     }
   }
 }
