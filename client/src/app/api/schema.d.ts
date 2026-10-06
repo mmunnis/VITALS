@@ -254,6 +254,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The record picker: active systems, then components, whose name or an alias contains q (ignoring case; names that start with it first), then host names that start with q, each saying where it sits. q is trimmed, at most 100 characters; under 2 characters finds nothing. limit (1 to 50, default 20) applies to each of the three. */
+        get: operations["LookupRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/{id}/restore": {
         parameters: {
             query?: never;
@@ -797,6 +814,8 @@ export interface components {
         HealthResponse: {
             status: string;
         };
+        /** @enum {string} */
+        HostSourceKind: "server" | "serverAlias" | "field";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -889,6 +908,8 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        /** @enum {string} */
+        LookupMatch: "name" | "alias" | "host";
         LookupValueRequest: {
             code: string;
             label: string;
@@ -990,6 +1011,31 @@ export interface components {
             linkTypeCode: string;
             label: string;
             note: null | string;
+        };
+        RecordLookupHostResponse: {
+            name: string;
+            fieldKey: string;
+            fieldLabel: string;
+            source: components["schemas"]["HostSourceKind"];
+            serverHost: null | string;
+        };
+        RecordLookupItemResponse: {
+            /** Format: uuid */
+            recordId: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: null | string;
+            systemName: null | string;
+            shortDescription: null | string;
+            classCode: null | string;
+            typeCode: null | string;
+            /** Format: uuid */
+            templateId: string;
+            templateName: string;
+            match: components["schemas"]["LookupMatch"];
+            alias: null | string;
+            host: null | components["schemas"]["RecordLookupHostResponse"];
         };
         RecordResponse: {
             /** Format: uuid */
@@ -2322,6 +2368,56 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LookupRecords: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLookupItemResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
