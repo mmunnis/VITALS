@@ -162,7 +162,17 @@ export abstract class ItemsEditorBase extends FieldEditorBase {
     this.focusLater('[data-add]');
   }
 
+  /** Puts focus on an element once it is on the page (an item's editor may still be loading). */
   protected focusLater(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+    afterNextRender(() => this.focusWhenThere(selector, 20), { injector: this.injector });
+  }
+
+  private focusWhenThere(selector: string, tries: number): void {
+    const target = this.host.nativeElement.querySelector<HTMLElement>(selector);
+    if (target) {
+      target.focus();
+    } else if (tries > 0) {
+      setTimeout(() => this.focusWhenThere(selector, tries - 1), 25);
+    }
   }
 }

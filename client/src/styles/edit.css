@@ -563,3 +563,7 @@ fieldset.plain:disabled .input, fieldset.plain:disabled .tplcard, fieldset.plain
   /* On a phone the environment and the IP addresses share a row at full width (the sample's column widths shrank them) */
   .etable td.col-env, .etable td.col-ip { width: auto; }
 }
+
+/* Added for the built editors: the rows of a list of plain values */
+.lrows { display: flex; flex-direction: column; gap: var(--s-2); }
+.lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); align-items: start; }

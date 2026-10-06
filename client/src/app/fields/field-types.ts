@@ -173,14 +173,14 @@ export const FIELD_TYPES: FieldTypes = {
   },
   list: {
     display: ListDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/list').then((m) => m.ListEditor),
     isEmpty: (value) => asArray(value).length === 0,
     layout: (field, types) => (entryOf(types, itemShape(field).type).layout(itemShape(field), types) === 'block' ? 'block' : 'wide'),
     toDraft: listDraft,
   },
   table: {
     display: TableDisplay,
-    editor: readOnlyEditor,
+    editor: () => import('./editors/table').then((m) => m.TableEditor),
     isEmpty: (value) => asArray(value).length === 0,
     layout: block,
     toDraft: tableDraft,
