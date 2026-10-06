@@ -1,0 +1,181 @@
+@if (notFound()) {
+  <section class="screen" aria-labelledby="missing-title">
+    <div class="reg">
+      <div class="regmsg">
+        <span class="slot" aria-hidden="true">?</span>
+        <div class="regmsg__body">
+          <h1 class="page-title" id="missing-title" tabindex="-1" data-focus>This record doesn’t exist or was deleted</h1>
+          <p>Check the link, or find the {{ kind() }} on the Systems list.</p>
+          <div class="actions"><a class="btn btn--primary" routerLink="/systems"><app-icon name="systems" />Go to Systems</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+} @else if (loadProblem(); as problem) {
+  <section class="screen" aria-labelledby="failed-title">
+    <div class="reg">
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h1 class="page-title" id="failed-title" tabindex="-1" data-focus>This {{ kind() }} didn’t load</h1>
+          <p>{{ problem }}</p>
+          <div class="actions"><button class="btn" type="button" (click)="read.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+} @else if (baseline(); as r) {
+  <section class="screen" aria-labelledby="edit-title">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a routerLink="/systems">Systems</a>
+      @if (r.kind === 'component' && r.systemId) {
+        <app-icon name="chev" size="xs" /><a [routerLink]="['/systems', r.systemId]">{{ r.systemName }}</a>
+      }
+      <app-icon name="chev" size="xs" /><a [routerLink]="recordLink()">{{ r.name }}</a>
+      <app-icon name="chev" size="xs" /><span aria-current="page">Edit</span>
+    </nav>
+
+    @if (!canEdit() || r.isArchived) {
+      <div class="reg">
+        <div class="regmsg">
+          <span class="slot" aria-hidden="true"><app-icon name="lock" size="md" /></span>
+          <div class="regmsg__body">
+            <h1 class="page-title" id="edit-title" tabindex="-1" data-focus>{{ r.name }} can’t be edited here</h1>
+            <p>{{ r.isArchived ? 'This ' + r.kind + ' is archived. Restore it before changing it.' : 'Your role can’t edit records. Ask a VITALS administrator if you need to.' }}</p>
+            <div class="actions"><a class="btn btn--primary" [routerLink]="recordLink()">View {{ r.kind === 'system' ? 'record' : 'component' }}</a></div>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="edit">
+        <form class="edit__form" novalidate (submit)="save($event)">
+          <div class="edit-head">
+            <span class="cls cls--md" aria-hidden="true">{{ r.kind === 'system' ? draft().classCode || '?' : (system()?.classCode ?? '?') }}</span>
+            <div>
+              <p class="eyebrow">Editing</p>
+              <h1 id="edit-title" tabindex="-1" data-focus>{{ r.name }}</h1>
+            </div>
+            <p class="edit-head__meta">
+              Template: <strong>{{ r.templateName }} (v{{ r.templateVersion }})</strong>
+              @if (r.kind === 'component') {
+                · Part of {{ r.systemName }}
+              } @else if (draft().extraFields.length > 0) {
+                · {{ draft().extraFields.length === 1 ? '1 field' : draft().extraFields.length + ' fields' }} added to this record
+              }
+            </p>
+            @if (changes().length > 0) {
+              <button class="dirtychip" type="button" aria-controls="changes" [attr.aria-expanded]="changesOpen()" (click)="changesOpen.set(!changesOpen())">
+                {{ changes().length === 1 ? '1 unsaved change' : changes().length + ' unsaved changes' }}<app-icon name="down" size="xs" />
+              </button>
+            }
+            <div class="actions"><a class="btn btn--sm" [routerLink]="recordLink()">View {{ r.kind === 'system' ? 'record' : 'component' }}</a></div>
+            @if (changes().length > 0) {
+              <ul class="changes" id="changes" aria-label="Unsaved changes" [hidden]="!changesOpen()">
+                @for (change of changes(); track change.key) {
+                  <li><span><span class="chgpath">{{ change.section }}</span>{{ ' ' }}<a [href]="'#w-' + change.key" (click)="goToChange($event, change)">{{ change.label }}</a></span></li>
+                }
+              </ul>
+            }
+          </div>
+
+          <div class="notices">
+            @if (errors().length > 0) {
+              <section class="notice notice--err" id="err-summary" aria-labelledby="errors-title">
+                <div class="notice__k"><span class="notice__big">{{ errors().length }}</span><span class="notice__small">To fix</span></div>
+                <div class="notice__txt">
+                  <h2 id="errors-title" tabindex="-1">{{ r.name }} wasn’t saved. {{ errors().length === 1 ? '1 value needs' : errors().length + ' values need' }} fixing.</h2>
+                  <p>{{ changes().length === 1 ? 'Your change is still here.' : 'Your ' + changes().length + ' changes are still here.' }} Fix {{ errors().length === 1 ? 'this value' : 'these values' }}, then save again.</p>
+                  <ul class="plist plist--err">
+                    @for (shown of errors(); track $index) {
+                      <li>
+                        <span>
+                          @if (shown.name.where.length > 0) {
+                            <span class="chgpath">{{ shown.name.where.join(' · ') }}</span>{{ ' ' }}
+                          }
+                          <a href="#" (click)="goToError($event, shown)">{{ shown.name.label }}</a>
+                        </span>
+                        <span class="msg">{{ shown.error.message }}</span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              </section>
+            }
+            @if (failure(); as failed) {
+              <section class="notice notice--err" aria-labelledby="failure-title">
+                <div class="notice__k"><app-icon name="alert" size="md" /><span class="notice__small">Not saved</span></div>
+                <div class="notice__txt">
+                  <h2 id="failure-title" tabindex="-1">{{ failed.title }}</h2>
+                  <p>{{ failed.text }}</p>
+                </div>
+              </section>
+            }
+            @if (notStored().length > 0 && savedAt()) {
+              <section class="notice notice--err" aria-labelledby="notstored-title">
+                <div class="notice__k"><app-icon name="key" size="md" /><span class="notice__small">Not stored</span></div>
+                <div class="notice__txt">
+                  <h2 id="notstored-title" tabindex="-1">{{ r.name }} saved, but {{ notStored().length === 1 ? 'one secret value wasn’t' : notStored().length + ' secret values weren’t' }} stored</h2>
+                  <p>
+                    The new value of
+                    @for (secret of notStored(); track secret.valueId; let last = $last) {
+                      <span class="mono">{{ secret.name || 'a secret' }}</span>{{ last ? '' : ', ' }}
+                    }
+                    is still on this page, not in VITALS. Try again before you leave.
+                  </p>
+                </div>
+                <div class="notice__act">
+                  <button class="btn" type="button" (click)="goToSecret(notStored()[0]!.fieldKey)">Go to {{ notStored()[0]!.name || 'the secret' }}</button>
+                </div>
+              </section>
+            }
+          </div>
+
+          <app-identity-section [draft]="form" [kind]="r.kind" [system]="system()" [edited]="changedColumns()" [status]="status(identityKey)" />
+
+          @for (section of sections(); track section.key; let i = $index) {
+            <app-edit-section [section]="section" [number]="number(i)" [values]="form.values" [marks]="marks()" [status]="status(section.key)" [templateName]="r.templateName" />
+          }
+
+          <div class="savebar" role="region" aria-label="Save">
+            <div class="savebar__status">
+              @if (saving()) {
+                <span class="dirty"><span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Saving…</span>
+              } @else if (secretsOnly()) {
+                <span class="dirty">{{ notStored().length === 1 ? '1 secret value' : notStored().length + ' secret values' }} not stored</span>
+                <span class="muted">Everything else saved at {{ savedAt() }}</span>
+              } @else if (dirty()) {
+                <span class="dirty">{{ changes().length === 1 ? '1 unsaved change' : changes().length + ' unsaved changes' }}</span>
+              } @else {
+                <span class="clean">No unsaved changes</span>
+              }
+              @if (errors().length > 0 && !saving()) {
+                <a class="errcount" href="#err-summary" (click)="goToSummary($event)"><app-icon name="alert" size="xs" />{{ errors().length === 1 ? '1 error' : errors().length + ' errors' }} to fix</a>
+              }
+              @if (!saving() && !secretsOnly()) {
+                <span class="muted">{{ lastSaved() }}</span>
+              }
+            </div>
+            <div class="actions">
+              @if (secretsOnly()) {
+                <button class="btn" type="button" (click)="discardUnstored()">Discard the new value</button>
+                <button class="btn btn--primary" type="button" [attr.aria-disabled]="saving()" (click)="retrySecrets()">Try again</button>
+              } @else {
+                @if (dirty()) {
+                  <button class="btn" type="button" [attr.aria-disabled]="saving()" (click)="saving() || discard()">Discard changes</button>
+                }
+                <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving()">Save changes</button>
+              }
+            </div>
+          </div>
+        </form>
+        <app-edit-outline [entries]="outline()" [required]="required().length" [filled]="filled()" (jump)="jump($event)" />
+      </div>
+      <app-leave-dialog [name]="r.name" [changes]="changes()" />
+    }
+  </section>
+} @else {
+  <section class="screen" aria-labelledby="loading-title">
+    <h1 class="sr-only" id="loading-title" tabindex="-1" data-focus (focus)="loadingFocused = true">Loading the {{ kind() }}</h1>
+    <p class="muted" role="status">Loading…</p>
+  </section>
+}

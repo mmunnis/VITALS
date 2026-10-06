@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { MeResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { PreferencesService, type Theme } from '../preferences/preferences.service';
+import { UnsavedChanges } from '../shared/unsaved-changes';
 import { Placeholder } from './placeholder';
 import { Shell } from './shell';
 
@@ -44,6 +45,22 @@ describe('Shell', () => {
     expect(page.querySelector('.user__role')?.textContent).toBe('Editor');
     expect(page.querySelector('.avatar')?.textContent).toBe('ML');
     expect([...page.querySelectorAll('.rail__link')].map((link) => link.textContent?.trim())).toEqual(['Dashboard', 'Systems', 'Knowledge', 'Search']);
+  });
+
+  it('asks about unsaved changes before signing out, and stays signed in when asked to', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const confirmLeave = vi.fn().mockResolvedValue(false);
+    TestBed.inject(UnsavedChanges).register({ hasUnsavedChanges: () => true, confirmLeave });
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar .btn')!.click();
+    await fixture.whenStable();
+
+    expect(confirmLeave).toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar .btn')!.disabled).toBe(false);
   });
 
   it('signs out and goes to the sign-in page, which says the user is signed out', async () => {

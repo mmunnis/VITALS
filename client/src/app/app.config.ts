@@ -5,7 +5,6 @@ import { routes } from './app.routes';
 import { antiforgeryRetryInterceptor } from './auth/antiforgery-retry.interceptor';
 import { authErrorInterceptor } from './auth/auth-error.interceptor';
 import { AuthService } from './auth/auth.service';
-import { provideFieldTypes } from './fields/field-types';
 import { PreferencesService } from './preferences/preferences.service';
 import { VitalsTitleStrategy } from './title-strategy';
 
@@ -38,7 +37,6 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     { provide: TitleStrategy, useClass: VitalsTitleStrategy },
     apiHttpProviders,
-    provideFieldTypes(),
     provideAppInitializer(startSession),
   ],
 };

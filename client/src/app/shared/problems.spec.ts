@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { actionFailure, isNotFound, loadFailure } from './problems';
+import { actionFailure, conflictOf, isNotFound, loadFailure, validationErrors } from './problems';
 
 function failure(status: number, title?: string): HttpErrorResponse {
   return new HttpErrorResponse({ status, error: title ? { title, status } : null });
@@ -25,5 +25,24 @@ describe('problems', () => {
   it('knows a 404', () => {
     expect(isNotFound(failure(404))).toBe(true);
     expect(isNotFound(failure(500))).toBe(false);
+  });
+
+  it('reads a refused save’s problems by path', () => {
+    const refused = new HttpErrorResponse({ status: 400, error: { title: 'One or more validation errors occurred.', errors: { 'values.vendorName': ['Too long.'] } } });
+
+    expect(validationErrors(refused)).toEqual({ 'values.vendorName': ['Too long.'] });
+    expect(validationErrors(failure(400, 'The antiforgery token is missing or out of date.'))).toBeNull();
+    expect(validationErrors(failure(409))).toBeNull();
+  });
+
+  it('tells someone else’s save from a refusal to show as it is', () => {
+    const stale = new HttpErrorResponse({ status: 409, error: { title: 'Someone else changed this record.', currentConcurrencyStamp: 'new-stamp' } });
+
+    expect(conflictOf(stale)).toEqual({ stamp: 'new-stamp', title: 'Someone else changed this record.' });
+    expect(conflictOf(failure(409, 'This record is archived. Restore it before changing it.'))).toEqual({
+      stamp: null,
+      title: 'This record is archived. Restore it before changing it.',
+    });
+    expect(conflictOf(failure(500))).toBeNull();
   });
 });

@@ -39,6 +39,7 @@
           <button class="btn" type="button" [disabled]="reviewedToday()" (click)="reviewDialog.open()">
             <app-icon name="check" /><span>{{ reviewedToday() ? 'Reviewed today' : 'Mark reviewed' }}</span>
           </button>
+          <a class="btn btn--primary" [routerLink]="['/' + (r.kind === 'system' ? 'systems' : 'components'), r.id, 'edit']"><app-icon name="edit" />Edit</a>
         }
       </div>
     </div>

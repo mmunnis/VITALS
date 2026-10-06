@@ -328,6 +328,21 @@ describe('RecordPage: Mark reviewed', () => {
     expect(markButton(await open(harbor({ isArchived: true })))).toBeUndefined();
   });
 
+  const editLink = (page: HTMLElement) => [...page.querySelectorAll<HTMLAnchorElement>('.toolbar a.btn')].find((a) => a.textContent?.trim() === 'Edit');
+
+  it('offers Editors “Edit”, which opens the edit page', async () => {
+    expect(editLink(await open())?.getAttribute('href')).toBe(`/systems/${HARBOR_ID}/edit`);
+  });
+
+  it('keeps “Edit” from archived records', async () => {
+    expect(editLink(await open(harbor({ isArchived: true })))).toBeUndefined();
+  });
+
+  it('keeps “Edit” from Readers', async () => {
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    expect(editLink(await open())).toBeUndefined();
+  });
+
   it('asks for an optional note and says when the next review will be due', async () => {
     const page = await open();
 

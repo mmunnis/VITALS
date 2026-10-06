@@ -7,6 +7,7 @@ import { signInReasons } from '../auth/sign-in-reason';
 import { PreferencesService } from '../preferences/preferences.service';
 import { ThemeSwitch } from '../preferences/theme-switch';
 import { Toasts } from '../shared/toasts';
+import { UnsavedChanges } from '../shared/unsaved-changes';
 
 /** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
 @Component({
@@ -139,6 +140,7 @@ import { Toasts } from '../shared/toasts';
 export class Shell {
   protected readonly auth = inject(AuthService);
   private readonly preferences = inject(PreferencesService);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -195,11 +197,23 @@ export class Shell {
 
     this.signingOut.set(true);
     try {
-      // A preference changed a moment ago is saved while the session still exists.
-      await this.preferences.flush();
-      await this.auth.signOut();
-      // The sign-in page confirms it ("You're signed out.").
-      await this.router.navigateByUrl(`/sign-in?reason=${signInReasons.signedOut}`);
+      // Unsaved edits on the screen ask first; staying cancels the sign-out.
+      if (!(await this.unsaved.release())) {
+        return;
+      }
+
+      let left = false;
+      try {
+        // A preference changed a moment ago is saved while the session still exists.
+        await this.preferences.flush();
+        await this.auth.signOut();
+        // The sign-in page confirms it ("You're signed out.").
+        left = await this.router.navigateByUrl(`/sign-in?reason=${signInReasons.signedOut}`);
+      } finally {
+        if (!left) {
+          this.unsaved.keep();
+        }
+      }
     } finally {
       this.signingOut.set(false);
     }

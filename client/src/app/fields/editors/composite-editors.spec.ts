@@ -1,0 +1,299 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import type { Attachment, LookupValue } from '../../api/types';
+import { CLOCK } from '../../shared/dates';
+import { LookupsService } from '../../shared/lookups.service';
+import { RecordNames } from '../../shared/record-names.service';
+import { SystemChoices } from '../../shared/system-choices.service';
+import { words } from '../../testing';
+import { EditContext } from '../edit-context';
+import { provideFieldTypes } from '../field-types';
+import { TestEditContext, part, placeErrors, renderEditor, typeInto } from './testing';
+
+const lookup = (code: string, label: string, isActive = true): LookupValue => ({ code, label, sortOrder: 10, isActive, reviewCycleDays: null, inverseLabel: null });
+const values: Record<string, LookupValue[]> = {
+  Environment: [lookup('Production', 'Production'), lookup('Integration', 'Integration'), lookup('Training', 'Training', false)],
+  LinkType: [lookup('depends-on', 'Depends on'), lookup('replaced-by', 'Replaced by')],
+};
+
+const DANA = { id: 'c-1', name: 'Dana Whitfield', role: 'System owner', phone: 'x4412', email: 'dana.whitfield@riverton.example', isInternal: true };
+const HRIS = { id: 'c-2', name: 'HRIS Team', role: 'Primary support (team)', phone: 'x4400', isInternal: true };
+
+describe('the composite editors', () => {
+  let context: TestEditContext;
+  const find = vi.fn();
+
+  beforeEach(() => {
+    find.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideFieldTypes(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: EditContext, useClass: TestEditContext },
+        { provide: CLOCK, useValue: () => new Date('2026-10-03T12:00:00Z') },
+        { provide: LookupsService, useValue: { values: (category: string) => values[category] ?? [], label: (_c: string, code: string) => code } },
+        { provide: RecordNames, useValue: { find } },
+        SystemChoices,
+      ],
+    });
+    context = TestBed.inject(EditContext) as TestEditContext;
+  });
+
+  describe('contacts', () => {
+    it('shows each contact as a card, in the order to call them', async () => {
+      const editor = await renderEditor('contact', [DANA, HRIS], { list: true, label: 'Support contacts', alone: true });
+      const cards = [...editor.element.querySelectorAll('li.contact')];
+
+      expect(cards.map((card) => words(card.querySelector('.contact__name')))).toEqual(['Dana Whitfield', 'HRIS Team']);
+      expect(words(cards[0]!.querySelector('.contact__meta'))).toBe('System owner · x4412 · dana.whitfield@riverton.example · Internal');
+      expect(words(cards[0]!.querySelector('.avatar'))).toBe('DW');
+      expect(editor.element.querySelector('.subfield__k')).toBeNull();
+      expect(cards[0]!.querySelector('[aria-label="Move Dana Whitfield up"]')).toBeNull();
+      expect(cards[0]!.querySelector('[aria-label="Move Dana Whitfield down"]')).not.toBeNull();
+    });
+
+    it('moves, edits, adds and removes contacts', async () => {
+      const editor = await renderEditor('contact', [DANA, HRIS], { list: true, label: 'Support contacts' });
+
+      editor.element.querySelector<HTMLButtonElement>('[aria-label="Move Dana Whitfield down"]')!.click();
+      await editor.settle();
+      expect((editor.value() as { name: string }[]).map((c) => c.name)).toEqual(['HRIS Team', 'Dana Whitfield']);
+
+      editor.element.querySelector<HTMLButtonElement>('[aria-label="Edit HRIS Team"]')!.click();
+      await editor.settle();
+      const role = editor.element.querySelector<HTMLInputElement>('li.cardfield input[id$="-role"]')!;
+      expect(role.value).toBe('Primary support (team)');
+      typeInto(role, 'Primary support');
+      expect((editor.value() as { role: string }[])[0]!.role).toBe('Primary support');
+
+      const add = [...editor.element.querySelectorAll<HTMLButtonElement>('button')].find((b) => words(b) === 'Add contact')!;
+      add.click();
+      await editor.settle();
+      const added = (editor.value() as { id: string; name: string }[])[2]!;
+      expect(added.name).toBe('');
+      expect(added.id).toMatch(/^[0-9a-f-]{36}$/);
+      expect(document.activeElement?.id).toMatch(/-2-name$/);
+
+      editor.element.querySelector<HTMLButtonElement>('[aria-label="Remove contact 3"]')!.click();
+      await editor.settle();
+      expect((editor.value() as unknown[]).length).toBe(2);
+    });
+
+    it('opens a contact the API found a problem in, with the message on its input', async () => {
+      const editor = await renderEditor('contact', [DANA], { list: true });
+      const email = part(part(editor.control, '0'), 'email');
+      await placeErrors(editor.form, [{ node: email, message: 'Enter a valid email address.' }]);
+      await editor.settle();
+      const input = editor.element.querySelector<HTMLInputElement>('input[id$="-email"]')!;
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(words(editor.element.querySelector(`#${input.getAttribute('aria-describedby')}`))).toBe('Enter a valid email address.');
+    });
+
+    it('offers to add the first contact when there are none', async () => {
+      const editor = await renderEditor('contact', [], { list: true });
+
+      expect(words(editor.element.querySelector('.emptybox'))).toBe('No contacts yet. Add who to call first; the on-call panel lists them in this order. Add contact');
+    });
+  });
+
+  describe('servers', () => {
+    const P01 = { id: 's-1', host: 'hrapp-p01.corp.riverton.example', ips: ['10.20.4.11'], role: 'App', environment: 'Production', url: 'https://harbor.riverton.example' };
+
+    it('shows the servers as the sample’s table and writes what is typed', async () => {
+      const editor = await renderEditor('server', [P01], { list: true, label: 'Servers', alone: true });
+      const row = editor.element.querySelector('tbody tr')!;
+      const select = row.querySelector('select')!;
+
+      expect(words(editor.element.querySelector('thead'))).toBe('Environment Host name * (required) IP address Role URL Notes, order and remove');
+      expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['—', 'Production', 'Integration']);
+      expect(select.value).toBe('Production');
+      expect(row.querySelector<HTMLInputElement>('input[id$="-ips"]')!.value).toBe('10.20.4.11');
+
+      typeInto(row.querySelector<HTMLInputElement>('input[id$="-ips"]')!, '10.20.4.11, 10.20.4.12');
+      expect((editor.value() as { ips: string }[])[0]!.ips).toBe('10.20.4.11, 10.20.4.12');
+    });
+
+    it('keeps a retired environment a server already has', async () => {
+      const editor = await renderEditor('server', [{ ...P01, environment: 'Training' }], { list: true });
+
+      expect([...editor.element.querySelector('select')!.options].map((o) => o.value)).toEqual(['', 'Production', 'Integration', 'Training']);
+    });
+
+    it('opens a server’s notes under its row', async () => {
+      const editor = await renderEditor('server', [P01], { list: true });
+      expect(editor.element.querySelector('textarea')).toBeNull();
+
+      const toggle = editor.element.querySelector<HTMLButtonElement>('[aria-label="Notes, row 1"]')!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      toggle.click();
+      await editor.settle();
+      typeInto(editor.element.querySelector('textarea')!, 'Patched monthly.');
+      expect((editor.value() as { notes: string }[])[0]!.notes).toBe('Patched monthly.');
+    });
+
+    it('puts a message about one IP address on the addresses’ input', async () => {
+      const editor = await renderEditor('server', [P01], { list: true });
+      await placeErrors(editor.form, [{ node: part(part(editor.control, '0'), 'ips'), message: '10.20.4.311 is not a valid IPv4 address.' }]);
+      await editor.settle();
+
+      expect(editor.element.querySelector('input[id$="-ips"]')!.getAttribute('aria-invalid')).toBe('true');
+      expect(words(editor.element.querySelector('td.col-ip .ferror'))).toBe('10.20.4.311 is not a valid IPv4 address.');
+    });
+
+    it('adds a server with an id of its own, and offers the first one when there are none', async () => {
+      const editor = await renderEditor('server', [], { list: true });
+      expect(words(editor.element.querySelector('.emptybox'))).toContain('No servers yet.');
+
+      editor.element.querySelector<HTMLButtonElement>('.emptybox button')!.click();
+      await editor.settle();
+      expect(JSON.parse(JSON.stringify(editor.value()))).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), host: '', ips: '', role: '', environment: '', url: '', notes: '' }]);
+      expect(document.activeElement?.id).toMatch(/-0-host$/);
+    });
+  });
+
+  describe('certificates', () => {
+    it('shows each certificate as a card with its days tag, and adds one', async () => {
+      const editor = await renderEditor('certificate', [{ id: 'k-1', subject: 'harbor.riverton.example', issuer: 'Sectigo RSA OV', expiresOn: '2026-10-15' }], {
+        list: true,
+        label: 'Certificates',
+      });
+      const card = editor.element.querySelector('.cardfield')!;
+
+      expect(words(card.querySelector('.cardfield__head'))).toContain('Certificate harbor.riverton.example Expires 12 d');
+      expect(card.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-10-15');
+      expect(words(editor.element.querySelector('.subfield__k'))).toBe('Certificates');
+
+      [...editor.element.querySelectorAll<HTMLButtonElement>('button')].find((b) => words(b) === 'Add certificate')!.click();
+      await editor.settle();
+      expect((editor.value() as unknown[]).length).toBe(2);
+      expect(words(editor.element.querySelectorAll('.cardfield')[1]!.querySelector('.cs__name'))).toBe('New certificate');
+    });
+  });
+
+  describe('secrets', () => {
+    const SFTP = { id: '5eed0000-0000-7000-8000-0000000000a1', name: 'svc_harbor_sftp', usedBy: 'Payroll export', location: 'kv/harbor/sftp', expiresOn: '2026-10-31', hasStoredValue: true };
+
+    it('keeps a new value out of the record, on the page, until it is saved', async () => {
+      const editor = await renderEditor('secret', [SFTP], { list: true, label: 'Secrets' });
+      expect(words(editor.element.querySelector('.vstate'))).toBe('Value stored Replace value');
+
+      [...editor.element.querySelectorAll<HTMLButtonElement>('button')].find((b) => words(b) === 'Replace value')!.click();
+      await editor.settle();
+      const value = editor.element.querySelector<HTMLInputElement>('input[id$="-value"]')!;
+      expect(value.type).toBe('password');
+      expect(document.activeElement).toBe(value);
+      expect(words(editor.element.querySelector(`#${value.getAttribute('aria-describedby')}`))).toBe(
+        'Stored, encrypted, when you save. The current value stays until then.',
+      );
+
+      typeInto(value, 'n3w-secret');
+      expect(context.secrets.get('f', SFTP.id)).toMatchObject({ value: 'n3w-secret', state: 'typed' });
+      expect(JSON.stringify(editor.value())).not.toContain('n3w-secret');
+
+      const show = [...editor.element.querySelectorAll<HTMLButtonElement>('button')].find((b) => words(b) === 'Show')!;
+      show.click();
+      await editor.settle();
+      expect(value.type).toBe('text');
+      expect(show.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('offers to store a value for a secret that has none', async () => {
+      const editor = await renderEditor('secret', [{ ...SFTP, hasStoredValue: false }], { list: true });
+      const store = editor.element.querySelector<HTMLInputElement>('.cardfield__body .check input')!;
+
+      expect(words(store.closest('label'))).toBe('Store the value in VITALS Encrypted. Every reveal is logged with the viewer’s name.');
+      store.click();
+      await editor.settle();
+      expect(editor.element.querySelector('input[id$="-value"]')).not.toBeNull();
+    });
+
+    it('says when a value wasn’t stored, keeps it, and sends it again on “Try again”', async () => {
+      context.secrets.type('f', SFTP.id, 'n3w-secret');
+      context.secrets.failed('f', SFTP.id, 'The server had a problem (error 500).');
+      const editor = await renderEditor('secret', [SFTP], { list: true });
+
+      expect(editor.element.querySelector('.cardfield')!.classList).toContain('is-failed');
+      expect(words(editor.element.querySelector('.vfail'))).toContain('The new value wasn’t stored The rest of the record was saved, but sending this value failed: The server had a problem (error 500).');
+      expect(editor.element.querySelector<HTMLInputElement>('input[id$="-value"]')!.value).toBe('n3w-secret');
+
+      [...editor.element.querySelectorAll<HTMLButtonElement>('button')].find((b) => words(b) === 'Try again')!.click();
+      expect(context.retrySecrets).toHaveBeenCalled();
+    });
+
+    it('says when a value was just stored', async () => {
+      context.secrets.stored('f', SFTP.id);
+      const editor = await renderEditor('secret', [SFTP], { list: true });
+
+      expect(words(editor.element.querySelector('.vok'))).toBe('Stored the new value of svc_harbor_sftp just now.');
+
+      // Another new value can follow.
+      [...editor.element.querySelectorAll<HTMLButtonElement>('button')].find((b) => words(b) === 'Replace value')!.click();
+      await editor.settle();
+      expect(editor.element.querySelector('.vok')).toBeNull();
+      expect(document.activeElement).toBe(editor.element.querySelector('input[id$="-value"]'));
+    });
+
+    it('keeps password managers away from the value', async () => {
+      const editor = await renderEditor('secret', [{ ...SFTP, hasStoredValue: false }], { list: true });
+      editor.element.querySelector<HTMLInputElement>('.cardfield__body .check input')!.click();
+      await editor.settle();
+      const value = editor.element.querySelector<HTMLInputElement>('input[id$="-value"]')!;
+
+      expect(value.getAttribute('autocomplete')).toBe('new-password');
+      expect(['data-1p-ignore', 'data-lpignore', 'data-bwignore'].every((name) => value.hasAttribute(name))).toBe(true);
+    });
+  });
+
+  describe('attachments', () => {
+    const file = (id: string, fileName: string): Attachment =>
+      ({ id, recordId: 'rec-1', fileName, contentType: 'image/png', sizeBytes: 48_000, uploadedAt: '2026-09-01T00:00:00Z', uploadedBy: 'Marcus Lee' }) as Attachment;
+
+    it('chooses among the record’s files, and keeps an id the record has no file for', async () => {
+      context.attachments.set([file('a-1', 'harbor-architecture.png'), file('a-2', 'runbook.pdf')]);
+      const editor = await renderEditor('attachment', { attachmentIds: ['a-1', 'gone-1'] }, { label: 'Diagrams' });
+      const boxes = [...editor.element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+
+      expect(boxes.map((box) => words(box.closest('label')))).toEqual([
+        'harbor-architecture.png 47 KB',
+        'runbook.pdf 47 KB',
+        'A file this record no longer has (gone-1)',
+      ]);
+      expect(boxes.map((box) => box.checked)).toEqual([true, false, true]);
+
+      boxes[1]!.click();
+      boxes[2]!.click();
+      expect(editor.value()).toEqual({ attachmentIds: ['a-1', 'a-2'] });
+    });
+  });
+
+  describe('links to a system', () => {
+    it('chooses a system by name and a link type, and names a component it already points at', async () => {
+      find.mockResolvedValue({ id: 'comp-1', name: 'Payroll export feed', kind: 'component' });
+      const http = TestBed.inject(HttpTestingController);
+      const rendered = renderEditor('recordLink', { id: 'l-1', recordId: 'comp-1', linkType: 'depends-on' }, { label: 'Upstream system' });
+      const systems = await vi.waitFor(() => http.expectOne((r) => r.url === '/api/v1/systems' && r.params.get('pageSize') === '200'));
+      systems.flush({
+        items: [{ id: 'sys-1', name: 'Active Directory' }, { id: 'sys-2', name: 'Keystone Access' }],
+        total: 2,
+        page: 1,
+        pageSize: 200,
+      });
+      const editor = await rendered;
+      await editor.settle();
+      const [record, type] = [...editor.element.querySelectorAll('select')];
+
+      expect([...record!.options].map((o) => o.textContent?.trim())).toEqual(['Choose a system', 'Active Directory', 'Keystone Access', 'Payroll export feed (component)']);
+      expect(record!.value).toBe('comp-1');
+      expect([...type!.options].map((o) => o.textContent?.trim())).toEqual(['No link type', 'Depends on', 'Replaced by']);
+
+      record!.value = 'sys-2';
+      record!.dispatchEvent(new Event('input'));
+      record!.dispatchEvent(new Event('change'));
+      expect(editor.value()).toMatchObject({ id: 'l-1', recordId: 'sys-2', linkType: 'depends-on' });
+      http.verify();
+    });
+  });
+});
