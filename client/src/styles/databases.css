@@ -1,0 +1,108 @@
+/* =====================================================================
+   SUB-PROJECT 2c: DATABASE PLATFORMS (docs/design-samples/sub-project-2c/database-server.html, approved 2026-10-06)
+   A database server's servers and databases, the systems that need them, and the editors of host-name chips and of
+   a server's platform.
+   ===================================================================== */
+/* Host names that must wrap inside narrow cells */
+.cell .mono, .fronts .mono, .oncall__note .mono, .help .mono { overflow-wrap: anywhere; }
+
+/* Pinned cells on the plate get a quiet pin, like the ServiceNow CI */
+.pin { display: inline-flex; align-items: center; gap: var(--s-1); }
+.pin .ico { color: var(--c-steel); }
+.yes { display: inline-flex; align-items: center; gap: var(--s-2); }
+.yes::before { content: ""; width: var(--lamp); height: var(--lamp); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1); }
+.hosttags { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.platform { font: 600 var(--fs-sm)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; display: inline-flex; align-items: center; gap: var(--s-1); }
+.fronts { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-2) var(--s-4); font-size: var(--fs-sm); color: var(--c-steel); border-bottom: var(--line) solid var(--c-hairline); background: var(--c-panel); }
+.fronts .atag { max-width: 100%; }
+
+/* Databases: one row per database, with the systems that need it on the right */
+.dbs > li { display: grid; grid-template-columns: var(--spine-w-sm) minmax(0, 1fr) minmax(0, var(--col-req)); border-bottom: var(--line) solid var(--c-hairline); }
+.dbs > li:last-child { border-bottom: 0; }
+.db__spine {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-1);
+  background: var(--c-rail); color: var(--c-rail-ink-strong); border-right: var(--line-2) solid var(--c-plate-edge);
+  font: 700 var(--fs-md)/1 var(--f-label); letter-spacing: var(--tracking-label);
+}
+.db__main { padding: var(--s-3) var(--s-4); min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.db__name { font-weight: 600; font-size: var(--fs-base); }
+.db__facts { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); font-size: var(--fs-sm); color: var(--c-steel); align-items: center; }
+.db__req { padding: var(--s-3) var(--s-4); border-left: var(--line) solid var(--c-hairline); background: var(--c-panel); display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.db__req ul { display: flex; flex-direction: column; gap: var(--s-1); }
+.syschip { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 600; font-size: var(--fs-md); min-width: 0; }
+.syschip .cls, .syschip .ftype { width: var(--icon-md); height: var(--icon-md); font-size: var(--fs-sm); }
+.syschip .ftype { font-size: var(--fs-3xs); }
+.needs .ftype { width: var(--icon-md); height: var(--icon-md); font-size: var(--fs-3xs); }
+.syschip .sub { font-weight: 400; color: var(--c-steel); font-size: var(--fs-sm); }
+.db--none .db__spine { background: var(--c-panel); color: var(--c-steel); border-right-style: dashed; }
+.db--none .db__req { color: var(--c-steel); font-size: var(--fs-sm); }
+
+/* On call: the systems that stop when this server stops */
+.needs > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-0) var(--s-2); align-items: center; padding: var(--s-1) 0; }
+.needs .cls { width: var(--icon-md); height: var(--icon-md); font-size: var(--fs-sm); }
+.needs a { font-weight: 600; font-size: var(--fs-md); }
+.needs .via { grid-column: 2; font-size: var(--fs-xs); color: var(--c-steel); }
+
+/* Edit page: host names as chips, the Physical / Virtual selector, small tables */
+.hosts {
+  display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; min-height: var(--control-h); padding: var(--s-1);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1); background: var(--c-raised); min-width: 0;
+}
+.hosts:hover { border-color: var(--c-ink); }
+.hosts:focus-within { border-color: var(--c-focus); box-shadow: 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.hosts input { flex: 1 1 var(--hostin-w); min-width: 0; height: var(--control-h-sm); padding: 0 var(--s-2); border: 0; background: transparent; font: 400 var(--fs-mono)/1 var(--f-mono); color: var(--c-ink); }
+.hosts input:focus { outline: var(--line-2) solid transparent; }
+.hosts input::placeholder { color: var(--c-steel); font-family: var(--f-body); font-size: var(--fs-sm); }
+.hchip { display: inline-flex; align-items: stretch; max-width: 100%; border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-panel); overflow: hidden; }
+.hchip__v { padding: var(--s-1) var(--s-2); font: 400 var(--fs-mono-sm)/1.4 var(--f-mono); overflow-wrap: anywhere; min-width: 0; }
+.hchip button { display: grid; place-items: center; width: var(--control-h-sm); border: 0; border-left: var(--line) solid var(--c-hairline); background: transparent; color: var(--c-steel); padding: 0; }
+.hchip button:hover { color: var(--c-ink); background: var(--c-row-hover); }
+.hchip button:focus-visible { outline-offset: calc(-1 * var(--line-2)); }
+.hchip.is-new { border-color: var(--c-amber-line); background: var(--c-amber-soft); }
+.etable .hosts { min-height: var(--control-h-sm); padding: var(--s-0); }
+.etable .hosts input { height: calc(var(--control-h-sm) - var(--s-1)); font-size: var(--fs-mono-sm); }
+.etable .col-plat { width: var(--col-plat); }
+.etable .col-port { width: var(--col-port); }
+.etable .col-host2 { width: 28%; }
+.etable .col-env + .col-host2 .input { min-width: 0; }
+
+.lampsel { display: inline-flex; align-items: stretch; height: var(--control-h-sm); border: var(--line) solid var(--c-steel); border-radius: var(--r-1); background: var(--c-raised); overflow: hidden; margin: 0; padding: 0; min-width: 0; }
+.lampsel legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.lampsel label { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); padding: 0 var(--s-2); color: var(--c-steel); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.lampsel label + label { border-left: var(--line) solid var(--c-hairline); }
+.lampsel input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.lampsel label::before { content: ""; width: var(--lamp); height: var(--lamp); flex: none; border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); }
+.lampsel label:hover { color: var(--c-ink); background: var(--c-row-hover); }
+.lampsel label:has(input:checked) { color: var(--c-ink); font-weight: 600; }
+.lampsel label:has(input:checked)::before { background: var(--c-amber); border-color: var(--c-amber-line); }
+.lampsel label:has(input:focus-visible) { outline: var(--line-2) solid var(--c-focus); outline-offset: calc(-1 * var(--line-2)); }
+.colnote { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; font-size: var(--fs-sm); color: var(--c-steel); }
+.cell-line { display: block; }
+
+@media (max-width: 1280px) {
+  :root { --col-req: 260px; }
+}
+@media (max-width: 900px) {
+  .dbs > li { grid-template-columns: var(--spine-w-sm) minmax(0, 1fr); }
+  .db__req { grid-column: 2; border-left: 0; border-top: var(--line) solid var(--c-hairline); }
+  .db__spine { grid-row: 1 / span 2; }
+}
+@media (max-width: 700px) {
+  .etable td.col-plat, .etable td.col-host2, .etable td.col-aliases { grid-column: 1 / -1; width: auto; }
+  .etable td.col-env { width: auto; }
+  .lampsel { width: 100%; }
+  .lampsel label { flex: 1; justify-content: center; }
+}
+@media (forced-colors: active) {
+  .db__spine { forced-color-adjust: none; background: CanvasText; color: Canvas; border: var(--line) solid CanvasText; }
+  .lampsel label:has(input:checked)::before, .yes::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .lampsel label:has(input:focus-visible) { outline: var(--line-2) solid CanvasText; outline-offset: var(--line-2); }
+}
+
+/* Added for the built page: a host-name chip the API refused, and the box around it */
+.hosts.is-invalid { border-color: var(--c-red); }
+.hchip.is-invalid { border-color: var(--c-red); background: var(--c-red-soft); }
+
+/* Added for the built page: a host name in a plate cell wraps rather than being cut short */
+.cell .atag { max-width: 100%; }
+.cell .atag__v { white-space: normal; overflow-wrap: anywhere; }

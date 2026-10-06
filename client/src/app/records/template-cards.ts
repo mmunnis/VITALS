@@ -1,16 +1,8 @@
 import type { TemplateDetails } from '../api/types';
+import { SEEDED_TEMPLATES, templateCode } from '../shared/template-codes';
 
 /** The sections every template has (spec 1, 4.2): they add nothing to tell templates apart. */
 const CORE_SECTIONS = new Set(['overview', 'environments', 'supportContacts']);
-
-/** The short codes of the seeded templates (their ids are fixed, spec 1, 11), as the 2b samples print them. */
-const SEEDED_CODES: Readonly<Record<string, string>> = {
-  '5eed0000-0000-7000-8000-000000000001': 'VND',
-  '5eed0000-0000-7000-8000-000000000002': 'DEV',
-  '5eed0000-0000-7000-8000-000000000003': 'IFC',
-  '5eed0000-0000-7000-8000-000000000004': 'INT',
-  '5eed0000-0000-7000-8000-000000000005': 'JOB',
-};
 
 /** A template as the create dialog offers it (the sample's template cards). */
 export interface TemplateCard {
@@ -48,15 +40,22 @@ export function templateCards(templates: readonly TemplateDetails[]): TemplateCa
       name: template.name,
       version: template.currentVersion,
       description: template.description,
-      code: SEEDED_CODES[template.id.toLowerCase()] ?? template.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(),
+      code: templateCode(template.id, template.name),
       adds: adds.map((section) => section.title),
       fields: fields || null,
     };
   });
 }
 
-/** The system type a template suggests: the type whose label starts its name ("Vended System" → Vended). */
-export function suggestedType(templateName: string, types: readonly { readonly code: string; readonly label: string }[]): string | null {
+/**
+ * The system type a template suggests: Infrastructure for the seeded Database server template (spec 2 section 3a), or
+ * the type whose label starts its name ("Vended System" → Vended).
+ */
+export function suggestedType(templateName: string, types: readonly { readonly code: string; readonly label: string }[], templateId?: string): string | null {
+  if (templateId?.toLowerCase() === SEEDED_TEMPLATES.databaseServer) {
+    return types.find((type) => type.code.toLowerCase() === 'infrastructure')?.code ?? null;
+  }
+
   const first = templateName.trim().split(/\s+/)[0]?.toLowerCase();
   return types.find((type) => type.label.toLowerCase() === first)?.code ?? null;
 }

@@ -18,7 +18,6 @@ import { CLOCK, ago, daysFrom, formatTime } from '../../shared/dates';
 import { Handover } from '../../shared/handover';
 import { Icon } from '../../shared/icon';
 import { actionFailure, conflictOf, isNotFound, loadFailure, validationErrors } from '../../shared/problems';
-import { SystemChoices } from '../../shared/system-choices.service';
 import { ToastService } from '../../shared/toast.service';
 import { UnsavedChanges, type UnsavedWork } from '../../shared/unsaved-changes';
 import { type RecordKind, RecordsService } from '../records.service';
@@ -66,7 +65,6 @@ interface Failure {
     provideFieldTypes(),
     { provide: EditContext, useExisting: forwardRef(() => EditPage) },
     { provide: RecordContext, useExisting: forwardRef(() => EditPage) },
-    SystemChoices,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './edit-page.html',

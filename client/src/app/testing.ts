@@ -1,3 +1,5 @@
+import type { RecordLookupItem } from './api/types';
+
 /**
  * The words of an element as a reader sees them: its text nodes, trimmed and joined with single spaces. Adjacent
  * elements with no space between them in the markup still read as separate words ("Overdue 122 d").
@@ -36,4 +38,22 @@ export function supportDialogs(): void {
       }
     };
   }
+}
+
+/** A record picker result (`GET records/lookup`), a system matched by name unless the overrides say otherwise. */
+export function lookupItem(overrides: Partial<RecordLookupItem> & Pick<RecordLookupItem, 'recordId' | 'name'>): RecordLookupItem {
+  return {
+    kind: 'system',
+    systemId: null,
+    systemName: null,
+    shortDescription: null,
+    classCode: 'A',
+    typeCode: 'Vended',
+    templateId: '5eed0000-0000-7000-8000-000000000001',
+    templateName: 'Vended System',
+    match: 'name',
+    alias: null,
+    host: null,
+    ...overrides,
+  };
 }

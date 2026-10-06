@@ -6462,11 +6462,11 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _(branch, and whether the plan ran on the code base it expected)_
-- **Final counts:** _(Core, Data, Api; client; Playwright)_
-- **Divergences:** _(any step that wasn't applied verbatim, and why)_
+- **Delivery:** `feature/2c`, recreated from main `662f368` after 2c-1 merged (PR #22), the code base the plan expected. This plan is its own pull request.
+- **Final counts:** Core 444, Data 604, Api 674, with 0 warnings. The client has 540 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 52 tests and writes 49 screenshots.
+- **Divergences:** none. Every block was applied verbatim, and every fails-first step failed as written. Commit trailers name the model that wrote each commit.
 - **Reviews:** none, as Michael chose on 2026-10-05.
-- **Still open:** _(see "Next")_
+- **Still open:** see "Next".
 
 ## Next: 2c-3 (knowledge entries and uploads)
 

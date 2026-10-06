@@ -61,7 +61,9 @@ function shownSection(section: LayoutSection, values: Readonly<Record<string, un
   const groups: FieldGroup[] = [];
   for (const item of shown) {
     const last = groups.at(-1);
-    if (item.field.key === LEAD_FIELD && item.field.type === 'richText') {
+    // The core long description, and a section's only rich text when it is named as the section is (a database's
+    // restore procedure), lead their section as prose, without a label.
+    if (item.field.type === 'richText' && (item.field.key === LEAD_FIELD || (shown.length === 1 && item.field.label === section.title))) {
       groups.push({ kind: 'lead', field: item });
     } else if (item.layout === 'block') {
       // A block names itself when the section holds more than it, or when the section's title says something else.

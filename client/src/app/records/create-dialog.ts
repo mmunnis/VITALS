@@ -237,9 +237,12 @@ export class CreateDialog {
       .map((component) => ({ id: component.id, name: component.name, kind: this.templates.find(component.templateId)?.name ?? 'Component' })),
   );
 
-  /** Opens the dialog, empty (a component starts under the place it was asked from). */
-  open(): void {
-    this.model.set({ ...BLANK, parentId: this.parentId() ?? '' });
+  /**
+   * Opens the dialog, empty (a component starts under the place it was asked from), or with a template already chosen
+   * ("Add database" on a database server's page chooses the Database template).
+   */
+  open(templateId?: string): void {
+    this.model.set({ ...BLANK, parentId: this.parentId() ?? '', templateId: templateId ?? '' });
     this.placed.set([]);
     this.attempted.set(false);
     this.problem.set(null);
@@ -280,7 +283,7 @@ export class CreateDialog {
 
   /** A template was picked: a system's type follows it, unless the person already chose one. */
   protected picked(card: TemplateCard): void {
-    const type = suggestedType(card.name, this.types());
+    const type = suggestedType(card.name, this.types(), card.id);
     if (this.kind() === 'system' && type && !this.typeChosen) {
       this.form.typeCode().value.set(type);
     }

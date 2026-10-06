@@ -49,6 +49,8 @@
     </div>
     <app-review-dialog #reviewDialog [recordId]="r.id" [name]="r.name" [cycleDays]="cycleDays()" (reviewed)="reviewed($event)" />
     <app-archive-dialog #archiveDialog [record]="r" [system]="parentSystem()" (done)="archiveChanged($event)" />
+    <app-add-link-dialog #addLinkDialog [record]="r" [system]="parentSystem()" [links]="linkList()" (added)="linkAdded($event)" />
+    <app-remove-link-dialog #removeLinkDialog [record]="r" [system]="parentSystem()" (removed)="linkRemoved($event)" />
     <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
     @if (lookups.failed()) {
@@ -129,7 +131,7 @@
       </div>
     }
 
-    <app-record-plate [record]="r" [system]="parentSystem()" />
+    <app-record-plate [record]="r" [system]="parentSystem()" [facts]="facts()" [pinnedNotes]="pinnedNotes()" />
 
     <div class="record">
       <div class="record__main">
@@ -145,10 +147,31 @@
         </nav>
 
         @for (section of sections(); track section.key; let i = $index) {
-          <app-record-section [section]="section" [number]="pad(i)" />
+          <app-record-section [section]="section" [number]="sectionNumber(i)" />
+          @if (i === rackAfter() && rack(); as rack) {
+            <section class="rsec" id="sec-panel-databases" aria-labelledby="h-panel-databases">
+              <div class="rsec__head">
+                <span class="rsec__no">{{ pad(i + 1) }}</span>
+                <h2 class="rsec__title" id="h-panel-databases" tabindex="-1">Databases</h2>
+                <span class="rsec__end">
+                  <span>{{ rack.length === 1 ? '1 database' : rack.length + ' databases' }}{{ needs()?.length ? ' · required by ' + (needs()!.length === 1 ? '1 system' : needs()!.length + ' systems') : '' }}</span>
+                  @if (canEdit() && !r.isArchived) {
+                    <button class="btn btn--sm" type="button" (click)="createDialog.open(databaseTemplate)"><app-icon name="plus" size="xs" />Add database</button>
+                  }
+                </span>
+              </div>
+              <div class="rsec__body rsec__body--flush">
+                @if (rack.length > 0) {
+                  <app-database-rack [databases]="rack" />
+                } @else {
+                  <p class="rsec__group muted">No databases yet. Each database is a component of {{ r.name }} on the Database template.</p>
+                }
+              </div>
+            </section>
+          }
         }
 
-        @if (r.components.length > 0) {
+        @if (otherComponents().length > 0) {
           <section class="rsec" id="sec-panel-components" aria-labelledby="h-panel-components">
             <div class="rsec__head">
               <span class="rsec__no">{{ number(1) }}</span>
@@ -156,7 +179,7 @@
               <span class="rsec__end">Each component has its own record</span>
             </div>
             <div class="rsec__body rsec__body--flush">
-              <app-components-table [components]="r.components" [entries]="entryList()" />
+              <app-components-table [components]="otherComponents()" [entries]="entryList()" />
             </div>
           </section>
         }
@@ -164,14 +187,22 @@
         @if (hasLinks()) {
           <section class="rsec" id="sec-panel-links" aria-labelledby="h-panel-links">
             <div class="rsec__head">
-              <span class="rsec__no">{{ number(r.components.length > 0 ? 2 : 1) }}</span>
+              <span class="rsec__no">{{ number(otherComponents().length > 0 ? 2 : 1) }}</span>
               <h2 class="rsec__title" id="h-panel-links" tabindex="-1">Links</h2>
+              <span class="rsec__end">
+                @if (linkList().length > 0) {
+                  <span>{{ linkList().length === 1 ? '1 link' : linkList().length + ' links' }}</span>
+                }
+                @if (canEdit() && !r.isArchived) {
+                  <button class="btn btn--sm" type="button" (click)="addLinkDialog.open()"><app-icon name="plus" size="xs" />Add link</button>
+                }
+              </span>
             </div>
             <div class="rsec__body rsec__body--flush">
               @if (links.error()) {
                 <p class="rsec__group">The links didn’t load. <button class="linkbtn" type="button" (click)="links.reload()">Try again</button></p>
               }
-              <app-links-list [links]="linkList()" [partOf]="r.kind === 'component' ? parentSystem() : undefined" [recordId]="r.id" />
+              <app-links-list [links]="linkList()" [partOf]="r.kind === 'component' ? parentSystem() : undefined" [recordId]="r.id" [name]="r.name" [canEdit]="canEdit() && !r.isArchived" [fresh]="freshLink()" (remove)="removeLinkDialog.open($event)" />
             </div>
           </section>
         }
@@ -179,7 +210,7 @@
         @if (attachments().length > 0) {
           <section class="rsec" id="sec-panel-attachments" aria-labelledby="h-panel-attachments">
             <div class="rsec__head">
-              <span class="rsec__no">{{ number(1 + (r.components.length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0)) }}</span>
+              <span class="rsec__no">{{ number(1 + (otherComponents().length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0)) }}</span>
               <h2 class="rsec__title" id="h-panel-attachments" tabindex="-1">Attachments</h2>
             </div>
             <div class="rsec__body">
@@ -191,7 +222,7 @@
         @if (entryList().length > 0 || entries.error()) {
           <section class="rsec" id="sec-panel-knowledge" aria-labelledby="h-panel-knowledge">
             <div class="rsec__head">
-              <span class="rsec__no">{{ number(1 + (r.components.length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0) + (attachments().length > 0 ? 1 : 0)) }}</span>
+              <span class="rsec__no">{{ number(1 + (otherComponents().length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0) + (attachments().length > 0 ? 1 : 0)) }}</span>
               <h2 class="rsec__title" id="h-panel-knowledge" tabindex="-1">Common problems and solutions</h2>
               <span class="rsec__end">Newest first</span>
             </div>
@@ -206,7 +237,7 @@
         }
       </div>
 
-      <app-on-call [record]="r" [system]="parentSystem()" [entries]="entryList()" />
+      <app-on-call [record]="r" [system]="parentSystem()" [entries]="entryList()" [connect]="connect()" [needs]="needs()" [restore]="restore()" />
     </div>
   </section>
 } @else {

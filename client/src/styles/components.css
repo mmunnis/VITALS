@@ -176,3 +176,6 @@
   .hatch { forced-color-adjust: none; background: repeating-linear-gradient(-45deg, GrayText 0 var(--line-2), Canvas var(--line-2) var(--hatch)); }
   .skel { background: GrayText; }
 }
+
+/* A dialog's own element takes no place in the screen's column: only an open dialog shows, over the page */
+.screen > :is(app-review-dialog, app-archive-dialog, app-create-dialog, app-add-link-dialog, app-remove-link-dialog) { display: contents; }

@@ -4,6 +4,7 @@ import { CLOCK } from '../../shared/dates';
 import { LookupsService } from '../../shared/lookups.service';
 import { RecordNames } from '../../shared/record-names.service';
 import { provideFieldTypes } from '../field-types';
+import { words } from '../../testing';
 import { renderValue, shownText } from '../testing';
 import { mailtoHref } from '../links';
 import { telHref } from './contact';
@@ -80,6 +81,19 @@ describe('composite field displays', () => {
       expect(bodies.map((body) => shownText(body.querySelector('th[scope="rowgroup"]') as HTMLElement))).toEqual(['Production2 servers', 'Integration1 server']);
       expect(bodies.map((body) => body.querySelectorAll('tr:not(.grp)').length)).toEqual([2, 1]);
       expect(page.querySelector('th[scope="colgroup"]')).toBeNull();
+    });
+
+    it('shows the columns a template chooses, with the notes under the DNS aliases when there is no role', async () => {
+      const page = await renderValue('list', [
+        { id: 's1', host: 'sqlclus01-n1.corp.riverton.example', aliases: ['hrsql-p02.corp.riverton.example'], platform: 'virtual', environment: 'Production', notes: 'Its name before the 2025 move', ips: ['10.20.6.31'] },
+        { id: 's2', host: 'sqlclus01-n2.corp.riverton.example', platform: 'virtual', environment: 'Production' },
+      ], { itemType: 'server', itemSettings: { columns: ['host', 'aliases', 'platform', 'environment'] } });
+
+      expect([...page.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Host', 'DNS aliases', 'Platform']);
+      expect(page.querySelector('tr.grp th')?.getAttribute('colspan')).toBe('3');
+      const rows = page.querySelectorAll('tbody tr:not(.grp)');
+      expect([...rows[0]!.querySelectorAll('td')].map((cell) => words(cell))).toEqual(['PRD sqlclus01-n1.corp.riverton.example', 'hrsql-p02.corp.riverton.example Its name before the 2025 move', 'Virtual']);
+      expect([...rows[1]!.querySelectorAll('td')].map((cell) => words(cell))).toEqual(['PRD sqlclus01-n2.corp.riverton.example', 'None', 'Virtual']);
     });
 
     it('tags environments as people abbreviate them', () => {

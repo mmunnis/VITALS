@@ -10,6 +10,12 @@ export interface RecordName {
   readonly id: string;
   readonly name: string;
   readonly kind: 'system' | 'component';
+  /** A system's class. */
+  readonly classCode?: string | null;
+  readonly templateId?: string;
+  readonly templateName?: string;
+  /** A component's system. */
+  readonly systemName?: string | null;
 }
 
 /**
@@ -49,7 +55,15 @@ export class RecordNames {
   private async read(kind: 'systems' | 'components', id: string): Promise<RecordName | null> {
     try {
       const record = await firstValueFrom(this.http.get<RecordResponse>(`${apiBase}/${kind}/${encodeURIComponent(id)}`));
-      return { id: record.id, name: record.name, kind: record.kind };
+      return {
+        id: record.id,
+        name: record.name,
+        kind: record.kind,
+        classCode: record.classCode,
+        templateId: record.templateId,
+        templateName: record.templateName,
+        systemName: record.systemName,
+      };
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) {
         return null;

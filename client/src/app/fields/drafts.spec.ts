@@ -96,7 +96,7 @@ describe('each type’s draft', () => {
   });
 
   it('fills every part of the object types', () => {
-    expect(draft('server', { id: 's', host: 'h', ips: ['1.1.1.1'] })).toEqual({ id: 's', host: 'h', ips: '1.1.1.1', role: '', environment: '', url: '', notes: '' });
+    expect(draft('server', { id: 's', host: 'h', ips: ['1.1.1.1'], aliases: ['a.example', 7] })).toEqual({ id: 's', host: 'h', platform: '', ips: '1.1.1.1', aliases: ['a.example'], role: '', environment: '', url: '', notes: '' });
     expect(draft('contact', { id: 'c', name: 'Dana', isInternal: true })).toEqual({ id: 'c', name: 'Dana', role: '', phone: '', email: '', directoryUrl: '', isInternal: true });
     expect(draft('externalReference', null)).toEqual({ id: expect.stringMatching(GUID), source: '', externalId: '', name: '', url: '' });
     expect(draft('attachment', null)).toEqual({ attachmentIds: [] });
