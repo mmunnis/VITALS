@@ -617,3 +617,5 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 }
 /* A select beside the full-height inputs of a form (the add-field dialog, a link to a system) */
 .select--lg select { height: var(--control-h-lg); font-size: var(--fs-base); }
+/* A notice's closing note (the sample's .note inside a notice, renamed: the app's .note is a message box) */
+.notice__note { color: var(--c-steel); font-size: var(--fs-sm); }

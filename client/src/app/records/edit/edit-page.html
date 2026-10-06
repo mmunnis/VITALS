@@ -129,8 +129,13 @@
               <section class="notice notice--err" id="err-summary" aria-labelledby="errors-title">
                 <div class="notice__k"><span class="notice__big">{{ errors().length }}</span><span class="notice__small">To fix</span></div>
                 <div class="notice__txt">
-                  <h2 id="errors-title" tabindex="-1">{{ r.name }} wasn’t saved. {{ errors().length === 1 ? '1 value needs' : errors().length + ' values need' }} fixing.</h2>
-                  <p>{{ changes().length === 1 ? 'Your change is still here.' : 'Your ' + changes().length + ' changes are still here.' }} Fix {{ errors().length === 1 ? 'this value' : 'these values' }}, then save again.</p>
+                  @if (upgraded(); as up) {
+                    <h2 id="errors-title" tabindex="-1">{{ r.name }} now uses {{ up.templateName }} v{{ up.to }}. {{ countWord(errors().length) }} {{ errors().length === 1 ? 'value breaks' : 'values break' }} its rules.</h2>
+                    <p>The update is saved. Fix {{ errors().length === 1 ? 'this value' : 'these values' }}, then save:</p>
+                  } @else {
+                    <h2 id="errors-title" tabindex="-1">{{ r.name }} wasn’t saved. {{ errors().length === 1 ? '1 value needs' : errors().length + ' values need' }} fixing.</h2>
+                    <p>{{ changes().length === 1 ? 'Your change is still here.' : 'Your ' + changes().length + ' changes are still here.' }} Fix {{ errors().length === 1 ? 'this value' : 'these values' }}, then save again.</p>
+                  }
                   <ul class="plist plist--err">
                     @for (shown of errors(); track $index) {
                       <li>
@@ -144,6 +149,13 @@
                       </li>
                     }
                   </ul>
+                  @if (upgraded(); as up) {
+                    @if (up.moved.length > 0) {
+                      <p class="notice__note">
+                        {{ countWord(up.moved.length) }} {{ up.moved.length === 1 ? 'value' : 'values' }} moved to fields added to this record only: {{ movedText() }}. They are marked “This record only” below.
+                      </p>
+                    }
+                  }
                 </div>
               </section>
             }

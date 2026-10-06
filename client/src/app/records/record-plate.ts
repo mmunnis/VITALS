@@ -151,7 +151,8 @@ export class RecordPlate {
       .map((field) => ({ kind: 'pinned', field, value: r.values[field.key] }));
     const template = this.templates.find(r.templateId);
     const type: Cell = { kind: 'text', label: 'Type', value: r.typeCode ? this.lookups.label('SystemType', r.typeCode) : 'Not set', sub: null };
-    const templateCell: Cell = { kind: 'text', label: 'Template', value: `${r.templateName} (v${r.templateVersion})`, sub: template?.description ?? null };
+    const newer = r.templateCurrentVersion > r.templateVersion ? `Version ${r.templateCurrentVersion} is available` : null;
+    const templateCell: Cell = { kind: 'text', label: 'Template', value: `${r.templateName} (v${r.templateVersion})`, sub: newer ?? template?.description ?? null };
     // As in the samples: pinned fields lead the first row with type and template; without them the owner does.
     const first = pinned.length > 0 ? [...pinned, type, templateCell, this.ownerCell()] : [this.ownerCell(), type, templateCell];
     const cells: Cell[] = [...first, this.lastReviewCell(), this.nextReviewCell()];

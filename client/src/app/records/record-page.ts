@@ -5,12 +5,13 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
-import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse } from '../api/types';
+import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse, type TemplateVersion } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { provideFieldTypes } from '../fields/field-types';
 import { RecordContext } from '../fields/record-context';
 import { formatDay } from '../shared/dates';
+import { Handover } from '../shared/handover';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
@@ -23,6 +24,8 @@ import { RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
 import { ReviewDialog } from './review-dialog';
+import { templateChanges } from './template-diff';
+import { type UpgradeOutcome, countWord } from './template-update-page';
 
 export type RecordKind = 'system' | 'component';
 
@@ -137,6 +140,44 @@ export class RecordPage implements RecordContext {
     return this.lookups.find('SystemClass', classCode)?.reviewCycleDays ?? null;
   });
 
+  /** Its template has a newer version an Editor can review (spec 2, section 3, "Template upgrade"). */
+  protected readonly newerTemplate = computed(() => {
+    const record = this.loaded();
+    return !!record && this.canEdit() && !record.isArchived && record.templateCurrentVersion > record.templateVersion;
+  });
+
+  private readonly fromVersion = httpResource<TemplateVersion>(() => {
+    const record = this.loaded();
+    return record && this.newerTemplate() ? `${apiBase}/templates/${record.templateId}/versions/${record.templateVersion}` : undefined;
+  });
+
+  private readonly toVersion = httpResource<TemplateVersion>(() => {
+    const record = this.loaded();
+    return record && this.newerTemplate() ? `${apiBase}/templates/${record.templateId}/versions/${record.templateCurrentVersion}` : undefined;
+  });
+
+  /** "adds 3 fields, removes 2 and changes 5", once both versions have arrived. */
+  protected readonly updateSummary = computed(() => {
+    const record = this.loaded();
+    const from = this.fromVersion.hasValue() ? this.fromVersion.value() : undefined;
+    const to = this.toVersion.hasValue() ? this.toVersion.value() : undefined;
+    if (!record || !from || !to) {
+      return 'changes some fields';
+    }
+
+    const changes = templateChanges(record, from, to, this.types);
+    const parts = [
+      changes.added.length > 0 ? `adds ${changes.added.length === 1 ? '1 field' : `${changes.added.length} fields`}` : null,
+      changes.removed.length > 0 ? `removes ${changes.removed.length}` : null,
+      changes.changed.length > 0 ? `changes ${changes.changed.length}` : null,
+    ].filter((part): part is string => part !== null);
+    return parts.length === 0 ? 'changes no fields' : parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  });
+
+  /** Just updated to a newer template version (the template update page says so): what moved, what is empty. */
+  protected readonly upgraded = signal(inject(Handover).take<UpgradeOutcome>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'upgraded'));
+  protected readonly countWord = countWord;
+
   /** Set once this page's record has been marked reviewed; another record starts afresh. */
   protected readonly reviewedToday = linkedSignal({ source: () => this.id(), computation: () => false });
 
@@ -167,6 +208,15 @@ export class RecordPage implements RecordContext {
             this.host.nativeElement.querySelector<HTMLElement>('h1[data-focus]')?.focus({ preventScroll: true });
           }
         });
+      }
+    });
+
+    // After a template update, its notice has the focus once it is on the page.
+    let toldUpgraded = false;
+    afterRenderEffect(() => {
+      if (this.loaded() && this.upgraded() && !toldUpgraded) {
+        toldUpgraded = true;
+        untracked(() => this.host.nativeElement.querySelector<HTMLElement>('#done-title')?.focus({ preventScroll: true }));
       }
     });
 

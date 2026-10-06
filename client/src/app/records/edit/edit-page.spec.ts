@@ -314,6 +314,28 @@ describe('EditPage', () => {
     expect(document.activeElement).toBe(page.querySelector('#w-supportContacts .emptybox button'));
   });
 
+  it('marks the values a template update found breaking the new rules', async () => {
+    const upgraded = {
+      templateName: 'Vended System', from: 1, to: 2, empty: [],
+      moved: [{ key: 'licenseModel', where: 'License and contract', label: 'License model', value: 'Named users', why: 'Removed from the template.' }],
+      errors: { 'values.vendorName': ['Must be 10 characters or fewer.'] },
+    };
+    TestBed.inject(Handover).give(HARBOR_ID, 'upgraded', upgraded);
+    void TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}/edit`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush(harborHr({ templateVersion: 2, templateCurrentVersion: 2 }));
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
+    await vi.waitFor(() => expect(harness.routeNativeElement!.querySelector('#errors-title')).not.toBeNull());
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('#err-summary .notice__txt'))).toBe(
+      'Harbor HR now uses Vended System v2. One value breaks its rules. The update is saved. Fix this value, then save: Vendor Vendor name Must be 10 characters or fewer. ' +
+        'One value moved to fields added to this record only: License model (Named users). They are marked “This record only” below.',
+    );
+    expect(page.querySelector('#w-vendorName input')!.getAttribute('aria-invalid')).toBe('true');
+    expect(words(page.querySelector('.savebar__status'))).toBe('No unsaved changes 1 error to fix Updated just now by Marcus Lee');
+  });
+
   it('says when the record doesn’t exist', async () => {
     void harness.navigateByUrl(`/systems/${HARBOR_ID}/edit`);
     (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush({ title: 'Not found' }, { status: 404, statusText: 'Not Found' });

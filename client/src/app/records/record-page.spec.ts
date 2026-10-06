@@ -2,9 +2,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
+import { Handover } from '../shared/handover';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
 import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, feed, harbor, lookupsFailed, recordPageProviders, reloadLookups } from './testing';
@@ -344,6 +346,56 @@ describe('RecordPage: Mark reviewed', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(words(dialog.querySelector('h2'))).toBe('Add component');
     http.match((r) => r.url === '/api/v1/templates').forEach((r) => r.flush([]));
+  });
+
+  it('offers Editors the template’s newer version, saying what it changes', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush(harbor({ templateCurrentVersion: 2 }));
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    (await vi.waitFor(() => http.expectOne('/api/v1/templates/t-vended/versions/1'))).flush({
+      templateId: 't-vended', version: 1, createdAt: '2026-09-01T00:00:00Z', createdBy: 'System', sections: [],
+      fields: [{ key: 'vendorName', section: 'vendor', label: 'Vendor name', type: 'text', settings: null, help: null, required: false, order: 10, pinned: false }],
+    });
+    http.expectOne('/api/v1/templates/t-vended/versions/2').flush({
+      templateId: 't-vended', version: 2, createdAt: '2026-10-01T00:00:00Z', createdBy: 'System', sections: [],
+      fields: [
+        { key: 'vendorName', section: 'vendor', label: 'Vendor', type: 'text', settings: null, help: null, required: false, order: 10, pinned: false },
+        { key: 'vendorStatusPage', section: 'vendor', label: 'Vendor status page', type: 'url', settings: null, help: null, required: false, order: 20, pinned: false },
+      ],
+    });
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('[aria-labelledby="tu-notice-title"]'))).toBe(
+      '1 2 Template version Vended System has a newer version Harbor HR uses version 1. Version 2 adds 1 field and changes 1. See what it changes on Harbor HR before you accept; no values are lost. Review template update',
+    );
+    expect(page.querySelector('[aria-labelledby="tu-notice-title"] a')!.getAttribute('href')).toBe(`/systems/${HARBOR_ID}/template-update`);
+    expect(words(page.querySelectorAll('.plate__grid .cell')[2]!)).toBe('Template Vended System (v1) Version 2 is available');
+  });
+
+  it('says what moved after a template update, and offers to fill in the new fields', async () => {
+    const upgraded = {
+      templateName: 'Vended System', from: 1, to: 2, errors: {},
+      moved: [{ key: 'licenseModel', where: 'License and contract', label: 'License model', value: 'Named users, annual subscription', why: 'Removed from the template.' }],
+      empty: ['Vendor status page', 'License terms'],
+    };
+    TestBed.inject(Handover).give(HARBOR_ID, 'upgraded', upgraded);
+    void TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush(harbor({ templateVersion: 2, templateCurrentVersion: 2 }));
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('[aria-labelledby="done-title"]'))).toBe(
+      '1 2 Updated Harbor HR now uses Vended System v2 One value moved to fields added to this record only, so nothing was lost: ' +
+        'License and contract License model Named users, annual subscription · Removed from the template. Two new fields are empty: Vendor status page and License terms. ' +
+        'Fill in the new fields Dismiss',
+    );
+    expect(document.activeElement?.id).toBe('done-title');
+
+    [...page.querySelectorAll<HTMLButtonElement>('[aria-labelledby="done-title"] button')].find((b) => b.textContent?.trim() === 'Dismiss')!.click();
+    await harness.fixture.whenStable();
+    expect(page.querySelector('[aria-labelledby="done-title"]')).toBeNull();
   });
 
   it('keeps “Edit” from archived records', async () => {

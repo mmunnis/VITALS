@@ -29,6 +29,7 @@ import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSectio
 import { EditOutline, type OutlineEntry, type SectionStatus } from './edit-outline';
 import { EditSectionView } from './edit-section';
 import { type PathName, type PlacedError, type ServerError, describePath, isServerError, placeErrors, standing } from './error-paths';
+import { type UpgradeOutcome, countWord } from '../template-update-page';
 import { IdentitySection } from './identity-section';
 import { LeaveDialog } from './leave-dialog';
 
@@ -118,6 +119,16 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
   readonly recordId = computed(() => this.id());
   readonly attachments = computed(() => (this.files.hasValue() ? this.files.value() : []));
   protected readonly identityKey = IDENTITY.key;
+
+  /** Opened straight after a template update whose values break the new rules: those values are marked. */
+  protected readonly upgraded = signal(inject(Handover).take<UpgradeOutcome>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'upgraded'));
+  protected readonly countWord = countWord;
+
+  /** "Contract number (NW-22-0193) and License model": the values a template update moved. */
+  protected readonly movedText = computed(() => {
+    const moved = (this.upgraded()?.moved ?? []).map((m) => (m.value ? `${m.label} (${m.value})` : m.label));
+    return moved.length <= 1 ? (moved[0] ?? '') : `${moved.slice(0, -1).join(', ')} and ${moved.at(-1)}`;
+  });
 
   /** Opened straight after Create (the create dialog says so): the page says the record is new. */
   protected readonly created = signal(inject(Handover).take<boolean>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'created') === true);
@@ -273,7 +284,11 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
       return '';
     }
 
-    return this.created() ? `Created just now by ${record.createdBy}` : `Last saved ${ago(-daysFrom(this.now(), record.updatedAt))} by ${record.updatedBy}`;
+    return this.created()
+      ? `Created just now by ${record.createdBy}`
+      : this.upgraded()
+        ? `Updated just now by ${record.updatedBy}`
+        : `Last saved ${ago(-daysFrom(this.now(), record.updatedAt))} by ${record.updatedBy}`;
   });
 
   /** The required fields still empty, in the page's order. */
@@ -378,10 +393,17 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     }
 
     const draft = recordDraft(record, this.types);
+    const first = this.baseline() === null;
     this.baseline.set(record);
     this.start.set(draft);
     this.draft.set(copyDraft(draft));
     this.placed.set([]);
+    // The values a template update found breaking the new rules are marked, as a refused save's are.
+    const upgraded = this.upgraded();
+    if (first && upgraded && Object.keys(upgraded.errors).length > 0) {
+      this.placed.set(placeErrors(this.form, upgraded.errors));
+      this.focusLater('#errors-title');
+    }
   }
 
   protected status(key: string): SectionStatus {
@@ -419,6 +441,7 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     this.saving.set(true);
     this.failure.set(null);
     this.placed.set([]);
+    this.upgraded.set(null);
     try {
       // A new secret with nothing but its value would be left out of the record, and its value would have nowhere to go.
       const nameless = this.namelessSecrets();

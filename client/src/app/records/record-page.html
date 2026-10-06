@@ -56,6 +56,64 @@
       </div>
     }
 
+    @if (upgraded(); as up) {
+      <section class="notice notice--go" aria-labelledby="done-title">
+        <div class="notice__k" aria-hidden="true">
+          <span class="notice__rev"><span class="notice__big old">{{ up.from }}</span><app-icon name="arrow" /><span class="notice__big">{{ up.to }}</span></span>
+          <span class="notice__small">Updated</span>
+        </div>
+        <div class="notice__txt">
+          <h2 id="done-title" tabindex="-1">{{ r.name }} now uses {{ up.templateName }} v{{ up.to }}</h2>
+          @if (up.moved.length > 0) {
+            <p>{{ countWord(up.moved.length) }} {{ up.moved.length === 1 ? 'value' : 'values' }} moved to fields added to this record only, so nothing was lost:</p>
+            <ul class="plist">
+              @for (moved of up.moved; track moved.key) {
+                <li>
+                  <strong><span class="chgpath">{{ moved.where }}</span>{{ ' ' }}{{ moved.label }}</strong>
+                  <span class="msg">
+                    @if (moved.value) {
+                      <span class="val">{{ moved.value }}</span> ·
+                    }
+                    {{ moved.why }}
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>No value had to move, so nothing was lost.</p>
+          }
+          @if (up.empty.length > 0) {
+            <p class="notice__note">
+              {{ countWord(up.empty.length) }} new {{ up.empty.length === 1 ? 'field is' : 'fields are' }} empty: {{ up.empty.length === 1 ? up.empty[0] : up.empty.slice(0, -1).join(', ') + ' and ' + up.empty.at(-1) }}.
+            </p>
+          }
+        </div>
+        <div class="notice__act">
+          @if (up.empty.length > 0 && canEdit()) {
+            <a class="btn" [routerLink]="['/' + (r.kind === 'system' ? 'systems' : 'components'), r.id, 'edit']"><app-icon name="edit" />Fill in the new fields</a>
+          }
+          <button class="btn btn--quiet" type="button" (click)="upgraded.set(null)">Dismiss</button>
+        </div>
+      </section>
+    } @else if (newerTemplate()) {
+      <section class="notice" aria-labelledby="tu-notice-title">
+        <div class="notice__k" aria-hidden="true">
+          <span class="notice__rev"><span class="notice__big old">{{ r.templateVersion }}</span><app-icon name="arrow" /><span class="notice__big">{{ r.templateCurrentVersion }}</span></span>
+          <span class="notice__small">Template version</span>
+        </div>
+        <div class="notice__txt">
+          <h2 id="tu-notice-title">{{ r.templateName }} has a newer version</h2>
+          <p>
+            {{ r.name }} uses version {{ r.templateVersion }}. Version {{ r.templateCurrentVersion }} {{ updateSummary() }}. See what it changes on {{ r.name }} before you accept;
+            no values are lost.
+          </p>
+        </div>
+        <div class="notice__act">
+          <a class="btn" [routerLink]="['/' + (r.kind === 'system' ? 'systems' : 'components'), r.id, 'template-update']"><app-icon name="template" />Review template update</a>
+        </div>
+      </section>
+    }
+
     @if (r.isArchived) {
       <div class="arch" role="region" aria-labelledby="arch-title">
         <div class="arch__k hatch" aria-hidden="true"><span>Archived</span></div>
