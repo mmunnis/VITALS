@@ -4,8 +4,9 @@ import { Placeholder } from './shell/placeholder';
 import { Shell } from './shell/shell';
 import { SignIn } from './sign-in/sign-in';
 
-/** A system's page and a component's page are one screen, told which kind they show. */
+/** A system's page and a component's page are one screen, told which kind they show; so are their edit pages. */
 const recordPage = () => import('./records/record-page').then((m) => m.RecordPage);
+const editPage = () => import('./records/edit/edit-page').then((m) => m.EditPage);
 
 /**
  * Each screen's title is its name. The browser's title adds "· VITALS" (VitalsTitleStrategy), and after a session ends
@@ -24,7 +25,9 @@ export const routes: Routes = [
       { path: 'dashboard', component: Placeholder, data: { heading: 'Dashboard' }, title: 'Dashboard' },
       { path: 'systems', loadComponent: () => import('./systems/systems-list').then((m) => m.SystemsList), title: 'Systems' },
       { path: 'systems/:id', loadComponent: recordPage, data: { kind: 'system' }, title: 'System' },
+      { path: 'systems/:id/edit', loadComponent: editPage, data: { kind: 'system' }, title: 'Edit system' },
       { path: 'components/:id', loadComponent: recordPage, data: { kind: 'component' }, title: 'Component' },
+      { path: 'components/:id/edit', loadComponent: editPage, data: { kind: 'component' }, title: 'Edit component' },
       { path: 'knowledge', loadComponent: () => import('./knowledge/knowledge-list').then((m) => m.KnowledgeList), title: 'Knowledge' },
       {
         path: 'knowledge/:id',
