@@ -29,6 +29,7 @@ import { EditOutline, type OutlineEntry, type SectionStatus } from './edit-outli
 import { EditSectionView } from './edit-section';
 import { type PathName, type PlacedError, type ServerError, describePath, isServerError, placeErrors, standing } from './error-paths';
 import { type UpgradeOutcome, countWord } from '../template-update-page';
+import { UploadQueue } from '../attachments/uploads';
 import { IdentitySection } from './identity-section';
 import { LeaveDialog } from './leave-dialog';
 
@@ -115,6 +116,14 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   readonly secrets = new PendingSecrets();
   readonly recordId = computed(() => this.id());
+  readonly recordName = computed(() => this.baseline()?.name ?? '');
+  private readonly uploadQueue = inject(UploadQueue);
+
+  /** How many files are still on their way into this record's attachment fields: saving waits for them. */
+  protected readonly fieldUploads = computed(
+    () => this.uploadQueue.uploads().filter((u) => u.recordId === this.id() && u.target !== null && (u.state === 'up' || u.state === 'waiting')).length,
+  );
+  protected readonly waitText = computed(() => `Wait for ${this.fieldUploads() === 1 ? '1 upload' : this.fieldUploads() + ' uploads'} to finish, then save.`);
   readonly attachments = computed(() => (this.files.hasValue() ? this.files.value() : []));
   protected readonly identityKey = IDENTITY.key;
 
@@ -308,6 +317,14 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   constructor() {
     super();
+    // A file an attachment field uploaded joins the record's files at once (the field takes it too).
+    const stopListening = this.uploadQueue.onAdded((upload) => {
+      if (upload.recordId === this.id()) {
+        this.files.reload();
+      }
+    });
+    inject(DestroyRef).onDestroy(stopListening);
+
     inject(DestroyRef).onDestroy(inject(UnsavedChanges).register(this));
 
     // The record arrives: it becomes the page's starting point (once per record; a save sets it from then on).
@@ -422,6 +439,11 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     event?.preventDefault();
     const record = this.baseline();
     if (!record || this.saving()) {
+      return;
+    }
+
+    if (this.fieldUploads() > 0) {
+      this.toasts.show(this.waitText());
       return;
     }
 

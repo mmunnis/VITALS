@@ -12,6 +12,7 @@ import { RecordNames } from '../../shared/record-names.service';
 import { ToastService } from '../../shared/toast.service';
 import { unsavedChangesGuard } from '../../shared/unsaved-changes';
 import { EditPage } from './edit-page';
+import { FIXED_UPLOAD_LIMITS } from '../testing';
 
 const lookup = (code: string, label: string, reviewCycleDays: number | null = null): LookupValue => ({ code, label, sortOrder: 10, isActive: true, reviewCycleDays, inverseLabel: null });
 
@@ -61,6 +62,7 @@ export function editPageProviders() {
     { provide: RecordNames, useValue: { find: vi.fn().mockResolvedValue(null) } },
     { provide: AuthService, useValue: { user: editUser } },
     { provide: ToastService, useValue: { show: shownToasts } },
+    FIXED_UPLOAD_LIMITS,
   ];
 }
 

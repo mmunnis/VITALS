@@ -138,6 +138,7 @@ describe('KnowledgeList', () => {
     expect(page.querySelector('.regmsg h3')?.textContent).toBe('No knowledge entries yet');
     expect(page.querySelector<HTMLElement>('form')!.hidden).toBe(true);
     expect(page.querySelector('.regmsg a')?.getAttribute('href')).toBe('/systems');
+    expect([...page.querySelectorAll('.steps li')].map((li) => li.textContent?.trim())).toEqual(['Open a system from Systems.', 'Choose “Add knowledge entry”.']);
   });
 
   it('says what failed and tries again', async () => {

@@ -5157,11 +5157,11 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _(branch, PR number, and whether the plan ran on the code base it expected)_
-- **Final counts:** _(Core, Data, Api; client; Playwright)_
-- **Divergences:** _(any step that wasn't applied verbatim, and why)_
+- **Delivery:** `feature/2c`, recreated from main `31a303e` after 2c-2 merged (PR #23), the code base the plan expected. This plan is its own pull request, and it completes sub-project 2.
+- **Final counts:** Core 444, Data 604, Api 674, with 0 warnings. The client has 578 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 63 tests and writes 61 screenshots.
+- **Divergences:** none in what was committed. Commit trailers name the model that wrote each commit. The executor's apply script first cut off Task 6's four-backtick README blocks; the README was reverted and reapplied, so the committed README matches the plan.
 - **Reviews:** none, as Michael chose on 2026-10-05.
-- **Still open:** _(see "Next")_
+- **Still open:** see "Next".
 
 ## Next: sub-project 3 (exports)
 

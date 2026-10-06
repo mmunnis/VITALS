@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { KnowledgeEntry } from '../api/types';
 import { prepareRichText } from '../fields/rich-text';
@@ -13,7 +13,8 @@ export function entryAnchor(entry: Pick<KnowledgeEntry, 'displayNumber'>): strin
 
 /**
  * A record's common problems and solutions, newest first, including its components' (each names the component it is
- * on). Each entry's title opens and closes it; all start open. Symptoms, cause and solution are rich text.
+ * on). Each entry's title opens and closes it; all start open. Symptoms, cause and solution are rich text. Editors
+ * get an Edit button on each.
  */
 @Component({
   selector: 'app-knowledge-entries',
@@ -41,6 +42,9 @@ export function entryAnchor(entry: Pick<KnowledgeEntry, 'displayNumber'>): strin
                 }
               </span>
             }
+            @if (canEdit()) {
+              <button class="btn btn--sm btn--quiet kb__edit" type="button" (click)="edit.emit(entry.source)"><app-icon name="edit" size="xs" />Edit<span class="sr-only"> {{ entry.displayNumber }}</span></button>
+            }
           </p>
           <dl class="kb__body" [id]="entry.anchor + '-body'" [hidden]="closed().has(entry.id)">
             @if (entry.symptoms) {
@@ -64,11 +68,18 @@ export class KnowledgeEntries {
   /** The record whose page this is: entries on other records (its components) name them. */
   readonly recordId = input.required<string>();
 
+  /** Editors may edit an entry (in the knowledge drawer). */
+  readonly canEdit = input(false);
+
+  /** "Edit" was pressed on an entry. */
+  readonly edit = output<KnowledgeEntry>();
+
   protected readonly closed = signal<ReadonlySet<string>>(new Set());
 
   protected readonly shown = computed(() =>
     this.entries().map((entry) => ({
       ...entry,
+      source: entry,
       anchor: entryAnchor(entry),
       number: entry.displayNumber.replace(/^KB-/, ''),
       date: formatMoment(entry.createdAt),

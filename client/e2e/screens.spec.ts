@@ -71,6 +71,35 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'knowledge-drawer',
+    open: async (page) => {
+      await openHarbor(page);
+      await page.locator('.toolbar').getByRole('button', { name: 'Add knowledge entry' }).click();
+      await expect(page.locator('dialog.drawer .ProseMirror')).toHaveCount(3);
+    },
+  },
+  {
+    name: 'attachments-refused',
+    open: async (page) => {
+      await openHarbor(page);
+      await page.locator('#sec-panel-attachments .bay input[type=file]').setInputFiles([
+        { name: 'harbor-network.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') },
+        { name: 'payroll-run-recording.mov', mimeType: 'video/quicktime', buffer: Buffer.from('x') },
+      ]);
+      await expect(page.locator('.intake .up')).toHaveCount(2);
+      await page.locator('#sec-panel-attachments').scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'insert-image',
+    open: async (page) => {
+      await openHarbor(page);
+      await page.getByRole('link', { name: 'Edit', exact: true }).click();
+      await page.getByRole('button', { name: 'Insert image' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'Insert image' }).locator('.thumb').first()).toBeVisible();
+    },
+  },
+  {
     name: 'add-link',
     open: async (page) => {
       await openHarbor(page);

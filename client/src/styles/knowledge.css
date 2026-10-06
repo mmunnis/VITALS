@@ -1,0 +1,20 @@
+/* =====================================================================
+   SUB-PROJECT 2c: KNOWLEDGE ENTRIES (the drawer of docs/design-samples/direction-a-nameplate.html)
+   "Add knowledge entry" and an entry's Edit slide in from the right, over the record.
+   ===================================================================== */
+.drawer {
+  margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(var(--drawer-w), 100vw); padding: 0;
+  background: var(--c-raised); border: 0; border-left: var(--line-2) solid var(--c-plate-edge); box-shadow: var(--sh-pop);
+}
+.drawer form { display: flex; flex-direction: column; height: 100%; }
+.drawer .modal__body { flex: 1; }
+.drawer[open] { animation: slide var(--dur-slow) var(--ease); }
+@keyframes slide { from { transform: translateX(var(--s-8)); opacity: 0; } to { transform: none; opacity: 1; } }
+.drawer .rtx__area { min-height: calc(var(--control-h) * 2); }
+
+/* An entry's Edit button, beside its date */
+.kb__edit { margin-left: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] { animation: none; }
+}

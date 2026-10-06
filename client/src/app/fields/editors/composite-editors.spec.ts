@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import type { Attachment, LookupValue } from '../../api/types';
 import { CLOCK } from '../../shared/dates';
 import { LookupsService } from '../../shared/lookups.service';
+import { UploadLimitsService } from '../../records/attachments/uploads';
 import { RecordNames } from '../../shared/record-names.service';
 import { lookupItem, words } from '../../testing';
 import { EditContext } from '../edit-context';
@@ -34,6 +35,7 @@ describe('the composite editors', () => {
         { provide: CLOCK, useValue: () => new Date('2026-10-03T12:00:00Z') },
         { provide: LookupsService, useValue: { values: (category: string) => values[category] ?? [], label: (_c: string, code: string) => code } },
         { provide: RecordNames, useValue: { find } },
+        { provide: UploadLimitsService, useValue: { value: () => null, ensure: () => undefined } },
       ],
     });
     context = TestBed.inject(EditContext) as TestEditContext;
@@ -267,23 +269,53 @@ describe('the composite editors', () => {
 
   describe('attachments', () => {
     const file = (id: string, fileName: string): Attachment =>
-      ({ id, recordId: 'rec-1', fileName, contentType: 'image/png', sizeBytes: 48_000, uploadedAt: '2026-09-01T00:00:00Z', uploadedBy: 'Marcus Lee' }) as Attachment;
+      ({ id, recordId: 'rec-1', fileName, contentType: 'image/png', sizeBytes: 48_000, inline: fileName.endsWith('.png'), uploadedAt: '2026-09-01T00:00:00Z', uploadedBy: 'Marcus Lee' }) as Attachment;
 
-    it('chooses among the record’s files, and keeps an id the record has no file for', async () => {
+    it('lists the files the field holds, and keeps an id the record has no file for until it is taken out', async () => {
       context.attachments.set([file('a-1', 'harbor-architecture.png'), file('a-2', 'runbook.pdf')]);
       const editor = await renderEditor('attachment', { attachmentIds: ['a-1', 'gone-1'] }, { label: 'Diagrams' });
-      const boxes = [...editor.element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
 
-      expect(boxes.map((box) => words(box.closest('label')))).toEqual([
-        'harbor-architecture.png 47 KB',
-        'runbook.pdf 47 KB',
-        'A file this record no longer has (gone-1)',
+      expect([...editor.element.querySelectorAll('.files li')].map((li) => words(li))).toEqual([
+        'PNG harbor-architecture.png PNG image · 47 KB Added Sep 1 by Marcus Lee Remove',
+        '? A file this record no longer has (gone-1) Remove',
       ]);
-      expect(boxes.map((box) => box.checked)).toEqual([true, false, true]);
+      expect(words(editor.element.querySelector('[id$="-keep"]'))).toBe('Removing a file here keeps it in Harbor HR’s attachments.');
 
-      boxes[1]!.click();
-      boxes[2]!.click();
+      editor.element.querySelector<HTMLButtonElement>('[aria-label="Remove A file this record no longer has (gone-1) from Diagrams"]')!.click();
+      expect(editor.value()).toEqual({ attachmentIds: ['a-1'] });
+    });
+
+    it('uploads a file to the record at once, and holds it once it is in', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      const editor = await renderEditor('attachment', { attachmentIds: [] }, { label: 'Runbooks' });
+      expect(words(editor.element.querySelector('.bay'))).toBe('Drop files here They upload now; the field keeps them when you save. Add files to Runbooks');
+      const input = editor.element.querySelector<HTMLInputElement>('.bay input[type=file]')!;
+      Object.defineProperty(input, 'files', { value: [new File(['%PDF-1.7'], 'failover-checklist.pdf')] });
+      input.dispatchEvent(new Event('change'));
+      await editor.settle();
+
+      expect(words(editor.element.querySelector('.intake'))).toContain('failover-checklist.pdf PDF · 1 KB Uploading');
+      http.expectOne({ method: 'POST', url: '/api/v1/records/rec-1/attachments' }).flush(file('f-1', 'failover-checklist.pdf'));
+      await editor.settle();
+
+      expect(editor.value()).toEqual({ attachmentIds: ['f-1'] });
+      expect(editor.element.querySelector('.intake')).toBeNull();
+    });
+
+    it('chooses among the record’s other files', async () => {
+      context.attachments.set([file('a-1', 'harbor-architecture.png'), file('a-2', 'runbook.pdf')]);
+      const editor = await renderEditor('attachment', { attachmentIds: ['a-1'] }, { label: 'Diagrams' });
+      const choose = editor.element.querySelector<HTMLButtonElement>('.attfield__act button')!;
+      expect(words(choose)).toBe('Choose from Harbor HR’s attachments');
+
+      choose.click();
+      await editor.settle();
+      expect([...editor.element.querySelectorAll('.choices label')].map((l) => words(l))).toEqual(['runbook.pdf 47 KB']);
+      editor.element.querySelector<HTMLInputElement>('.choices input')!.click();
+      await editor.settle();
+
       expect(editor.value()).toEqual({ attachmentIds: ['a-1', 'a-2'] });
+      expect(editor.element.querySelector('.choices')).toBeNull();
     });
   });
 

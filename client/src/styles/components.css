@@ -178,4 +178,4 @@
 }
 
 /* A dialog's own element takes no place in the screen's column: only an open dialog shows, over the page */
-.screen > :is(app-review-dialog, app-archive-dialog, app-create-dialog, app-add-link-dialog, app-remove-link-dialog) { display: contents; }
+.screen > :is(app-review-dialog, app-archive-dialog, app-create-dialog, app-add-link-dialog, app-remove-link-dialog, app-knowledge-dialog, app-delete-file-dialog) { display: contents; }

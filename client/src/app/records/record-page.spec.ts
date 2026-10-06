@@ -4,12 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import type { Editor } from '@tiptap/core';
 import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { Handover } from '../shared/handover';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
-import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, PAYROLL_DB_ID, PAYROLL_DB_LINKS, SQL_ID, feed, harbor, link, lookupsFailed, payrollDb, recordPageProviders, reloadLookups, sqlclus01 } from './testing';
+import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, PAYROLL_DB_ID, entry, PAYROLL_DB_LINKS, SQL_ID, feed, harbor, link, lookupsFailed, payrollDb, recordPageProviders, reloadLookups, sqlclus01 } from './testing';
 
 const diagram: Attachment = {
   id: '0199b1a0-0000-7000-8000-00000000d1a6', recordId: HARBOR_ID, fileName: 'harbor-architecture.png', contentType: 'image/png',
@@ -473,6 +474,31 @@ describe('RecordPage: Mark reviewed', () => {
     expect(document.activeElement?.id).toBe('h-panel-links');
   });
 
+  it('offers Editors “Add knowledge entry”, and shows an entry once it is saved', async () => {
+    const page = await open();
+    expect(words(page.querySelector('#sec-panel-knowledge'))).toBe(
+      '10 Common problems and solutions Add knowledge entry No problems recorded yet. When someone fixes something on Harbor HR, choose “Add knowledge entry” and write down the symptoms, the cause and the fix.',
+    );
+
+    [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Add knowledge entry')!.click();
+    await harness.fixture.whenStable();
+    const drawer = page.querySelector<HTMLElement>('dialog.drawer')!;
+    expect(drawer.hasAttribute('open')).toBe(true);
+    await vi.waitFor(() => expect(drawer.querySelectorAll('.ProseMirror')).toHaveLength(3));
+    const title = drawer.querySelector<HTMLInputElement>('#kb-t')!;
+    title.value = 'Bank rejects the payroll file';
+    title.dispatchEvent(new Event('input'));
+    (drawer.querySelectorAll('.ProseMirror')[2] as unknown as { editor: Editor }).editor.commands.setContent('<p>Re-send it.</p>', { emitUpdate: true });
+    drawer.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+    (await vi.waitFor(() => http.expectOne({ method: 'POST', url: `/api/v1/records/${HARBOR_ID}/knowledge-entries` }))).flush(entry(46, 'Bank rejects the payroll file'));
+
+    await vi.waitFor(() => http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush([entry(46, 'Bank rejects the payroll file')]));
+    await harness.fixture.whenStable();
+    expect(show).toHaveBeenCalledWith('Added KB-0046 to Harbor HR.');
+    expect(page.querySelector('#kb-0046')).not.toBeNull();
+    expect(TestBed.inject(Router).url).toBe(`/systems/${HARBOR_ID}#kb-0046`);
+  });
+
   it('offers Editors the Links panel to add the first link', async () => {
     const page = await open();
 
@@ -567,8 +593,8 @@ describe('RecordPage: database platforms', () => {
   it('shows a database server’s databases after its servers, each with the systems that need it', async () => {
     const page = await openServer();
 
-    expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual(['Overview', 'Database server', 'Environments', 'Databases', 'Support contacts', 'Links']);
-    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06']);
+    expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual(['Overview', 'Database server', 'Environments', 'Databases', 'Support contacts', 'Links', 'Attachments', 'Common problems and solutions']);
+    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08']);
     expect(words(page.querySelector('#sec-panel-databases .rsec__end'))).toBe('1 database · required by 1 system Add database');
     expect(words(page.querySelector('.dbs > li'))).toBe('DB Payroll database HarborPayroll MSSQLSERVER Data owner: Priya Raman Pay runs for Harbor HR. Required by A Harbor HR INT Payroll export feed · Harbor HR');
     expect(page.querySelector('.dbs a')?.getAttribute('href')).toBe(`/components/${PAYROLL_DB_ID}`);

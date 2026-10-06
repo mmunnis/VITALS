@@ -28,6 +28,7 @@ export class EditorHost {
 /** An EditContext for tests: a record id, its attachments and the page's pending secret values. */
 export class TestEditContext extends EditContext {
   readonly recordId: Signal<string> = signal('rec-1');
+  readonly recordName: Signal<string> = signal('Harbor HR');
   readonly attachments: WritableSignal<readonly Attachment[]> = signal([]);
   readonly secrets = new PendingSecrets();
   readonly retrySecrets = vi.fn();

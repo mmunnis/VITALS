@@ -1,4 +1,4 @@
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -8,7 +8,12 @@ import { typeInto } from '../../fields/editors/testing';
 import { Handover } from '../../shared/handover';
 import { supportDialogs, words } from '../../testing';
 import { FEED_ID, HARBOR_ID, SFTP_SECRET_ID, feed, harbor } from '../testing';
+import { UploadQueue } from '../attachments/uploads';
 import { editPageProviders, editUser, openEditPage, shownToasts } from './testing';
+
+const attachmentOf = (fileName: string) => ({
+  id: '0199b1a0-0000-7000-8000-0000000000f1', recordId: HARBOR_ID, fileName, contentType: 'application/pdf', sizeBytes: 1, sha256: 'x', inline: false, uploadedAt: '2026-10-06T12:00:00Z', uploadedBy: 'Marcus Lee',
+});
 
 /** Harbor HR as the API sends it: its own Operations section is in its layout and its definitions alike. */
 function harborHr(overrides: Partial<RecordResponse> = {}): RecordResponse {
@@ -193,6 +198,35 @@ describe('EditPage', () => {
     await harness.fixture.whenStable();
 
     expect(shownToasts).toHaveBeenCalledWith('There are no changes to save.');
+  });
+
+  it('waits for files on their way into an attachment field before saving', async () => {
+    const page = await openEditPage(harness, harborHr());
+    TestBed.inject(UploadQueue).add(HARBOR_ID, [new File(['x'], 'harbor-dr-runbook.pdf')], 'w-runbooks');
+    const upload = http.expectOne({ method: 'POST', url: `/api/v1/records/${HARBOR_ID}/attachments` });
+    await harness.fixture.whenStable();
+    const waiting = words(page.querySelector('.savebar__status'));
+    const disabled = button(page, 'Save changes').getAttribute('aria-disabled');
+    button(page, 'Save changes').click();
+    await harness.fixture.whenStable();
+
+    // The file arrives, and the page reads the record's files again.
+    upload.flush(attachmentOf('harbor-dr-runbook.pdf'));
+    const reads: TestRequest[] = [];
+    await vi
+      .waitFor(() => {
+        reads.push(...http.match(`/api/v1/records/${HARBOR_ID}/attachments`));
+        expect(reads).toHaveLength(1);
+      })
+      .catch(() => undefined);
+    reads.forEach((read) => read.flush([attachmentOf('harbor-dr-runbook.pdf')]));
+    await harness.fixture.whenStable();
+
+    expect(waiting).toBe('No unsaved changes Wait for 1 upload to finish, then save.');
+    expect(disabled).toBe('true');
+    expect(shownToasts).toHaveBeenCalledWith('Wait for 1 upload to finish, then save.');
+    expect(reads).toHaveLength(1);
+    expect(words(page.querySelector('.savebar__status'))).not.toContain('Wait for');
   });
 
   it('stores a new secret value after the record, and keeps one that wasn’t stored to try again', async () => {

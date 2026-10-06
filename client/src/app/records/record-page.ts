@@ -23,10 +23,13 @@ import { ArchiveDialog } from './archive-dialog';
 import { DatabaseRack, type RackDatabase } from './database-rack';
 import { connectTo, dependents, inBatches, instanceText, isDatabase, isDatabaseServer, needingSystems, stepsIn } from './databases';
 import { CreateDialog } from './create-dialog';
+import { KnowledgeDialog } from './knowledge-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
 import { AddLinkDialog } from './add-link-dialog';
-import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
+import { AttachmentsPanel } from './attachments/attachments-panel';
+import { DeleteFileDialog } from './attachments/delete-file-dialog';
+import { ComponentsTable, LinksList } from './record-panels';
 import { type PlateFact, RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
@@ -57,7 +60,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AddLinkDialog, ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, DatabaseRack, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
+  imports: [AddLinkDialog, ArchiveDialog, AttachmentsPanel, ComponentsTable, CreateDialog, DatabaseRack, DeleteFileDialog, Icon, KnowledgeDialog, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +79,7 @@ export class RecordPage implements RecordContext {
   private readonly injector = inject(Injector);
   private readonly templates = inject(TemplatesService);
   private readonly recordsService = inject(RecordsService);
+  private readonly router = inject(Router);
 
   /** From the route: the record's id, and whether it is a system or a component. */
   readonly id = input.required<string>();
@@ -265,11 +269,11 @@ export class RecordPage implements RecordContext {
       items.push({ id: 'sec-panel-links', label: 'Links', count: this.linkList().length + (record.kind === 'component' ? 1 : 0) });
     }
 
-    if (this.attachments().length > 0) {
+    if (this.hasFiles()) {
       items.push({ id: 'sec-panel-attachments', label: 'Attachments', count: this.attachments().length });
     }
 
-    if (this.entryList().length > 0) {
+    if (this.hasKnowledge()) {
       items.push({ id: 'sec-panel-knowledge', label: 'Problems', count: this.entryList().length });
     }
 
@@ -381,7 +385,7 @@ export class RecordPage implements RecordContext {
     });
 
     // Choosing the same #section again is a navigation the router skips: go there anyway.
-    const router = inject(Router);
+    const router = this.router;
     router.events
       .pipe(
         filter((event): event is NavigationSkipped => event instanceof NavigationSkipped),
@@ -438,6 +442,36 @@ export class RecordPage implements RecordContext {
         : `Restored ${changed.name}.`,
     );
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(changed.isArchived ? '#arch-title' : '#rec-title')?.focus(), { injector: this.injector });
+  }
+
+  /** The Attachments panel shows when there are files, and to Editors on an active record, who can add some. */
+  protected readonly hasFiles = computed(() => this.attachments().length > 0 || (this.canEdit() && !this.loaded()?.isArchived));
+
+  /** A file was added: the list is read again. */
+  protected fileAdded(attachment: Attachment): void {
+    this.files.reload();
+    this.toasts.show(`Added ${attachment.fileName} to ${this.loaded()?.name ?? 'the record'}.`);
+  }
+
+  /** A file was deleted: it leaves the list at once, and focus goes to the Attachments heading. */
+  protected fileDeleted(attachment: Attachment): void {
+    this.files.update((files) => files?.filter((f) => f.id !== attachment.id));
+    this.toasts.show(`Deleted ${attachment.fileName}.`);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#h-panel-attachments')?.focus(), { injector: this.injector });
+  }
+
+  /** The knowledge section shows when there are entries, and to Editors on an active record, who can add the first. */
+  protected readonly hasKnowledge = computed(() => this.entryList().length > 0 || !!this.entries.error() || (this.canEdit() && !this.loaded()?.isArchived));
+
+  /**
+   * An entry was added or edited: the list is read again, and the page goes to the entry (its address names it, as
+   * an entry opened from the Knowledge list does), open and flashed.
+   */
+  protected entrySaved(entry: KnowledgeEntry, added: boolean): void {
+    this.toasts.show(added ? `Added ${entry.displayNumber} to ${entry.recordName}.` : `Saved ${entry.displayNumber}.`);
+    this.entries.reload();
+    this.handled = null;
+    void this.router.navigate([], { fragment: entryAnchor(entry), replaceUrl: true });
   }
 
   /** A link was added: the list is read again (it orders links as the API does), and the new one flashes. */

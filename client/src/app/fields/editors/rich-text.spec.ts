@@ -1,6 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { Editor } from '@tiptap/core';
-import { words } from '../../testing';
+import type { Attachment } from '../../api/types';
+import { supportDialogs, words } from '../../testing';
+import { UploadLimitsService } from '../../records/attachments/uploads';
 import { EditContext } from '../edit-context';
 import { provideFieldTypes } from '../field-types';
 import { TestEditContext, placeErrors, renderEditor } from './testing';
@@ -12,7 +16,15 @@ function tiptap(element: HTMLElement): Editor {
 
 describe('the rich-text editor', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideFieldTypes(), { provide: EditContext, useClass: TestEditContext }] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideFieldTypes(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: EditContext, useClass: TestEditContext },
+        { provide: UploadLimitsService, useValue: { value: () => null, ensure: () => undefined } },
+      ],
+    });
   });
 
   it('shows the value in an editable area named by the field’s label, with the sample’s toolbar', async () => {
@@ -27,8 +39,8 @@ describe('the rich-text editor', () => {
     expect(words(editor.element.querySelector(`#${area.getAttribute('aria-labelledby')}`))).toBe('Long description');
     expect(words(editor.element.querySelector(`#${area.getAttribute('aria-describedby')}`))).toBe('What the system does.');
     expect(words(area)).toBe('Northwind hosts the application. Payroll export');
-    expect([...editor.element.querySelectorAll('.rtx__btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Bold', 'Italic', 'Bulleted list', 'Numbered list', 'Add link', 'Code']);
-    expect([...editor.element.querySelectorAll('.rtx__btn')].map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1', '-1']);
+    expect([...editor.element.querySelectorAll('.rtx__btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Bold', 'Italic', 'Bulleted list', 'Numbered list', 'Add link', 'Code', 'Insert image']);
+    expect([...editor.element.querySelectorAll('.rtx__btn')].map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1', '-1', '-1']);
     expect(editor.element.ownerDocument.querySelector('style[data-tiptap-style]')).toBeNull();
   });
 
@@ -84,8 +96,8 @@ describe('the rich-text editor', () => {
     buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await editor.settle();
 
-    expect(document.activeElement).toBe(buttons[5]);
-    expect(buttons[5]!.getAttribute('tabindex')).toBe('0');
+    expect(document.activeElement).toBe(buttons[6]);
+    expect(buttons[6]!.getAttribute('tabindex')).toBe('0');
     expect(buttons[0]!.getAttribute('tabindex')).toBe('-1');
   });
 
@@ -112,5 +124,117 @@ describe('the rich-text editor', () => {
     expect(editor.element.querySelector('.rtx')!.classList).toContain('is-invalid');
     expect(editor.element.querySelector('.rtx__area')!.getAttribute('aria-invalid')).toBe('true');
     expect(words(editor.element.querySelector('.ferror'))).toBe('This text is too long.');
+  });
+
+  describe('Insert image', () => {
+    const image = (id: string, fileName: string): Attachment =>
+      ({ id, recordId: 'rec-1', fileName, contentType: 'image/png', sizeBytes: 98_304, sha256: 'x', inline: true, uploadedAt: '2026-09-30T15:00:00Z', uploadedBy: 'Marcus Lee' }) as Attachment;
+
+    async function openDialog(cursor: number | 'end' = 'end') {
+      const context = TestBed.inject(EditContext) as TestEditContext;
+      context.attachments.set([image('0199b1a0-0000-7000-8000-00000000d1a6', 'harbor-architecture.png'), { ...image('f-1', 'runbook.pdf'), inline: false }]);
+      const editor = await renderEditor('richText', '<p>Rules:</p>', { label: 'Long description' });
+      tiptap(editor.element).commands.focus(cursor);
+      editor.element.querySelector<HTMLButtonElement>('[aria-label="Insert image"]')!.click();
+      await editor.settle();
+      return { editor, dialog: editor.element.querySelector<HTMLDialogElement>('app-insert-image dialog')! };
+    }
+
+    beforeEach(() => {
+      supportDialogs();
+      // jsdom draws nothing: ProseMirror asks where the cursor is to scroll to it.
+      const empty = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
+      Range.prototype.getClientRects ??= empty;
+      Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+      Element.prototype.getClientRects ??= empty;
+    });
+
+    it('offers the record’s images, with what each is, and asks what the image shows', async () => {
+      const { dialog } = await openDialog();
+
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(words(dialog.querySelector('.modal__lede'))).toBe('Into Long description , where your cursor is. Pick one of Harbor HR’s images, or upload a new one.');
+      expect([...dialog.querySelectorAll('.thumb')].map((t) => words(t))).toEqual(['harbor-architecture.png PNG image · 96 KB']);
+      expect(dialog.querySelector('.thumb img')?.getAttribute('src')).toBe('/api/v1/attachments/0199b1a0-0000-7000-8000-00000000d1a6');
+      expect(words(dialog.querySelector('label.flabel'))).toBe('Alt text * (required)');
+    });
+
+    it('needs an image and its alt text before it inserts anything', async () => {
+      const { editor, dialog } = await openDialog();
+
+      dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+      await editor.settle();
+
+      expect([...dialog.querySelectorAll('.ferror')].map((p) => words(p))).toEqual(['Choose an image, or upload one.', 'Describe the image for people who can’t see it.']);
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(editor.value()).toBe('<p>Rules:</p>');
+    });
+
+    it('puts the chosen image into the text as the record’s own file, with its alt text', async () => {
+      const { editor, dialog } = await openDialog();
+      dialog.querySelector<HTMLInputElement>('.thumb input')!.click();
+      const alt = dialog.querySelector<HTMLInputElement>('input.input')!;
+      alt.value = 'How Harbor HR fits together';
+      alt.dispatchEvent(new Event('input'));
+
+      dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+      await editor.settle();
+
+      expect(dialog.hasAttribute('open')).toBe(false);
+      expect(editor.value()).toBe('<p>Rules:</p><img src="attachment:0199b1a0-0000-7000-8000-00000000d1a6" alt="How Harbor HR fits together">');
+    });
+
+    /** Chooses files with the dialog's "Upload image". */
+    function upload(dialog: HTMLDialogElement, ...files: File[]): void {
+      const input = dialog.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, 'files', { value: files, configurable: true });
+      input.dispatchEvent(new Event('change'));
+    }
+
+    function writeAlt(dialog: HTMLDialogElement, text: string): void {
+      const alt = dialog.querySelector<HTMLInputElement>('input.input')!;
+      alt.value = text;
+      alt.dispatchEvent(new Event('input'));
+    }
+
+    it('puts the image where the cursor is, in the middle of the text too', async () => {
+      const { editor, dialog } = await openDialog(4);
+      dialog.querySelector<HTMLInputElement>('.thumb input')!.click();
+      writeAlt(dialog, 'How Harbor HR fits together');
+
+      dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+      await editor.settle();
+
+      expect(editor.value()).toBe('<p>Rul</p><img src="attachment:0199b1a0-0000-7000-8000-00000000d1a6" alt="How Harbor HR fits together"><p>es:</p>');
+    });
+
+    it('uploads a new image to the record and chooses it once it is in', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      const { editor, dialog } = await openDialog();
+      upload(dialog, new File([new Uint8Array(10)], 'fw-edge-02-rule.png'));
+      await editor.settle();
+
+      http.expectOne({ method: 'POST', url: '/api/v1/records/rec-1/attachments' }).flush(image('0199b1a0-0000-7000-8000-0000000000e1', 'fw-edge-02-rule.png'));
+      writeAlt(dialog, 'Rule RIV-HR-SFTP allows port 22');
+      dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+      await editor.settle();
+
+      expect(editor.value()).toBe('<p>Rules:</p><img src="attachment:0199b1a0-0000-7000-8000-0000000000e1" alt="Rule RIV-HR-SFTP allows port 22">');
+      http.verify();
+    });
+
+    it('refuses, before sending anything, a file the text can’t show and more than one image at a time', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      const { editor, dialog } = await openDialog();
+
+      upload(dialog, new File(['%PDF'], 'runbook.pdf'));
+      await editor.settle();
+      expect(words(dialog.querySelector('.ferror'))).toBe('runbook.pdf isn’t an image the text can show. Choose a PNG, JPEG, GIF or WebP image.');
+
+      upload(dialog, new File(['a'], 'a.png'), new File(['b'], 'b.png'));
+      await editor.settle();
+      expect(words(dialog.querySelector('.ferror'))).toBe('One image at a time. Drop or choose just one.');
+      http.verify();
+    });
   });
 });

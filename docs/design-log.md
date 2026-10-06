@@ -413,3 +413,59 @@ Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the a
 - Template settings (such as a new length limit) are not listed in the change notice; values that break them show up after Accept, on the edit page.
 - A browser's password manager may still offer to save a secret value typed on the edit page; the value's input asks it not to (`autocomplete="new-password"` and the managers' own "ignore" attributes).
 - The archived banner names who changed the record last and when, which is who archived it unless something changed since (restore and archive are the only changes an archived record takes).
+
+
+## 2026-10-06: Sub-project 2c (knowledge entries, uploads, links and database platforms)
+
+**Servers show the columns their template chooses.** The server type has a setting, `columns` (host, DNS aliases, platform, IP, role, environment, URL, notes; host always), and its default is the set every server field had before. Parts a template leaves out are still kept and checked. A template sets it on the core Environments field through that list's item settings: a re-declared core list keeps its own item settings when its item type stays the same. *Why:* spec 2 section 3a; a database server's nodes need no IP, role or URL, and no record loses a value because its template stopped asking.
+
+**A server can have DNS aliases and a platform.** Aliases are host names (at most 50), typed as chips or as one line, trimmed, with repeats dropped ignoring case; they are checked, searched and indexed (`FieldIndex`, Host) like the server's own host. The platform is `physical` or `virtual`. *Why:* spec 2 section 3a; the record picker finds a server by any name that points at it.
+
+**Reference data version 2 adds the Infrastructure type and the Database server and Database templates** (ids `…06` and `…07`). The Database template also has an Instance field, which the approved sample shows; the database server's Instances table keeps ports as text (a port is a name, not an amount: 1433, never 1,433). A database at version 1 gets only these items, once. *Why:* spec 2 section 3a; reference data is added a version at a time and never re-created.
+
+**The sample data gains SQLCLUS01,** a two-node virtual SQL Server cluster on the Database server template (a generic host name, two DNS aliases, a server with a DNS alias of its own, two instances), holding the Payroll database on the Database template. Harbor HR and its Payroll export feed depend on the database, SQLCLUS01 depends on Active Directory, and three knowledge entries (KB-0039, KB-0041, KB-0045) and a review match the approved sample `database-server.html`. *Why:* spec 2 section 3a; the record picker's host-name search and the database pages need something to show.
+
+**The record picker's lookup (`GET records/lookup`) reads names in memory and host names from `FieldIndex`.** Systems, then components, whose name or an alias contains the text (names that start with it first), then host names that start with it: active records only, at most `limit` (20) of each, nothing under 2 characters, at most 100. Host names are matched in the database by their lower-case start (EF escapes the LIKE wildcards; the tests check it on SQLite), in a fixed order and capped at 1,000 rows; each is described from its record (a server, a server's DNS alias, or another field, the server first when several fields name it). *Why:* spec 2 section 5 item 4; nothing is queried inside JSON, and a two-letter search must not read the catalogue's documents.
+
+**`GET attachments/limits` tells any reader the size limit and the allowed types,** so the browser refuses a wrong type or an oversized file before sending it. The API still checks every upload. *Why:* spec 2 section 9.
+
+**A link names the other record's system, class and template, and a system can list its components' links (`includeComponents`).** *Why:* a link reads "DB Payroll database · SQLCLUS01", and a database server's page gathers its databases' "Required by" in one request.
+
+**The record picker is one component, used by "Add link" and by "Link to a system".** It waits for typing to pause (0.2 s), drops answers to older searches, groups results as systems, components and databases, and host names, and says where a host sits ("DNS alias of sqlclus01-n1, a server in SQLCLUS01"). The record itself is left out, whether found by name or by a host name; records already linked are tagged. Up, down, Enter and Escape work as in a combobox. *Why:* spec 2 sections 3 and 9.
+
+**A "Link to a system" field finds its record with the same picker,** so it can point at a component or a database too; the list of active systems it offered before is gone. A field links one way: only its record shows it. *Why:* spec 2 section 3 "2c".
+
+**Adding a link refuses the same link twice before sending it** (same record, same type, this direction), and says how the link reads on both records. Links save on their own. The Links panel shows to Editors even when empty, so they can add the first. *Why:* spec 2 section 9; the API refuses duplicates too.
+
+**Database servers and databases are known by the seeded templates' ids, or by those templates' names.** A database server's page shows its databases as the sample's rack, after its servers, each with the systems and components that need it (incoming "Depends on" links); its plate counts them, and its on-call panel says where to connect (the generic host name) and which systems need it. A database's page says who needs it, where to connect (its server's generic host name, its instance and port) and how many steps its restore procedure has. "Add database" opens Add component with the Database template chosen. *Why:* spec 2 sections 3a and 9; an administrator may have had a template called "Database" before version 2.
+
+**Small rules of the 2c record pages:**
+- A pinned contact shows on the plate as its name, with its role and phone under it.
+- A section whose only field is rich text named as the section is shows it as prose, without a label (a database's restore procedure).
+- With nothing expiring within 30 days, the on-call panel names the next certificate or secret to expire.
+- A host name's tag says ALIAS when its field is about aliases ("DNS aliases"), HOST otherwise.
+- A dialog's own element takes no place in the page's column.
+
+**Knowledge entries are added and edited in the sample's drawer.** Title and solution are required (the solution's is said after a try at saving, as rich text shows its messages at once); symptoms, cause and solution use the edit page's rich-text editor (no images: an entry has no files of its own); tags are one line, split at commas. On a system, the entry can go on one of its components. Each saves on its own. Someone else's save of the same entry keeps what was typed and offers their version. Closing with typed text asks first, as leaving the page or signing out does (the record routes now have the unsaved-changes guard). After a save the page goes to the entry, open. *Why:* spec 2 section 3 "2c"; spec 1 section 4.5.
+
+**Uploads go two at a time, each with its meter, from one queue for the whole app.** A file is checked against the limits first; the API's refusals are said in plain words with what to do (a PDF that isn't one, the size limit), and are read out as they happen; a network failure, a server error, a busy server (429) or a lapsed session stops the file, which can be tried again from the beginning. When every file is in, the list clears itself; otherwise it stays until cleared. An upload goes on when its page is left, and the file still arrives on its record; closing the tab while files are on their way asks first, and signing out stops them. A file dropped where nothing takes files is ignored rather than opened by the browser. *Why:* spec 2 sections 3 and 9; the sample's intake list; a file chosen is not lost to a click elsewhere.
+
+**The Attachments panel shows images in place and other files to download, each saying where the record uses it.** A file is "used" wherever any text in a field names its id, exactly as the API decides when it refuses a delete; a file in use says where instead of offering Delete. *Why:* spec 2 section 3; one rule on both sides.
+
+**An attachment field uploads straight to the record and holds what it uploaded;** taking a file out of the field keeps it in the record's attachments, and discarding the edit leaves uploaded files there too. Saving waits until the field's uploads are in. **Insert image** (edit page only) puts one of the record's images, or a new upload, at the cursor as `attachment:{id}`, with alt text required; it takes one PNG, JPEG, GIF or WebP image at a time, and offers only the record's own files. *Why:* spec 2 section 9.
+
+**The 2c flows join the end-to-end tests:** a link to SQLCLUS01 found by a server's DNS alias, seen on both records and removed; the SQLCLUS01 and Payroll database pages; a knowledge entry added and edited; files uploaded, refused and deleted; an image inserted into rich text. Axe checks each new screen and dialog in light and dark, and the screenshots cover the new screens. *Why:* spec 2 section 7.
+
+**Accepted for now (2c):**
+- Host names are indexed as typed (lower case): an internationalised name typed in its `xn--` form, or the other way round, isn't found.
+- The lookup reads every active record's name and aliases; search (sub-project 4) takes over beyond a department's catalogue.
+- A database server's page reads each of its databases' records for the rack's facts (one request each, four at a time).
+- A link between two components of the same system is listed on both sides when a system lists its components' links.
+- Pinned fields stay in the plate only, as on every record page, though the database sample also shows them in their section; the plate keeps its Template and Next review cells.
+- A knowledge entry can't be deleted from the page yet (the API can).
+- Upload limits are read once per session (again only if that read failed); a change to them shows after a reload.
+- A file an attachment field was uploading when its edit page was left arrives in the record's attachments, not in the field.
+- Neither the page nor the server checks that an `attachment:` image in rich text is one of the record's own files (Insert image only offers those); every reader can read every attachment anyway.
+- The lookup's escaping of LIKE wildcards is tested on SQLite; on SQL Server it rests on EF's translation.
+- The end-to-end tests share one database and run in file order: the knowledge flow adds a seventh entry to Harbor HR after the reading flow has counted six.
+
