@@ -1,10 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
-import { addDevelopedVersion2, chooseTheme, openEdit, openHarbor, openPayrollFeed, signIn } from './support';
+import { addDevelopedVersion2, chooseTheme, openCluster, openEdit, openHarbor, openPayrollFeed, signIn } from './support';
 
 /**
- * Pictures of every 2a and 2b screen, wide and on a phone, light and dark, in e2e-screenshots/, to put beside the
- * approved samples in docs/design-samples/sub-project-2a/ and sub-project-2b/. Nothing is compared automatically.
+ * Pictures of every 2a, 2b and 2c screen, wide and on a phone, light and dark, in e2e-screenshots/, to put beside the
+ * approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/ and sub-project-2c/. Nothing is compared
+ * automatically.
  */
 const folder = 'e2e-screenshots';
 
@@ -50,6 +51,32 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await openHarbor(page);
       await page.getByRole('button', { name: 'Archive system' }).click();
       await expect(page.getByRole('dialog', { name: 'Archive Harbor HR?' })).toBeVisible();
+    },
+  },
+  { name: 'database-server', open: openCluster },
+  {
+    name: 'database',
+    open: async (page) => {
+      await openCluster(page);
+      await page.locator('.dbs').getByRole('link', { name: 'Payroll database' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Payroll database' })).toBeVisible();
+    },
+  },
+  {
+    name: 'database-server-edit',
+    open: async (page) => {
+      await openCluster(page);
+      await page.getByRole('link', { name: 'Edit', exact: true }).click();
+      await expect(page.locator('.hosts').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'add-link',
+    open: async (page) => {
+      await openHarbor(page);
+      await page.locator('#sec-panel-links').getByRole('button', { name: 'Add link' }).click();
+      await page.getByRole('dialog', { name: 'Add link' }).getByRole('combobox').fill('hrsql');
+      await expect(page.getByRole('option').first()).toBeVisible();
     },
   },
 ];

@@ -37,6 +37,32 @@ export async function openHarbor(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Harbor HR' })).toBeVisible();
 }
 
+/**
+ * Text as a pattern that allows any white space, or none, between its words: what a row shows across its elements
+ * ("Depends on" in one, "A" and "SQLCLUS01" in others) reads as one line however the markup breaks it up.
+ */
+export function words(text: string): RegExp {
+  return new RegExp(text.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'));
+}
+
+/** The plate's cell with this label. */
+export function plateCell(page: Page, label: string) {
+  return page.locator('.plate .cell').filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) });
+}
+
+/** Opens a system from the Systems list, as a person would. */
+export async function openSystem(page: Page, name: string): Promise<void> {
+  await page.goto('/systems');
+  await page.getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/** Opens SQLCLUS01, the sample database cluster, once its databases have arrived. */
+export async function openCluster(page: Page): Promise<void> {
+  await openSystem(page, 'SQLCLUS01');
+  await expect(page.locator('.dbs .db__facts').first()).toBeVisible();
+}
+
 /** Opens the Payroll export feed from Harbor HR's components. */
 export async function openPayrollFeed(page: Page): Promise<void> {
   await openHarbor(page);
