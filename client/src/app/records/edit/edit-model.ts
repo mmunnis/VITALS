@@ -79,6 +79,7 @@ export interface EditItem {
 export interface EditSection {
   readonly key: string;
   readonly title: string;
+  readonly order: number;
   readonly local: boolean;
   readonly items: readonly EditItem[];
 }
@@ -127,6 +128,7 @@ export function editSections(record: Pick<RecordResponse, 'layout'>, draft: Pick
       return {
         key: section.key,
         title: section.title,
+        order: section.order,
         local: section.local,
         items: own.map((field) => ({
           field: { ...field, alone },

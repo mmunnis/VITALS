@@ -2,9 +2,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
+import { Handover } from '../shared/handover';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
 import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, feed, harbor, lookupsFailed, recordPageProviders, reloadLookups } from './testing';
@@ -332,6 +334,112 @@ describe('RecordPage: Mark reviewed', () => {
 
   it('offers Editors “Edit”, which opens the edit page', async () => {
     expect(editLink(await open())?.getAttribute('href')).toBe(`/systems/${HARBOR_ID}/edit`);
+  });
+
+  it('offers “Add component” on a system, which opens the dialog for it', async () => {
+    const page = await open();
+    const add = [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Add component')!;
+    add.click();
+    await harness.fixture.whenStable();
+
+    const dialog = page.querySelector('app-create-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('h2'))).toBe('Add component');
+    http.match((r) => r.url === '/api/v1/templates').forEach((r) => r.flush([]));
+  });
+
+  it('offers Editors the template’s newer version, saying what it changes', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush(harbor({ templateCurrentVersion: 2 }));
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    (await vi.waitFor(() => http.expectOne('/api/v1/templates/t-vended/versions/1'))).flush({
+      templateId: 't-vended', version: 1, createdAt: '2026-09-01T00:00:00Z', createdBy: 'System', sections: [],
+      fields: [{ key: 'vendorName', section: 'vendor', label: 'Vendor name', type: 'text', settings: null, help: null, required: false, order: 10, pinned: false }],
+    });
+    http.expectOne('/api/v1/templates/t-vended/versions/2').flush({
+      templateId: 't-vended', version: 2, createdAt: '2026-10-01T00:00:00Z', createdBy: 'System', sections: [],
+      fields: [
+        { key: 'vendorName', section: 'vendor', label: 'Vendor', type: 'text', settings: null, help: null, required: false, order: 10, pinned: false },
+        { key: 'vendorStatusPage', section: 'vendor', label: 'Vendor status page', type: 'url', settings: null, help: null, required: false, order: 20, pinned: false },
+      ],
+    });
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('[aria-labelledby="tu-notice-title"]'))).toBe(
+      '1 2 Template version Vended System has a newer version Harbor HR uses version 1. Version 2 adds 1 field and changes 1. See what it changes on Harbor HR before you accept; no values are lost. Review template update',
+    );
+    expect(page.querySelector('[aria-labelledby="tu-notice-title"] a')!.getAttribute('href')).toBe(`/systems/${HARBOR_ID}/template-update`);
+    expect(words(page.querySelectorAll('.plate__grid .cell')[2]!)).toBe('Template Vended System (v1) Version 2 is available');
+  });
+
+  it('says what moved after a template update, and offers to fill in the new fields', async () => {
+    const upgraded = {
+      templateName: 'Vended System', from: 1, to: 2, errors: {},
+      moved: [{ key: 'licenseModel', where: 'License and contract', label: 'License model', value: 'Named users, annual subscription', why: 'Removed from the template.' }],
+      empty: ['Vendor status page', 'License terms'],
+    };
+    TestBed.inject(Handover).give(HARBOR_ID, 'upgraded', upgraded);
+    void TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush(harbor({ templateVersion: 2, templateCurrentVersion: 2 }));
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('[aria-labelledby="done-title"]'))).toBe(
+      '1 2 Updated Harbor HR now uses Vended System v2 One value moved to fields added to this record only, so nothing was lost: ' +
+        'License and contract License model Named users, annual subscription · Removed from the template. Two new fields are empty: Vendor status page and License terms. ' +
+        'Fill in the new fields Dismiss',
+    );
+    expect(document.activeElement?.id).toBe('done-title');
+
+    [...page.querySelectorAll<HTMLButtonElement>('[aria-labelledby="done-title"] button')].find((b) => b.textContent?.trim() === 'Dismiss')!.click();
+    await harness.fixture.whenStable();
+    expect(page.querySelector('[aria-labelledby="done-title"]')).toBeNull();
+  });
+
+  it('archives the system with its components after naming them, and restores the same batch', async () => {
+    const page = await open();
+    const button = (name: string) => [...page.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!;
+    button('Archive system').click();
+    await harness.fixture.whenStable();
+    const dialog = page.querySelector('app-archive-dialog dialog')!;
+
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('#ar-lede'))).toBe('Harbor HR and its 1 component are archived together, as one batch. They stay readable, and restoring Harbor HR brings both back.');
+    expect([...dialog.querySelectorAll('.manifest li')].map((li) => words(li))).toEqual([
+      'A Harbor HR Vended System',
+      'Payroll export feed Developed · holds svc_harbor_sftp Interface',
+    ]);
+    expect(words(dialog.querySelector('.callout'))).toBe(
+      'Two items expire within 30 days and will get no reminders The certificate harbor.riverton.example expires Oct 15. The secret svc_harbor_sftp on Payroll export feed expires Oct 31.',
+    );
+    expect(document.activeElement?.textContent?.trim()).toBe('Cancel');
+
+    button('Archive Harbor HR').click();
+    const remove = await vi.waitFor(() => http.expectOne({ method: 'DELETE', url: `/api/v1/systems/${HARBOR_ID}` }));
+    remove.flush(harbor({ isArchived: true, updatedBy: 'Marcus Lee', updatedAt: '2026-10-03T15:00:00Z' }));
+    await vi.waitFor(() => expect(page.querySelector('.arch')).not.toBeNull());
+    await harness.fixture.whenStable();
+
+    expect(words(page.querySelector('.arch'))).toBe(
+      'Archived This system is archived Marcus Lee archived Harbor HR and its 1 component on Oct 3, 2026. They read as before, but nothing on them can change until they are restored. ' +
+        'They are left out of the Systems list unless “Show archived” is on, and out of expiry reminders. Restore',
+    );
+    expect(show).toHaveBeenCalledWith('Archived Harbor HR and its 1 component.');
+    expect(document.activeElement?.id).toBe('arch-title');
+
+    button('Restore').click();
+    await harness.fixture.whenStable();
+    expect(words(dialog.querySelector('#ar-lede'))).toBe('Restores Harbor HR and the 1 component archived with it.');
+    expect(words(dialog.querySelector('.manifest__strip'))).toBe('Archived together on Oct 3, 2026 2 records');
+    button('Restore Harbor HR').click();
+    (await vi.waitFor(() => http.expectOne({ method: 'POST', url: `/api/v1/records/${HARBOR_ID}/restore` }))).flush(
+      { title: 'A system named Harbor HR already exists.', status: 409 },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await vi.waitFor(() => expect(words(dialog.querySelector('.dlg-err'))).toBe('A system named Harbor HR already exists.'));
+    expect(dialog.hasAttribute('open')).toBe(true);
   });
 
   it('keeps “Edit” from archived records', async () => {

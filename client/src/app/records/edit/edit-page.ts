@@ -3,10 +3,11 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { form, validateTree } from '@angular/forms/signals';
 import { Title } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type Attachment, apiBase, type RecordResponse } from '../../api/types';
 import { AuthService } from '../../auth/auth.service';
 import { cleanValue, copyDraft, sameValue } from '../../fields/drafts';
+import { initials } from '../../fields/editors/contact';
 import { EditContext, PendingSecrets } from '../../fields/edit-context';
 import { FIELD_TYPE_REGISTRY, type FieldMarks, entryOf } from '../../fields/field-type';
 import { provideFieldTypes } from '../../fields/field-types';
@@ -14,18 +15,26 @@ import { RecordContext } from '../../fields/record-context';
 import { SecretsService } from '../../fields/secrets.service';
 import { asArray, member } from '../../fields/values';
 import { CLOCK, ago, daysFrom, formatTime } from '../../shared/dates';
+import { Handover } from '../../shared/handover';
 import { Icon } from '../../shared/icon';
 import { actionFailure, conflictOf, isNotFound, loadFailure, validationErrors } from '../../shared/problems';
 import { SystemChoices } from '../../shared/system-choices.service';
 import { ToastService } from '../../shared/toast.service';
 import { UnsavedChanges, type UnsavedWork } from '../../shared/unsaved-changes';
 import { type RecordKind, RecordsService } from '../records.service';
-import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSections, recordDraft, updateRequest } from './edit-model';
+import { AddFieldDialog, type AddedField } from './add-field-dialog';
+import { type Side, differences, merge } from './conflict';
+import { ConflictReview } from './conflict-review';
+import { COLUMNS, type Change, IDENTITY, type RecordDraft, changesOf, editSections, emptyValue, recordDraft, updateRequest } from './edit-model';
 import { EditOutline, type OutlineEntry, type SectionStatus } from './edit-outline';
 import { EditSectionView } from './edit-section';
 import { type PathName, type PlacedError, type ServerError, describePath, isServerError, placeErrors, standing } from './error-paths';
+import { type UpgradeOutcome, countWord } from '../template-update-page';
 import { IdentitySection } from './identity-section';
 import { LeaveDialog } from './leave-dialog';
+
+/** "Three required fields": counts as words, as the sample writes them. */
+const NUMBERS: Readonly<Record<number, string>> = { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten' };
 
 const EMPTY: RecordDraft = { name: '', shortDescription: '', aliases: '', typeCode: '', classCode: '', ownerName: '', ownerEmail: '', values: {}, extraSections: [], extraFields: [] };
 
@@ -52,7 +61,7 @@ interface Failure {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
+  imports: [AddFieldDialog, ConflictReview, EditOutline, EditSectionView, Icon, IdentitySection, LeaveDialog, RouterLink],
   providers: [
     provideFieldTypes(),
     { provide: EditContext, useExisting: forwardRef(() => EditPage) },
@@ -111,9 +120,34 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
   readonly attachments = computed(() => (this.files.hasValue() ? this.files.value() : []));
   protected readonly identityKey = IDENTITY.key;
 
+  /** Opened straight after a template update whose values break the new rules: those values are marked. */
+  protected readonly upgraded = signal(inject(Handover).take<UpgradeOutcome>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'upgraded'));
+  protected readonly countWord = countWord;
+
+  /** "Contract number (NW-22-0193) and License model": the values a template update moved. */
+  protected readonly movedText = computed(() => {
+    const moved = (this.upgraded()?.moved ?? []).map((m) => (m.value ? `${m.label} (${m.value})` : m.label));
+    return moved.length <= 1 ? (moved[0] ?? '') : `${moved.slice(0, -1).join(', ')} and ${moved.at(-1)}`;
+  });
+
+  /** Opened straight after Create (the create dialog says so): the page says the record is new. */
+  protected readonly created = signal(inject(Handover).take<boolean>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'created') === true);
+
   protected readonly saving = signal(false);
   protected readonly failure = signal<Failure | null>(null);
   protected readonly changesOpen = signal(false);
+
+  /** Someone else saved the record while the person was editing (a 409 with the current stamp): what they saved. */
+  protected readonly conflict = signal<RecordResponse | null>(null);
+
+  /** Whether the conflict's notice is shown ("Keep editing" puts it away; saving still shows their changes first). */
+  protected readonly conflictNotice = signal(false);
+
+  /** "Review their changes": theirs beside the person's own, field by field. */
+  protected readonly reviewing = signal(false);
+
+  /** When the person started editing this record ("2:06 PM"). */
+  protected readonly startedAt = signal('');
 
   /** When the record's values were saved but a secret value wasn't: the time the record was saved. */
   protected readonly savedAt = signal<string | null>(null);
@@ -153,6 +187,24 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   /** Secrets whose new value wasn't stored. */
   protected readonly notStored = computed(() => this.unsentSecrets().filter((secret) => secret.state === 'failed'));
+
+  /** What differs between the person's form and the record someone else saved, field by field. */
+  protected readonly conflicts = computed(() => {
+    const theirs = this.conflict();
+    if (!theirs) {
+      return [];
+    }
+
+    const theirsDraft = recordDraft(theirs, this.types);
+    return differences(this.start(), this.draft(), theirsDraft, { mine: this.sections(), theirs: editSections(theirs, theirsDraft, this.types) }, this.types);
+  });
+
+  protected readonly initialsOf = initials;
+  protected readonly bothChanged = computed(() => this.conflicts().filter((d) => d.changedBy === 'both').length);
+  protected readonly conflictAt = computed(() => {
+    const theirs = this.conflict();
+    return theirs ? formatTime(new Date(theirs.updatedAt)) : '';
+  });
 
   private readonly changedKeys = computed(() => new Set(this.changes().map((change) => change.key)));
 
@@ -225,10 +277,30 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
   protected readonly required = computed(() => this.sections().flatMap((s) => s.items).filter((item) => item.field.required));
   protected readonly filled = computed(() => this.required().filter((item) => !this.isEmpty(item.field, this.draft().values[item.field.key])).length);
 
-  /** "Last saved 3 days ago by Marcus Lee". */
+  /** "Last saved 3 days ago by Marcus Lee", or "Created just now by Marcus Lee" for a new record. */
   protected readonly lastSaved = computed(() => {
     const record = this.baseline();
-    return record ? `Last saved ${ago(-daysFrom(this.now(), record.updatedAt))} by ${record.updatedBy}` : '';
+    if (!record) {
+      return '';
+    }
+
+    return this.created()
+      ? `Created just now by ${record.createdBy}`
+      : this.upgraded()
+        ? `Updated just now by ${record.updatedBy}`
+        : `Last saved ${ago(-daysFrom(this.now(), record.updatedAt))} by ${record.updatedBy}`;
+  });
+
+  /** The required fields still empty, in the page's order. */
+  protected readonly toFill = computed(() => this.required().filter((item) => this.isEmpty(item.field, this.draft().values[item.field.key])));
+
+  /** What the new record's notice says about its required fields. */
+  protected readonly toFillText = computed(() => {
+    const name = this.baseline()?.name ?? '';
+    const count = this.toFill().length;
+    return count === 0
+      ? 'Fill in what you know; you can save at any point.'
+      : `${count === 1 ? 'One required field is' : `${NUMBERS[count] ?? count} required fields are`} empty and marked below. You can save at any point; until ${count === 1 ? 'it is' : 'they are'} filled, ${name} counts as incomplete.`;
   });
 
   protected readonly recordLink = computed(() => [this.kind() === 'system' ? '/systems' : '/components', this.id()]);
@@ -286,7 +358,7 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   /** Asks before the page goes ("Leave without saving?"); true to leave. */
   confirmLeave(): Promise<boolean> {
-    return this.leaveDialog()?.ask('leave') ?? Promise.resolve(true);
+    return this.leaveDialog()?.ask('leave') ?? Promise.resolve(!this.dirty());
   }
 
   /** Closing or reloading the tab with unsaved changes: the browser asks with its own words. */
@@ -316,11 +388,22 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   /** Makes a record the page's starting point: its draft, with nothing changed and no problems. */
   private load(record: RecordResponse): void {
+    if (!this.startedAt()) {
+      this.startedAt.set(formatTime(this.now()));
+    }
+
     const draft = recordDraft(record, this.types);
+    const first = this.baseline() === null;
     this.baseline.set(record);
     this.start.set(draft);
     this.draft.set(copyDraft(draft));
     this.placed.set([]);
+    // The values a template update found breaking the new rules are marked, as a refused save's are.
+    const upgraded = this.upgraded();
+    if (first && upgraded && Object.keys(upgraded.errors).length > 0) {
+      this.placed.set(placeErrors(this.form, upgraded.errors));
+      this.focusLater('#errors-title');
+    }
   }
 
   protected status(key: string): SectionStatus {
@@ -344,6 +427,11 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
       return;
     }
 
+    if (this.conflict()) {
+      this.review();
+      return;
+    }
+
     const count = this.changes().length;
     if (count === 0) {
       this.toasts.show('There are no changes to save.');
@@ -353,6 +441,7 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     this.saving.set(true);
     this.failure.set(null);
     this.placed.set([]);
+    this.upgraded.set(null);
     try {
       // A new secret with nothing but its value would be left out of the record, and its value would have nowhere to go.
       const nameless = this.namelessSecrets();
@@ -422,15 +511,62 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     }
 
     const conflict = conflictOf(error);
-    this.failure.set({
-      title: `${record.name} wasn’t saved`,
-      text: conflict?.stamp
-        ? 'Someone else saved this record while you were editing. Your changes are still here; open the record in a new tab to see theirs.'
-        : conflict
-          ? conflict.title
-          : actionFailure(error, 'edit records'),
-    });
+    if (conflict?.stamp) {
+      void this.conflictWith(record);
+      return;
+    }
+
+    this.failure.set({ title: `${record.name} wasn’t saved`, text: conflict ? conflict.title : actionFailure(error, 'edit records') });
     this.focusLater('#failure-title');
+  }
+
+  /**
+   * Someone else saved first: the record is read again to learn who and when (spec 2, section 3), and the page says so,
+   * keeping every edit. Saving from here shows their changes first.
+   */
+  private async conflictWith(record: RecordResponse): Promise<void> {
+    try {
+      this.conflict.set(await this.records.get(this.kind(), record.id));
+      this.conflictNotice.set(true);
+      this.focusLater('#conflict-title');
+    } catch (error) {
+      this.failure.set({ title: `${record.name} wasn’t saved`, text: `Someone else saved this record while you were editing, and it couldn’t be read again: ${actionFailure(error, 'read records')}` });
+      this.focusLater('#failure-title');
+    }
+  }
+
+  /** "Review their changes". */
+  protected review(): void {
+    this.reviewing.set(true);
+    this.focusLater('#review-title');
+  }
+
+  /** "Back to editing" from the review. */
+  protected backToEditing(): void {
+    this.reviewing.set(false);
+    this.focusLater('#edit-title');
+  }
+
+  /**
+   * "Save with these choices": the record someone else saved becomes the starting point, with the person's chosen
+   * values on it, and that is saved with their stamp.
+   */
+  protected async saveChoices(choices: ReadonlyMap<string, Side>): Promise<void> {
+    const theirs = this.conflict();
+    if (!theirs) {
+      return;
+    }
+
+    const theirsDraft = recordDraft(theirs, this.types);
+    const merged = merge(this.start(), this.draft(), theirsDraft, choices);
+    this.baseline.set(theirs);
+    this.start.set(theirsDraft);
+    this.draft.set(merged);
+    this.placed.set([]);
+    this.conflict.set(null);
+    this.conflictNotice.set(false);
+    this.reviewing.set(false);
+    await this.save();
   }
 
   /** Sends each new secret value; true when every one was stored. One that fails stays on the page with the reason. */
@@ -504,6 +640,59 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
     }
   }
 
+  /** Every field key the record has: a field added here needs a key of its own. */
+  protected readonly fieldKeys = computed(() => {
+    const record = this.baseline();
+    return new Set([...(record?.layout.flatMap((s) => s.fields.map((f) => f.key)) ?? []), ...this.draft().extraFields.map((f) => f.key), ...Object.keys(this.draft().values)]);
+  });
+
+  /** Every section key the record has, its own sections with no fields included. */
+  protected readonly sectionKeys = computed(() => new Set([...(this.baseline()?.layout.map((s) => s.key) ?? []), ...this.draft().extraSections.map((s) => s.key)]));
+
+  /** Fields added on this page, which can be taken off again before saving. */
+  protected readonly removable = computed(() => {
+    const saved = new Set(this.baseline()?.extraFields.map((field) => field.key) ?? []);
+    return (key: string) => !saved.has(key) && this.draft().extraFields.some((field) => field.key === key);
+  });
+
+  /** "Add field to this record" added a field (and maybe its section): it joins the draft, empty, and takes focus. */
+  protected fieldAdded(added: AddedField): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      extraSections: added.section ? [...draft.extraSections, added.section] : draft.extraSections,
+      extraFields: [...draft.extraFields, added.field],
+      values: { ...draft.values, [added.field.key]: emptyValue(added.field, this.types) },
+    }));
+    this.focusSoon(`#w-${added.field.key} app-field-editor :is(input, select, textarea, [contenteditable="true"], button)`);
+  }
+
+  /** Takes off a field added on this page, and its section when that was added with it and is now empty. */
+  protected removeField(key: string): void {
+    const savedSections = new Set(this.baseline()?.extraSections.map((section) => section.key) ?? []);
+    this.draft.update((draft) => {
+      const field = draft.extraFields.find((f) => f.key === key);
+      const extraFields = draft.extraFields.filter((f) => f.key !== key);
+      const values = { ...draft.values };
+      delete values[key];
+      const extraSections = draft.extraSections.filter(
+        (section) => savedSections.has(section.key) || section.key !== field?.section || extraFields.some((f) => f.section === section.key),
+      );
+      return { ...draft, extraFields, extraSections, values };
+    });
+    this.focusLater('.addfield');
+  }
+
+  /** "Go to the first required field" (a new record's notice). */
+  protected goToFirstRequired(): void {
+    const first = this.toFill()[0];
+    const input = first && this.document.getElementById(`w-${first.field.key}`)?.querySelector<HTMLElement>('input, select, textarea, [contenteditable="true"], button');
+    if (input) {
+      input.focus();
+    } else if (first) {
+      this.jump(this.sections().find((section) => section.items.includes(first))?.key ?? IDENTITY.key);
+    }
+  }
+
   /** The save bar's "3 errors to fix": the list at the top. */
   protected goToSummary(event: Event): void {
     event.preventDefault();
@@ -524,6 +713,20 @@ export class EditPage extends EditContext implements RecordContext, UnsavedWork 
 
   private focusLater(selector: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  /** Puts focus on an element once it is on the page (a new field's editor loads first). */
+  private focusSoon(selector: string): void {
+    afterNextRender(() => this.focusWhenThere(selector, 20), { injector: this.injector });
+  }
+
+  private focusWhenThere(selector: string, tries: number): void {
+    const target = this.host.nativeElement.querySelector<HTMLElement>(selector);
+    if (target) {
+      target.focus();
+    } else if (tries > 0) {
+      setTimeout(() => this.focusWhenThere(selector, tries - 1), 25);
+    }
   }
 }
 

@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, type TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import type { LookupValue, SystemListItem } from '../api/types';
+import type { LookupValue, MeResponse, SystemListItem } from '../api/types';
+import { AuthService } from '../auth/auth.service';
 import { PreferencesService } from '../preferences/preferences.service';
 import { CLOCK } from '../shared/dates';
 import { LookupsService } from '../shared/lookups.service';
@@ -50,6 +52,7 @@ const keystone = system('Keystone Access', { lastReviewedAt: null, nextReviewDue
 const permits = system('Permit Portal', { typeCode: 'Developed', ownerName: null, lastReviewedAt: '2026-03-05T15:00:00Z', nextReviewDue: '2026-06-03' });
 
 describe('SystemsList', () => {
+  const user = signal<MeResponse | null>(null);
   let http: HttpTestingController;
   const setPageSize = vi.fn();
   const show = vi.fn();
@@ -65,6 +68,7 @@ describe('SystemsList', () => {
         { provide: LookupsService, useValue: fakeLookups },
         { provide: PreferencesService, useValue: { pageSize: () => 25, setPageSize } },
         { provide: ToastService, useValue: { show } },
+        { provide: AuthService, useValue: { user } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -118,6 +122,19 @@ describe('SystemsList', () => {
     await new Promise((resolve) => setTimeout(resolve, FILTER_DELAY_MS + 30));
     TestBed.tick();
   }
+
+  it('offers “New system” to Editors only', async () => {
+    const button = (page: HTMLElement) => [...page.querySelectorAll('.page-head button')].find((b) => words(b) === 'New system');
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    const fixture = render();
+    const page = await answer(fixture, [harbor]);
+    expect(button(page)).toBeDefined();
+
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    await fixture.whenStable();
+    expect(button(page)).toBeUndefined();
+    user.set(null);
+  });
 
   it('shows loading rows while the first page loads', () => {
     const fixture = render();

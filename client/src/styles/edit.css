@@ -592,3 +592,30 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 @media (forced-colors: active) {
   .rtx__btn[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
+
+/* "Add field to this record", from Direction A's type dialog (docs/design-samples/direction-a-nameplate.html#edit) */
+.types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.type { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: start; padding: var(--s-3); text-align: left; border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); background: var(--c-raised); color: var(--c-ink); }
+.type:hover { border-color: var(--c-link); background: var(--c-link-soft); }
+.type__code { display: grid; place-items: center; width: calc(var(--cls-md) + var(--s-2)); height: var(--cls-md); background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1); font: 700 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-label); }
+.type__name { display: block; font-weight: 600; font-size: var(--fs-md); }
+.type__desc { display: block; font-size: var(--fs-xs); color: var(--c-steel); line-height: 1.4; margin-top: var(--s-0); }
+.chosen-type { display: flex; align-items: center; gap: var(--s-3); }
+.cols { display: flex; flex-direction: column; gap: var(--s-2); }
+.cols li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) auto; gap: var(--s-2); align-items: start; }
+.field-remove { align-self: flex-start; }
+@media (max-width: 1100px) {
+  .types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .types { grid-template-columns: minmax(0, 1fr); }
+  .cols li { grid-template-columns: minmax(0, 1fr) auto; }
+  .cols li .select { grid-column: 1; }
+}
+@media (forced-colors: active) {
+  .type__code { border: var(--line) solid; }
+}
+/* A select beside the full-height inputs of a form (the add-field dialog, a link to a system) */
+.select--lg select { height: var(--control-h-lg); font-size: var(--fs-base); }
+/* A notice's closing note (the sample's .note inside a notice, renamed: the app's .note is a message box) */
+.notice__note { color: var(--c-steel); font-size: var(--fs-sm); }

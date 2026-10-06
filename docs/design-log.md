@@ -380,3 +380,36 @@ Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the a
 - Rows of the Systems and Knowledge lists are whole-row links, so text in a row can't be selected by dragging.
 - A knowledge entry's added date is shown in local time; review and change dates are UTC days, as the API counts them.
 - The end-to-end tests need ports 5180 and 4200 free, and their script is verified on macOS only (Windows process groups and signals differ).
+
+
+## 2026-10-05: Sub-project 2b (editing)
+
+**The edit page uses Angular's signal forms** (`@angular/forms/signals`, stable since Angular 22.0), over a copy of the record (its "draft"). Each field type has an editor next to its display; the page mounts it with `ViewContainerRef.createComponent` and keeps its inputs bound, and loads it the first time a page needs one. *Why:* signal forms fit the zoneless, signal-based app without observables or `ControlValueAccessor` plumbing, bind native inputs to the draft directly, and carry errors and focus per field. Reactive forms would have needed both for every editor. `@angular/forms` brings zod and `@standard-schema/spec` (MIT) as dependencies; the app uses neither, and neither reaches the bundle.
+
+**The API is the only judge of values on the edit page.** Its problems are placed on their fields by path (objects and rows by id, so a moved row keeps its problem), listed at the top with the section, row and part they are in, and counted in the outline; each stands until its value changes. Empty required fields are marked and counted, but never stop a save. *Why:* one set of rules, on the server, can't drift; required is a completeness rule (Foundation decision). The create dialog checks its four required choices itself, because nothing exists yet to save.
+
+**Rich text is edited with Tiptap 3.31.4** (`@tiptap/core`, `pm`, `starter-kit`, `extensions`, `extension-link`, `extension-table`, `extension-image`; MIT, as are ProseMirror and linkifyjs; no Pro or cloud packages). Its schema is the server's sanitized subset: headings 3 and 4, links with only an address (http, https, mailto, attachment), tables without widths or styles, and images only from the record's own files (`attachment:{id}`, shown from the API while editing). It injects no styles (the rules ProseMirror needs are in `edit.css`), uses no `eval`, and is loaded only with a rich-text field. *Why:* spec 1 names Tiptap; the app's Content-Security-Policy allows no inline scripts or `eval`, and an end-to-end test edits rich text under that policy. `npm run build` now also fails if any script uses `eval` or `new Function`.
+
+**The field-type registry is provided by the record screens, not the app.** *Why:* with the editors' slots it would have pushed the sign-in page's bundle past its 500 kB budget; the screens that show fields provide it.
+
+**New secret values never travel with the record.** They are kept in memory on the edit page and sent one by one (`PUT records/{id}/secrets/{fieldKey}/{valueId}`) after the record is saved; a secret's id is made by the client, so the value knows where to go. A value that wasn't stored stays on the page with the reason and "Try again". *Why:* spec 1 §4.7; a value must never sit in the record's request, a log, an address or the browser's storage.
+
+**Someone else's save is reviewed field by field.** A 409 with the current stamp reads the record again; the page keeps the person's edits and offers "Review their changes": fields both changed need a choice, fields only one of them changed keep that one's value (and can be switched), and the words that differ are marked. "Save with these choices" saves onto their record with their stamp. *Why:* spec 2 §3, and nothing anyone typed is lost silently.
+
+**A template update is worked out on the client from the two versions** (`GET templates/{id}/versions/{v}`), with the core fields' defaults filled in, so no new endpoint is needed. What moved and what to fix after Accept are handed to the next page in memory and taken once (`Handover`, as is "just created" after Create), never put in the address, the history or the browser's storage, so Back and a reload don't repeat them. *Why:* spec 2 §3; record values don't stay behind in the browser.
+
+**Leaving with unsaved changes asks first:** another page (a route guard), closing or reloading the tab (`beforeunload`, the browser's own words), Discard, and Sign out; a session that ends asks too, so typed text can be copied before signing in again. *Why:* spec 2 §2; nothing is kept in the browser.
+
+**Small rules of the editing screens:**
+- The create dialog offers a kind's active templates in the order they were made (the seeded ones first), with what each adds that the others don't; a system's type follows the template's name until someone picks one; a new component goes last in the place chosen.
+- "Add field to this record" makes the field's key from its label; a field added on the page can be taken off again before saving, and one saved earlier stays.
+- A "Link to a system" field offers the active systems by name (up to 200, the API's largest page); a value pointing at a component or an archived system keeps it, under its name. Searching for components comes with 2c's record lookup.
+- An attachment field chooses among the record's files; uploading comes with 2c.
+- A server's notes open under its row; an external reference's address and a secret's owner are editable too, though the samples show neither.
+
+**Accepted for now (2b):**
+- Fields are compared whole in the review of someone else's changes; a list is set side by side, not merged item by item.
+- A record-only field can be added but not taken off once saved.
+- Template settings (such as a new length limit) are not listed in the change notice; values that break them show up after Accept, on the edit page.
+- A browser's password manager may still offer to save a secret value typed on the edit page; the value's input asks it not to (`autocomplete="new-password"` and the managers' own "ignore" attributes).
+- The archived banner names who changed the record last and when, which is who archived it unless something changed since (restore and archive are the only changes an archived record takes).

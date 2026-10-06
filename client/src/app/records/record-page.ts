@@ -5,16 +5,19 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
-import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse } from '../api/types';
+import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse, type TemplateVersion } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { provideFieldTypes } from '../fields/field-types';
 import { RecordContext } from '../fields/record-context';
-import { formatDay } from '../shared/dates';
+import { formatDay, formatMoment } from '../shared/dates';
+import { Handover } from '../shared/handover';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
+import { ArchiveDialog } from './archive-dialog';
+import { CreateDialog } from './create-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
 import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
@@ -22,6 +25,8 @@ import { RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
 import { ReviewDialog } from './review-dialog';
+import { templateChanges } from './template-diff';
+import { type UpgradeOutcome, countWord } from './template-update-page';
 
 export type RecordKind = 'system' | 'component';
 
@@ -42,7 +47,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AttachmentsList, ComponentsTable, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
+  imports: [ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, Icon, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -136,6 +141,44 @@ export class RecordPage implements RecordContext {
     return this.lookups.find('SystemClass', classCode)?.reviewCycleDays ?? null;
   });
 
+  /** Its template has a newer version an Editor can review (spec 2, section 3, "Template upgrade"). */
+  protected readonly newerTemplate = computed(() => {
+    const record = this.loaded();
+    return !!record && this.canEdit() && !record.isArchived && record.templateCurrentVersion > record.templateVersion;
+  });
+
+  private readonly fromVersion = httpResource<TemplateVersion>(() => {
+    const record = this.loaded();
+    return record && this.newerTemplate() ? `${apiBase}/templates/${record.templateId}/versions/${record.templateVersion}` : undefined;
+  });
+
+  private readonly toVersion = httpResource<TemplateVersion>(() => {
+    const record = this.loaded();
+    return record && this.newerTemplate() ? `${apiBase}/templates/${record.templateId}/versions/${record.templateCurrentVersion}` : undefined;
+  });
+
+  /** "adds 3 fields, removes 2 and changes 5", once both versions have arrived. */
+  protected readonly updateSummary = computed(() => {
+    const record = this.loaded();
+    const from = this.fromVersion.hasValue() ? this.fromVersion.value() : undefined;
+    const to = this.toVersion.hasValue() ? this.toVersion.value() : undefined;
+    if (!record || !from || !to) {
+      return 'changes some fields';
+    }
+
+    const changes = templateChanges(record, from, to, this.types);
+    const parts = [
+      changes.added.length > 0 ? `adds ${changes.added.length === 1 ? '1 field' : `${changes.added.length} fields`}` : null,
+      changes.removed.length > 0 ? `removes ${changes.removed.length}` : null,
+      changes.changed.length > 0 ? `changes ${changes.changed.length}` : null,
+    ].filter((part): part is string => part !== null);
+    return parts.length === 0 ? 'changes no fields' : parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  });
+
+  /** Just updated to a newer template version (the template update page says so): what moved, what is empty. */
+  protected readonly upgraded = signal(inject(Handover).take<UpgradeOutcome>(inject(ActivatedRoute).snapshot.paramMap.get('id'), 'upgraded'));
+  protected readonly countWord = countWord;
+
   /** Set once this page's record has been marked reviewed; another record starts afresh. */
   protected readonly reviewedToday = linkedSignal({ source: () => this.id(), computation: () => false });
 
@@ -166,6 +209,15 @@ export class RecordPage implements RecordContext {
             this.host.nativeElement.querySelector<HTMLElement>('h1[data-focus]')?.focus({ preventScroll: true });
           }
         });
+      }
+    });
+
+    // After a template update, its notice has the focus once it is on the page.
+    let toldUpgraded = false;
+    afterRenderEffect(() => {
+      if (this.loaded() && this.upgraded() && !toldUpgraded) {
+        toldUpgraded = true;
+        untracked(() => this.host.nativeElement.querySelector<HTMLElement>('#done-title')?.focus({ preventScroll: true }));
       }
     });
 
@@ -209,6 +261,35 @@ export class RecordPage implements RecordContext {
       this.host.nativeElement.querySelectorAll('.record__main .rsec').forEach((section) => observer.observe(section));
       onCleanup(() => observer.disconnect());
     });
+  }
+
+  /**
+   * What the archived banner says: who archived the record and its components, when, and what that means. (Archiving
+   * is the last change an archived record has, so its "updated" columns say who and when.)
+   */
+  protected readonly archivedText = computed(() => {
+    const r = this.loaded();
+    if (!r) {
+      return '';
+    }
+
+    const count = r.components.reduce((n, c) => n + 1 + c.children.length, 0);
+    const parts = r.kind === 'system' ? 'component' : 'sub-component';
+    const what = count === 0 ? r.name : `${r.name} and its ${count === 1 ? `1 ${parts}` : `${count} ${parts}s`}`;
+    const they = count === 0 ? ['It reads', 'it', 'it is', 'It is'] : ['They read', 'them', 'they are', 'They are'];
+    return `${r.updatedBy} archived ${what} on ${formatMoment(r.updatedAt)}. ${they[0]} as before, but nothing on ${they[1]} can change until ${they[2]} restored. ${they[3]} left out of the Systems list unless “Show archived” is on, and out of expiry reminders.`;
+  });
+
+  /** The record was archived or restored: the page shows it as it is now, and says so. */
+  protected archiveChanged(changed: RecordResponse): void {
+    const count = changed.components.reduce((n, c) => n + 1 + c.children.length, 0);
+    this.record.update(() => changed);
+    this.toasts.show(
+      changed.isArchived
+        ? `Archived ${changed.name}${count === 0 ? '' : ` and its ${count === 1 ? '1 component' : `${count} components`}`}.`
+        : `Restored ${changed.name}.`,
+    );
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(changed.isArchived ? '#arch-title' : '#rec-title')?.focus(), { injector: this.injector });
   }
 
   /** A review was recorded: the plate shows the new dates at once, and focus returns to the record's name. */

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import { FieldEditor } from '../../fields/field-editor';
 import type { FieldMarks } from '../../fields/field-type';
@@ -17,7 +18,7 @@ type EditGroup = { readonly kind: 'grid'; readonly items: readonly EditItem[] } 
  */
 @Component({
   selector: 'app-edit-section',
-  imports: [FieldEditor, Icon],
+  imports: [FieldEditor, Icon, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let s = section();
@@ -49,15 +50,27 @@ type EditGroup = { readonly kind: 'grid'; readonly items: readonly EditItem[] } 
           @if (group.kind === 'grid') {
             <div class="fgrid">
               @for (item of group.items; track item.field.key) {
-                <app-field-editor [id]="'w-' + item.field.key" [class.span-2]="item.layout !== 'inline'" [field]="item.field" [control]="control(item)" [marks]="marks()(item.field.key)" />
+                <div class="field" [id]="'w-' + item.field.key" [class.span-2]="item.layout !== 'inline'">
+                  <app-field-editor [field]="item.field" [control]="control(item)" [marks]="marks()(item.field.key)" />
+                  <ng-container *ngTemplateOutlet="remove; context: { $implicit: item }" />
+                </div>
               }
             </div>
           } @else {
-            <app-field-editor [id]="'w-' + group.item.field.key" [field]="group.item.field" [control]="control(group.item)" [marks]="marks()(group.item.field.key)" />
+            <div class="field" [id]="'w-' + group.item.field.key">
+              <app-field-editor [field]="group.item.field" [control]="control(group.item)" [marks]="marks()(group.item.field.key)" />
+              <ng-container *ngTemplateOutlet="remove; context: { $implicit: group.item }" />
+            </div>
           }
         }
       </div>
     </section>
+
+    <ng-template #remove let-item>
+      @if (removable()(item.field.key)) {
+        <button class="linkbtn field-remove" type="button" (click)="removed.emit(item.field.key)">Remove “{{ item.field.label }}”</button>
+      }
+    </ng-template>
   `,
 })
 export class EditSectionView {
@@ -75,6 +88,12 @@ export class EditSectionView {
 
   /** The record's template, named in a record-only section's note. */
   readonly templateName = input.required<string>();
+
+  /** Whether a field was added on this page (it can be taken off again before saving). */
+  readonly removable = input<(key: string) => boolean>(() => false);
+
+  /** A field added on this page is taken off again. */
+  readonly removed = output<string>();
 
   /** The section's one field, when it is a block alone in the section (servers, contacts). */
   protected readonly alone = computed(() => {

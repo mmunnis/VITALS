@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { RecordResponse } from '../../api/types';
 import { typeInto } from '../../fields/editors/testing';
+import { Handover } from '../../shared/handover';
 import { supportDialogs, words } from '../../testing';
 import { FEED_ID, HARBOR_ID, SFTP_SECRET_ID, feed, harbor } from '../testing';
 import { editPageProviders, editUser, openEditPage, shownToasts } from './testing';
@@ -288,6 +289,53 @@ describe('EditPage', () => {
     expect(words(page.querySelector('.regmsg__body p'))).toBe('This system is archived. Restore it before changing it.');
   });
 
+  it('says a record just created is new, and goes to its first required field', async () => {
+    const fresh = harborHr({ name: 'Beacon Evidence', values: {}, createdBy: 'Marcus Lee' });
+    const required = { ...fresh.layout[2]!, fields: fresh.layout[2]!.fields.map((f) => ({ ...f, required: true })) };
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(Handover).give(HARBOR_ID, 'created', true);
+    void TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}/edit`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush({ ...fresh, layout: fresh.layout.map((s, i) => (i === 2 ? required : s)) });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
+    await vi.waitFor(() => expect(harness.routeNativeElement!.querySelector('[aria-labelledby="new-title"]')).not.toBeNull());
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('.edit-head'))).toBe('A New system Beacon Evidence Template: Vended System (v1) · Created just now View record');
+    expect(words(page.querySelector('[aria-labelledby="new-title"]'))).toBe(
+      'New Created just now New record — fill in what you know Beacon Evidence is saved, on Vended System v1. One required field is empty and marked below. ' +
+        'You can save at any point; until it is filled, Beacon Evidence counts as incomplete. Go to the first required field',
+    );
+    expect(words(page.querySelectorAll('.outline li')[3]!)).toBe('04 Support contacts 1 to fill');
+    expect(words(page.querySelector('.savebar__status'))).toBe('No unsaved changes Created just now by Marcus Lee');
+
+    await vi.waitFor(() => expect(page.querySelector('#w-supportContacts .emptybox button')).not.toBeNull());
+    button(page, 'Go to the first required field').click();
+    expect(document.activeElement).toBe(page.querySelector('#w-supportContacts .emptybox button'));
+  });
+
+  it('marks the values a template update found breaking the new rules', async () => {
+    const upgraded = {
+      templateName: 'Vended System', from: 1, to: 2, empty: [],
+      moved: [{ key: 'licenseModel', where: 'License and contract', label: 'License model', value: 'Named users', why: 'Removed from the template.' }],
+      errors: { 'values.vendorName': ['Must be 10 characters or fewer.'] },
+    };
+    TestBed.inject(Handover).give(HARBOR_ID, 'upgraded', upgraded);
+    void TestBed.inject(Router).navigateByUrl(`/systems/${HARBOR_ID}/edit`);
+    (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush(harborHr({ templateVersion: 2, templateCurrentVersion: 2 }));
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
+    await vi.waitFor(() => expect(harness.routeNativeElement!.querySelector('#errors-title')).not.toBeNull());
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(words(page.querySelector('#err-summary .notice__txt'))).toBe(
+      'Harbor HR now uses Vended System v2. One value breaks its rules. The update is saved. Fix this value, then save: Vendor Vendor name Must be 10 characters or fewer. ' +
+        'One value moved to fields added to this record only: License model (Named users). They are marked “This record only” below.',
+    );
+    expect(page.querySelector('#w-vendorName input')!.getAttribute('aria-invalid')).toBe('true');
+    expect(words(page.querySelector('.savebar__status'))).toBe('No unsaved changes 1 error to fix Updated just now by Marcus Lee');
+  });
+
   it('says when the record doesn’t exist', async () => {
     void harness.navigateByUrl(`/systems/${HARBOR_ID}/edit`);
     (await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`))).flush({ title: 'Not found' }, { status: 404, statusText: 'Not Found' });
@@ -295,6 +343,130 @@ describe('EditPage', () => {
     await harness.fixture.whenStable();
 
     expect(words(harness.routeNativeElement!.querySelector('h1'))).toBe('This record doesn’t exist or was deleted');
+  });
+
+  describe('someone else saved first', () => {
+    it('says so, keeps the edits, and saves after a review of their changes beside yours', async () => {
+      const page = await openEditPage(harness, harborHr());
+      typeInto(page.querySelector('#w-vendorName input')!, 'Northwind LLC');
+      typeInto(page.querySelector('#w-maintenanceWindow input')!, 'Sundays 01:00–05:00 Central');
+      button(page, 'Save changes').click();
+      (await vi.waitFor(() => http.expectOne({ method: 'PUT', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(
+        { title: 'Someone else changed this record. Reload it and make your changes again.', status: 409, currentConcurrencyStamp: 'stamp-2' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      const theirs = harborHr({
+        values: { ...harborHr().values, vendorName: 'Northwind Inc.', renewalDate: '2028-06-30' },
+        updatedBy: 'Dana Whitfield',
+        updatedAt: '2026-10-03T19:14:00Z',
+        concurrencyStamp: 'stamp-2',
+      });
+      (await vi.waitFor(() => http.expectOne({ method: 'GET', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(theirs);
+      await vi.waitFor(() => expect(page.querySelector('#conflict-title')).not.toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(words(page.querySelector('[aria-labelledby="conflict-title"] .notice__txt'))).toMatch(
+        /^Dana Whitfield saved this record at \d{1,2}:14 [AP]M while you were editing Nothing was overwritten, and your 2 changes are still here\. Before you save, compare their changes with yours: you both changed 1 of the same fields\.$/,
+      );
+      expect(document.activeElement?.id).toBe('conflict-title');
+      expect(page.querySelector<HTMLInputElement>('#w-vendorName input')!.value).toBe('Northwind LLC');
+      expect(button(page, 'Review and save')).toBeDefined();
+
+      button(page, 'Review their changes').click();
+      await harness.fixture.whenStable();
+      expect(document.activeElement?.id).toBe('review-title');
+      expect([...page.querySelectorAll('.cmpgroup h2')].map((h) => words(h))).toEqual(['Changed by both of you', 'Changed only by Dana Whitfield', 'Changed only by you']);
+      expect([...page.querySelectorAll('.cmp .cmp__field')].map((f) => words(f))).toEqual(['Vendor name', 'Renewal date', 'Maintenance window']);
+      expect(words(page.querySelector('#cmp-vendorName legend'))).toBe('Vendor name Vendor · before either change: Northwind Cloud Systems');
+      expect([...page.querySelectorAll('#cmp-vendorName .diff')].map((d) => d.textContent)).toEqual(['Inc.', 'LLC']);
+      expect(words(page.querySelector('.review .savebar__status'))).toBe('1 field needs your choice 2 more are set for you');
+
+      button(page, 'Save with these choices').click();
+      await harness.fixture.whenStable();
+      expect(page.querySelector('#cmp-vendorName')!.classList).toContain('is-missing');
+      expect(document.activeElement).toBe(page.querySelector('#cmp-vendorName input'));
+
+      page.querySelectorAll<HTMLInputElement>('#cmp-vendorName input')[1]!.click();
+      await harness.fixture.whenStable();
+      button(page, 'Save with these choices').click();
+      const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: `/api/v1/systems/${HARBOR_ID}` }));
+      expect(put.request.body).toMatchObject({
+        concurrencyStamp: 'stamp-2',
+        values: expect.objectContaining({ vendorName: 'Northwind LLC', renewalDate: '2028-06-30', maintenanceWindow: 'Sundays 01:00–05:00 Central' }),
+      });
+      put.flush({ ...theirs, concurrencyStamp: 'stamp-3' });
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(`/systems/${HARBOR_ID}`));
+    });
+    it('asks before leaving while their changes are reviewed', async () => {
+      const page = await openEditPage(harness, harborHr());
+      typeInto(page.querySelector('#w-vendorName input')!, 'Northwind LLC');
+      button(page, 'Save changes').click();
+      (await vi.waitFor(() => http.expectOne({ method: 'PUT', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(
+        { title: 'Someone else changed this record. Reload it and make your changes again.', status: 409, currentConcurrencyStamp: 'stamp-2' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      (await vi.waitFor(() => http.expectOne({ method: 'GET', url: `/api/v1/systems/${HARBOR_ID}` }))).flush(harborHr({ updatedBy: 'Dana Whitfield', concurrencyStamp: 'stamp-2' }));
+      await vi.waitFor(() => expect(page.querySelector('#conflict-title')).not.toBeNull());
+      button(page, 'Review their changes').click();
+      await harness.fixture.whenStable();
+
+      const leaving = TestBed.inject(Router).navigateByUrl('/systems/other');
+      const dialog = page.querySelector('dialog')!;
+      await vi.waitFor(() => expect(dialog.hasAttribute('open')).toBe(true));
+      button(dialog, 'Stay').click();
+      expect(await leaving).toBe(false);
+      expect(page.querySelector('#review-title')).not.toBeNull();
+    });
+  });
+
+  describe('adding a field to this record', () => {
+    const fieldTypes = [
+      { key: 'text', displayName: 'Text', description: 'Plain text, on one line or several.', isSensitive: false, isScalar: true, settingsSchema: {} },
+      { key: 'list', displayName: 'List', description: 'A repeating list of one kind of value.', isSensitive: false, isScalar: false, settingsSchema: {} },
+      { key: 'hologram', displayName: 'Hologram', description: 'Not known here.', isSensitive: false, isScalar: false, settingsSchema: {} },
+    ];
+
+    it('asks for a type, then its label and section, and adds the field empty to the record', async () => {
+      const page = await openEditPage(harness, harborHr());
+      button(page, 'Add field to this record').click();
+      (await vi.waitFor(() => http.expectOne('/api/v1/field-types'))).flush(fieldTypes);
+      await harness.fixture.whenStable();
+      const dialog = page.querySelector('app-add-field-dialog dialog')!;
+
+      expect(words(dialog.querySelector('#af-lede'))).toBe('The field is added to Harbor HR only. To add it to every Vended System, edit the template instead.');
+      expect([...dialog.querySelectorAll('.type')].map((tile) => words(tile))).toEqual(['TXT Text Plain text, on one line or several.', 'LIST List A repeating list of one kind of value.']);
+
+      (dialog.querySelector('.type') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      expect([...dialog.querySelectorAll<HTMLOptionElement>('#af-section option')].map((o) => o.textContent?.trim())).toEqual([
+        'Overview', 'Environments', 'Support contacts', 'Vendor', 'License and contract', 'Certificates and secrets', 'Operations', 'A new section…',
+      ]);
+      button(dialog as HTMLElement, 'Add field').click();
+      await harness.fixture.whenStable();
+      expect(words(dialog.querySelector('.ferror'))).toBe('Enter a label.');
+
+      typeInto(dialog.querySelector('#af-label')!, 'Disaster recovery site');
+      const section = dialog.querySelector<HTMLSelectElement>('#af-section')!;
+      section.value = '';
+      section.dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+      typeInto(dialog.querySelector('#af-section-title')!, 'Continuity');
+      button(dialog as HTMLElement, 'Add field').click();
+      await harness.fixture.whenStable();
+
+      expect(dialog.hasAttribute('open')).toBe(false);
+      expect(words(page.querySelector('#es-continuity .fset__head'))).toBe(
+        '09 Continuity This record only Edited Not part of the Vended System template. Other records don’t get these fields.',
+      );
+      await vi.waitFor(() => expect(document.activeElement).toBe(page.querySelector('#w-disasterRecoverySite input')));
+      expect(words(page.querySelector('.edit-head__meta'))).toBe('Template: Vended System (v1) · 2 fields added to this record');
+      expect(words(page.querySelector('.savebar__status'))).toContain('1 unsaved change');
+
+      button(page, 'Remove “Disaster recovery site”').click();
+      await harness.fixture.whenStable();
+      expect(page.querySelector('#es-continuity')).toBeNull();
+      expect(words(page.querySelector('.savebar__status'))).toContain('No unsaved changes');
+    });
   });
 
   describe('unsaved changes', () => {
