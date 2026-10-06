@@ -546,3 +546,20 @@ fieldset.plain:disabled .input, fieldset.plain:disabled .tplcard, fieldset.plain
 
 /* Added for the built editors: parts of one value side by side in a list row or a table cell */
 .fgrid--tight { gap: var(--s-2); }
+
+/* Added for the built editors: the shared pieces the samples style elsewhere (the avatar of the top bar, nowrap), the
+   space a missing move arrow keeps, a server's notes under its row, and an attachment field's files */
+.nowrap { white-space: nowrap; }
+.avatar {
+  width: var(--avatar); height: var(--avatar); display: grid; place-items: center; flex: none;
+  background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1);
+  font: 700 var(--fs-md)/1 var(--f-label); letter-spacing: var(--tracking-label);
+}
+.btn--gap { display: inline-block; vertical-align: middle; }
+.etable__notes td { padding-top: 0; }
+.choices { display: flex; flex-direction: column; gap: var(--s-2); }
+@media (max-width: 700px) {
+  .etable tr.etable__notes { display: block; padding-top: 0; }
+  /* On a phone the environment and the IP addresses share a row at full width (the sample's column widths shrank them) */
+  .etable td.col-env, .etable td.col-ip { width: auto; }
+}

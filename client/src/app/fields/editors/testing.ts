@@ -51,11 +51,32 @@ export interface RenderedEditor {
 export async function renderEditor(
   type: string,
   value: unknown,
-  options: { settings?: Record<string, unknown> | null; label?: string; help?: string | null; required?: boolean; marks?: FieldMarks | null; ariaLabel?: string | null } = {},
+  options: {
+    settings?: Record<string, unknown> | null;
+    label?: string;
+    help?: string | null;
+    required?: boolean;
+    alone?: boolean;
+    marks?: FieldMarks | null;
+    ariaLabel?: string | null;
+    /** The value is a list of items of the type, handed to its editor whole (as a list field does). */
+    list?: boolean;
+  } = {},
 ): Promise<RenderedEditor> {
-  const field: EditField = { key: 'f', label: options.label ?? 'Field', type, settings: options.settings ?? null, help: options.help ?? null, required: options.required ?? false };
+  const field: EditField = {
+    key: 'f',
+    label: options.label ?? 'Field',
+    type,
+    settings: options.settings ?? null,
+    help: options.help ?? null,
+    required: options.required ?? false,
+    alone: options.alone ?? false,
+  };
   const types = TestBed.inject(FIELD_TYPE_REGISTRY);
-  const model = signal<TestDraft>({ values: { f: entryOf(types, type).toDraft(value, field, types) } });
+  const draft = options.list
+    ? (Array.isArray(value) ? value : []).map((element) => entryOf(types, type).toDraft(element, field, types))
+    : entryOf(types, type).toDraft(value, field, types);
+  const model = signal<TestDraft>({ values: { f: draft } });
   const tree = TestBed.runInInjectionContext(() => form(model));
   const control = (tree.values as unknown as Record<string, FieldTree<unknown>>)['f']!;
   const fixture = TestBed.createComponent(EditorHost);

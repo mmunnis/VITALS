@@ -31,3 +31,28 @@ export class ExpiryTag {
     this.days() < 0 ? `, expired ${relativeDays(this.days())}` : `, expires ${relativeDays(this.days())}`,
   );
 }
+
+/**
+ * The small "Expires 12 d" tag of an editor's card head (the 2b samples): shown only within 30 days or once past, red up
+ * to 7 days, amber up to 30.
+ */
+@Component({
+  selector: 'app-expiry-stamp',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (days() <= 30) {
+      <span class="stag" [class.stag--crit]="days() <= 7" [class.stag--warn]="days() > 7">
+        <span>{{ days() < 0 ? 'Expired' : 'Expires' }}</span><span>{{ shown() }} d</span>
+      </span>
+    }
+  `,
+})
+export class ExpiryStamp {
+  private readonly now = inject(CLOCK);
+
+  /** The expiry date, "2026-10-15". */
+  readonly expiresOn = input.required<string>();
+
+  protected readonly days = computed(() => daysFrom(this.now(), this.expiresOn()));
+  protected readonly shown = computed(() => Math.abs(this.days()));
+}
