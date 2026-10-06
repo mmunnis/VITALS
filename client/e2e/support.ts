@@ -55,3 +55,49 @@ export async function expectAccessible(page: Page): Promise<void> {
   const found = results.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}: ${n.failureSummary}`).join('\n')}`);
   expect(found, found.join('\n\n')).toEqual([]);
 }
+
+/** The app's Content-Security-Policy, as the API sends it (src/Vitals.Api/Http/SecurityHeaders.cs, AppPolicy). */
+export const APP_POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+  "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/** The seeded Developed System template (spec 1, 11: seeded templates have fixed ids). */
+export const DEVELOPED_SYSTEM = '5eed0000-0000-7000-8000-000000000002';
+
+/**
+ * Gives the Developed System template a version 2, through the API, as a template editor will (once per run): it adds
+ * a field, takes "Build and deploy" away and renames "Repositories". Permit Portal, a Developed System of the sample
+ * data, then has an update to review.
+ */
+export async function addDevelopedVersion2(page: Page): Promise<void> {
+  const status = await page.evaluate(async (id) => {
+    const current = (await (await fetch(`/api/v1/templates/${id}`)).json()) as { currentVersion: number; sections: unknown[]; fields: { key: string; label: string }[] };
+    if (current.currentVersion > 1) {
+      return 200;
+    }
+
+    const xsrf = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
+    const fields = current.fields
+      .filter((field) => field.key !== 'buildAndDeploy')
+      .map((field) => (field.key === 'repositories' ? { ...field, label: 'Source repositories' } : field));
+    fields.push({ key: 'runbook', section: 'development', label: 'Runbook', type: 'url', help: 'Where the on-call steps are written down.', order: 30 } as never);
+    const response = await fetch(`/api/v1/templates/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+      body: JSON.stringify({ expectedVersion: current.currentVersion, sections: current.sections, fields }),
+    });
+    return response.status;
+  }, DEVELOPED_SYSTEM);
+  expect(status).toBe(200);
+}
+
+/** Opens a system's edit page from its record page, as a person would. */
+export async function openEdit(page: Page, name: string): Promise<void> {
+  await page.goto('/systems');
+  await page.getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('#edit-title')).toHaveText(name);
+  // The editors load with the page; it is ready once each field has one.
+  await expect(page.locator('app-field-editor:empty')).toHaveCount(0);
+}
