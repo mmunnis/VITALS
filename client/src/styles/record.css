@@ -295,12 +295,14 @@ dialog::backdrop { background: var(--c-overlay); }
 /* =====================================================================
    ADDED FOR THE BUILT PAGE (Direction A's attachment figure; rich text and other field values the samples don't show)
    ===================================================================== */
-/* Attachments: an image is shown in place with its caption, any other file is a download link */
-.figure { margin: 0; border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); background: var(--c-panel); overflow: hidden; }
+/* Attachments: an image is shown in place with its caption (the 2c samples' figure); other files are listed in styles/files.css */
+.figure { margin: 0; border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); background: var(--c-panel); overflow: hidden; min-width: 0; display: flex; flex-direction: column; }
 .figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
-.figure figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-top: var(--line) solid var(--c-hairline); background: var(--c-raised); font-size: var(--fs-sm); color: var(--c-steel); }
-.figure figcaption .mono { color: var(--c-ink); }
-.files { display: flex; flex-direction: column; gap: var(--s-3); }
+.figure figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-2) var(--s-3); border-top: var(--line) solid var(--c-hairline); background: var(--c-raised); font-size: var(--fs-sm); color: var(--c-steel); margin-top: auto; }
+.figure figcaption .mono { color: var(--c-ink); overflow-wrap: anywhere; }
+.figure__end { margin-left: auto; display: inline-flex; align-items: center; gap: var(--s-1); }
+/* An attachment field's files on the reading page: images in place, other files as download links */
+.att-field { display: flex; flex-direction: column; gap: var(--s-3); }
 .file { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); }
 
 /* Rich text: the sanitized subset (spec 1, 4.4) */

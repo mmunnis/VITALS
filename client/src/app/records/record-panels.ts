@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Attachment, ComponentNode, KnowledgeEntry, RecordLink, RecordResponse } from '../api/types';
-import { AttachmentFile } from '../fields/types/attachment';
+import type { ComponentNode, KnowledgeEntry, RecordLink, RecordResponse } from '../api/types';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { TemplatesService } from '../shared/templates.service';
@@ -153,21 +152,4 @@ export class LinksList {
       .map((c) => c.name)
       .join(', '),
   );
-}
-
-/** The record's attachments: images in place, other files as download links. */
-@Component({
-  selector: 'app-attachments-list',
-  imports: [AttachmentFile],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="files">
-      @for (file of attachments(); track file.id) {
-        <app-attachment-file [attachment]="file" />
-      }
-    </div>
-  `,
-})
-export class AttachmentsList {
-  readonly attachments = input.required<readonly Attachment[]>();
 }

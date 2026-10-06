@@ -8,6 +8,7 @@ import { CLOCK } from '../shared/dates';
 import { LookupsService } from '../shared/lookups.service';
 import { RecordNames } from '../shared/record-names.service';
 import { TemplatesService } from '../shared/templates.service';
+import { UploadLimitsService } from './attachments/uploads';
 import { RecordPage } from './record-page';
 
 /** Record-page test data, shaped as the API sends it and told as the content brief tells it (today is 2026-10-03). */
@@ -292,9 +293,19 @@ export const PAYROLL_DB_LINKS: RecordLink[] = [
   link({ id: 'd2', recordId: PAYROLL_DB_ID, direction: 'incoming', otherRecordId: FEED_ID, otherRecordName: 'Payroll export feed', otherRecordKind: 'component', otherRecordSystemId: HARBOR_ID, otherRecordSystemName: 'Harbor HR', otherRecordClassCode: 'A', otherRecordTemplateId: 't-interface', label: 'Required by' }),
 ];
 
+/** The API's default upload limits (Storage options). */
+export const UPLOAD_LIMITS = {
+  maxBytes: 25 * 1024 * 1024,
+  maxSizeText: '25 MB',
+  extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'docx', 'xlsx', 'pptx', 'txt', 'csv', 'vsdx', 'zip'],
+};
+
 /** Whether the fake lookups report a failed read, and what "Try again" on the page calls (tests reset both). */
 export const lookupsFailed = signal(false);
 export const reloadLookups = vi.fn();
+
+/** The upload limits, as if `GET attachments/limits` had answered. */
+export const FIXED_UPLOAD_LIMITS = { provide: UploadLimitsService, useValue: { value: () => UPLOAD_LIMITS, ensure: () => undefined } };
 
 /** What the record page needs in a test: HTTP to answer, the two routes, a fixed today and fixed lookups and templates. */
 export const recordPageProviders = [
@@ -321,4 +332,5 @@ export const recordPageProviders = [
   },
   { provide: TemplatesService, useValue: { find: (id: string) => ({ 't-interface': { name: 'Interface', description: 'A feed or file transfer between two systems.' } })[id] } },
   { provide: RecordNames, useValue: { find: vi.fn() } },
+  FIXED_UPLOAD_LIMITS,
 ];

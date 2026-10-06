@@ -52,6 +52,7 @@
     <app-archive-dialog #archiveDialog [record]="r" [system]="parentSystem()" (done)="archiveChanged($event)" />
     <app-add-link-dialog #addLinkDialog [record]="r" [system]="parentSystem()" [links]="linkList()" (added)="linkAdded($event)" />
     <app-remove-link-dialog #removeLinkDialog [record]="r" [system]="parentSystem()" (removed)="linkRemoved($event)" />
+    <app-delete-file-dialog #deleteFileDialog [record]="r" (deleted)="fileDeleted($event)" />
     <app-knowledge-dialog #knowledgeDialog [record]="r" (saved)="entrySaved($event, !knowledgeDialog.wasEditing)" />
     <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
@@ -209,14 +210,17 @@
           </section>
         }
 
-        @if (attachments().length > 0) {
+        @if (hasFiles()) {
           <section class="rsec" id="sec-panel-attachments" aria-labelledby="h-panel-attachments">
             <div class="rsec__head">
               <span class="rsec__no">{{ number(1 + (otherComponents().length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0)) }}</span>
               <h2 class="rsec__title" id="h-panel-attachments" tabindex="-1">Attachments</h2>
+              @if (attachments().length > 0) {
+                <span class="rsec__end">{{ attachments().length === 1 ? '1 file' : attachments().length + ' files' }}</span>
+              }
             </div>
             <div class="rsec__body">
-              <app-attachments-list [attachments]="attachments()" />
+              <app-attachments-panel [record]="r" [attachments]="attachments()" [canEdit]="canEdit() && !r.isArchived" (added)="fileAdded($event)" (remove)="deleteFileDialog.open($event)" />
             </div>
           </section>
         }
@@ -224,7 +228,7 @@
         @if (hasKnowledge()) {
           <section class="rsec" id="sec-panel-knowledge" aria-labelledby="h-panel-knowledge">
             <div class="rsec__head">
-              <span class="rsec__no">{{ number(1 + (otherComponents().length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0) + (attachments().length > 0 ? 1 : 0)) }}</span>
+              <span class="rsec__no">{{ number(1 + (otherComponents().length > 0 ? 1 : 0) + (hasLinks() ? 1 : 0) + (hasFiles() ? 1 : 0)) }}</span>
               <h2 class="rsec__title" id="h-panel-knowledge" tabindex="-1">Common problems and solutions</h2>
               <span class="rsec__end">
                 @if (entryList().length > 0) {

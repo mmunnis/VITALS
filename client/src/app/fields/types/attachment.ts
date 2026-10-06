@@ -57,7 +57,7 @@ export class AttachmentFile {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (context) {
-      <div class="files">
+      <div class="att-field">
         @for (file of files(); track file.id) {
           @if (file.attachment; as attachment) {
             <app-attachment-file [attachment]="attachment" />

@@ -477,7 +477,7 @@ describe('RecordPage: Mark reviewed', () => {
   it('offers Editors “Add knowledge entry”, and shows an entry once it is saved', async () => {
     const page = await open();
     expect(words(page.querySelector('#sec-panel-knowledge'))).toBe(
-      '09 Common problems and solutions Add knowledge entry No problems recorded yet. When someone fixes something on Harbor HR, choose “Add knowledge entry” and write down the symptoms, the cause and the fix.',
+      '10 Common problems and solutions Add knowledge entry No problems recorded yet. When someone fixes something on Harbor HR, choose “Add knowledge entry” and write down the symptoms, the cause and the fix.',
     );
 
     [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Add knowledge entry')!.click();
@@ -593,8 +593,8 @@ describe('RecordPage: database platforms', () => {
   it('shows a database server’s databases after its servers, each with the systems that need it', async () => {
     const page = await openServer();
 
-    expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual(['Overview', 'Database server', 'Environments', 'Databases', 'Support contacts', 'Links', 'Common problems and solutions']);
-    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06', '07']);
+    expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual(['Overview', 'Database server', 'Environments', 'Databases', 'Support contacts', 'Links', 'Attachments', 'Common problems and solutions']);
+    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08']);
     expect(words(page.querySelector('#sec-panel-databases .rsec__end'))).toBe('1 database · required by 1 system Add database');
     expect(words(page.querySelector('.dbs > li'))).toBe('DB Payroll database HarborPayroll MSSQLSERVER Data owner: Priya Raman Pay runs for Harbor HR. Required by A Harbor HR INT Payroll export feed · Harbor HR');
     expect(page.querySelector('.dbs a')?.getAttribute('href')).toBe(`/components/${PAYROLL_DB_ID}`);

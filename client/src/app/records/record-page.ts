@@ -27,7 +27,9 @@ import { KnowledgeDialog } from './knowledge-dialog';
 import { KnowledgeEntries, entryAnchor } from './knowledge-entries';
 import { OnCall } from './on-call';
 import { AddLinkDialog } from './add-link-dialog';
-import { AttachmentsList, ComponentsTable, LinksList } from './record-panels';
+import { AttachmentsPanel } from './attachments/attachments-panel';
+import { DeleteFileDialog } from './attachments/delete-file-dialog';
+import { ComponentsTable, LinksList } from './record-panels';
 import { type PlateFact, RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
@@ -58,7 +60,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AddLinkDialog, ArchiveDialog, AttachmentsList, ComponentsTable, CreateDialog, DatabaseRack, Icon, KnowledgeDialog, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
+  imports: [AddLinkDialog, ArchiveDialog, AttachmentsPanel, ComponentsTable, CreateDialog, DatabaseRack, DeleteFileDialog, Icon, KnowledgeDialog, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -267,7 +269,7 @@ export class RecordPage implements RecordContext {
       items.push({ id: 'sec-panel-links', label: 'Links', count: this.linkList().length + (record.kind === 'component' ? 1 : 0) });
     }
 
-    if (this.attachments().length > 0) {
+    if (this.hasFiles()) {
       items.push({ id: 'sec-panel-attachments', label: 'Attachments', count: this.attachments().length });
     }
 
@@ -440,6 +442,22 @@ export class RecordPage implements RecordContext {
         : `Restored ${changed.name}.`,
     );
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(changed.isArchived ? '#arch-title' : '#rec-title')?.focus(), { injector: this.injector });
+  }
+
+  /** The Attachments panel shows when there are files, and to Editors on an active record, who can add some. */
+  protected readonly hasFiles = computed(() => this.attachments().length > 0 || (this.canEdit() && !this.loaded()?.isArchived));
+
+  /** A file was added: the list is read again. */
+  protected fileAdded(attachment: Attachment): void {
+    this.files.reload();
+    this.toasts.show(`Added ${attachment.fileName} to ${this.loaded()?.name ?? 'the record'}.`);
+  }
+
+  /** A file was deleted: it leaves the list at once, and focus goes to the Attachments heading. */
+  protected fileDeleted(attachment: Attachment): void {
+    this.files.update((files) => files?.filter((f) => f.id !== attachment.id));
+    this.toasts.show(`Deleted ${attachment.fileName}.`);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#h-panel-attachments')?.focus(), { injector: this.injector });
   }
 
   /** The knowledge section shows when there are entries, and to Editors on an active record, who can add the first. */
