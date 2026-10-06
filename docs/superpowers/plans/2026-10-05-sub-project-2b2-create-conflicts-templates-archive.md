@@ -6397,7 +6397,15 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-To be filled in when the branch merges: delivery, final counts, divergences from the plans, still open.
+- **Delivery:** plan 2b-1 merged as PR #19. Plan 2b-2 ran on `feature/2b2-create-conflicts` from main after that merge (the code base the plan expected), and ships as its own pull request.
+- **Final counts:** Core 429, Data 588, Api 666, with 0 warnings. The client has 494 tests, lint is clean and `check:api` is up to date. The build's checks pass: no inline script and no `eval`. Playwright passes 40 tests: the 2a and 2b flows, the rich-text policy test, 28 axe checks in light and dark, keyboard order and screenshots.
+- **Divergences:** none in the code. Every task was applied verbatim, and every fails-first step failed as written. Commit trailers name the model that wrote each commit.
+- **Reviews:** none, as Michael chose on 2026-10-05. The plan's code was reviewed while it was written.
+- **Still open:** see "Next: 2c". In short:
+  - a record-only field can't be removed once it has been saved;
+  - changed template settings aren't listed in the change notice;
+  - the link picker offers active systems only;
+  - the open items carried from the Foundation and 2a.
 
 ## Next: 2c (knowledge entries, uploads and links)
 
