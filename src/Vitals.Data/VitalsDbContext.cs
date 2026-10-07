@@ -45,6 +45,10 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
 
     public DbSet<AuditEventEntity> AuditEvents => Set<AuditEventEntity>();
 
+    public DbSet<AttachmentTextEntity> AttachmentText => Set<AttachmentTextEntity>();
+
+    public DbSet<SearchChangeEntity> SearchChanges => Set<SearchChangeEntity>();
+
     /// <summary>Domain actions to record for the next save (see <see cref="AuditInterceptor"/>).</summary>
     public AuditLabels Audit { get; } = new();
 
