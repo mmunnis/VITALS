@@ -8260,9 +8260,9 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _to be filled in: the branch, the main commit it started from, the pull request._
-- **Final counts:** _to be filled in._
-- **Divergences:** _to be filled in._
+- **Delivery:** `feature/3a-exports` from main `d856fc0`, the code base the plan expected. This plan is its own pull request.
+- **Final counts:** Core 501, Data 623, Api 690, Export 81, with 0 warnings. The client has 578 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 63 tests. `dotnet build` and `dotnet test` pass with no Node.js on the PATH.
+- **Divergences:** none. Every block was applied verbatim, and every fails-first step failed as written. The font and golden-file hashes match the plan. Commit trailers name the model that wrote each commit.
 - **Reviews:** none, as Michael chose on 2026-10-05.
 - **Still open:** see "Next".
 
