@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using Vitals.Core;
 using Vitals.Core.Fields;
@@ -9,6 +10,7 @@ using Vitals.Core.Templates;
 using Vitals.Data.Audit;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
+using Vitals.Data.Search;
 using Vitals.Data.Templates;
 
 namespace Vitals.Data.Tests.Support;
@@ -76,8 +78,11 @@ public abstract class RecordTestBase(TestDatabase database) : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    /// <summary>A context that writes audit events as the app's do: the acting user is <see cref="User"/> and the time is <see cref="Clock"/>'s.</summary>
-    protected VitalsDbContext Context() => Database.CreateContext(new AuditInterceptor(User, Clock));
+    /// <summary>
+    /// A context that writes audit events and change feed rows as the app's do: the acting user is <see cref="User"/>
+    /// and the time is <see cref="Clock"/>'s.
+    /// </summary>
+    protected VitalsDbContext Context(params IInterceptor[] more) => Database.CreateContext([new AuditInterceptor(User, Clock), new SearchChangeInterceptor(Clock), .. more]);
 
     /// <summary>Every audit event stored so far.</summary>
     protected async Task<List<AuditEventEntity>> AuditEventsAsync()

@@ -52,6 +52,9 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
     /// <summary>Domain actions to record for the next save (see <see cref="AuditInterceptor"/>).</summary>
     public AuditLabels Audit { get; } = new();
 
+    /// <summary>Change feed rows added for the next save that have not been saved yet (see <see cref="Search.SearchChangeInterceptor"/>).</summary>
+    internal List<SearchChangeEntity> PendingSearchChanges { get; } = [];
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();

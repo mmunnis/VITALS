@@ -8,6 +8,7 @@ using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
+using Vitals.Data.Search;
 using Vitals.Data.Secrets;
 using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
@@ -80,6 +81,18 @@ public class DomainServiceRegistrationTests
 
         var interceptors = options.FindExtension<CoreOptionsExtension>()!.Interceptors!;
         Assert.Same(provider.GetRequiredService<AuditInterceptor>(), Assert.Single(interceptors.OfType<AuditInterceptor>()));
+    }
+
+    [Fact]
+    public void Every_context_writes_the_search_change_feed()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        var options = scope.ServiceProvider.GetRequiredService<VitalsDbContext>().GetService<IDbContextOptions>();
+
+        var interceptors = options.FindExtension<CoreOptionsExtension>()!.Interceptors!;
+        Assert.Same(provider.GetRequiredService<SearchChangeInterceptor>(), Assert.Single(interceptors.OfType<SearchChangeInterceptor>()));
     }
 
     [Fact]
