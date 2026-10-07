@@ -14,7 +14,11 @@ internal static class HtmlStyles
 {
     private const string SheetResource = "Vitals.Export.Html.export.css";
 
+    private const string OnCallResource = "Vitals.Export.Html.on-call.css";
+
     private static readonly Lazy<string> StaticSheet = new(() => Resource(SheetResource));
+
+    private static readonly Lazy<string> OnCallSheet = new(() => Resource(OnCallResource));
 
     /// <summary>The fonts VITALS ships, each family's weights as the app's tokens use them.</summary>
     private static readonly (string Family, int Weight, string File)[] Faces =
@@ -35,20 +39,46 @@ internal static class HtmlStyles
 
     public static string Sheet(ExportDocument document, ExportTheme theme)
     {
-        var head = theme.SafeHeadingFont;
-        var body = theme.SafeBodyFont;
-        var families = new HashSet<string> { head, body, ExportFonts.MartianMono };
+        var css = Fonts(theme);
+        css.Append(StaticSheet.Value.TrimEnd()).Append("\n\n/* The theme */\n").Append(ThemeRule(theme));
+        css.Append(Pages(document, theme));
+        return css.ToString();
+    }
+
+    /// <summary>
+    /// The on-call summary's stylesheet (sub-project 3c): the fonts, the export's stylesheet and the on-call one
+    /// (<c>on-call.css</c>), the theme's values, and one page whose margins hold who exported it and "Check VITALS for
+    /// anything newer".
+    /// </summary>
+    public static string OnCall(string footer, ExportTheme theme)
+    {
+        var head = $"\"{theme.SafeHeadingFont}\", \"Arial Narrow\", sans-serif";
+        var css = Fonts(theme);
+        css.Append(StaticSheet.Value.TrimEnd()).Append("\n\n").Append(OnCallSheet.Value.TrimEnd()).Append("\n\n/* The theme */\n").Append(ThemeRule(theme));
+        css.Append("\n/* The page, written for this summary */\n")
+            .Append($"@page {{\n  size: {(theme.Paper == PaperSize.A4 ? "A4" : "letter")};\n  margin: 10mm 13mm 13mm;\n")
+            .Append($"  @bottom-left {{ content: {Quote(footer)}; font: 400 7.5pt \"{theme.SafeBodyFont}\", Arial, sans-serif; color: #5A6675; vertical-align: top; padding-top: 2mm; }}\n")
+            .Append($"  @bottom-right {{ content: \"Check VITALS for anything newer\"; font: 600 7.5pt {head}; letter-spacing: 0.1em; text-transform: uppercase; color: #111B27; vertical-align: top; padding-top: 2mm; }}\n")
+            .Append("}\n");
+        return css.ToString();
+    }
+
+    /// <summary>The <c>@font-face</c> rules of the theme's fonts and Martian Mono, each a <c>data:</c> URI.</summary>
+    private static StringBuilder Fonts(ExportTheme theme)
+    {
+        var families = new HashSet<string> { theme.SafeHeadingFont, theme.SafeBodyFont, ExportFonts.MartianMono };
         var css = new StringBuilder();
         foreach (var face in Faces.Where(f => families.Contains(f.Family)))
         {
             css.Append(CultureInfo.InvariantCulture, $"@font-face {{ font-family: \"{face.Family}\"; font-style: normal; font-weight: {face.Weight}; font-display: swap; src: url(data:font/woff2;base64,{FontData.Value[face.File]}) format(\"woff2\"); }}\n");
         }
 
-        css.Append(StaticSheet.Value.TrimEnd()).Append("\n\n/* The theme */\n")
-            .Append(CultureInfo.InvariantCulture, $".doc {{ --d-accent: {theme.SafeAccent}; --d-on-accent: #FFFFFF; --d-f-head: {ExportFonts.Stack(head)}; --d-f-body: {ExportFonts.Stack(body)}; }}\n");
-        css.Append(Pages(document, theme));
-        return css.ToString();
+        return css;
     }
+
+    /// <summary>The theme's values: the accent (white text on it) and the heading and body fonts.</summary>
+    private static string ThemeRule(ExportTheme theme) =>
+        string.Create(CultureInfo.InvariantCulture, $".doc {{ --d-accent: {theme.SafeAccent}; --d-on-accent: #FFFFFF; --d-f-head: {ExportFonts.Stack(theme.SafeHeadingFont)}; --d-f-body: {ExportFonts.Stack(theme.SafeBodyFont)}; }}\n");
 
     /// <summary>The page margin boxes: from page 2 the record and the organization; on every page the export and page x of y.</summary>
     private static string Pages(ExportDocument document, ExportTheme theme)

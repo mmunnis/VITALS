@@ -69,7 +69,8 @@ internal static partial class MarkdownText
 
     /// <summary>
     /// Inline runs as Markdown. In a table cell a line break is <c>&lt;br&gt;</c> and a pipe inside a code span is
-    /// escaped; elsewhere a line break is a backslash at the end of the line.
+    /// escaped; elsewhere a line break is a backslash at the end of the line. A link is one only to an address the export
+    /// allows (http, https or mailto); to anything else it is its text.
     /// </summary>
     public static string Inlines(IReadOnlyList<ExportInline> inlines, bool inTable = false)
     {
@@ -87,9 +88,13 @@ internal static partial class MarkdownText
                     builder.Append(Styled(run.Text, run.Style, lineStart, inTable));
                     lineStart = false;
                     break;
-                case LinkRun link:
+                case LinkRun link when ExportValues.SafeHref(link.Href) is not null:
                     var text = (link.Style & (TextStyle.Mono | TextStyle.Code)) != 0 ? Code(link.Text) : Escape(link.Text);
                     builder.Append('[').Append(inTable ? text.Replace("|", "\\|", StringComparison.Ordinal) : text).Append("](").Append(Target(link.Href)).Append(')');
+                    lineStart = false;
+                    break;
+                case LinkRun unsafeLink when unsafeLink.Text.Length > 0:
+                    builder.Append(Styled(unsafeLink.Text, unsafeLink.Style, lineStart, inTable));
                     lineStart = false;
                     break;
             }

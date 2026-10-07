@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" class="doc" data-paper="letter">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="author" content="Marcus Lee">
+<meta name="generator" content="VITALS">
+<title>SQLCLUS01 · On-call summary · VITALS</title>
+<style>…</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="d-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="d-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></symbol>
+  <symbol id="d-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+<main class="d-desk">
+<article class="d-sheet d-oc" aria-labelledby="oc-title">
+<section class="d-ochead" aria-label="SQLCLUS01">
+<header class="d-plate__strip d-ochead__strip"><span class="d-org"><span class="d-org__name">VITALS</span></span><span>On-call summary &#183; Oct 3, 2026 at 14:32 UTC</span></header>
+<div class="d-ochead__k"><b>On call</b><span>Database server</span></div>
+<div class="d-ochead__t"><h1 id="oc-title">SQLCLUS01</h1><p>Two-node SQL Server cluster that holds the county’s application databases: payroll, permits and grants. &#183; <b>Infrastructure</b> &#183; owner <b>Nadia Kerr</b></p></div>
+<div class="d-ochead__cls" role="img" aria-label="Class A"><b>A</b><span>Class</span></div>
+</section>
+<div class="d-ocrow d-ocrow--3">
+<section class="d-box" aria-labelledby="oc-connect"><h2 class="d-label" id="oc-connect"><svg class="d-ico" aria-hidden="true"><use href="#d-db"/></svg>Connect to</h2><p class="d-url">sqlclus01.corp.riverton.example</p><p class="d-help">Generic host name. Instance MSSQLSERVER on port 1433.</p></section>
+<section class="d-box" aria-labelledby="oc-needs"><h2 class="d-label" id="oc-needs">Systems that need it</h2><ul class="d-needs"><li><span class="d-cls" aria-label="Class A">A</span><b>Harbor HR</b><small>through the Payroll database</small></li></ul></section>
+<section class="d-box" aria-labelledby="oc-watch"><h2 class="d-label" id="oc-watch"><svg class="d-ico" aria-hidden="true"><use href="#d-clock"/></svg>Expired or expiring within 30 days</h2><p>Nothing.</p><p class="d-help">Next: the sqlclus01.corp.riverton.example certificate, Nov 20, 2026.</p></section>
+</div>
+<section class="d-call" aria-labelledby="oc-call">
+<div class="d-call__strip"><h2 id="oc-call">Who to call</h2><span>In this order</span></div>
+<ol><li><span class="d-call__n" aria-hidden="true">1</span><span class="d-call__who"><b>DBA Team</b><span>Primary support (team) · Internal</span></span><span class="d-call__tel"><b>x4700</b><span><a href="mailto:dba@riverton.example" rel="noreferrer">dba@riverton.example</a></span></span></li><li><span class="d-call__n" aria-hidden="true">2</span><span class="d-call__who"><b>Nadia Kerr</b><span>Database administrator · Internal</span></span><span class="d-call__tel"><b>x4721</b><span><a href="mailto:nadia.kerr@riverton.example" rel="noreferrer">nadia.kerr@riverton.example</a></span></span></li><li><span class="d-call__n" aria-hidden="true">3</span><span class="d-call__who"><b>Server Team</b><span>Virtual hosts and storage · Internal</span></span><span class="d-call__tel"><b>x4650</b><span><a href="mailto:servers@riverton.example" rel="noreferrer">servers@riverton.example</a></span></span></li></ol>
+</section>
+<section class="d-sec" aria-labelledby="oc-servers">
+<h2 class="d-label" id="oc-servers">Servers</h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Host</th><th scope="col">DNS aliases</th><th scope="col">Platform</th></tr></thead><tbody><tr class="d-grp"><th scope="colgroup" colspan="3">Production<span>2 servers</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">sqlclus01-n1.corp.riverton.example</span></td><td data-k="DNS aliases"><span class="d-mono d-nowrap">hrsql-p02.corp.riverton.example</span></td><td data-k="Platform">Virtual</td></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">sqlclus01-n2.corp.riverton.example</span></td><td data-k="DNS aliases"></td><td data-k="Platform">Virtual</td></tr></tbody></table>
+</section>
+<section class="d-sec" aria-labelledby="oc-top">
+<h2 class="d-label" id="oc-top">Top problems <span class="d-muted">· the three newest knowledge entries</span></h2>
+<ol class="d-top"><li><span class="d-kbtag" aria-hidden="true"><span>KB</span><span>0045</span></span><div><b><span class="d-sr">KB-0045 </span>Applications lose their connection after a failover</b><small>SQLCLUS01 &#183; Sep 21, 2026</small></div><p><span>Fix</span>Change the connection string to <code>sqlclus01.corp.riverton.example</code> or one of its DNS aliases, then restart the application.</p></li><li><span class="d-kbtag" aria-hidden="true"><span>KB</span><span>0041</span></span><div><b><span class="d-sr">KB-0041 </span>Year-end pay run fills the log drive</b><small>Payroll database &#183; Sep 17, 2026</small></div><p><span>Fix</span>Take a log backup at once, then grow the log drive by 20 GB before the next year-end run.</p></li><li><span class="d-kbtag" aria-hidden="true"><span>KB</span><span>0039</span></span><div><b><span class="d-sr">KB-0039 </span>Backups fail on the node that just became active</b><small>SQLCLUS01 &#183; Sep 15, 2026</small></div><p><span>Fix</span>Give both nodes’ computer accounts write access to <code>\\bkp01\sql</code>, then run the backup job again.</p></li></ol>
+</section>
+<footer class="d-foot"><span>VITALS</span><span>Exported Oct 3, 2026 by Marcus Lee &#183; check VITALS for anything newer</span></footer>
+</article>
+</main>
+</body>
+</html>

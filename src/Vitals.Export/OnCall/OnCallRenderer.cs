@@ -1,3 +1,4 @@
+using System.Text;
 using Vitals.Core.Export;
 
 namespace Vitals.Export.OnCall;
@@ -36,7 +37,9 @@ public sealed class OnCallRenderer : IOnCallRenderer
         var page = OnCallPage.Fit(summary, theme);
         return format switch
         {
+            ExportFormat.Html => new(OnCallText.FileName(summary, "html"), Html.HtmlRenderer.ContentType, Encoding.UTF8.GetBytes(OnCallHtml.Html(page, theme))),
             ExportFormat.Pdf => new(OnCallText.FileName(summary, "pdf"), OnCallPdf.ContentType, OnCallPdf.Render(page, theme)),
+            ExportFormat.Markdown => new(OnCallText.FileName(summary, "md"), Markdown.MarkdownRenderer.ContentType, Encoding.UTF8.GetBytes(OnCallMarkdown.Text(page, theme))),
             _ => throw new NotSupportedException($"There is no on-call renderer for {ExportFormats.Label(format)} yet."),
         };
     }

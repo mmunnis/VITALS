@@ -125,7 +125,7 @@ public static class MarkdownRenderer
     }
 
     /// <summary>Writes one document. Blank lines separate blocks; headings follow the document's depth.</summary>
-    private sealed class Writer(ExportDocument document, Dictionary<Guid, (ExportAttachment Attachment, string Path)> files)
+    internal sealed class Writer(ExportDocument document, Dictionary<Guid, (ExportAttachment Attachment, string Path)> files)
     {
         private readonly StringBuilder _out = new();
 
@@ -316,7 +316,7 @@ public static class MarkdownRenderer
             return $"{fence}\n{code}\n{fence}";
         }
 
-        private static string Table(TableBlock table)
+        internal static string Table(TableBlock table)
         {
             var width = table.Columns.Count;
             var lines = new List<string>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="doc" data-paper="letter">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="author" content="Marcus Lee">
+<meta name="generator" content="VITALS">
+<title>Harbor HR · On-call summary · VITALS</title>
+<style>…</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="d-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="d-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></symbol>
+  <symbol id="d-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+<main class="d-desk">
+<article class="d-sheet d-oc" aria-labelledby="oc-title">
+<section class="d-ochead" aria-label="Harbor HR">
+<header class="d-plate__strip d-ochead__strip"><span class="d-org"><span class="d-org__name">VITALS</span></span><span>On-call summary &#183; Oct 3, 2026 at 14:32 UTC</span></header>
+<div class="d-ochead__k"><b>On call</b><span>System</span></div>
+<div class="d-ochead__t"><h1 id="oc-title">Harbor HR</h1><p>Cloud HR and payroll platform used by all 1,900 county employees for time entry, pay, and benefits. &#183; <b>Vended</b> &#183; owner <b>Dana Whitfield</b></p></div>
+<div class="d-ochead__cls" role="img" aria-label="Class A"><b>A</b><span>Class</span></div>
+</section>
+<div class="d-ocrow d-ocrow--wide">
+<section class="d-box" aria-labelledby="oc-url"><h2 class="d-label" id="oc-url"><svg class="d-ico" aria-hidden="true"><use href="#d-globe"/></svg>Production URL</h2><p class="d-url"><a href="https://harbor.riverton.example/" rel="noreferrer">https://harbor.riverton.example</a></p></section>
+<section class="d-box" aria-labelledby="oc-watch"><h2 class="d-label" id="oc-watch"><svg class="d-ico" aria-hidden="true"><use href="#d-clock"/></svg>Expired or expiring within 30 days</h2><ul class="d-watch"><li><span class="d-tag d-tag--warn"><span>Cert</span><span>12 d</span></span><span><span class="d-mono">harbor.riverton.example</span> <small>Oct 15</small></span></li><li><span class="d-tag d-tag--warn"><span>Secret</span><span>28 d</span></span><span><span class="d-mono">svc_harbor_sftp</span> <small>Oct 31 &#183; Payroll export feed</small></span></li></ul></section>
+</div>
+<section class="d-call" aria-labelledby="oc-call">
+<div class="d-call__strip"><h2 id="oc-call">Who to call</h2><span>In this order</span></div>
+<ol><li><span class="d-call__n" aria-hidden="true">1</span><span class="d-call__who"><b>Dana Whitfield</b><span>System owner · Internal</span></span><span class="d-call__tel"><b>x4412</b><span><a href="mailto:dana.whitfield@riverton.example" rel="noreferrer">dana.whitfield@riverton.example</a></span></span></li><li><span class="d-call__n" aria-hidden="true">2</span><span class="d-call__who"><b>HRIS Team</b><span>Primary support (team) · Internal</span></span><span class="d-call__tel"><b>x4400</b><span><a href="mailto:hris@riverton.example" rel="noreferrer">hris@riverton.example</a></span></span></li><li><span class="d-call__n" aria-hidden="true">3</span><span class="d-call__who"><b>Priya Raman</b><span>Payroll lead (business) · Internal</span></span><span class="d-call__tel"><b>x4471</b><span><a href="mailto:priya.raman@riverton.example" rel="noreferrer">priya.raman@riverton.example</a></span></span></li><li><span class="d-call__n" aria-hidden="true">4</span><span class="d-call__who"><b>Northwind Support Desk</b><span>Vendor support · <em>External</em></span></span><span class="d-call__tel"><b>1-800-555-0142</b><span><a href="https://support.northwind.example/" rel="noreferrer">support.northwind.example</a></span></span></li></ol>
+</section>
+<section class="d-sec" aria-labelledby="oc-servers">
+<h2 class="d-label" id="oc-servers">Environments</h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Host</th><th scope="col" class="d-col-ip">IP</th><th scope="col">Role</th><th scope="col">URL</th></tr></thead><tbody><tr class="d-grp"><th scope="colgroup" colspan="4">Production<span>3 servers</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-p01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.4.11</span></td><td data-k="Role">App / SAML connector</td><td data-k="URL"><a href="https://harbor.riverton.example/" rel="noreferrer">harbor.riverton.example</a></td></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-p02.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.4.12</span></td><td data-k="Role">App / roster sync</td><td data-k="URL"><span class="d-muted">None</span></td></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrsql-p01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.6.30</span></td><td data-k="Role">Database (export staging)</td><td data-k="URL"><span class="d-muted">None</span></td></tr><tr class="d-grp"><th scope="colgroup" colspan="4">Integration<span>1 server</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-i01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.30.4.11</span></td><td data-k="Role">All roles</td><td data-k="URL"><a href="https://harbor-int.riverton.example/" rel="noreferrer">harbor-int.riverton.example</a></td></tr><tr class="d-grp"><th scope="colgroup" colspan="4">Development<span>1 server</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-d01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.40.4.11</span></td><td data-k="Role">All roles</td><td data-k="URL"><span class="d-muted">None</span></td></tr></tbody></table>
+</section>
+<section class="d-sec" aria-labelledby="oc-top">
+<h2 class="d-label" id="oc-top">Top problems <span class="d-muted">· the three newest knowledge entries</span></h2>
+<ol class="d-top"><li><span class="d-kbtag" aria-hidden="true"><span>KB</span><span>0031</span></span><div><b><span class="d-sr">KB-0031 </span>Payroll export fails with SFTP timeout</b><small>Payroll export feed &#183; Sep 12, 2026</small></div><p><span>Fix</span>Re-apply rule RIV-HR-SFTP, then run <code>Test-NetConnection sftp.northwind.example -Port 22</code> and re-run the export from the job console.</p></li><li><span class="d-kbtag" aria-hidden="true"><span>KB</span><span>0027</span></span><div><b><span class="d-sr">KB-0027 </span>Users stuck in a “Session expired” loop after sign-in</b><small>SAML sign-in connector &#183; Aug 2, 2026</small></div><p><span>Fix</span>Run <code>w32tm /resync</code> on hrapp-p01 and confirm the offset is under 2 seconds.</p></li><li><span class="d-kbtag" aria-hidden="true"><span>KB</span><span>0024</span></span><div><b><span class="d-sr">KB-0024 </span>Timecards missing for new hires</b><small>Nightly roster sync &#183; Jun 20, 2026</small></div><p><span>Fix</span>Ask Payroll to fill the cost center; the next sync picks it up.</p></li></ol>
+</section>
+<footer class="d-foot"><span>VITALS</span><span>Exported Oct 3, 2026 by Marcus Lee &#183; check VITALS for anything newer</span></footer>
+</article>
+</main>
+</body>
+</html>
