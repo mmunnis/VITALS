@@ -68,6 +68,17 @@ public sealed class SampleExports : IAsyncLifetime
         return Task.CompletedTask;
     }
 
+    /// <summary>The on-call summary of the named record in this format, as the API builds it.</summary>
+    public async Task<OnCallSummary> BuildOnCallAsync(string recordName, ExportFormat format)
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<VitalsDbContext>();
+        var id = await db.Records.Where(r => r.Name == recordName).Select(r => r.Id).SingleAsync();
+        var built = await scope.ServiceProvider.GetRequiredService<OnCallBuilder>().BuildAsync(id, format);
+        Assert.True(built.IsOk, built.Message);
+        return built.Value!;
+    }
+
     /// <summary>The export of the named record with these options, as the API builds it.</summary>
     public async Task<ExportBundle> BuildAsync(string recordName, ExportOptions options)
     {

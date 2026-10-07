@@ -51,6 +51,13 @@ internal sealed class PdfFonts : IFontResolver
 
     public static PdfFonts Instance { get; } = new();
 
+    /// <summary>
+    /// Held by everything that lays out or measures text with PDFsharp (a PDF, a Word table's widths, an on-call page's
+    /// fit) or decodes a picture with it: PDFsharp's font caches aren't safe across threads, and two exports made at once
+    /// came out laid out differently (words run together, a page longer than it fits). Exports are made one at a time.
+    /// </summary>
+    public static Lock Layout { get; } = new();
+
     /// <summary>Sets this resolver as PDFsharp's, once for the process, before any font is used.</summary>
     public static void Register()
     {

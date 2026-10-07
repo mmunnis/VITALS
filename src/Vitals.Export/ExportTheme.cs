@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using PdfSharp.Drawing;
 using Vitals.Core.Export;
+using Vitals.Export.Pdf;
 
 namespace Vitals.Export;
 
@@ -103,8 +104,11 @@ public static class ExportLogos
         try
         {
             using var stream = new MemoryStream(content, writable: false);
-            using var image = XImage.FromStream(stream);
-            return image.PixelWidth == size.Width && image.PixelHeight == size.Height ? null : unreadable;
+            lock (PdfFonts.Layout)
+            {
+                using var image = XImage.FromStream(stream);
+                return image.PixelWidth == size.Width && image.PixelHeight == size.Height ? null : unreadable;
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

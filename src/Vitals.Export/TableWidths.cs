@@ -15,6 +15,14 @@ internal static class TableWidths
     public static double[] For(TableBlock table, double width, ExportTheme theme)
     {
         PdfFonts.Register();
+        lock (PdfFonts.Layout)
+        {
+            return Widths(table, width, theme);
+        }
+    }
+
+    private static double[] Widths(TableBlock table, double width, ExportTheme theme)
+    {
         var headSemi = theme.SafeHeadingFont + PdfFonts.SemiBold;
         var body = theme.SafeBodyFont;
         var bodySemi = body + PdfFonts.SemiBold;
