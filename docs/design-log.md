@@ -523,7 +523,7 @@ Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the a
 - Word asks whether to update the document's fields when it opens an export (the contents' page numbers); a reader that doesn't update fields shows the contents without them.
 - The .docx names its fonts rather than embedding them: without them installed, Word uses its substitutes and LibreOffice its own.
 - A character outside the shipped fonts (Latin; Martian Mono also Cyrillic, arrows and check marks) is a "?" in a PDF: Greek, CJK and emoji among them.
-- The PDFsharp package's `PdfSharp.WPFonts.dll` (Segoe WP font data, Microsoft's fonts) ships in the build output; VITALS never loads or embeds it.
+- The PDFsharp package's `PdfSharp.WPFonts.dll` (Segoe WP font data, Microsoft's fonts) is in the build output but **left out of published output** (the `ExcludeSegoeWPFonts` target in `Vitals.Api.csproj`). Only PDFsharp's sample and test helpers reference it, and VITALS resolves its own OFL fonts. A published app with the file removed exported Harbor HR as a 9-page PDF and as Word.
 - The PDF isn't tagged for screen readers.
 - GIF and WebP aren't placed in a PDF, nor WebP in Word: they are listed by name.
 - The PDF's plate and notice leave out the sample's small icons and the "In this file" lamps; the Word plate draws the lamps as characters.

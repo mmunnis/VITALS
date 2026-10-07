@@ -6028,11 +6028,12 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _to be filled in: the branch, the main commit it started from, the pull request._
-- **Final counts:** _to be filled in._
-- **Divergences:** _to be filled in: anything not applied verbatim, and whether every "see them fail" step failed as written._
-- **Reviews:** no review round after execution (Michael, 2026-10-05); the plan and code were reviewed while it was written (Decision 25).
-- **Still open:** see "Next".
+- **Delivery:** `feature/3b-word-pdf` from main `9aaf010` (after 3a-2 merged as PR #27), the code base the plan expected. This plan is its own pull request.
+- **Final counts:** Core 512, Data 624, Api 693, Export 141, with 0 warnings, including with no Node.js on the PATH. The client has 599 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 68 tests. All eight font files match their recorded SHA-256.
+- **Divergences:** none in the plan's code. Commit trailers name the model that wrote each commit.
+- **One addition after the plan:** `PdfSharp.WPFonts.dll` (Microsoft's Segoe WP font data) is left out of published output by an `ExcludeSegoeWPFonts` target, the safe default chosen while Michael decides. Only PDFsharp's sample and test helpers reference it. A published app without it, run on scratch data, exported Harbor HR as a 9-page PDF and as Word.
+- **Reviews:** none, as Michael chose on 2026-10-05.
+- **For Michael:** non-Latin text (Greek, CJK, emoji) shows "?" in PDFs; Word asks to update fields when an export opens (that fills in the contents page numbers).
 
 ## Next: 3c (the extras)
 

@@ -66,4 +66,14 @@
     </Exec>
     <Error Condition="'$(NodeExitCode)' != '0'" Text="Node.js is needed to run or publish VITALS with its Angular client. Install Node.js 24.15 or later (see the README)." />
   </Target>
+  <!--
+    PDFsharp's package ships PdfSharp.WPFonts.dll (Microsoft's Segoe WP font data) for its sample and test helpers.
+    Neither PDFsharp nor MigraDoc references it, and VITALS resolves its own OFL fonts, so it is left out of publish
+    output rather than redistributed (design log, 3b).
+  -->
+  <Target Name="ExcludeSegoeWPFonts" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'PdfSharp.WPFonts'" />
+    </ItemGroup>
+  </Target>
 </Project>
