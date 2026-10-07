@@ -6,12 +6,14 @@ using Microsoft.Extensions.Time.Testing;
 using Vitals.Core;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
+using Vitals.Core.Search;
 using Vitals.Core.Templates;
 using Vitals.Data.Audit;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
 using Vitals.Data.Search;
 using Vitals.Data.Templates;
+using Vitals.Search.Extraction;
 
 namespace Vitals.Data.Tests.Support;
 
@@ -46,6 +48,9 @@ public abstract class RecordTestBase(TestDatabase database) : IAsyncLifetime
         """;
 
     protected static readonly FieldTypeRegistry Registry = FieldTypeRegistry.CreateDefault();
+
+    /// <summary>Reads uploads' text for search, as the API's does.</summary>
+    protected static readonly IAttachmentTextExtractor TextExtractor = new AttachmentTextExtractor();
 
     protected static readonly DateOnly Today = DateOnly.FromDateTime(TestData.Now);
 

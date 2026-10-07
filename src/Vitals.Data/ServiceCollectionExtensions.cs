@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
     /// keys are read from configuration (Secrets:ActiveKeyId, Secrets:Keys) when they are first needed; the API resolves
     /// <see cref="SecretKeyRing"/> at startup, so a missing or malformed key stops it there. Attachments are stored on disk
     /// as <see cref="StorageOptions"/> says; the API binds those options from the Storage section and checks them at startup.
+    /// The host registers the <see cref="Core.Search.IAttachmentTextExtractor"/> that reads uploads' text for search.
     /// Configuration is read when the first DbContext is created, so values added after this call still apply.
     /// Register your own FieldTypeRegistry, TimeProvider or ICurrentUser before calling this to replace the defaults.
     /// Domain services are scoped, so the services of one request share one DbContext. Logging is added if the host has
@@ -70,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<SecretValueService>();
         services.TryAddScoped<AuditService>();
         services.TryAddScoped<AttachmentService>();
+        services.TryAddScoped<AttachmentTextPass>();
         services.TryAddScoped<ExportBuilder>();
         services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<ReferenceDataSeeder>();

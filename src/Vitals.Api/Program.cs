@@ -3,6 +3,7 @@ using Vitals.Api.Endpoints;
 using Vitals.Api.Exports;
 using Vitals.Api.Hosting;
 using Vitals.Api.Http;
+using Vitals.Api.Search;
 using Vitals.Api.Users;
 using Vitals.Core;
 using Vitals.Export;
@@ -15,6 +16,7 @@ var builder = WebApplication.CreateBuilder(BuildTimeDocument.HostArguments(args)
 builder.AddVitalsAuth();
 builder.AddVitalsDatabase();
 builder.AddVitalsStorage();
+builder.AddVitalsSearch();
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(VitalsJson.CreateEnumConverter()));
 builder.Services.AddVitalsOpenApi();

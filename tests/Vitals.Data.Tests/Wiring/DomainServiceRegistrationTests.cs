@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Vitals.Core.Search;
 using Vitals.Data.Attachments;
 using Vitals.Data.Audit;
 using Vitals.Data.Knowledge;
@@ -14,6 +15,7 @@ using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
+using Vitals.Search.Extraction;
 
 namespace Vitals.Data.Tests.Wiring;
 
@@ -26,6 +28,7 @@ public class DomainServiceRegistrationTests
             .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
             .Build();
         return new ServiceCollection()
+            .AddSingleton<IAttachmentTextExtractor, AttachmentTextExtractor>()
             .AddVitalsData(configuration)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }

@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vitals.Core.Records;
+using Vitals.Core.Search;
 using Vitals.Data.Entities;
+using Vitals.Data.Search;
 
 namespace Vitals.Data.Attachments;
 
@@ -25,14 +27,17 @@ public sealed record AttachmentContent(AttachmentDetails Attachment, Stream Cont
 /// <summary>
 /// Files attached to a system or component (spec 4.5). An upload is checked before it is kept: an allowed extension, the
 /// size limit, and content that matches the extension. The content type comes from the extension, never from the
-/// upload. The file is stored under a generated name, then its row is saved (and audited); if that save fails the file
-/// is removed again. Archived records are read-only: their attachments can be listed and downloaded, not added or
-/// deleted. None of this touches the record itself (its stamp, UpdatedAt and archive batch stay as they are).
+/// upload. The file is stored under a generated name, its text is read for search (sub-project 4 spec 4a: a row a page
+/// in AttachmentText, or the reason it wasn't read; a file whose text can't be read is still kept), then its row and
+/// its text are saved together (and audited); if that save fails the file is removed again. Deleting an attachment
+/// deletes its text with it. Archived records are read-only: their attachments can be listed and downloaded, not added
+/// or deleted. None of this touches the record itself (its stamp, UpdatedAt and archive batch stay as they are).
 /// </summary>
 public sealed class AttachmentService(
     VitalsDbContext db,
     IAttachmentStore store,
     IOptions<StorageOptions> options,
+    IAttachmentTextExtractor extractor,
     TimeProvider clock,
     ICurrentUser user,
     ILogger<AttachmentService> logger)
@@ -93,6 +98,8 @@ public sealed class AttachmentService(
                 return OperationResult<AttachmentDetails>.Invalid(FilePath, refusal);
             }
 
+            var text = await ReadTextAsync(stored.StoragePath, extension, cancellationToken);
+            var now = clock.GetUtcNow().UtcDateTime;
             attachment = new AttachmentEntity
             {
                 RecordId = recordId,
@@ -101,10 +108,11 @@ public sealed class AttachmentService(
                 SizeBytes = stored.SizeBytes,
                 Sha256 = stored.Sha256,
                 StoragePath = stored.StoragePath,
-                UploadedAt = clock.GetUtcNow().UtcDateTime,
+                UploadedAt = now,
                 UploadedBy = UserStamp.Name(user),
             };
             db.Attachments.Add(attachment);
+            db.AttachmentText.AddRange(AttachmentTextRows.For(attachment.Id, text, now));
             await db.SaveChangesAsync(cancellationToken);
         }
         catch
@@ -174,6 +182,7 @@ public sealed class AttachmentService(
             return OperationResult<Guid>.Conflict(InUseMessage);
         }
 
+        db.AttachmentText.RemoveRange(await db.AttachmentText.Where(t => t.AttachmentId == id).ToListAsync(cancellationToken));
         db.Attachments.Remove(attachment);
         try
         {
@@ -196,6 +205,24 @@ public sealed class AttachmentService(
         }
 
         return OperationResult<Guid>.Ok(id);
+    }
+
+    /// <summary>
+    /// The text of a stored file, for search. Reading it never stops an upload: anything but a cancelled request that
+    /// goes wrong is logged and kept as the reason the file's text isn't searchable.
+    /// </summary>
+    private async Task<ExtractedText> ReadTextAsync(string storagePath, string extension, CancellationToken cancellationToken)
+    {
+        await using var content = store.OpenRead(storagePath) ?? throw new IOException("A file that was just stored could not be read back.");
+        try
+        {
+            return await extractor.ExtractAsync(extension, content, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "The text of an uploaded .{Extension} file could not be read for search.", extension);
+            return ExtractedText.Failed("The file couldn't be read (it may be damaged), so only its name is searchable.");
+        }
     }
 
     /// <summary>
