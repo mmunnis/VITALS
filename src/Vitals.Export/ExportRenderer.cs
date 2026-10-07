@@ -1,4 +1,5 @@
 using Vitals.Core.Export;
+using Vitals.Export.Html;
 using Vitals.Export.Json;
 using Vitals.Export.Markdown;
 
@@ -22,6 +23,7 @@ public sealed class ExportRenderer : IExportRenderer
         ArgumentNullException.ThrowIfNull(theme);
         return bundle.Facts.Options.Format switch
         {
+            ExportFormat.Html => HtmlRenderer.Render(bundle.Document, theme),
             ExportFormat.Markdown => MarkdownRenderer.Render(bundle.Document),
             ExportFormat.Json => JsonExporter.Render(bundle),
             _ => throw new NotSupportedException($"There is no renderer for {bundle.Facts.Options.Format} exports yet."),
