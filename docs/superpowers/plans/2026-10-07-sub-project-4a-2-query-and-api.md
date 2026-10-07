@@ -3795,7 +3795,10 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** (filled in by the last commit: the base commit, the final counts, any divergence from these plans, reviews.)
+- **Delivery:** `feature/4a-search` from main `36af015` (after the 4a specs and samples merged), the code base the plans expected; plans 4a-1 and 4a-2 are one pull request.
+- **Final counts:** Search 99, Export 191, Core 565, Data 707, Api 810, with 0 warnings. The client has 665 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 79 tests. `dotnet build` and `dotnet test` pass without Node.js.
+- **Divergences:** none. Every block was applied verbatim, and every fails-first step failed as written. Commit trailers name the model that wrote each commit.
+- **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
 
 ## Next: 4b (the screens)
 
