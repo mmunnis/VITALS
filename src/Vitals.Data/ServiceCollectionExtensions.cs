@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<AuditService>();
         services.TryAddScoped<AttachmentService>();
         services.TryAddScoped<ExportBuilder>();
+        services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
         return services;
