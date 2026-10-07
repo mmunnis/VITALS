@@ -115,4 +115,21 @@ public class AuthSetupTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
         Assert.Null(user.UserId);
         Assert.Equal("System", user.DisplayName);
     }
+
+    [Fact]
+    public async Task Background_work_acts_as_the_person_who_asked_until_it_is_done()
+    {
+        var user = new HttpCurrentUser(new HttpContextAccessor());
+        var id = Guid.CreateVersion7();
+
+        using (HttpCurrentUser.ActAs(id, "Marcus Lee"))
+        {
+            await Task.Yield();
+            Assert.Equal((id, "Marcus Lee"), (user.UserId, user.DisplayName));
+            var elsewhere = await Task.Run(() => (user.UserId, user.DisplayName));
+            Assert.Equal((id, "Marcus Lee"), elsewhere);
+        }
+
+        Assert.Equal(((Guid?)null, "System"), (user.UserId, user.DisplayName));
+    }
 }

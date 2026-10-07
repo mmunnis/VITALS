@@ -1,5 +1,6 @@
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
+using Vitals.Api.Exports;
 using Vitals.Api.Hosting;
 using Vitals.Api.Http;
 using Vitals.Api.Users;
@@ -23,6 +24,11 @@ builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
+builder.Services.AddSingleton<BulkExports>();
+if (!BuildTimeDocument.IsGenerating)
+{
+    builder.Services.AddHostedService<BulkExportSweeper>();
+}
 
 var app = builder.Build();
 
