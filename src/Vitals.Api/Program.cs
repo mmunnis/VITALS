@@ -27,6 +27,7 @@ builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
 builder.Services.AddSingleton<BulkExports>();
 if (!BuildTimeDocument.IsGenerating)
 {
+    builder.Services.AddHostedService<BulkExportWorker>();
     builder.Services.AddHostedService<BulkExportSweeper>();
 }
 
@@ -82,6 +83,7 @@ api.MapAuditEndpoints();
 api.MapAttachmentEndpoints();
 api.MapExportEndpoints();
 api.MapExportThemeEndpoints();
+api.MapBulkExportEndpoints();
 
 // The published Angular client, for every other path that has no file extension.
 app.MapVitalsSpa();
