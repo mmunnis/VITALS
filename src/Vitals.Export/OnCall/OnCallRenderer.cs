@@ -39,8 +39,9 @@ public sealed class OnCallRenderer : IOnCallRenderer
         {
             ExportFormat.Html => new(OnCallText.FileName(summary, "html"), Html.HtmlRenderer.ContentType, Encoding.UTF8.GetBytes(OnCallHtml.Html(page, theme))),
             ExportFormat.Pdf => new(OnCallText.FileName(summary, "pdf"), OnCallPdf.ContentType, OnCallPdf.Render(page, theme)),
+            ExportFormat.Word => new(OnCallText.FileName(summary, "docx"), OnCallWord.ContentType, OnCallWord.Render(page, theme)),
             ExportFormat.Markdown => new(OnCallText.FileName(summary, "md"), Markdown.MarkdownRenderer.ContentType, Encoding.UTF8.GetBytes(OnCallMarkdown.Text(page, theme))),
-            _ => throw new NotSupportedException($"There is no on-call renderer for {ExportFormats.Label(format)} yet."),
+            _ => throw new NotSupportedException($"An on-call summary isn't made as {ExportFormats.Label(format)}."),
         };
     }
 }
