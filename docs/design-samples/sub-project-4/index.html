@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sub-project 4 screens</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sub-project 4: search</h1>
+  <p class="lede">How people find things: the top bar’s search box with its quick results, and the full Search page. Both use Direction A’s tokens unchanged (only a few new size tokens), the current shell, the record picker’s register from 2c for the dropdown, and Direction A’s Search screen for the page. One shape is new: the reason stamp on every hit, which says why it is there. Solid when your words matched as typed, dashed when a close spelling matched, and with a dark “Exact” key when a host name, IP address, KB number or thumbprint matched exactly. Exact matches always come first. Highlights follow the same rule. Both samples search the seeded records as you type, so you can try your own words.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · the top bar, over Harbor HR</span>
+      <h2><a href="quick-results.html">Quick results</a></h2>
+      <p>Press / or Ctrl K anywhere and type. After 2 characters you get up to 3 matches each for systems and components, knowledge entries, hosts and attachments. Each row has a plate that says what it is, the matched part highlighted, and why it matched. Use the arrow keys, Enter and Esc. The last row always opens the Search page. On a phone the box opens as a full-screen sheet with Cancel.</p>
+      <div class="screens">
+        <a href="quick-results.html#harb">harb</a>
+        <a href="quick-results.html#host">Host: hrsql-p01</a>
+        <a href="quick-results.html#dns-alias">DNS alias: hrsql-p02</a>
+        <a href="quick-results.html#kb">KB number: kb31</a>
+        <a href="quick-results.html#typo">Typo: harbr</a>
+        <a href="quick-results.html#attachment">File text: cutover</a>
+        <a href="quick-results.html#none">No matches</a>
+        <a href="quick-results.html#harb-rebuilding">Being rebuilt</a>
+        <a href="quick-results.html#closed">Closed</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /search</span>
+      <h2><a href="search-page.html">Search page</a></h2>
+      <p>Direction A’s Search screen, extended. A reason stamp on every hit (Name, Alias, Host name, KB title, In &lt;field&gt;, In &lt;file&gt;, page 3). Attachment hits with their page or sheet. Filters with counts, including environment, kind and Include archived, and the applied filters as chips you can remove. Paging, with rows per page saved as your preference. The address bar in the sample strip shows the query and filters as the URL. Also: no search yet (what you can search for), no results (what to try), and the “being rebuilt” notice. On a phone the filters fold into a panel.</p>
+      <div class="screens">
+        <a href="search-page.html#results">payroll</a>
+        <a href="search-page.html#alias">Alias: hris</a>
+        <a href="search-page.html#host">Host: hrsql-p01</a>
+        <a href="search-page.html#kb">kb31</a>
+        <a href="search-page.html#typo">Typo: harbr</a>
+        <a href="search-page.html#attachments">File text: cutover</a>
+        <a href="search-page.html#phrase">Phrase and -word</a>
+        <a href="search-page.html#filtered">Filters applied</a>
+        <a href="search-page.html#empty">No search yet</a>
+        <a href="search-page.html#none">No results</a>
+        <a href="search-page.html#filtered-none">Filtered to nothing</a>
+        <a href="search-page.html#archived">Only archived</a>
+        <a href="search-page.html#rebuilding">Being rebuilt</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>During an outage:</strong> type an old server name (hrsql-p02), a KB number someone read out (kb31), or half a system name (harb). Is the right thing at the top, and is it clear why?</li>
+      <li><strong>The reason stamps:</strong> can you tell an exact host match, a name match, a close spelling and a match deep in a file apart at a glance?</li>
+      <li><strong>Keyboard:</strong> press / then type, use ↑ ↓, Enter and Esc. With nothing selected, Enter opens the Search page. Ctrl K works the same way. Neither works while you are typing in another field.</li>
+      <li><strong>Filters:</strong> tick a few on the Search page and watch the counts, the chips and the address change. Remove a chip, or Clear all. Rows per page is remembered.</li>
+      <li><strong>Phone:</strong> “See it at 390 px” in each sample’s strip shows the page at phone width. Or narrow the window. Try light and dark too.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Content is the seeded sample data (<code>riverton.example</code>), with two attachments added for these samples: harbor-payroll-runbook.pdf on Harbor HR and sftp-cutover.xlsx on the Payroll export feed. Result counts and timings come from a small stand-in search in each file, scored with the spec’s boosts. They are not the real index.</p>
+  </section>
+</main>
+</body>
+</html>
