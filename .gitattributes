@@ -1,2 +1,5 @@
 # The generated API types are compared byte for byte by `npm run check:api`, so they keep LF line endings everywhere.
 client/src/app/api/schema.d.ts text eol=lf
+
+# The search tests read their sample files byte for byte, so git never changes their line endings.
+tests/Vitals.Search.Tests/Samples/* -text

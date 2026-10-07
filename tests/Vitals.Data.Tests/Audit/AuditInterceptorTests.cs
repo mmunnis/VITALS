@@ -219,6 +219,7 @@ public sealed class AuditInterceptorTests : RecordTestBase
         [
             typeof(RecordEntity), // the abstract base: systems and components are audited as themselves
             typeof(CounterEntity), typeof(ExpiryWatchEntity), typeof(FieldIndexEntity), typeof(UserPreferencesEntity), typeof(AuditEventEntity),
+            typeof(AttachmentTextEntity), typeof(SearchChangeEntity), // search's own: the file's upload is audited, and the feed is bookkeeping
             typeof(IdentityRole<Guid>), typeof(IdentityRoleClaim<Guid>), typeof(IdentityUserClaim<Guid>), typeof(IdentityUserLogin<Guid>), typeof(IdentityUserToken<Guid>),
         ];
         using var db = Database.CreateContext();

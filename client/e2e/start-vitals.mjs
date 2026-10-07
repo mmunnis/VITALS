@@ -1,6 +1,6 @@
 // Starts VITALS for the end-to-end tests the way a developer does, with `dotnet run` (the API and, through SpaProxy,
 // the Angular dev server on http://localhost:4200), but on data of its own: a new temporary folder holds the SQLite
-// database, the attachments, the bulk exports' files, a secret key made for this run and the home folder
+// database, the attachments, the bulk exports' files, the search index, a secret key made for this run and the home folder
 // (data-protection keys, user-secrets), so nothing touches the developer's database, user-secrets or ~/.aspnet. The
 // development environment adds the sample data and the admin account. Playwright starts this script and stops it after
 // the run; the folder is removed then.
@@ -73,6 +73,7 @@ const env = {
   ConnectionStrings__Vitals: `Data Source=${join(run, 'vitals.db')}`,
   Storage__AttachmentsPath: join(run, 'attachments'),
   Storage__BulkExportsPath: join(run, 'bulk-exports'),
+  Search__IndexPath: join(run, 'search'),
   Secrets__ActiveKeyId: 'e2e',
   Secrets__Keys__e2e: randomBytes(32).toString('base64'),
 };

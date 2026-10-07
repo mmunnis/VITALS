@@ -19,5 +19,6 @@
     <ProjectReference Include="..\..\src\Vitals.Export\Vitals.Export.csproj" />
     <ProjectReference Include="..\..\src\Vitals.Data\Vitals.Data.csproj" />
     <ProjectReference Include="..\..\src\Vitals.Data.Sqlite\Vitals.Data.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Vitals.Search\Vitals.Search.csproj" />
   </ItemGroup>
 </Project>

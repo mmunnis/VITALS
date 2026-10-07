@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Vitals.Core.Search;
 using Vitals.Data.Attachments;
 using Vitals.Data.Audit;
 using Vitals.Data.Knowledge;
@@ -8,11 +9,13 @@ using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
+using Vitals.Data.Search;
 using Vitals.Data.Secrets;
 using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
+using Vitals.Search.Extraction;
 
 namespace Vitals.Data.Tests.Wiring;
 
@@ -25,6 +28,7 @@ public class DomainServiceRegistrationTests
             .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
             .Build();
         return new ServiceCollection()
+            .AddSingleton<IAttachmentTextExtractor, AttachmentTextExtractor>()
             .AddVitalsData(configuration)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
@@ -80,6 +84,18 @@ public class DomainServiceRegistrationTests
 
         var interceptors = options.FindExtension<CoreOptionsExtension>()!.Interceptors!;
         Assert.Same(provider.GetRequiredService<AuditInterceptor>(), Assert.Single(interceptors.OfType<AuditInterceptor>()));
+    }
+
+    [Fact]
+    public void Every_context_writes_the_search_change_feed()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        var options = scope.ServiceProvider.GetRequiredService<VitalsDbContext>().GetService<IDbContextOptions>();
+
+        var interceptors = options.FindExtension<CoreOptionsExtension>()!.Interceptors!;
+        Assert.Same(provider.GetRequiredService<SearchChangeInterceptor>(), Assert.Single(interceptors.OfType<SearchChangeInterceptor>()));
     }
 
     [Fact]

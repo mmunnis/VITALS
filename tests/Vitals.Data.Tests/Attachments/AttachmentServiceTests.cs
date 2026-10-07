@@ -31,7 +31,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
     private AttachmentService Attachments(VitalsDbContext db)
     {
         Storage.AttachmentsPath = _root;
-        return new(db, new DiskAttachmentStore(Options.Create(Storage)), Options.Create(Storage), Clock, User, NullLogger<AttachmentService>.Instance);
+        return new(db, new DiskAttachmentStore(Options.Create(Storage)), Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
     }
 
     private async Task<OperationResult<AttachmentDetails>> UploadAsync(Guid recordId, string? fileName, byte[] content)
@@ -137,7 +137,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         var system = await CreateSystemAsync();
         Storage.AttachmentsPath = _root;
         await using var db = Context();
-        var service = new AttachmentService(db, new UnreadableStore(new DiskAttachmentStore(Options.Create(Storage))), Options.Create(Storage), Clock, User, NullLogger<AttachmentService>.Instance);
+        var service = new AttachmentService(db, new UnreadableStore(new DiskAttachmentStore(Options.Create(Storage))), Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
 
         await Assert.ThrowsAsync<IOException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes)));
 
@@ -152,7 +152,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         var log = new TestLogger<AttachmentService>();
         await using var db = Context();
         var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { FailToRead = true, FailToDelete = true };
-        var service = new AttachmentService(db, store, Options.Create(Storage), Clock, User, log);
+        var service = new AttachmentService(db, store, Options.Create(Storage), TextExtractor, Clock, User, log);
 
         var error = await Assert.ThrowsAsync<IOException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes)));
 
@@ -168,7 +168,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         var log = new TestLogger<AttachmentService>();
         await using var db = Context();
         var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { FailToDelete = true };
-        var service = new AttachmentService(db, store, Options.Create(Storage), Clock, User, log);
+        var service = new AttachmentService(db, store, Options.Create(Storage), TextExtractor, Clock, User, log);
 
         var result = await service.UploadAsync(system.Id, "contract.pdf", new MemoryStream(PngBytes));
 
@@ -199,7 +199,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         using var cancel = new CancellationTokenSource();
         await using var db = Context();
         var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { OnRead = cancel.Cancel };
-        var service = new AttachmentService(db, store, Options.Create(Storage), Clock, User, NullLogger<AttachmentService>.Instance);
+        var service = new AttachmentService(db, store, Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes), cancel.Token));
 

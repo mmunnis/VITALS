@@ -9,7 +9,8 @@ namespace Vitals.Api.Tests.Support;
 /// <summary>
 /// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
 /// <see cref="AdminPassword"/>, an in-memory secret key (never user-secrets), attachments in a temporary folder that is
-/// deleted with the factory (and bulk exports in another), and a rate limit high enough never to get in a test's way. Neither reference data nor
+/// deleted with the factory (and bulk exports in another, and each host's search index in one of its own), and a rate
+/// limit high enough never to get in a test's way. Neither reference data nor
 /// sample data is seeded, even when a test switches to the Development environment, so tests never depend on their
 /// content: they add what they need (<see cref="ReferenceData"/>), and seeding tests turn them on
 /// (<c>Seed:ReferenceData</c>, <c>Seed:SampleData</c>). No hosting startup assembly runs, so SpaProxy never starts the
@@ -30,10 +31,23 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
     /// <summary>Where this factory's hosts keep bulk exports' files (deleted with the factory).</summary>
     public string BulkExportsPath { get; } = Path.Combine(Path.GetTempPath(), $"vitals-test-bulk-{Guid.CreateVersion7():N}");
 
+    /// <summary>
+    /// The search index folders of this factory's hosts: one each, as each server has its own (a host made with
+    /// <c>With</c> gets another). Deleted with the factory.
+    /// </summary>
+    public List<string> IndexPaths { get; } = [];
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Storage:AttachmentsPath", AttachmentsPath);
         builder.UseSetting("Storage:BulkExportsPath", BulkExportsPath);
+        var indexPath = Path.Combine(Path.GetTempPath(), $"vitals-test-search-{Guid.CreateVersion7():N}");
+        lock (IndexPaths)
+        {
+            IndexPaths.Add(indexPath);
+        }
+
+        builder.UseSetting("Search:IndexPath", indexPath);
         builder.UseEnvironment("Testing");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:ReferenceData", "false");
@@ -42,6 +56,7 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
         // The launch profiles turn on SpaProxy, and spa.proxy.json is copied next to the tests: never let a test host start the Angular dev server.
         builder.UseSetting(WebHostDefaults.PreventHostingStartupKey, "true");
         builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
+        builder.UseSetting("Api:Limits:SearchRequestsPerWindow", "100000");
         builder.UseSetting("Secrets:ActiveKeyId", SecretKeyId);
         builder.UseSetting($"Secrets:Keys:{SecretKeyId}", SecretKey);
     }
@@ -57,6 +72,14 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
         if (disposing && Directory.Exists(BulkExportsPath))
         {
             Directory.Delete(BulkExportsPath, recursive: true);
+        }
+
+        foreach (var indexPath in disposing ? IndexPaths : [])
+        {
+            if (Directory.Exists(indexPath))
+            {
+                Directory.Delete(indexPath, recursive: true);
+            }
         }
     }
 }

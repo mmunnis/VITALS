@@ -12,6 +12,7 @@ using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
 using Vitals.Data.Reviews;
+using Vitals.Data.Search;
 using Vitals.Data.Secrets;
 using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
@@ -25,10 +26,12 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers the DbContext (provider from Database:Provider, connection string ConnectionStrings:Vitals),
     /// the Core services, the domain services, <see cref="TimeProvider.System"/> and <see cref="SystemUser"/> as the acting user.
-    /// Every context gets the <see cref="AuditInterceptor"/>, so every audited change writes its audit event. The secret
+    /// Every context gets the <see cref="AuditInterceptor"/>, so every audited change writes its audit event, and the
+    /// <see cref="SearchChangeInterceptor"/>, so every change search shows writes a change feed row. The secret
     /// keys are read from configuration (Secrets:ActiveKeyId, Secrets:Keys) when they are first needed; the API resolves
     /// <see cref="SecretKeyRing"/> at startup, so a missing or malformed key stops it there. Attachments are stored on disk
     /// as <see cref="StorageOptions"/> says; the API binds those options from the Storage section and checks them at startup.
+    /// The host registers the <see cref="Core.Search.IAttachmentTextExtractor"/> that reads uploads' text for search.
     /// Configuration is read when the first DbContext is created, so values added after this call still apply.
     /// Register your own FieldTypeRegistry, TimeProvider or ICurrentUser before calling this to replace the defaults.
     /// Domain services are scoped, so the services of one request share one DbContext. Logging is added if the host has
@@ -40,7 +43,7 @@ public static class ServiceCollectionExtensions
                 options,
                 VitalsDbOptions.ReadProvider(configuration),
                 VitalsDbOptions.ReadConnectionString(configuration))
-            .AddInterceptors(provider.GetRequiredService<AuditInterceptor>()));
+            .AddInterceptors(provider.GetRequiredService<AuditInterceptor>(), provider.GetRequiredService<SearchChangeInterceptor>()));
 
         services.TryAddSingleton(_ => FieldTypeRegistry.CreateDefault());
         services.TryAddSingleton<TemplateDefinitionValidator>();
@@ -49,6 +52,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ICurrentUser>(SystemUser.Instance);
         services.TryAddSingleton<AuditInterceptor>();
+        services.TryAddSingleton<SearchChangeInterceptor>();
         services.TryAddSingleton(_ => SecretKeyRing.FromConfiguration(configuration));
         services.TryAddSingleton<SecretProtector>();
         services.TryAddSingleton<IAttachmentStore, DiskAttachmentStore>();
@@ -67,6 +71,9 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<SecretValueService>();
         services.TryAddScoped<AuditService>();
         services.TryAddScoped<AttachmentService>();
+        services.TryAddScoped<AttachmentTextPass>();
+        services.TryAddScoped<SearchDocumentSource>();
+        services.TryAddScoped<SearchFeed>();
         services.TryAddScoped<ExportBuilder>();
         services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<ReferenceDataSeeder>();

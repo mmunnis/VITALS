@@ -4,8 +4,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Vitals.Core.Search;
 using Vitals.Data.Attachments;
 using Vitals.Data.Secrets;
+using Vitals.Search.Extraction;
 
 namespace Vitals.Data.Tests.Support;
 
@@ -37,6 +39,7 @@ internal sealed class SeedingHost : IDisposable
         services.AddSingleton<TimeProvider>(Clock);
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Debug).AddProvider(Logs));
         services.Configure<StorageOptions>(options => options.AttachmentsPath = AttachmentsPath);
+        services.AddSingleton<IAttachmentTextExtractor, AttachmentTextExtractor>();
         services.AddVitalsData(configuration);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         using var scope = _provider.CreateScope();

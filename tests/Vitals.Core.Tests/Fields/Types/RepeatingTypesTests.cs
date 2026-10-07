@@ -11,6 +11,20 @@ public class ListFieldTypeTests
     private readonly FieldDefinition _servers = F.Def("list", """{"itemType":"server"}""", key: "environments");
 
     [Fact]
+    public void A_lists_items_come_one_by_one_with_their_type_and_definition()
+    {
+        var list = Assert.IsType<ListFieldType>(_type);
+        var value = _type.Normalize(F.J("""[{"host":"hrapp01"},{"host":"hrdb01"}]"""), _servers);
+
+        var items = list.ItemsOf(value, _servers).ToList();
+
+        Assert.Equal(["hrapp01", "hrdb01"], items.Select(i => i.Value!["host"]!.GetValue<string>()));
+        Assert.All(items, i => Assert.Equal(("server", "server", "environments"), (i.Type.Key, i.Definition.Type, i.Definition.Key)));
+        Assert.Empty(list.ItemsOf(F.J("\"not a list\""), _servers));
+        Assert.Empty(list.ItemsOf(value, F.Def("list", """{"itemType":"hologram"}""")));
+    }
+
+    [Fact]
     public void Items_are_normalized_and_empty_items_dropped()
     {
         var value = Assert.IsType<JsonArray>(_type.Normalize(F.J("""[{"host":"hrapp-p01"},{}]"""), _servers));

@@ -4,11 +4,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Vitals.Core.Export;
+using Vitals.Core.Search;
 using Vitals.Data;
 using Vitals.Data.Attachments;
 using Vitals.Data.Export;
 using Vitals.Data.Secrets;
 using Vitals.Data.Seeding;
+using Vitals.Search.Extraction;
 
 namespace Vitals.Export.Tests.Support;
 
@@ -41,6 +43,7 @@ public sealed class SampleExports : IAsyncLifetime
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
         services.AddSingleton<ICurrentUser>(new ExportingUser());
         services.Configure<StorageOptions>(options => options.AttachmentsPath = AttachmentsPath);
+        services.AddSingleton<IAttachmentTextExtractor, AttachmentTextExtractor>();
         services.AddVitalsData(configuration);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
