@@ -13,5 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Vitals.Search.Tests" />
+    <!-- The secret-value test reads every term of a server's index. -->
+    <InternalsVisibleTo Include="Vitals.Api.Tests" />
   </ItemGroup>
 </Project>
