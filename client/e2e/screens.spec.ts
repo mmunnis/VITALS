@@ -3,9 +3,9 @@ import { type Page, expect, test } from '@playwright/test';
 import { addDevelopedVersion2, chooseTheme, openCluster, openEdit, openHarbor, openPayrollFeed, signIn } from './support';
 
 /**
- * Pictures of every 2a, 2b and 2c screen, wide and on a phone, light and dark, in e2e-screenshots/, to put beside the
- * approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/ and sub-project-2c/. Nothing is compared
- * automatically.
+ * Pictures of every 2a, 2b, 2c and 3a screen, wide and on a phone, light and dark, in e2e-screenshots/, to put beside the
+ * approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/, sub-project-2c/ and sub-project-3/. Nothing
+ * is compared automatically.
  */
 const folder = 'e2e-screenshots';
 
@@ -106,6 +106,15 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.locator('#sec-panel-links').getByRole('button', { name: 'Add link' }).click();
       await page.getByRole('dialog', { name: 'Add link' }).getByRole('combobox').fill('hrsql');
       await expect(page.getByRole('option').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'export-dialog',
+    open: async (page) => {
+      await openHarbor(page);
+      await page.locator('.toolbar').getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('dialog', { name: 'Export Harbor HR' }).getByRole('switch', { name: 'Sensitive fields' }).click();
+      await expect(page.locator('.notice--sens')).toBeVisible();
     },
   },
 ];

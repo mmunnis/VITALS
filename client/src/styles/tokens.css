@@ -288,3 +288,10 @@
   --col-plat: 196px;
   --rtx-img-w: 480px;
 }
+
+/* Sub-project 3a sizes, from the 3 samples (docs/design-samples/sub-project-3/, approved 2026-10-06). Nothing above is
+   changed. */
+:root {
+  --xlabel-w: 300px;
+  --fcard-k: 48px;
+}

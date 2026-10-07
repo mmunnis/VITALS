@@ -44,6 +44,9 @@
             <button class="btn" type="button" (click)="createDialog.open()"><app-icon name="plus" />Add component</button>
           }
           <button class="btn" type="button" (click)="knowledgeDialog.open()"><app-icon name="plus" />Add knowledge entry</button>
+        }
+        <button class="btn btn--export" type="button" aria-haspopup="dialog" (click)="exportDialog.open()"><app-icon name="export" />Export</button>
+        @if (canEdit() && !r.isArchived) {
           <a class="btn btn--primary" [routerLink]="['/' + (r.kind === 'system' ? 'systems' : 'components'), r.id, 'edit']"><app-icon name="edit" />Edit</a>
         }
       </div>
@@ -54,6 +57,7 @@
     <app-remove-link-dialog #removeLinkDialog [record]="r" [system]="parentSystem()" (removed)="linkRemoved($event)" />
     <app-delete-file-dialog #deleteFileDialog [record]="r" (deleted)="fileDeleted($event)" />
     <app-knowledge-dialog #knowledgeDialog [record]="r" (saved)="entrySaved($event, !knowledgeDialog.wasEditing)" />
+    <app-export-dialog #exportDialog [record]="r" [system]="parentSystem()" [sections]="sections()" [entries]="entryList()" [links]="linkList()" [files]="attachments()" />
     <app-create-dialog #createDialog kind="component" [system]="r.kind === 'system' ? r : (parentSystem() ?? null)" [parentId]="r.kind === 'component' ? r.id : null" />
 
     @if (lookups.failed()) {

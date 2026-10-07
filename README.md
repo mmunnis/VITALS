@@ -99,9 +99,21 @@ The extension must be allowed (`Storage:AllowedExtensions`) and the content must
 curl -s -b jar "$B/records/lookup?q=hrsql" | jq '.[] | {name, match, host: .host.name, source: .host.source}'
 ```
 
+## Exports
+
+Everyone who can read a system or component can export it, as one stand-alone HTML file, as Markdown (a `.zip` with an `attachments/` folder when attachments are included) or as JSON (schema `vitals.export/v1`, published at `GET exports/schema/v1`). An export is made from the record as it is now, downloaded and never kept; the audit log records who exported what, in which format and with which options. Components (for a system), knowledge entries and attachments are included unless left out; sensitive fields (secrets and certificates, metadata only) only when asked for, and then the file says so at the top. A secret's value is never exported: a secret says only whether a value is stored in VITALS.
+
+```bash
+curl -s -b jar -H "X-XSRF-TOKEN: $(token)" -H "Content-Type: application/json" -d '{"format":"json","includeSensitive":false}' -o harbor.json $B/records/$ID/export
+curl -s -b jar -H "X-XSRF-TOKEN: $(token)" -H "Content-Type: application/json" -d '{"format":"html"}' -OJ $B/records/$ID/export
+curl -s -b jar $B/exports/schema/v1 > vitals.export.v1.schema.json
+```
+
+The HTML file carries its own styles, the app's fonts and the record's images (PNG, JPEG, GIF and WebP, up to 5 MB each and 25 MB in all; SVG never), and a Content-Security-Policy that lets it run no script and load nothing from elsewhere. It reads the same offline, and prints with a running head, page numbers and, when it holds sensitive fields, a notice on every page. Its look is the approved sample `docs/design-samples/sub-project-3/exported-system.html`, in the default export theme (Direction A, Letter paper); times are in UTC.
+
 ## The Angular client
 
-`client/` is the Angular app (Angular 22: standalone components, signals, zoneless, strict TypeScript, Vitest for unit tests). It has the sign-in page, the signed-in frame (the rail, and the top bar with the theme switch, the user and "Sign out") and the reading screens: the Systems list (the start page), each system's and component's page with its on-call panel, revealing a secret value (Editors and Administrators), Mark reviewed, and the Knowledge list. Editors and Administrators also get the editing screens: New system and Add component, the edit page (`/systems/{id}/edit`, `/components/{id}/edit`), adding a field to one record, the review of someone else's changes after a conflict, the template update and Archive and Restore. On a record's page they also add and edit knowledge entries, upload, show and delete files, and add and remove links with the record picker, which finds systems, components and databases by name and records by host name. A database server's page shows its databases and the systems that need them. Dashboard and Search are placeholders until sub-projects 5 and 4. Its look follows the approved design, Direction A (`docs/design-samples/direction-a-nameplate.html`): `client/src/styles/tokens.css` holds the design's tokens, in light and dark (dark follows the system, or `<html data-theme="dark">`), and the fonts (Barlow Condensed, Martian Mono and Public Sans, under the SIL Open Font License) are installed from npm and served by VITALS itself.
+`client/` is the Angular app (Angular 22: standalone components, signals, zoneless, strict TypeScript, Vitest for unit tests). It has the sign-in page, the signed-in frame (the rail, and the top bar with the theme switch, the user and "Sign out") and the reading screens: the Systems list (the start page), each system's and component's page with its on-call panel, revealing a secret value (Editors and Administrators), Mark reviewed, and the Knowledge list. Editors and Administrators also get the editing screens: New system and Add component, the edit page (`/systems/{id}/edit`, `/components/{id}/edit`), adding a field to one record, the review of someone else's changes after a conflict, the template update and Archive and Restore. Everyone can export a record from its page (Export, beside Edit). On a record's page Editors and Administrators also add and edit knowledge entries, upload, show and delete files, and add and remove links with the record picker, which finds systems, components and databases by name and records by host name. A database server's page shows its databases and the systems that need them. Dashboard and Search are placeholders until sub-projects 5 and 4. Its look follows the approved design, Direction A (`docs/design-samples/direction-a-nameplate.html`): `client/src/styles/tokens.css` holds the design's tokens, in light and dark (dark follows the system, or `<html data-theme="dark">`), and the fonts (Barlow Condensed, Martian Mono and Public Sans, under the SIL Open Font License) are installed from npm and served by VITALS itself.
 
 From `client/`:
 
@@ -114,7 +126,7 @@ From `client/`:
 | `npm run generate:api` | Regenerates `src/app/api/schema.d.ts` from the OpenAPI document. |
 | `npm run check:api` | Fails when `src/app/api/schema.d.ts` is out of date with the API. |
 | `npm run e2e:install` | Installs the browser the end-to-end tests use (Chromium, for Playwright). Once per machine, and after Playwright is upgraded. |
-| `npm run e2e` | The end-to-end tests (Playwright): starts VITALS with `dotnet run` on data of its own, signs in as the development administrator and walks through the screens (reading; creating, editing and saving a system, with a refused value and a conflict; links, a database server, knowledge entries, uploads and an image in rich text), with axe accessibility checks in light and dark. Pictures of every screen land in `client/e2e-screenshots/`. |
+| `npm run e2e` | The end-to-end tests (Playwright): starts VITALS with `dotnet run` on data of its own, signs in as the development administrator and walks through the screens (reading; creating, editing and saving a system, with a refused value and a conflict; links, a database server, knowledge entries, uploads and an image in rich text; exports as HTML, Markdown and JSON), with axe accessibility checks in light and dark. Pictures of every screen land in `client/e2e-screenshots/`. |
 
 The end-to-end tests need ports 5180 and 4200 free (stop your own `dotnet run` first). They never touch your database, attachments, user-secrets or `~/.aspnet`: `e2e/start-vitals.mjs` gives the run a new temporary folder with its own SQLite database, attachments folder, secret key and home folder, and removes it afterwards. The browser goes where Playwright keeps browsers (`PLAYWRIGHT_BROWSERS_PATH`, or its default cache folder).
 
@@ -177,7 +189,7 @@ cd client && npm ci && npm run lint && npm test && npm run check:api
 npm run e2e:install && npm run e2e
 ```
 
-The .NET tests need no Node.js and never start the Angular dev server. The client's commands need `npm ci` once; the end-to-end tests need .NET and Node.js, and a browser installed once with `npm run e2e:install`.
+The .NET tests need no Node.js and never start the Angular dev server. The Markdown and HTML exports of Harbor HR and SQLCLUS01 are compared with golden files in `tests/Vitals.Export.Tests/Golden/`; when a change to an export is meant, write them again with `VITALS_UPDATE_GOLDEN=1 dotnet test tests/Vitals.Export.Tests --filter Golden` and review the diff. The client's commands need `npm ci` once; the end-to-end tests need .NET and Node.js, and a browser installed once with `npm run e2e:install`.
 
 ## Database migrations
 
@@ -195,8 +207,9 @@ Neither command needs a database or runs the API. `dotnet test` fails if the mod
 
 | Path | What it holds |
 |---|---|
-| `src/Vitals.Core` | Field types, templates, record documents, validation. No database or web code. |
+| `src/Vitals.Core` | Field types, templates, record documents, validation, and the export document every format renders. No database or web code. |
 | `src/Vitals.Data` | EF Core DbContext (with ASP.NET Core Identity), entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings, user preferences, secret values, attachments and the audit log). |
+| `src/Vitals.Export` | The export renderers (HTML, Markdown, JSON), the JSON export's schema, and the fonts HTML exports embed (SIL Open Font License, licences beside them). |
 | `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
 | `src/Vitals.Api` | ASP.NET Core host: sign-in, roles, antiforgery, the HTTP endpoints, and the published Angular client. |
 | `client/` | The Angular client. |

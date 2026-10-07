@@ -2017,9 +2017,9 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _to be filled in: the branch, the main commit it started from, the pull request._
-- **Final counts:** _to be filled in._
-- **Divergences:** _to be filled in._
+- **Delivery:** `feature/3a-export-dialog` from main `8cc6cd7` (after 3a-1 merged as PR #26), the code base the plan expected. This plan is its own pull request, and it completes sub-project 3a.
+- **Final counts:** Core 501, Data 623, Api 690, Export 81, with 0 warnings. The client has 598 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 67 tests.
+- **Divergences:** none in what was committed. Every block was applied verbatim, and Tasks 8 and 9 failed first as written. Commit trailers name the model that wrote each commit.
 - **Reviews:** none, as Michael chose on 2026-10-05.
 - **Still open:** see "Next".
 

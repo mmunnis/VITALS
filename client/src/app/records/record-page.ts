@@ -21,6 +21,7 @@ import { TemplatesService } from '../shared/templates.service';
 import { ToastService } from '../shared/toast.service';
 import { ArchiveDialog } from './archive-dialog';
 import { DatabaseRack, type RackDatabase } from './database-rack';
+import { ExportDialog } from './export-dialog';
 import { connectTo, dependents, inBatches, instanceText, isDatabase, isDatabaseServer, needingSystems, stepsIn } from './databases';
 import { CreateDialog } from './create-dialog';
 import { KnowledgeDialog } from './knowledge-dialog';
@@ -60,7 +61,7 @@ interface OutlineItem {
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AddLinkDialog, ArchiveDialog, AttachmentsPanel, ComponentsTable, CreateDialog, DatabaseRack, DeleteFileDialog, Icon, KnowledgeDialog, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
+  imports: [AddLinkDialog, ArchiveDialog, AttachmentsPanel, ComponentsTable, CreateDialog, DatabaseRack, DeleteFileDialog, ExportDialog, Icon, KnowledgeDialog, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,

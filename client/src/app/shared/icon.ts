@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 export type IconName =
   | 'alert' | 'archive' | 'arrow' | 'bold' | 'book' | 'cert' | 'check' | 'chev' | 'chevl' | 'code' | 'copy' | 'dash'
-  | 'db' | 'dn' | 'down' | 'download' | 'edit' | 'ext' | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'image'
+  | 'db' | 'dn' | 'down' | 'download' | 'edit' | 'export' | 'ext' | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'image'
   | 'italic' | 'key' | 'layers' | 'link' | 'list' | 'lock' | 'monitor' | 'moon' | 'olist' | 'plus' | 'retry' | 'search'
   | 'server' | 'sun' | 'systems' | 'template' | 'trash' | 'unlink' | 'up' | 'upload' | 'user' | 'x';
 
@@ -34,6 +34,7 @@ export type IconName =
         @case ('down') { <svg:path d="M6 9l6 6 6-6"/> }
         @case ('download') { <svg:path d="M12 4v11M7 10l5 5 5-5"/><svg:path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/> }
         @case ('edit') { <svg:path d="M4 20h4L19 9l-4-4L4 16v4z"/><svg:path d="M13.5 6.5l4 4"/> }
+        @case ('export') { <svg:path d="M12 15V3M7 8l5-5 5 5"/><svg:path d="M5 14v6h14v-6"/> }
         @case ('ext') { <svg:path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/> }
         @case ('eye') { <svg:path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><svg:circle cx="12" cy="12" r="3"/> }
         @case ('eyeoff') { <svg:path d="M3 3l18 18"/><svg:path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/> }
