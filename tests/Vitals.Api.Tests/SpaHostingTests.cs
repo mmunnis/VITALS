@@ -76,6 +76,7 @@ public sealed class SpaHostingTests(VitalsApiFactory factory) : IClassFixture<Vi
 
     [Theory]
     [InlineData("index.html", "no-cache")]
+    [InlineData("export-preview.css", "no-cache")]
     [InlineData("main-NMDA75MU.js", "public, max-age=31536000, immutable")]
     [InlineData("styles-62Z5FNFM.css", "public, max-age=31536000, immutable")]
     [InlineData("chunk-ABCD1234.js", "public, max-age=31536000, immutable")]

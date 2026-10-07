@@ -26,7 +26,12 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              {
+                "input": "../src/Vitals.Export/Html/export.css",
+                "bundleName": "export-preview",
+                "inject": false
+              }
             ]
           },
           "configurations": {

@@ -295,3 +295,15 @@
   --xlabel-w: 300px;
   --fcard-k: 48px;
 }
+
+/* Sub-project 3c sizes, from the same samples: the on-call and account menus, the bulk export's ticks and the Export
+   theme page. */
+:root {
+  --xmenu-w: 320px;
+  --job-tick-h: 22px;
+  --theme-form-w: 560px;
+  --preview-zoom: 0.62;
+  --specimen-h: 64px;
+  --logo-slot-w: 168px;
+  --logo-slot-h: 56px;
+}

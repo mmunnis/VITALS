@@ -1,15 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { type ActivatedRouteSnapshot, provideRouter, Router, type RouterStateSnapshot, UrlTree } from '@angular/router';
-import { authGuard, safeReturnUrl, signedOutGuard } from './auth.guard';
+import { adminGuard, authGuard, safeReturnUrl, signedOutGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('auth guards', () => {
   let signedIn: boolean;
+  let roles: string[];
 
   beforeEach(() => {
     signedIn = false;
+    roles = ['Reader', 'Editor'];
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthService, useValue: { isSignedIn: () => signedIn } }],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { isSignedIn: () => signedIn, user: () => ({ roles }) } }],
     });
   });
 
@@ -38,6 +40,12 @@ describe('auth guards', () => {
     expect(serialized(run(signedOutGuard))).toBe('/');
     signedIn = false;
     expect(run(signedOutGuard)).toBe(true);
+  });
+
+  it('lets Administrators into their screens and sends anyone else to the start page', () => {
+    expect(serialized(run(adminGuard, '/settings/export-theme'))).toBe('/');
+    roles = ['Reader', 'Editor', 'Administrator'];
+    expect(run(adminGuard, '/settings/export-theme')).toBe(true);
   });
 
   it('only returns to paths inside the app', () => {
