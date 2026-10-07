@@ -501,3 +501,32 @@ Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the a
 - The HTML golden files leave out the stylesheet, which has tests of its own.
 - Field values of a type this build doesn't know are shown as their JSON.
 
+## 2026-10-07: Sub-project 3b (exports: Word and PDF)
+
+**Word with the Open XML SDK, PDF with PDFsharp and MigraDoc, both from the export document.** `DocxRenderer` and `PdfRenderer` in `Vitals.Export` render the same document as HTML and Markdown, in the same order with the same headings, and take the export theme (organization, logo, accent, fonts, footer line, Letter or A4). Packages, pinned centrally: DocumentFormat.OpenXml 3.5.1 (MIT) and PDFsharp-MigraDoc 6.2.4 (MIT, with PDFsharp 6.2.4 and two Microsoft packages); PdfPig 0.1.16 (Apache-2.0) reads PDFs back in the tests only. *Why:* spec 3 sections 3b and 4; spec 1 section 9 chose the libraries.
+
+**The PDF is the sample's printed page.** The theme's paper and the sample's margins; page 1 opens with the running head, the plate, the sensitive notice when it applies, and contents with page numbers; from page 2 a header with the record and the organization; every page a footer with "Exported … by …", the footer line and "Page x of y", and with sensitive fields the notice over an amber rule in its header. Sections, components, knowledge entries and cards are bookmarks. A heading keeps with what follows; a data table's header row repeats and a row never splits; plates, cards, entries and figures keep to a page when they fit. MigraDoc can't shade part of a line, so the section number plates are drawn after layout; it can't put a table in a cell, so a field holding a table is drawn under its label, and a table inside a cell becomes lines. Data table columns are sized as a browser would, from the text measured in the embedded fonts. *Why:* spec 3 sections 3b and 7a; the sample's print rules and mapping notes.
+
+**Word follows the sample's mapping.** Title for the record (in the VITALS Plate table), Heading 1 for sections, Heading 2 for components, knowledge entries ("KB-0031" first) and certificates and secrets (the expiry tag a shaded run), Heading 3 for a component's parts; VITALS Fields and VITALS Table tables (the header row repeats, short rows never split), nested where a value holds a table; Word numbering for lists; inline pictures scaled to the text width with their alt text; the notice a shaded one-cell table at the top; a table-of-contents field written with its entries, which Word updates when it opens the file (it asks first); no header on page 1, the record and organization from page 2, "Page x of y" in the footer; the title, author, subject and company in the document properties. *Why:* spec 3 section 3b; the sample's mapping notes.
+
+**The app's fonts as TrueType, from their own releases.** PDFsharp needs TTF or OTF and the app's `@fontsource` files are WOFF2, so eight faces come from jpt/barlow 1.422, uswds/public-sans v2.001 and evilmartians/mono v1.1.0 (SIL Open Font License 1.1, the licences already beside the WOFF2 files and now copied into every build's output), with their SHA-256 checked when fetched and by a test. A font resolver, set once for the process, maps each family's regular, semibold and bold to them (italics are slanted); PDFs embed the subsets they use, and a character a face lacks is drawn in Martian Mono or as "?". Word names the fonts, with Arial Narrow, Arial and Consolas as the alternates in its font table. *Why:* spec 3 sections 7a and 8.
+
+**A value too long for a row flows under its label.** A table row never splits across pages (MigraDoc cuts off what doesn't fit; Word hides it in a row kept whole), so only short values (at most 800 characters and 16 lines, no picture or table) sit in a fields table, card, knowledge entry or the plate; a longer one follows under its label and runs over pages, and a data table with a cell over 1,200 characters is written as lines. *Why:* nothing in a record may be lost from a printed export.
+
+**Images in Word and PDF.** Word places PNG, JPEG and GIF, PDF PNG and JPEG (all PDFsharp reads); the builder reads only those, within HTML's caps. A picture's size is read from its header first, and one over 10,000 pixels a side, 20 megapixels or 80 MB decoded is "See attachment …", as is one PDFsharp can't open, and a PDF's pictures may decode to 240 MB together, so a small file can't make the server decode gigabytes. *Why:* spec 3 section 5.
+
+**Text and links stay inert.** Every piece of text is written as text (the Open XML SDK escapes it; characters XML can't hold are dropped); links are http, https or mailto only (external relationships in Word, URI links in the PDF); the .docx has no macros, external template, `altChunk` or fields but its contents, PAGE and NUMPAGES; the PDF has no script or launch actions. Long words get invisible break points in a PDF so they wrap inside their cell. *Why:* spec 3 section 5.
+
+**The dialog offers all five formats** in the sample's order (HTML, PDF, Word, Markdown, JSON), and says what a PDF and a Word file hold: "Letter pages, with page numbers", "Word headings, so the navigation pane works", images "on the page" or "in the document", and for a PDF that the sensitive notice is on every page. *Why:* spec 3 section 3a; the approved dialog sample.
+
+**Accepted for now (3b):**
+- Word asks whether to update the document's fields when it opens an export (the contents' page numbers); a reader that doesn't update fields shows the contents without them.
+- The .docx names its fonts rather than embedding them: without them installed, Word uses its substitutes and LibreOffice its own.
+- A character outside the shipped fonts (Latin; Martian Mono also Cyrillic, arrows and check marks) is a "?" in a PDF: Greek, CJK and emoji among them.
+- The PDFsharp package's `PdfSharp.WPFonts.dll` (Segoe WP font data, Microsoft's fonts) ships in the build output; VITALS never loads or embeds it.
+- The PDF isn't tagged for screen readers.
+- GIF and WebP aren't placed in a PDF, nor WebP in Word: they are listed by name.
+- The PDF's plate and notice leave out the sample's small icons and the "In this file" lamps; the Word plate draws the lamps as characters.
+- The .docx's core properties are in the part System.IO.Packaging names (`/package/services/metadata/core-properties/….psmdcp`), which Word and LibreOffice read.
+- There are no golden files for Word or PDF: their bytes change with the packages; the tests read them instead.
+

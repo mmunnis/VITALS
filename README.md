@@ -101,15 +101,18 @@ curl -s -b jar "$B/records/lookup?q=hrsql" | jq '.[] | {name, match, host: .host
 
 ## Exports
 
-Everyone who can read a system or component can export it, as one stand-alone HTML file, as Markdown (a `.zip` with an `attachments/` folder when attachments are included) or as JSON (schema `vitals.export/v1`, published at `GET exports/schema/v1`). An export is made from the record as it is now, downloaded and never kept; the audit log records who exported what, in which format and with which options. Components (for a system), knowledge entries and attachments are included unless left out; sensitive fields (secrets and certificates, metadata only) only when asked for, and then the file says so at the top. A secret's value is never exported: a secret says only whether a value is stored in VITALS.
+Everyone who can read a system or component can export it, as one stand-alone HTML file, as a PDF, as a Word document (`.docx`), as Markdown (a `.zip` with an `attachments/` folder when attachments are included) or as JSON (schema `vitals.export/v1`, published at `GET exports/schema/v1`). An export is made from the record as it is now, downloaded and never kept; the audit log records who exported what, in which format and with which options. Components (for a system), knowledge entries and attachments are included unless left out; sensitive fields (secrets and certificates, metadata only) only when asked for, and then the file says so at the top (and a PDF on every page). A secret's value is never exported: a secret says only whether a value is stored in VITALS.
 
 ```bash
 curl -s -b jar -H "X-XSRF-TOKEN: $(token)" -H "Content-Type: application/json" -d '{"format":"json","includeSensitive":false}' -o harbor.json $B/records/$ID/export
 curl -s -b jar -H "X-XSRF-TOKEN: $(token)" -H "Content-Type: application/json" -d '{"format":"html"}' -OJ $B/records/$ID/export
+curl -s -b jar -H "X-XSRF-TOKEN: $(token)" -H "Content-Type: application/json" -d '{"format":"pdf","includeSensitive":true}' -OJ $B/records/$ID/export
 curl -s -b jar $B/exports/schema/v1 > vitals.export.v1.schema.json
 ```
 
 The HTML file carries its own styles, the app's fonts and the record's images (PNG, JPEG, GIF and WebP, up to 5 MB each and 25 MB in all; SVG never), and a Content-Security-Policy that lets it run no script and load nothing from elsewhere. It reads the same offline, and prints with a running head, page numbers and, when it holds sensitive fields, a notice on every page. Its look is the approved sample `docs/design-samples/sub-project-3/exported-system.html`, in the default export theme (Direction A, Letter paper); times are in UTC.
+
+The PDF has the same printed look: a header from page 2 (the record and the organization), a footer with the export date, the theme's footer line and "Page x of y" on every page, the sensitive notice in every page's header when it applies, contents with page numbers and bookmarks, and the app's fonts embedded (TrueType files from the fonts' own releases, in `src/Vitals.Export/Fonts/`). It shows PNG and JPEG images. The Word document uses real heading styles (so the navigation pane and a table of contents work; Word asks to update the contents' page numbers when it opens the file), Word tables, numbered and bulleted lists and inline PNG, JPEG and GIF pictures; it names the app's fonts, and Word uses Arial Narrow, Arial and Consolas where they aren't installed.
 
 ## The Angular client
 
@@ -126,7 +129,7 @@ From `client/`:
 | `npm run generate:api` | Regenerates `src/app/api/schema.d.ts` from the OpenAPI document. |
 | `npm run check:api` | Fails when `src/app/api/schema.d.ts` is out of date with the API. |
 | `npm run e2e:install` | Installs the browser the end-to-end tests use (Chromium, for Playwright). Once per machine, and after Playwright is upgraded. |
-| `npm run e2e` | The end-to-end tests (Playwright): starts VITALS with `dotnet run` on data of its own, signs in as the development administrator and walks through the screens (reading; creating, editing and saving a system, with a refused value and a conflict; links, a database server, knowledge entries, uploads and an image in rich text; exports as HTML, Markdown and JSON), with axe accessibility checks in light and dark. Pictures of every screen land in `client/e2e-screenshots/`. |
+| `npm run e2e` | The end-to-end tests (Playwright): starts VITALS with `dotnet run` on data of its own, signs in as the development administrator and walks through the screens (reading; creating, editing and saving a system, with a refused value and a conflict; links, a database server, knowledge entries, uploads and an image in rich text; exports as HTML, PDF, Word, Markdown and JSON), with axe accessibility checks in light and dark. Pictures of every screen land in `client/e2e-screenshots/`. |
 
 The end-to-end tests need ports 5180 and 4200 free (stop your own `dotnet run` first). They never touch your database, attachments, user-secrets or `~/.aspnet`: `e2e/start-vitals.mjs` gives the run a new temporary folder with its own SQLite database, attachments folder, secret key and home folder, and removes it afterwards. The browser goes where Playwright keeps browsers (`PLAYWRIGHT_BROWSERS_PATH`, or its default cache folder).
 
@@ -209,7 +212,7 @@ Neither command needs a database or runs the API. `dotnet test` fails if the mod
 |---|---|
 | `src/Vitals.Core` | Field types, templates, record documents, validation, and the export document every format renders. No database or web code. |
 | `src/Vitals.Data` | EF Core DbContext (with ASP.NET Core Identity), entities and domain services (systems and components, knowledge entries, reviews, links, templates, lookups, settings, user preferences, secret values, attachments and the audit log). |
-| `src/Vitals.Export` | The export renderers (HTML, Markdown, JSON), the JSON export's schema, and the fonts HTML exports embed (SIL Open Font License, licences beside them). |
+| `src/Vitals.Export` | The export renderers (HTML, PDF with PDFsharp and MigraDoc, Word with the Open XML SDK, Markdown, JSON), the JSON export's schema, and the fonts HTML and PDF exports embed (SIL Open Font License, licences beside them). |
 | `src/Vitals.Data.Sqlite`, `src/Vitals.Data.SqlServer` | Migrations for each database provider. |
 | `src/Vitals.Api` | ASP.NET Core host: sign-in, roles, antiforgery, the HTTP endpoints, and the published Angular client. |
 | `client/` | The Angular client. |
