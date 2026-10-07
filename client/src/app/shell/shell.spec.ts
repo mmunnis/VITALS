@@ -169,4 +169,82 @@ describe('Shell', () => {
 
     expect(signOut).toHaveBeenCalledTimes(1);
   });
+
+  describe('for an Administrator', () => {
+    beforeEach(() => user.set({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor', 'Administrator'] }));
+    afterEach(() => user.set({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] }));
+
+    async function shell() {
+      const fixture = TestBed.createComponent(Shell);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      return { fixture, page, button: page.querySelector<HTMLButtonElement>('.user__btn')! };
+    }
+
+    it('makes the name an account menu instead of a Sign out button', async () => {
+      const { page, button } = await shell();
+
+      expect(button.getAttribute('aria-label')).toBe('Marcus Lee, Administrator, account menu');
+      expect(button.getAttribute('aria-haspopup')).toBe('menu');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(page.querySelector('.topbar > .btn')).toBeNull();
+      expect(page.querySelector('[role="menu"]')).toBeNull();
+    });
+
+    it('opens on the Export theme page and Sign out, with the first item focused', async () => {
+      const { fixture, page, button } = await shell();
+
+      button.click();
+      await fixture.whenStable();
+
+      const menu = page.querySelector('[role="menu"]')!;
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(menu.getAttribute('aria-labelledby')).toBe('account-button');
+      expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual(['Export theme', 'Sign out']);
+      expect(menu.querySelector('a[role="menuitem"]')?.getAttribute('href')).toBe('/settings/export-theme');
+      expect(menu.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Administration');
+      expect([...menu.children].every((child) => child.matches('[role="group"], [role="menuitem"], [role="separator"]'))).toBe(true);
+      expect(document.activeElement?.textContent?.trim()).toBe('Export theme');
+    });
+
+    it('moves through the items with the arrow keys and closes on Escape, back on the button', async () => {
+      const { fixture, page, button } = await shell();
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      await fixture.whenStable();
+      expect(document.activeElement?.textContent?.trim()).toBe('Sign out');
+
+      const menu = page.querySelector('[role="menu"]')!;
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement?.textContent?.trim()).toBe('Export theme');
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+
+      expect(page.querySelector('[role="menu"]')).toBeNull();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('closes when something else is clicked', async () => {
+      const { fixture, page, button } = await shell();
+      button.click();
+      await fixture.whenStable();
+
+      page.querySelector<HTMLElement>('main')!.click();
+      await fixture.whenStable();
+
+      expect(page.querySelector('[role="menu"]')).toBeNull();
+    });
+
+    it('signs out from the menu', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const { fixture, page, button } = await shell();
+      button.click();
+      await fixture.whenStable();
+
+      page.querySelector<HTMLButtonElement>('button[role="menuitem"]')!.click();
+      await fixture.whenStable();
+
+      expect(signOut).toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith('/sign-in?reason=signed-out');
+    });
+  });
 });

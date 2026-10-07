@@ -1,4 +1,28 @@
 /* =====================================================================
+   SUB-PROJECT 3c: THE ACCOUNT MENU
+   An Administrator's name in the top bar opens it (the approved sample
+   export-theme.html, "User menu"): the Export theme page and Sign out.
+   ===================================================================== */
+.usermenu { position: relative; }
+.user__btn { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1); border: var(--line) solid transparent; border-radius: var(--r-1); background: transparent; color: var(--c-ink); text-align: left; }
+.user__btn:hover { border-color: var(--c-steel); }
+.user__btn .ico { color: var(--c-steel); transition: transform var(--dur) var(--ease); }
+.user__btn[aria-expanded="true"] .ico { transform: rotate(180deg); }
+.umenu { position: absolute; right: 0; top: calc(100% + var(--s-1)); z-index: 40; width: var(--xmenu-w); max-width: calc(100vw - var(--s-6)); background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); box-shadow: var(--sh-pop); padding: var(--s-1); animation: pop var(--dur-slow) var(--ease); }
+.umenu [role="menuitem"] { display: flex; align-items: center; gap: var(--s-2); width: 100%; padding: var(--s-2); border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-ink); text-decoration: none; font-size: var(--fs-md); text-align: left; }
+.umenu [role="menuitem"]:hover, .umenu [role="menuitem"]:focus-visible { background: var(--c-link-soft); }
+.umenu [role="menuitem"]:focus-visible { outline-offset: calc(-1 * var(--line-2)); }
+.umenu [aria-current="page"] { font-weight: 600; }
+.umenu [aria-current="page"]::after { content: ""; margin-left: auto; width: var(--lamp); height: var(--lamp); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1); }
+.umenu [aria-disabled="true"] { color: var(--c-steel); cursor: progress; }
+.umenu hr { border: 0; border-top: var(--line) solid var(--c-hairline); margin: var(--s-1) 0; }
+.umenu__k { padding: var(--s-1) var(--s-2); font: 600 var(--fs-3xs)/1.4 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+@media (forced-colors: active) {
+  .umenu [aria-current="page"]::after { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .umenu [role="menuitem"]:focus-visible { outline: var(--line-2) solid CanvasText; }
+}
+
+/* =====================================================================
    SUB-PROJECT 3c: THE EXPORT THEME PAGE
    From the approved sample docs/design-samples/sub-project-3/export-theme.html
    ("EXPORT THEME PAGE"). The preview is drawn with the export's own

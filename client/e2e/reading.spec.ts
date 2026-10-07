@@ -52,7 +52,8 @@ test('reading: find Harbor HR by an alias, read it, reveal a secret, mark it rev
 
   // 7. Switch to Dark, sign out and in, and find Dark still set.
   await chooseTheme(page, 'Dark');
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Administrator, Administrator, account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
   await signIn(page);
