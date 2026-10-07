@@ -6,8 +6,8 @@ import { apiBase, type Schemas } from '../api/types';
 
 export type ExportRequest = Schemas['ExportRequest'];
 
-/** The formats of 3a, as the API names them (Word and PDF follow in 3b). */
-export type ExportFormat = 'html' | 'md' | 'json';
+/** The export formats, as the API names them. */
+export type ExportFormat = 'html' | 'pdf' | 'docx' | 'md' | 'json';
 
 /** A file the API made: its name (from Content-Disposition) and its content. */
 export interface ExportedFile {

@@ -266,6 +266,23 @@ public sealed class ExportBuilderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Word_and_pdf_carry_only_the_images_they_can_show()
+    {
+        var harbor = await IdAsync(SampleData.HarborHr);
+        var gif = await _host.RunAsync<AttachmentService, OperationResult<AttachmentDetails>>(a => a.UploadAsync(harbor, "flow.gif", new MemoryStream([.. "GIF89a"u8, 2, 0, 2, 0, 0x80, 0, 0])));
+        Assert.True(gif.IsOk, gif.Message);
+
+        var word = (await BuildAsync(SampleData.HarborHr, new ExportOptions(ExportFormat.Word))).Document.Sections.Single(s => s.Anchor == ExportAnchors.Attachments);
+        var pdf = (await BuildAsync(SampleData.HarborHr, new ExportOptions(ExportFormat.Pdf))).Document.Sections.Single(s => s.Anchor == ExportAnchors.Attachments);
+
+        Assert.Equal("2 images in this file", word.EndNote);
+        Assert.Equal(["flow.gif", "harbor-architecture.png"], word.Blocks.Cast<ImageBlock>().Select(i => i.Attachment.FileName).Order());
+        Assert.Equal("1 image in this file · 1 file in VITALS", pdf.EndNote);
+        var listed = Assert.Single(Assert.IsType<FileListBlock>(pdf.Blocks[^1]).Files);
+        Assert.Equal(("flow.gif", null), (listed.FileName, listed.Content));
+    }
+
+    [Fact]
     public async Task A_knowledge_entry_on_a_component_shows_that_components_own_image()
     {
         var feed = await IdAsync(SampleData.PayrollExportFeed);

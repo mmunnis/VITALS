@@ -365,8 +365,9 @@ public sealed class ExportBuilder(
 
     /// <summary>
     /// Every exported record's attachments, newest first, the record's own first. When attachments are included, the
-    /// content an export carries is read: for HTML the PNG, JPEG, GIF and WebP images, each up to
-    /// <see cref="ExportImages.MaxImageBytes"/>; for the Markdown zip every file. Either way, at most
+    /// content an export carries is read: for HTML, Word and PDF the images the format shows in place
+    /// (<see cref="ExportImages.ShowsInPlace"/>), each up to <see cref="ExportImages.MaxImageBytes"/>; for the Markdown
+    /// zip every file. Either way, at most
     /// <see cref="ExportImages.MaxExportBytes"/> in all; past a cap a file is marked <see cref="ExportAttachment.OverCap"/>.
     /// </summary>
     private async Task<List<ExportAttachment>> AttachmentsAsync(List<RecordDetails> exported, ExportOptions options, CancellationToken cancellationToken)
@@ -378,13 +379,8 @@ public sealed class ExportBuilder(
             foreach (var file in (await attachments.ListAsync(record.Id, cancellationToken)).Value ?? [])
             {
                 var attachment = new ExportAttachment(file.Id, file.FileName, file.ContentType, file.SizeBytes, file.Sha256, file.UploadedAt, file.UploadedBy) { RecordId = record.Id };
-                var wanted = options.IncludeAttachments && options.Format switch
-                {
-                    ExportFormat.Html => attachment.IsImage,
-                    ExportFormat.Markdown => true,
-                    _ => false,
-                };
-                if (wanted && ((options.Format == ExportFormat.Html && file.SizeBytes > ExportImages.MaxImageBytes) || file.SizeBytes > budget))
+                var wanted = options.IncludeAttachments && (options.Format == ExportFormat.Markdown || ExportImages.ShowsInPlace(options.Format, attachment.ContentType));
+                if (wanted && ((options.Format != ExportFormat.Markdown && file.SizeBytes > ExportImages.MaxImageBytes) || file.SizeBytes > budget))
                 {
                     attachment = attachment with { OverCap = true };
                 }

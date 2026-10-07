@@ -80,7 +80,7 @@ describe('the export dialog', () => {
 
     expect(words(dialog.querySelector('h2'))).toBe('Export Harbor HR');
     expect((document.activeElement as HTMLInputElement).value).toBe('html');
-    expect([...dialog.querySelectorAll('.fcard')].map((c) => words(c.querySelector('.fcard__name')))).toEqual(['HTML .html', 'Markdown .md', 'JSON .json']);
+    expect([...dialog.querySelectorAll('.fcard')].map((c) => words(c.querySelector('.fcard__name')))).toEqual(['HTML .html', 'PDF .pdf', 'Word .docx', 'Markdown .md', 'JSON .json']);
     expect([...dialog.querySelectorAll('.incl')].map((i) => [words(i.querySelector('.incl__name')), i.querySelector('.switch')!.getAttribute('aria-checked')])).toEqual([
       ['Components', 'true'],
       ['Knowledge entries', 'true'],
@@ -115,6 +115,30 @@ describe('the export dialog', () => {
     expect(lines(dialog)[1]).toBe('Sensitive notice At the top of the file');
     expect(lines(dialog)[2]).toBe('6 sections, in template order Overview, Environments, Support contacts, Vendor, Certificates and secrets, Operations');
     expect(lines(dialog)).not.toContain('Certificates and secrets , left out Left out; the file says so');
+  });
+
+  it('says what a PDF and a Word file hold, and that a PDF repeats the sensitive notice on every page', async () => {
+    const { fixture, dialog } = await open((host) => (host.files = [...host.files, { ...file('flow.gif', true), contentType: 'image/gif' }]));
+
+    dialog.querySelector<HTMLInputElement>('input[value="pdf"]')!.click();
+    switchFor(dialog, 'inc-sens').click();
+    await fixture.whenStable();
+    expect(words(dialog.querySelector('.xlabel__name'))).toBe('Harbor-HR-2026-10-06.pdf');
+    expect(words(dialog.querySelector('.xlabel__what'))).toBe('Letter pages, with page numbers');
+    expect(words(dialog.querySelector('.notice--sens p'))).toContain('The file says so at the top and on every page, and the audit log records it.');
+    expect(lines(dialog)[1]).toBe('Sensitive notice At the top, and in the header of every page');
+    expect(words(dialog.querySelector('#inc-att-d'))).toBe('The image on the page; 3 other files listed by name');
+    expect(lines(dialog)).toContain('Attachments · 4 1 image on the page · 3 files listed by name');
+    expect(words(goButton(dialog))).toBe('Download PDF');
+
+    dialog.querySelector<HTMLInputElement>('input[value="docx"]')!.click();
+    await fixture.whenStable();
+    expect(words(dialog.querySelector('.xlabel__name'))).toBe('Harbor-HR-2026-10-06.docx');
+    expect(words(dialog.querySelector('.xlabel__what'))).toBe('Word headings, so the navigation pane works');
+    expect(words(dialog.querySelector('.notice--sens p'))).toContain('The file says so at the top, and the audit log records it.');
+    expect(lines(dialog)[1]).toBe('Sensitive notice At the top of the document');
+    expect(words(dialog.querySelector('#inc-att-d'))).toBe('2 images in the document; 2 other files listed by name');
+    expect(words(goButton(dialog))).toBe('Download Word');
   });
 
   it('names a Markdown export with attachments a zip, and JSON its envelope', async () => {

@@ -1,14 +1,16 @@
 namespace Vitals.Core.Export;
 
 /// <summary>
-/// The formats a record can be exported in (sub-project 3 spec 3a). Word and PDF follow in 3b. The names are what a
-/// client sends: <c>html</c>, <c>md</c> and <c>json</c>.
+/// The formats a record can be exported in (sub-project 3 spec 3a and 3b). The names are what a client sends:
+/// <c>html</c>, <c>pdf</c>, <c>docx</c>, <c>md</c> and <c>json</c>.
 /// </summary>
 public enum ExportFormat
 {
     Html,
     Markdown,
     Json,
+    Pdf,
+    Word,
 }
 
 /// <summary>What the person chose in the export dialog. Components apply to systems only.</summary>

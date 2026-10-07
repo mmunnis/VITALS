@@ -9,7 +9,7 @@ namespace Vitals.Api.Contracts;
 /// </summary>
 public sealed record ExportRequest
 {
-    /// <summary>html, md or json (Word and PDF follow in 3b).</summary>
+    /// <summary>html, pdf, docx, md or json.</summary>
     public string? Format { get; init; }
 
     /// <summary>A system's components, each with its own sections. Ignored for a component.</summary>
@@ -18,7 +18,7 @@ public sealed record ExportRequest
     /// <summary>Knowledge entries, newest first, including those on a system's components.</summary>
     public bool IncludeKnowledge { get; init; } = true;
 
-    /// <summary>Images in the file (HTML), every file in a zip (Markdown), metadata with SHA-256 (JSON).</summary>
+    /// <summary>Images in the file (HTML, PDF, Word), every file in a zip (Markdown), metadata with SHA-256 (JSON).</summary>
     public bool IncludeAttachments { get; init; } = true;
 
     /// <summary>Secrets and certificates, metadata only. A secret's value is never exported.</summary>

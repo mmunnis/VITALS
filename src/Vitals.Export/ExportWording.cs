@@ -61,6 +61,20 @@ internal static class ExportWording
     /// <summary>"System record · Exported Oct 3, 2026".</summary>
     public static string RunningHead(ExportDocument document) => $"{document.Title.KindText} · Exported {ExportText.Day(document.Facts.ExportedAt)}";
 
+    /// <summary>The printed header's notice when sensitive fields are included (every page of a PDF).</summary>
+    public const string SensitiveHeader = "Contains sensitive fields (metadata only)";
+
+    /// <summary>"Harbor HR · System record": the printed header from page 2.</summary>
+    public static string PageHeader(ExportDocument document) => $"{document.Title.Name} · {document.Title.KindText}";
+
+    /// <summary>"Exported Oct 3, 2026 by Marcus Lee  ·  Riverton County IT · Internal use": the printed footer.</summary>
+    public static string PageFooter(ExportDocument document, ExportTheme theme) =>
+        ExportedBy(document) + (string.IsNullOrWhiteSpace(theme.FooterLine) ? string.Empty : $"  ·  {theme.FooterLine.Trim()}");
+
+    /// <summary>The export record's format: "PDF, Letter pages", "Word document".</summary>
+    public static string PrintedFormat(ExportFormat format, ExportTheme theme) =>
+        format == ExportFormat.Pdf ? $"PDF, {(theme.Paper == PaperSize.A4 ? "A4" : "Letter")} pages" : "Word document";
+
     /// <summary>"Exported Oct 3, 2026 by Marcus Lee".</summary>
     public static string ExportedBy(ExportDocument document) => $"Exported {ExportText.Day(document.Facts.ExportedAt)} by {document.Facts.ExportedBy}";
 

@@ -2,6 +2,8 @@ using Vitals.Core.Export;
 using Vitals.Export.Html;
 using Vitals.Export.Json;
 using Vitals.Export.Markdown;
+using Vitals.Export.Pdf;
+using Vitals.Export.Word;
 
 namespace Vitals.Export;
 
@@ -26,6 +28,8 @@ public sealed class ExportRenderer : IExportRenderer
             ExportFormat.Html => HtmlRenderer.Render(bundle.Document, theme),
             ExportFormat.Markdown => MarkdownRenderer.Render(bundle.Document),
             ExportFormat.Json => JsonExporter.Render(bundle),
+            ExportFormat.Pdf => PdfRenderer.Render(bundle.Document, theme),
+            ExportFormat.Word => DocxRenderer.Render(bundle.Document, theme),
             _ => throw new NotSupportedException($"There is no renderer for {bundle.Facts.Options.Format} exports yet."),
         };
     }

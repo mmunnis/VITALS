@@ -64,12 +64,12 @@ public static class ExportEndpoints
                 return TypedResults.File(file.Content, file.ContentType, file.FileName);
             })
             .WithTags("Exports")
-            .Produces<Stream>(StatusCodes.Status200OK, "text/html", "text/markdown", "application/zip", "application/json")
+            .Produces<Stream>(StatusCodes.Status200OK, "text/html", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/markdown", "application/zip", "application/json")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
             .WithName("ExportRecord")
-            .WithSummary("Exports a system or component as a file: html (one stand-alone file), md (Markdown; a .zip with an attachments folder when attachments are included) or json (vitals.export/v1). Sensitive fields are secrets and certificates, metadata only; a secret's value is never exported. The file is an attachment named after the record and the day, never cached; the export is recorded in the audit log.");
+            .WithSummary("Exports a system or component as a file: html (one stand-alone file), pdf (printed pages), docx (Word), md (Markdown; a .zip with an attachments folder when attachments are included) or json (vitals.export/v1). Sensitive fields are secrets and certificates, metadata only; a secret's value is never exported. The file is an attachment named after the record and the day, never cached; the export is recorded in the audit log.");
 
         api.MapGet("/exports/schema/v1", () => TypedResults.Text(JsonExporter.Schema, SchemaContentType))
             .WithTags("Exports")
