@@ -206,3 +206,22 @@ The samples in `docs/design-samples/sub-project-3/` were approved by Michael on 
 - **PDF fonts:** MigraDoc needs TTF/OTF files. Decide in 3b which font files the app ships (the `@fontsource` packages ship WOFF/WOFF2), and check their licences (OFL).
 - **Bulk job hosting:** a hosted background service with an in-memory queue, which fits a single instance (spec 1 §9). Record the multi-instance limitation.
 - **Large records:** cap the total size of an export and say so if it is reached.
+
+## 9. Bulk export of chosen systems (decided with Michael on 2026-10-07)
+
+This section changes the bulk export of §3 "3c" and §4.
+- **Choosing systems:** the Systems list gets row checkboxes, with "Select all on this page" and "Select all N matching the filters". The selection bar's "Export N systems" opens the bulk export dialog for exactly those systems. The selection works with the list's filters, so "all class A" or "all Infrastructure" takes two clicks.
+- **Who can export:**
+  - **Readers** can bulk export a chosen set of systems. They could already export each one singly, and the same rules apply: no attachments or sensitive fields, and each one is audited.
+  - **"Every system"** stays Administrators only. It is reached from the Systems list's Bulk export button, as the approved sample shows.
+- **Jobs:**
+  - Each person can have one job at a time; a second request while one is running gets a 409 for that person.
+  - The server runs jobs one at a time, in order. A job waiting its turn shows "Waiting" with its place in line.
+  - A person sees and downloads only their own jobs; Administrators see only their own too.
+  - Finished files are kept until downloaded or for a day, as before.
+- **API:**
+  - `POST exports/bulk` takes `{ format, systemIds?, includeArchived }`. With `systemIds` (1 to 1,000 ids of systems the caller can read), Readers can use it. Without them, it means every system and needs an Administrator.
+  - `GET exports/bulk/{id}` and `GET exports/bulk/{id}/file` serve only the job's owner.
+- **Contents:** the `.zip` and its `README.txt` list the chosen systems. A chosen system that was deleted or archived in the meantime is reported in the README rather than failing the job.
+- **Samples:** before the build, the Systems list sample (`docs/design-samples/sub-project-2a/systems-list.html`) and the bulk export part of `docs/design-samples/sub-project-3/export-dialog.html` are updated to show selection and the queue, for approval.
+
