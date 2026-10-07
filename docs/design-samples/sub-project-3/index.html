@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sub-project 3 screens</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sub-project 3: exports</h1>
+  <p class="lede">How a record leaves VITALS: the Export dialog, what the exported file looks like, the one-page on-call summary, and the Administrator’s Export theme page. The app screens use Direction A’s tokens unchanged (only a few new size tokens) with the 2a shell and the 2b notice plates and dialogs. The exported files use the same values, kept light as paper. Two shapes are new: the label in the dialog, which lists what the file will contain in the order it will contain it, and the printed data plate at the top of every export.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · Harbor HR, and the Systems list</span>
+      <h2><a href="export-dialog.html">Export dialog</a></h2>
+      <p>Format (HTML, PDF, Word, Markdown, JSON), what to include, and a label that changes with them: file name, each part in order, what is left out. The sensitive-fields notice, then preparing, downloaded and failed with Try again. The on-call panel’s “Export on-call summary” menu. For Administrators, Bulk export on the Systems list: choose, running, ready, expired, failed.</p>
+      <div class="screens">
+        <a href="export-dialog.html#export">Choose</a>
+        <a href="export-dialog.html#sensitive">Sensitive on</a>
+        <a href="export-dialog.html#preparing">Preparing</a>
+        <a href="export-dialog.html#downloaded">Downloaded</a>
+        <a href="export-dialog.html#failed">Failed</a>
+        <a href="export-dialog.html#oncall">On-call menu</a>
+        <a href="export-dialog.html#bulk">Bulk export</a>
+        <a href="export-dialog.html#bulk-running">Running</a>
+        <a href="export-dialog.html#bulk-ready">Ready</a>
+        <a href="export-dialog.html#bulk-expired">Expired</a>
+        <a href="export-dialog.html#bulk-failed">Failed</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">File 1 · Harbor-HR-2026-10-03.html</span>
+      <h2><a href="exported-system.html">Exported system</a></h2>
+      <p>Harbor HR as the stand-alone HTML file someone without VITALS opens: the printed data plate, the sensitive notice, sections in template order, components, knowledge entries, links, the diagram inside the file, and the export record. Print it to see the pages: running header, “Page x of y”, the notice on every page. “Show Word and PDF mapping” notes how each part becomes Word styles and PDF pages.</p>
+      <div class="screens">
+        <a href="exported-system.html">With sensitive fields</a>
+        <a href="exported-system.html#no-sensitive">Without</a>
+        <a href="exported-system.html#mapping">Word and PDF mapping</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">File 2 · one printed page</span>
+      <h2><a href="on-call-summary.html">On-call summary</a></h2>
+      <p>Harbor HR on one page for the binder or the wall: who to call in order with large phone numbers, the production URL, environments, the three newest problems with their fix, and what expires within 30 days. The SQLCLUS01 version adds where to connect and the systems that need it.</p>
+      <div class="screens">
+        <a href="on-call-summary.html">Harbor HR</a>
+        <a href="on-call-summary.html#sqlclus01">SQLCLUS01</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · Administrators</span>
+      <h2><a href="export-theme.html">Export theme</a></h2>
+      <p>Organization name, logo, accent colour with a contrast check against white text, heading and body fonts from those VITALS ships, and a footer line, beside a live preview of Harbor HR’s first page. Save, and Reset to default. Reached from the account menu until the admin area exists.</p>
+      <div class="screens">
+        <a href="export-theme.html#default">Default</a>
+        <a href="export-theme.html#menu">Account menu</a>
+        <a href="export-theme.html#custom">Changed</a>
+        <a href="export-theme.html#contrast">Low contrast</a>
+        <a href="export-theme.html#logo-refused">Logo refused</a>
+        <a href="export-theme.html#saved">Saved</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Dialog:</strong> before you press Download, is it clear what the file will contain, and what it leaves out? Switch formats and watch the label change (Markdown with attachments becomes a .zip; JSON lists files by SHA-256).</li>
+      <li><strong>Sensitive fields:</strong> is it obvious that secret values never leave VITALS, in the dialog and in the file?</li>
+      <li><strong>The file:</strong> would a vendor or an auditor who has never seen VITALS find their way around it? Try Print preview, Letter and A4.</li>
+      <li><strong>On-call page:</strong> from arm’s length, can you find who to call first and their number?</li>
+      <li><strong>Theme:</strong> try amber (#F2A900) as the accent; the check stops it, and the preview shows why.</li>
+      <li><strong>Keyboard and phone:</strong> Tab through the dialog; open the on-call menu with Enter and the arrow keys. Narrow the window to about 390px; try light and dark (the exported files stay light, like paper).</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Content is the seeded sample data (<code>riverton.example</code>), exported on the brief’s date, Oct 3, 2026. Word and PDF are not built until 3b; their look is set by the HTML file and its mapping notes. The exported files’ dashed strip is sample-only: a real export carries no script.</p>
+  </section>
+</main>
+</body>
+</html>
