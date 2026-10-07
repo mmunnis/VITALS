@@ -44,4 +44,19 @@ describe('ExportService', () => {
     expect(file?.blob.size).toBe(3);
     http.verify();
   });
+
+  it('posts the format of an on-call summary to its own address', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    let file: ExportedFile | undefined;
+
+    TestBed.inject(ExportService).onCall('r-1', 'docx', 'Harbor-HR-on-call-2026-10-06.docx').subscribe((f) => (file = f));
+
+    const request = http.expectOne({ method: 'POST', url: '/api/v1/records/r-1/export/on-call' });
+    expect(request.request.body).toEqual({ format: 'docx' });
+    request.flush(new Blob(['docx']));
+
+    expect(file?.fileName).toBe('Harbor-HR-on-call-2026-10-06.docx');
+    http.verify();
+  });
 });

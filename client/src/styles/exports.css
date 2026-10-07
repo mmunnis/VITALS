@@ -109,3 +109,45 @@
   .xlabel__strip { border-bottom: var(--line) solid; }
 }
 
+
+/* =====================================================================
+   SUB-PROJECT 3c: THE ON-CALL PANEL'S MENU
+   From the approved sample export-dialog.html ("ON-CALL PANEL"): "Export
+   on-call summary" at the panel's foot opens a small menu of formats.
+   ===================================================================== */
+.oncall { overflow: visible; max-height: none; }
+.oncall__head { border-radius: var(--r-1) var(--r-1) 0 0; }
+.oncall__foot { position: relative; padding: var(--s-3) var(--s-4); border-top: var(--line) solid var(--c-hairline); background: var(--c-panel); border-radius: 0 0 var(--r-1) var(--r-1); }
+.oncall__foot > .btn { width: 100%; justify-content: space-between; }
+.oncall__xbtn { display: inline-flex; align-items: center; gap: var(--s-1); }
+.oncall__foot > .btn .ico:last-child { transition: transform var(--dur) var(--ease); }
+.oncall__foot > .btn[aria-expanded="true"] .ico:last-child { transform: rotate(180deg); }
+.xmenu {
+  position: absolute; right: var(--s-4); bottom: calc(100% - var(--s-2)); z-index: 30; width: var(--xmenu-w); max-width: calc(100vw - var(--s-6));
+  background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); box-shadow: var(--sh-pop);
+  animation: pop var(--dur-slow) var(--ease);
+}
+.xmenu__head { padding: var(--s-2) var(--s-3); background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1) var(--r-1) 0 0; }
+.xmenu__head strong { display: block; font: 700 var(--fs-md)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.xmenu__head span { display: block; font-size: var(--fs-xs); color: var(--c-on-block-dim); line-height: 1.4; }
+.xmenu ul { padding: var(--s-1); }
+.xmenu [role="menuitem"] {
+  display: grid; grid-template-columns: var(--cls-md) minmax(0, 1fr) auto; gap: var(--s-0) var(--s-3); align-items: center; width: 100%;
+  padding: var(--s-2); border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-ink); text-align: left;
+}
+.xmenu [role="menuitem"] .ftype { grid-row: 1 / span 2; }
+.xmenu__name { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; }
+.xmenu__good { grid-column: 2; font-size: var(--fs-xs); color: var(--c-steel); }
+.xmenu__end { grid-column: 3; grid-row: 1 / span 2; font: 400 var(--fs-mono-sm)/1 var(--f-mono); color: var(--c-steel); }
+.xmenu [role="menuitem"]:hover, .xmenu [role="menuitem"]:focus-visible { background: var(--c-link-soft); }
+.xmenu [role="menuitem"]:focus-visible { outline-offset: calc(-1 * var(--line-2)); }
+.xmenu [role="menuitem"][aria-disabled="true"] { cursor: progress; }
+.xmenu__foot { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-2) var(--s-3); border-top: var(--line) solid var(--c-hairline); background: var(--c-panel); font-size: var(--fs-xs); color: var(--c-steel); border-radius: 0 0 var(--r-1) var(--r-1); }
+.xmenu__foot .ico { margin-top: var(--s-0); flex: none; }
+@media (max-width: 700px) {
+  .xmenu { right: 0; left: 0; width: auto; }
+}
+@media (forced-colors: active) {
+  .xmenu__head { border-bottom: var(--line) solid; }
+  .xmenu [role="menuitem"]:focus-visible { outline: var(--line-2) solid CanvasText; }
+}
