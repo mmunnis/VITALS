@@ -73,6 +73,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<AttachmentService>();
         services.TryAddScoped<AttachmentTextPass>();
         services.TryAddScoped<SearchDocumentSource>();
+        services.TryAddScoped<SearchFeed>();
         services.TryAddScoped<ExportBuilder>();
         services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<ReferenceDataSeeder>();
