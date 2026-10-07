@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Vitals.Core;
 using Vitals.Data.Entities;
+using Vitals.Data.Settings;
 
 namespace Vitals.Data.Audit;
 
@@ -20,6 +21,7 @@ namespace Vitals.Data.Audit;
 /// <c>{ "redacted": true }</c> under a plain name;</item>
 /// <item>a record's document, which is reduced to the field keys whose values changed (<see cref="DocumentDiff"/>).</item>
 /// </list>
+/// A logo uploaded for the export theme isn't audited until a save uses it (the save is a setting change).
 /// An update that changes only left-out properties writes no event.
 /// </summary>
 internal static class AuditCapture
@@ -53,7 +55,11 @@ internal static class AuditCapture
             Ignored: [nameof(SecretValueEntity.Nonce), nameof(SecretValueEntity.Tag), nameof(SecretValueEntity.KeyId)],
             Redacted: new Dictionary<string, string> { [nameof(SecretValueEntity.Ciphertext)] = "value" }),
         [typeof(LookupValueEntity)] = new(AuditEntityTypes.LookupValue, e => Id(e), _ => null),
-        [typeof(AppSettingEntity)] = new(AuditEntityTypes.Setting, e => (string)e.Property(nameof(AppSettingEntity.Key)).CurrentValue!, _ => null),
+        [typeof(AppSettingEntity)] = new(
+            AuditEntityTypes.Setting,
+            e => (string)e.Property(nameof(AppSettingEntity.Key)).CurrentValue!,
+            _ => null,
+            Skip: e => ExportThemeService.IsUploadKey((string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue)),
         [typeof(VitalsUser)] = new(
             AuditEntityTypes.User,
             e => Id(e),
@@ -105,7 +111,7 @@ internal static class AuditCapture
             .ToList();
         foreach (var entry in entries)
         {
-            if (!Rules.TryGetValue(entry.Metadata.ClrType, out var rule))
+            if (!Rules.TryGetValue(entry.Metadata.ClrType, out var rule) || rule.Skip?.Invoke(entry) == true)
             {
                 continue;
             }
@@ -214,12 +220,14 @@ internal static class AuditCapture
 
     /// <param name="Ignored">Properties never recorded.</param>
     /// <param name="Redacted">Properties recorded only as changed, under the given name, never with their values.</param>
+    /// <param name="Skip">Rows of the type that are not audited at all (a logo waiting for the export theme's next save).</param>
     private sealed record AuditRule(
         string EntityType,
         Func<EntityEntry, string> EntityId,
         Func<EntityEntry, Guid?> RecordId,
         string[]? Ignored = null,
-        IReadOnlyDictionary<string, string>? Redacted = null)
+        IReadOnlyDictionary<string, string>? Redacted = null,
+        Func<EntityEntry, bool>? Skip = null)
     {
         public string[] Ignored { get; } = Ignored ?? [];
 

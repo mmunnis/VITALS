@@ -4,13 +4,15 @@ using Vitals.Data.Entities;
 namespace Vitals.Data;
 
 /// <summary>
-/// Version numbers for data that administrators replace as a whole (a lookup category, the settings), kept in the
-/// Counters table. A save names the version it read; if the stored version has moved on the save is refused (Conflict)
-/// instead of silently overwriting the other administrator's change. A missing row means version 0.
+/// Version numbers for data that administrators replace as a whole (a lookup category, the settings, the export
+/// theme), kept in the Counters table. A save names the version it read; if the stored version has moved on the save is
+/// refused (Conflict) instead of silently overwriting the other administrator's change. A missing row means version 0.
 /// </summary>
 internal static class Versions
 {
     public const string Settings = "Settings";
+
+    public const string ExportTheme = "ExportTheme";
 
     public static string Lookup(string category) => $"Lookup:{category}";
 

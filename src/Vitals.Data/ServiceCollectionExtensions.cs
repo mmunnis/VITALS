@@ -57,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<ReviewScheduleService>();
         services.TryAddScoped<LookupService>();
         services.TryAddScoped<SettingsService>();
+        services.TryAddScoped<ExportThemeService>();
         services.TryAddScoped<TemplateService>();
         services.TryAddScoped<RecordService>();
         services.TryAddScoped<KnowledgeEntryService>();
