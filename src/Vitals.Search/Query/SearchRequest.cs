@@ -68,3 +68,21 @@ public sealed record SearchCounts(
 
 /// <summary>A page of hits, the total, the counts, and whether the index was being rebuilt (so the results may be incomplete).</summary>
 public sealed record SearchResults(IReadOnlyList<SearchHit> Hits, int Total, SearchCounts Counts, bool Rebuilding, int IgnoredWords);
+
+/// <summary>A host name or address found by the start of a word, with the host it matched.</summary>
+public sealed record QuickHost(SearchHit Hit, string Host);
+
+/// <summary>
+/// The top bar's quick results (sub-project 4 spec 4a, <c>GET search/quick</c>): at most a few of each group, archived
+/// records left out: systems and components, knowledge entries, hosts (host names and addresses that start with a
+/// one-word query), and attachments.
+/// </summary>
+public sealed record QuickResults(
+    IReadOnlyList<SearchHit> Records,
+    IReadOnlyList<SearchHit> Knowledge,
+    IReadOnlyList<QuickHost> Hosts,
+    IReadOnlyList<SearchHit> Attachments,
+    bool Rebuilding)
+{
+    public static QuickResults Empty(bool rebuilding) => new([], [], [], [], rebuilding);
+}

@@ -59,4 +59,7 @@ public interface ISearchIndex
 
     /// <summary>A page of hits for a search, with its counts; see <see cref="SearchIndex.Search"/>.</summary>
     Query.SearchResults Search(Query.SearchRequest request);
+
+    /// <summary>The top bar's quick results; see <see cref="SearchIndex.Quick"/>.</summary>
+    Query.QuickResults Quick(string? query);
 }
