@@ -120,4 +120,33 @@ describe('antiforgeryRetryInterceptor', () => {
 
     expect(failure?.status).toBe(0);
   });
+
+  /** A problem as the API sends it to a request that asked for a blob (an export). */
+  function problemBlob(problem: object): Blob {
+    return new Blob([JSON.stringify(problem)], { type: 'application/problem+json' });
+  }
+
+  it('reads a blob request’s refusal as JSON, so a stale token is retried and the file still arrives', async () => {
+    let answer: Blob | undefined;
+    client.post('/api/v1/records/r-1/export', { format: 'html' }, { responseType: 'blob' }).subscribe((body) => (answer = body));
+
+    http.expectOne({ method: 'POST', url: '/api/v1/records/r-1/export' }).flush(problemBlob(stale), { status: 400, statusText: 'Bad Request' });
+    await vi.waitFor(() => http.expectOne({ method: 'GET', url: '/api/v1/auth/antiforgery' }).flush(null));
+    const second = http.expectOne({ method: 'POST', url: '/api/v1/records/r-1/export' });
+    second.flush(new Blob(['<!doctype html>'], { type: 'text/html' }));
+
+    await vi.waitFor(() => expect(answer?.type).toBe('text/html'));
+  });
+
+  it('hands the caller a blob request’s problem as JSON, with its title', async () => {
+    let failure: HttpErrorResponse | undefined;
+    client.post('/api/v1/records/r-1/export', { format: 'html' }, { responseType: 'blob' }).subscribe({ error: (error: HttpErrorResponse) => (failure = error) });
+
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/records/r-1/export' })
+      .flush(problemBlob({ title: 'This system or component does not exist.', status: 404 }), { status: 404, statusText: 'Not Found' });
+
+    await vi.waitFor(() => expect(failure?.error).toEqual({ title: 'This system or component does not exist.', status: 404 }));
+    expect(failure?.status).toBe(404);
+  });
 });
