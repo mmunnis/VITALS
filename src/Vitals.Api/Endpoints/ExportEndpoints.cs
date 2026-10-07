@@ -3,6 +3,7 @@ using Vitals.Api.Http;
 using Vitals.Core.Export;
 using Vitals.Core.Fields;
 using Vitals.Data.Export;
+using Vitals.Data.Settings;
 using Vitals.Export;
 using Vitals.Export.Json;
 
@@ -10,9 +11,10 @@ namespace Vitals.Api.Endpoints;
 
 /// <summary>
 /// Exports (sub-project 3 spec 4). Anyone who can read a record can export it. An export is made on demand from the
-/// record as it is now, sent as an attachment with a safe name, never cached and never stored; an <c>Export</c> audit
-/// event records who exported what, how. It is a POST, so it passes the antiforgery check and shares the rate limit of
-/// changes. A file that can't be made is logged and answered with a 500 whose title says to try again.
+/// record as it is now, in the stored export theme, sent as an attachment with a safe name, never cached and never
+/// stored; an <c>Export</c> audit event records who exported what, how. It is a POST, so it passes the antiforgery
+/// check and shares the rate limit of changes. A file that can't be made is logged and answered with a 500 whose title
+/// says to try again.
 /// </summary>
 public static class ExportEndpoints
 {
@@ -24,7 +26,7 @@ public static class ExportEndpoints
 
     public static RouteGroupBuilder MapExportEndpoints(this RouteGroupBuilder api)
     {
-        api.MapPost("/records/{id:guid}/export", async (Guid id, ExportRequest request, ExportBuilder builder, IExportRenderer renderer, ILoggerFactory logs, HttpResponse response, CancellationToken cancellationToken) =>
+        api.MapPost("/records/{id:guid}/export", async (Guid id, ExportRequest request, ExportBuilder builder, ExportThemeService themes, IExportRenderer renderer, ILoggerFactory logs, HttpResponse response, CancellationToken cancellationToken) =>
             {
                 var errors = (request.Unknown ?? []).Keys.Select(name => new FieldError(name, UnknownOptionMessage)).ToList();
                 var format = ExportFormats.Parse(request.Format);
@@ -45,10 +47,11 @@ public static class ExportEndpoints
                     return ApiResults.Problem(built);
                 }
 
+                var theme = ExportThemeEndpoints.ForRendering(await themes.LoadAsync(cancellationToken));
                 RenderedExport file;
                 try
                 {
-                    file = renderer.Render(built.Value, ExportTheme.Default);
+                    file = renderer.Render(built.Value, theme);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
