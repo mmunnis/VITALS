@@ -11,7 +11,10 @@ import { LookupsService } from '../shared/lookups.service';
 import { words } from '../testing';
 import { ToastService } from '../shared/toast.service';
 import { FILTER_DELAY_MS } from '../shared/debounced';
+import { supportDialogs } from '../testing';
+import { BULK_POLL_MS, BulkExports } from './bulk-export.service';
 import { SystemsList } from './systems-list';
+import { READY, WAITING, bulkJob } from './testing';
 
 const lookup = (code: string, label: string, sortOrder: number, reviewCycleDays: number | null = null): LookupValue =>
   ({ code, label, sortOrder, isActive: true, reviewCycleDays, inverseLabel: null });
@@ -69,6 +72,7 @@ describe('SystemsList', () => {
         { provide: PreferencesService, useValue: { pageSize: () => 25, setPageSize } },
         { provide: ToastService, useValue: { show } },
         { provide: AuthService, useValue: { user } },
+        { provide: BULK_POLL_MS, useValue: 60_000 },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -127,12 +131,173 @@ describe('SystemsList', () => {
     const button = (page: HTMLElement) => [...page.querySelectorAll('.page-head button')].find((b) => words(b) === 'New system');
     user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
     const fixture = render();
+    http.expectOne('/api/v1/exports/bulk/latest').flush({ job: null });
     const page = await answer(fixture, [harbor]);
     expect(button(page)).toBeDefined();
 
     user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
     await fixture.whenStable();
     expect(button(page)).toBeUndefined();
+    user.set(null);
+  });
+
+  describe('choosing systems for a bulk export', () => {
+    const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] };
+    const tick = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="Select ${name}"]`)!;
+    const pageTick = (page: HTMLElement) => page.querySelector<HTMLInputElement>('thead .tick')!;
+    const bar = (page: HTMLElement) => page.querySelector('.selbar');
+    const live = (page: HTMLElement) => words(page.querySelector('[aria-live="polite"]'));
+    const ways = (page: HTMLElement) => [...page.querySelectorAll<HTMLButtonElement>('.selbar__ways button')];
+
+    beforeEach(() => {
+      supportDialogs();
+      user.set(reader);
+    });
+
+    afterEach(() => user.set(null));
+
+    async function shown(items: SystemListItem[], total = items.length) {
+      const fixture = render();
+      http.expectOne('/api/v1/exports/bulk/latest').flush({ job: null });
+      const page = await answer(fixture, items, total);
+      return { fixture, page };
+    }
+
+    it('ticks systems one by one or a page at a time, and says how many', async () => {
+      const { fixture, page } = await shown([harbor, keystone, permits]);
+      expect(bar(page)).toBeNull();
+      expect(pageTick(page).getAttribute('aria-label')).toBe('Select the 3 systems on this page');
+
+      tick(page, 'Harbor HR').click();
+      await fixture.whenStable();
+
+      expect(page.querySelector('.rrow.is-picked .rrow__name')?.textContent).toContain('Harbor HR');
+      expect([pageTick(page).checked, pageTick(page).indeterminate]).toEqual([false, true]);
+      expect(words(bar(page))).toBe('Selected 1 1 system selected All on this page Select all 3 systems Clear Export 1 system');
+      expect(bar(page)?.getAttribute('aria-label')).toBe('Selected systems');
+      expect(live(page)).toBe('1 system selected.');
+
+      pageTick(page).click();
+      await fixture.whenStable();
+
+      expect([pageTick(page).checked, pageTick(page).indeterminate]).toEqual([true, false]);
+      expect(page.querySelectorAll('.rrow.is-picked')).toHaveLength(3);
+      expect(words(page.querySelector('.selbar__go'))).toBe('Export 3 systems');
+      expect(live(page)).toBe('3 systems selected.');
+
+      tick(page, 'Keystone Access').click();
+      await fixture.whenStable();
+      expect(words(page.querySelector('.tally'))).toBe('Selected 2');
+    });
+
+    it('keeps the choice across pages and filters, and selects every system that matches them', async () => {
+      const { fixture, page } = await shown([harbor, keystone], 30);
+      tick(page, 'Harbor HR').click();
+      await fixture.whenStable();
+      expect(words(ways(page)[0])).toBe('Select all 30 systems');
+
+      page.querySelector<HTMLButtonElement>('[aria-label="Class A, 3 systems"]')!.click();
+      TestBed.tick();
+      listRequest().flush({ items: [keystone], total: 3, page: 1, pageSize: 25 });
+      await fixture.whenStable();
+      expect(words(page.querySelector('.selbar__txt'))).toBe('1 system selected On other pages or filtered out');
+      expect(words(ways(page)[0])).toBe('Select all 3 matching these filters');
+
+      ways(page)[0]!.click();
+      const all = http.expectOne((r) => r.url === '/api/v1/systems' && r.params.get('pageSize') === '200');
+      expect([all.request.params.get('class'), all.request.params.get('page'), all.request.params.get('archived')]).toEqual(['A', '1', 'false']);
+      all.flush({ items: [keystone, permits, system('Courtroom Recording')], total: 3, page: 1, pageSize: 200 });
+      await vi.waitFor(() => expect(live(page)).toBe('All 3 matching systems selected: 4 systems in all.'));
+      await fixture.whenStable();
+
+      expect(words(page.querySelector('.tally'))).toBe('Selected 4');
+      expect(ways(page).map((b) => words(b))).toEqual(['Clear']);
+      expect(words(page.querySelector('.selbar__txt'))).toBe('4 systems selected 1 on this page, 3 on other pages or filtered out');
+    });
+
+    it('can’t select more than a bulk export holds', async () => {
+      const { fixture, page } = await shown([harbor, keystone], 1200);
+      tick(page, 'Harbor HR').click();
+      await fixture.whenStable();
+
+      expect(words(page.querySelector('.selbar__note'))).toBe('A bulk export holds at most 1,000 systems: narrow the filters to select them all.');
+      fixture.componentInstance['picked'].set(new Map(Array.from({ length: 1000 }, (_, i) => [`id-${i}`, { id: `id-${i}`, name: `System ${i}`, classCode: 'A', isArchived: false }])));
+      await fixture.whenStable();
+
+      tick(page, 'Keystone Access').click();
+      await fixture.whenStable();
+
+      expect(tick(page, 'Keystone Access').checked).toBe(false);
+      expect(show).toHaveBeenCalledWith('A bulk export holds at most 1,000 systems.');
+    });
+
+    it('clears the choice and puts the focus back on the page’s tick', async () => {
+      const { fixture, page } = await shown([harbor, keystone]);
+      pageTick(page).click();
+      await fixture.whenStable();
+
+      ways(page).find((b) => words(b) === 'Clear')!.click();
+      await fixture.whenStable();
+
+      expect(bar(page)).toBeNull();
+      expect(page.querySelectorAll('.rrow.is-picked')).toHaveLength(0);
+      expect(live(page)).toBe('Selection cleared. No systems selected.');
+      expect(document.activeElement).toBe(pageTick(page));
+    });
+
+    it('opens “Export N systems” for exactly the chosen systems', async () => {
+      const { fixture, page } = await shown([harbor, keystone, permits]);
+      tick(page, 'Permit Portal').click();
+      tick(page, 'Harbor HR').click();
+      await fixture.whenStable();
+
+      page.querySelector<HTMLButtonElement>('.selbar__go')!.click();
+      http.expectOne('/api/v1/exports/bulk/latest').flush({ job: null });
+      await fixture.whenStable();
+
+      expect(page.querySelector<HTMLDialogElement>('app-bulk-export-dialog dialog')?.open).toBe(true);
+      expect(words(page.querySelector('#bk-title'))).toBe('Export 2 systems');
+      expect([...page.querySelectorAll('.chosen__name')].map((n) => n.textContent)).toEqual(['Permit Portal', 'Harbor HR']);
+    });
+
+    it('shows a reader’s own bulk export on a button while it waits, runs or waits to be downloaded', async () => {
+      const button = (page: HTMLElement) => [...page.querySelectorAll('.page-head button')].find((b) => words(b).startsWith('Your bulk export'));
+      const fixture = render();
+      http.expectOne('/api/v1/exports/bulk/latest').flush({ job: bulkJob(WAITING) });
+      const page = await answer(fixture, [harbor]);
+
+      expect(words(button(page))).toBe('Your bulk export Waiting · 3rd , waiting, 3rd in line');
+      expect(button(page)?.getAttribute('aria-haspopup')).toBe('dialog');
+
+      TestBed.inject(BulkExports)['latest'].set(bulkJob({ ...WAITING, state: 'running', total: 3, done: 1 }));
+      await fixture.whenStable();
+      expect(words(button(page))).toBe('Your bulk export 1/3 , running: 1 of 3 systems');
+
+      TestBed.inject(BulkExports)['latest'].set(bulkJob({ ...READY, state: 'removed', removedBecause: 'downloaded' }));
+      await fixture.whenStable();
+      expect(button(page)).toBeUndefined();
+    });
+  });
+
+  it('offers “Bulk export” of every system to Administrators, with how their newest one is going', async () => {
+    const bulkButton = (page: HTMLElement) => [...page.querySelectorAll('.page-head button')].find((b) => words(b).startsWith('Bulk export'));
+    user.set({ id: 'u-3', userName: 'admin', displayName: 'Marcus Lee', roles: ['Reader', 'Editor', 'Administrator'] });
+    const fixture = render();
+    http.expectOne('/api/v1/exports/bulk/latest').flush({ job: bulkJob() });
+    const page = await answer(fixture, [harbor]);
+
+    expect(words(bulkButton(page))).toBe('Bulk export 7/12 , running: 7 of 12 systems');
+    expect(bulkButton(page)?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect([...page.querySelectorAll('.page-head button')].some((b) => words(b).startsWith('Your bulk export'))).toBe(false);
+
+    TestBed.inject(BulkExports)['latest'].set(bulkJob(READY));
+    await fixture.whenStable();
+    expect(words(bulkButton(page))).toBe('Bulk export , Ready');
+    expect(page.querySelector('.jobchip')?.classList.contains('is-ready')).toBe(true);
+
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    await fixture.whenStable();
+    expect(bulkButton(page)).toBeUndefined();
     user.set(null);
   });
 

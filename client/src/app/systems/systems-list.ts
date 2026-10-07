@@ -1,8 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, map } from 'rxjs';
+import { firstValueFrom, forkJoin, map } from 'rxjs';
 import { apiBase, type SystemListItem, type SystemListPage } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { PreferencesService } from '../preferences/preferences.service';
@@ -15,6 +16,16 @@ import { LookupsService } from '../shared/lookups.service';
 import { Pager } from '../shared/pager';
 import { loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
+import { BulkExportDialog, type ChosenSystem } from './bulk-export-dialog';
+import { BulkExports, MAX_CHOSEN, isActive, ordinal } from './bulk-export.service';
+
+/** The largest page the API lists, for selecting every system that matches the filters. */
+const PAGE_MAX = 200;
+
+/** "1 system", "3 systems". */
+function systems(n: number): string {
+  return n === 1 ? '1 system' : `${n.toLocaleString('en-US')} systems`;
+}
 
 /** How the last-review cell reads for one system. */
 interface ReviewCell {
@@ -38,11 +49,15 @@ interface Row {
  * The Systems list (/systems), the start page until the dashboard exists: the approved sample systems-list.html. A
  * register plate with filter cells (part of the name or an alias, type, class, owner, archived), one row per system with
  * its class letter on a dark spine, its review state and how many certificates and secrets expire within 30 days, and
- * a pager whose page size is remembered in the user's preferences.
+ * a pager whose page size is remembered in the user's preferences. A tick on each row (and one for the page) chooses
+ * systems for a bulk export (sub-project 3 spec 9): the tally bar says how many, selects every system that matches the
+ * filters, clears the choice, and opens "Export N systems". The choice stays across pages and filters until it is
+ * cleared. Administrators also export every system (Bulk export); everyone else's button shows their own bulk export
+ * while it waits, runs or waits to be downloaded.
  */
 @Component({
   selector: 'app-systems-list',
-  imports: [CreateDialog, Icon, Pager, RouterLink],
+  imports: [BulkExportDialog, CreateDialog, Icon, NgTemplateOutlet, Pager, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './systems-list.html',
 })
@@ -61,6 +76,30 @@ export class SystemsList {
     const roles = this.auth.user()?.roles ?? [];
     return roles.includes('Editor') || roles.includes('Administrator');
   });
+
+  /** Administrators export every system at once (Bulk export); everyone exports the systems they choose. */
+  protected readonly isAdmin = computed(() => (this.auth.user()?.roles ?? []).includes('Administrator'));
+  protected readonly bulk = inject(BulkExports);
+  private readonly bulkDialog = viewChild(BulkExportDialog);
+  private readonly pageTick = viewChild<ElementRef<HTMLInputElement>>('pageTick');
+  private readonly pageTickPhone = viewChild<ElementRef<HTMLInputElement>>('pageTickPhone');
+
+  /** The person's bulk export, shown on their button while it waits, runs or its file waits. */
+  protected readonly myJob = computed(() => {
+    const job = this.bulk.job();
+    return isActive(job) || job?.state === 'ready' ? job : null;
+  });
+
+  /** The systems chosen for a bulk export, by id, in the order they were ticked. */
+  protected readonly picked = signal<ReadonlyMap<string, ChosenSystem>>(new Map());
+  protected readonly selecting = signal(false);
+  protected readonly maxChosen = MAX_CHOSEN;
+
+  /** What the live region last said about the choice. */
+  protected readonly said = signal('');
+
+  /** The filters every matching system was selected for, and those systems, so the bar knows they still are. */
+  private readonly matched = signal<{ readonly key: string; readonly ids: readonly string[] } | null>(null);
   protected readonly type = signal('');
   protected readonly systemClass = signal<string | null>(null);
   protected readonly owner = signal('');
@@ -79,15 +118,7 @@ export class SystemsList {
 
   protected readonly list = httpResource<SystemListPage>(() => ({
     url: `${apiBase}/systems`,
-    params: {
-      page: this.page(),
-      pageSize: this.pageSize(),
-      archived: this.archived(),
-      ...(this.settledQuery().trim() ? { q: this.settledQuery().trim() } : {}),
-      ...(this.type() ? { type: this.type() } : {}),
-      ...(this.systemClass() ? { class: this.systemClass()! } : {}),
-      ...(this.settledOwner().trim() ? { owner: this.settledOwner().trim() } : {}),
-    },
+    params: { page: this.page(), pageSize: this.pageSize(), ...this.listParams() },
   }));
 
   /** The page on screen: the last one that arrived, so the rows stay while the next page loads. */
@@ -97,6 +128,11 @@ export class SystemsList {
   });
 
   constructor() {
+    // The person's own bulk export shows on the page's button.
+    if (this.auth.user()) {
+      this.bulk.refresh().catch(() => undefined);
+    }
+
     // The pager doesn't keep the page in range when the total shrinks (records archived or deleted meanwhile).
     effect(() => {
       const total = this.shown()?.total;
@@ -143,6 +179,156 @@ export class SystemsList {
 
   protected readonly failure = computed(() => (this.list.error() ? loadFailure(this.list.error()) : null));
 
+  /** The filters as the list asked for them: a selection of every match belongs to them. */
+  private readonly filterKey = computed(() =>
+    JSON.stringify([this.settledQuery().trim(), this.type(), this.systemClass(), this.settledOwner().trim(), this.archived()]),
+  );
+
+  protected readonly pickedCount = computed(() => this.picked().size);
+  protected readonly pickedOnPage = computed(() => this.rows().filter((row) => this.picked().has(row.system.id)).length);
+  protected readonly pageState = computed<'all' | 'some' | 'none'>(() => {
+    const on = this.pickedOnPage();
+    return on === 0 ? 'none' : on === this.rows().length ? 'all' : 'some';
+  });
+
+  /** Whether every system that matches the filters is chosen. */
+  protected readonly allMatching = computed(() => {
+    const total = this.shown()?.total ?? 0;
+    const picked = this.picked();
+    if (total === 0) {
+      return false;
+    }
+
+    if (total <= this.rows().length) {
+      return this.pageState() === 'all';
+    }
+
+    const matched = this.matched();
+    return matched !== null && matched.key === this.filterKey() && matched.ids.length === total && matched.ids.every((id) => picked.has(id));
+  });
+
+  /** "Select all 11 matching these filters", "Select all 12 systems", "Select all 1 archived system". */
+  protected readonly selectAllText = computed(() => {
+    const total = this.shown()?.total ?? 0;
+    const narrowed = this.query().trim() || this.type() || this.systemClass() || this.owner().trim();
+    return narrowed
+      ? `Select all ${total.toLocaleString('en-US')} matching these filters`
+      : `Select all ${this.archived() ? `${total.toLocaleString('en-US')} archived ${total === 1 ? 'system' : 'systems'}` : systems(total)}`;
+  });
+
+  protected readonly pickedWhere = computed(() => {
+    const away = this.pickedCount() - this.pickedOnPage();
+    if (this.allMatching() && this.filtered() && away === 0 && this.pickedCount() === this.shown()?.total) {
+      return 'Every system that matches these filters';
+    }
+
+    return away === 0 ? 'All on this page' : this.pickedOnPage() > 0 ? `${this.pickedOnPage()} on this page, ${away} on other pages or filtered out` : 'On other pages or filtered out';
+  });
+
+  protected systemsText(n: number): string {
+    return systems(n);
+  }
+
+  protected place(job: { placeInLine: number | null }): string {
+    return ordinal(job.placeInLine ?? 1);
+  }
+
+  /** A row's tick. */
+  protected toggle(system: SystemListItem, event: Event): void {
+    const on = (event.target as HTMLInputElement).checked;
+    this.pick([system], on, event.target as HTMLInputElement);
+  }
+
+  /** The page's tick: every system on the page, or none of them. */
+  protected togglePage(event: Event): void {
+    this.pick(
+      this.rows().map((row) => row.system),
+      (event.target as HTMLInputElement).checked,
+      event.target as HTMLInputElement,
+    );
+  }
+
+  /** Selects every system that matches the filters (at most MAX_CHOSEN), a page of the list at a time. */
+  protected async selectMatching(): Promise<void> {
+    const total = this.shown()?.total ?? 0;
+    if (this.selecting() || total === 0 || total > MAX_CHOSEN) {
+      return;
+    }
+
+    this.selecting.set(true);
+    const key = this.filterKey();
+    try {
+      const pages = await Promise.all(
+        Array.from({ length: Math.ceil(total / PAGE_MAX) }, (_, i) =>
+          firstValueFrom(this.http.get<SystemListPage>(`${apiBase}/systems`, { params: { ...this.listParams(), page: i + 1, pageSize: PAGE_MAX } })),
+        ),
+      );
+      const found = pages.flatMap((page) => page.items);
+      const next = new Map(this.picked());
+      for (const system of found) {
+        if (next.size >= MAX_CHOSEN && !next.has(system.id)) {
+          break;
+        }
+
+        next.set(system.id, this.chosen(system));
+      }
+
+      this.picked.set(next);
+      this.matched.set({ key, ids: found.map((s) => s.id) });
+      this.said.set(`All ${systems(found.length).replace(' system', ' matching system')} selected: ${systems(next.size)} in all.`);
+    } catch (error) {
+      this.toasts.show(`The matching systems weren’t selected. ${loadFailure(error)}`);
+    } finally {
+      this.selecting.set(false);
+    }
+  }
+
+  protected clearSelection(): void {
+    this.picked.set(new Map());
+    this.matched.set(null);
+    this.said.set('Selection cleared. No systems selected.');
+    const phone = this.pageTickPhone()?.nativeElement;
+    (phone && phone.offsetParent !== null ? phone : this.pageTick()?.nativeElement)?.focus();
+  }
+
+  protected exportChosen(): void {
+    void this.bulkDialog()?.open([...this.picked().values()]);
+  }
+
+  protected openBulk(): void {
+    void this.bulkDialog()?.open(null);
+  }
+
+  protected openMine(): void {
+    void this.bulkDialog()?.openJob();
+  }
+
+  private pick(chosen: readonly SystemListItem[], on: boolean, box: HTMLInputElement): void {
+    const next = new Map(this.picked());
+    let refused = false;
+    for (const system of chosen) {
+      if (!on) {
+        next.delete(system.id);
+      } else if (next.size < MAX_CHOSEN || next.has(system.id)) {
+        next.set(system.id, this.chosen(system));
+      } else {
+        refused = true;
+      }
+    }
+
+    this.picked.set(next);
+    if (refused) {
+      box.checked = chosen.every((system) => next.has(system.id));
+      this.toasts.show(`A bulk export holds at most ${MAX_CHOSEN.toLocaleString('en-US')} systems.`);
+    }
+
+    this.said.set(next.size === 0 ? 'No systems selected.' : `${systems(next.size)} selected.`);
+  }
+
+  private chosen(system: SystemListItem): ChosenSystem {
+    return { id: system.id, name: system.name, classCode: system.classCode, isArchived: system.isArchived };
+  }
+
   protected setQuery(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
   }
@@ -180,6 +366,17 @@ export class SystemsList {
 
   protected classLabel(code: string, count: number | undefined): string {
     return count === undefined ? `Class ${code}` : `Class ${code}, ${count === 0 ? 'no systems' : count === 1 ? '1 system' : `${count} systems`}`;
+  }
+
+  /** The filters as the API takes them. */
+  private listParams(): Record<string, string | boolean> {
+    return {
+      archived: this.archived(),
+      ...(this.settledQuery().trim() ? { q: this.settledQuery().trim() } : {}),
+      ...(this.type() ? { type: this.type() } : {}),
+      ...(this.systemClass() ? { class: this.systemClass()! } : {}),
+      ...(this.settledOwner().trim() ? { owner: this.settledOwner().trim() } : {}),
+    };
   }
 
   private total(params: Record<string, string | boolean>) {
