@@ -10554,9 +10554,9 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _to be filled in: the branch, the base it started from, and the pull request._
-- **Final counts:** _to be filled in._
-- **Divergences:** _to be filled in._
+- **Delivery:** `feature/3c-1-oncall-theme` from main `2483811` (after 3b merged as PR #28), the code base the plan expected. This plan is its own pull request; 3c-2 follows on its own branch.
+- **Final counts:** Core 549, Data 662, Api 727, Export 180, with 0 warnings, including with no Node.js on the PATH. The client has 625 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 75 tests.
+- **Divergences:** none. Every block was applied verbatim, and every fails-first step failed as written. Commit trailers name the model that wrote each commit.
 - **Reviews:** none beyond the review while the plan was written, as Michael chose on 2026-10-05.
 
 ## Next: 3c-2 (bulk export)
