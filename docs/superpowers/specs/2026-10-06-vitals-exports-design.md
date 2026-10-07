@@ -188,6 +188,19 @@ Each phase ends with a pull request that leaves a working app. Each phase is don
 - Storing exports, and an export history beyond the audit log.
 - Per-user themes.
 
+## 7a. Samples approved (2026-10-06)
+
+The samples in `docs/design-samples/sub-project-3/` were approved by Michael on 2026-10-06, together with these choices:
+- **Paper size:** the theme has a Letter or A4 choice, with Letter as the default. It applies to PDF, Word and HTML print styles.
+- **HTML fonts:** HTML exports embed the app's fonts (about 250 KB), so a file looks the same offline. Word names the fonts and falls back to Arial Narrow, Arial and Consolas.
+- **Bulk export** always leaves out attachments and sensitive fields.
+- **The on-call summary** shows each problem's fix, not just its title. The renderer caps contacts, servers and problems so the summary always fits one printed page, and says "and N more in VITALS" when something is cut.
+- **Export theme** is reached from a new account menu on the user's name (Administrators only) until the admin area exists.
+- **The theme's accent** is the dark fill behind white text (default `#111B27`), checked for contrast. Amber and red keep their expiry meaning and can't be themed.
+- **Logos** are PNG or JPEG up to 1 MB.
+- **Page breaks:** none are forced; a heading always stays with what follows it.
+- **After a download** the dialog stays open with "Download again". A slow export can be stopped.
+
 ## 8. Open points for the plans
 
 - **PDF fonts:** MigraDoc needs TTF/OTF files. Decide in 3b which font files the app ships (the `@fontsource` packages ship WOFF/WOFF2), and check their licences (OFL).
