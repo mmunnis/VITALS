@@ -1,0 +1,135 @@
+/* =====================================================================
+   SUB-PROJECT 3c: THE ACCOUNT MENU
+   An Administrator's name in the top bar opens it (the approved sample
+   export-theme.html, "User menu"): the Export theme page and Sign out.
+   ===================================================================== */
+.usermenu { position: relative; }
+.user__btn { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1); border: var(--line) solid transparent; border-radius: var(--r-1); background: transparent; color: var(--c-ink); text-align: left; }
+.user__btn:hover { border-color: var(--c-steel); }
+.user__btn .ico { color: var(--c-steel); transition: transform var(--dur) var(--ease); }
+.user__btn[aria-expanded="true"] .ico { transform: rotate(180deg); }
+.umenu { position: absolute; right: 0; top: calc(100% + var(--s-1)); z-index: 40; width: var(--xmenu-w); max-width: calc(100vw - var(--s-6)); background: var(--c-raised); border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); box-shadow: var(--sh-pop); padding: var(--s-1); animation: pop var(--dur-slow) var(--ease); }
+.umenu [role="menuitem"] { display: flex; align-items: center; gap: var(--s-2); width: 100%; padding: var(--s-2); border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-ink); text-decoration: none; font-size: var(--fs-md); text-align: left; }
+.umenu [role="menuitem"]:hover, .umenu [role="menuitem"]:focus-visible { background: var(--c-link-soft); }
+.umenu [role="menuitem"]:focus-visible { outline-offset: calc(-1 * var(--line-2)); }
+.umenu [aria-current="page"] { font-weight: 600; }
+.umenu [aria-current="page"]::after { content: ""; margin-left: auto; width: var(--lamp); height: var(--lamp); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1); }
+.umenu [aria-disabled="true"] { color: var(--c-steel); cursor: progress; }
+.umenu hr { border: 0; border-top: var(--line) solid var(--c-hairline); margin: var(--s-1) 0; }
+.umenu__k { padding: var(--s-1) var(--s-2); font: 600 var(--fs-3xs)/1.4 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+@media (forced-colors: active) {
+  .umenu [aria-current="page"]::after { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .umenu [role="menuitem"]:focus-visible { outline: var(--line-2) solid CanvasText; }
+}
+
+/* =====================================================================
+   SUB-PROJECT 3c: THE EXPORT THEME PAGE
+   From the approved sample docs/design-samples/sub-project-3/export-theme.html
+   ("EXPORT THEME PAGE"). The preview is drawn with the export's own
+   stylesheet (src/Vitals.Export/Html/export.css), which the page loads.
+   ===================================================================== */
+.tpage { display: grid; grid-template-columns: minmax(0, var(--theme-form-w)) minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+.tform { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.tprev { position: sticky; top: calc(var(--topbar-h) + var(--s-4)); min-width: 0; }
+.adminbadge { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-0) var(--s-2); border: var(--line) solid var(--c-plate-edge); border-radius: var(--r-1); background: var(--c-panel); font: 700 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-ink); vertical-align: middle; }
+.applies { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); align-items: center; font-size: var(--fs-sm); color: var(--c-steel); }
+.applies .ftype { width: auto; min-width: var(--cls-md); height: var(--cls-sm); padding: 0 var(--s-1); }
+.applies .ftype--off { border-style: dashed; color: var(--c-steel); background: transparent; }
+
+/* Logo: a plate that holds the picture, or an empty slot */
+.logo { display: grid; grid-template-columns: var(--logo-slot-w) minmax(0, 1fr); gap: var(--s-3) var(--s-4); align-items: center; }
+.logo .logo__slot { display: grid; place-items: center; width: var(--logo-slot-w); height: var(--logo-slot-h); padding: var(--s-2); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--d-paper); overflow: hidden; }
+/* The slot and the contrast sample carry .doc (they show paper and the theme's accent in either app theme): their own
+   backgrounds outrank the export sheet's .doc rule, which the preview's stylesheet brings in later */
+.logo__slot img { display: block; max-width: 100%; max-height: 100%; }
+.logo .logo__slot.is-empty { border: var(--line-2) dashed var(--c-hairline-strong); background: var(--c-panel); font: 700 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.logo__side { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.logo__name { font: 500 var(--fs-mono)/1.4 var(--f-mono); overflow-wrap: anywhere; }
+
+/* Accent: swatch, hex, presets, and the contrast strip */
+.accent { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.accent__pick { position: relative; width: var(--control-h); height: var(--control-h); border: var(--line) solid var(--c-steel); border-radius: var(--r-1); overflow: hidden; flex: none; }
+.accent__pick input { position: absolute; inset: calc(-1 * var(--s-2)); width: calc(100% + var(--s-4)); height: calc(100% + var(--s-4)); border: 0; padding: 0; cursor: pointer; }
+.accent__pick:has(input:focus-visible) { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+.accent .input { width: calc(var(--control-h) * 3.6); font-family: var(--f-mono); font-size: var(--fs-mono); text-transform: uppercase; }
+.presets { display: flex; gap: var(--s-1); flex-wrap: wrap; align-items: center; }
+.presets__k { font-size: var(--fs-sm); color: var(--c-steel); margin-right: var(--s-1); }
+.preset { display: inline-flex; align-items: center; gap: var(--s-1); height: var(--control-h-sm); padding: 0 var(--s-2) 0 var(--s-1); border: var(--line) solid var(--c-steel); border-radius: var(--r-1); background: var(--c-raised); color: var(--c-ink); font-size: var(--fs-xs); white-space: nowrap; }
+.preset i { width: var(--s-4); height: var(--s-4); border-radius: var(--r-1); border: var(--line) solid var(--c-hairline-strong); }
+.preset:hover { border-color: var(--c-ink); }
+.preset[aria-pressed="true"] { border-color: var(--c-link); box-shadow: inset 0 0 0 var(--line) var(--c-link); background: var(--c-link-soft); }
+.cstrip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); overflow: hidden; background: var(--c-raised); }
+.cstrip .cstrip__sample { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4); background: var(--d-accent); color: var(--d-on-accent); min-width: calc(var(--logo-slot-w) + var(--s-6)); border-right: var(--line-2) solid var(--c-plate-edge); }
+.cstrip__sample b { font: 700 var(--fs-2xl)/0.9 var(--f-label); }
+.cstrip__sample span { font: 700 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.cstrip__txt { padding: var(--s-2) var(--s-4); display: flex; flex-direction: column; justify-content: center; gap: var(--s-0); font-size: var(--fs-sm); min-width: 0; }
+.cstrip__txt strong { font-size: var(--fs-md); }
+.cstrip__txt span { color: var(--c-steel); }
+.cstrip__ratio { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--s-2) var(--s-4); border-left: var(--line) solid var(--c-hairline); min-width: calc(var(--dtag-w) + var(--s-6)); }
+.cstrip__ratio b { font: 700 var(--fs-xl)/1 var(--f-label); font-variant-numeric: tabular-nums; }
+.cstrip__ratio span { font: 700 var(--fs-3xs)/1.4 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.cstrip.is-pass .cstrip__ratio { background: var(--c-go-soft); color: var(--c-go); }
+.cstrip.is-pass .cstrip__ratio b { color: var(--c-ink); }
+.cstrip.is-fail { border-color: var(--c-red); }
+.cstrip.is-fail .cstrip__ratio { background: var(--c-red); color: var(--c-on-red); }
+
+/* Fonts and paper: specimen plates */
+.specpick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); border: 0; padding: 0; margin: 0; min-width: 0; }
+.specpick > legend { padding: 0; margin-bottom: var(--s-2); float: left; width: 100%; grid-column: 1 / -1; }
+.spec { position: relative; display: grid; grid-template-rows: var(--specimen-h) auto; border: var(--line) solid var(--c-steel); border-radius: var(--r-1); background: var(--c-raised); cursor: pointer; overflow: hidden; }
+.spec input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.spec__aa { display: flex; align-items: center; padding: 0 var(--s-3); border-bottom: var(--line) solid var(--c-hairline); background: var(--c-panel); color: var(--c-ink); overflow: hidden; white-space: nowrap; }
+.spec__aa--head { font-weight: 700; font-size: var(--fs-2xl); letter-spacing: 0.005em; }
+.spec__aa--body { font-weight: 400; font-size: var(--fs-md); line-height: 1.4; white-space: normal; }
+.spec__aa--paper { font: 500 var(--fs-md)/1.4 var(--f-mono); }
+.spec__cap { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); font-size: var(--fs-sm); font-weight: 600; }
+.spec__cap small { font-weight: 400; color: var(--c-steel); font-size: var(--fs-xs); }
+.spec__lamp { width: var(--lamp); height: var(--lamp); border: var(--line) solid var(--c-steel); border-radius: var(--r-1); flex: none; }
+.spec:hover { border-color: var(--c-ink); }
+.spec:has(input:checked) { border-color: var(--c-link); box-shadow: inset 0 0 0 var(--line) var(--c-link); }
+.spec:has(input:checked) .spec__cap { background: var(--c-link-soft); }
+.spec:has(input:checked) .spec__lamp { background: var(--c-amber); border-color: var(--c-amber-line); }
+.spec:has(input:focus-visible) { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+
+/* The proof: a sample export page, at reduced size, redrawn as you type */
+.proof { border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); overflow: hidden; background: var(--c-raised); box-shadow: var(--sh-1); }
+.proof__strip { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2) var(--s-4); flex-wrap: wrap; padding: var(--s-2) var(--s-4); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); }
+.proof__strip h2 { font: 700 var(--fs-lg)/1.1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.proof__live { display: inline-flex; align-items: center; gap: var(--s-1); font: 600 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.proof__live::before { content: ""; width: var(--lamp); height: var(--lamp); border-radius: var(--r-1); background: var(--c-go); }
+.proof__live.is-dirty::before { background: var(--c-amber); }
+.proof__desk { overflow: hidden; }
+.proof__desk .d-desk { zoom: var(--preview-zoom); padding: var(--s-6) var(--s-6) var(--s-7); }
+.proof__desk .d-sheet { gap: var(--d-s-5); }
+/* The preview's footer stands in for the page margin */
+.proof .d-pagefoot { display: flex; justify-content: space-between; gap: var(--d-s-4); padding-top: var(--d-s-2); border-top: var(--d-line) solid var(--d-hair); font: 400 var(--d-fs-xs)/1.4 var(--d-f-body); color: var(--d-steel); }
+.proof .d-pagefoot b { font: 500 var(--d-fs-mono-sm)/1.4 var(--d-f-mono); color: var(--d-ink); white-space: nowrap; }
+.proof__foot { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-2) var(--s-4); border-top: var(--line) solid var(--c-hairline); background: var(--c-panel); font-size: var(--fs-sm); color: var(--c-steel); }
+.proof__foot .ico { margin-top: var(--s-0); flex: none; }
+.tsave { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+
+@media (max-width: 1280px) {
+  :root { --theme-form-w: 480px; --preview-zoom: 0.52; }
+}
+@media (max-width: 1100px) {
+  .tpage { grid-template-columns: minmax(0, 1fr); }
+  .tprev { position: static; order: -1; }
+  :root { --preview-zoom: 0.6; }
+}
+@media (max-width: 700px) {
+  :root { --preview-zoom: 0.44; }
+  .logo { grid-template-columns: minmax(0, 1fr); }
+  .cstrip { grid-template-columns: minmax(0, 1fr) auto; }
+  .cstrip__sample { grid-column: 1 / -1; border-right: 0; border-bottom: var(--line-2) solid var(--c-plate-edge); }
+}
+@media (max-width: 520px) {
+  .specpick { grid-template-columns: minmax(0, 1fr); }
+  :root { --preview-zoom: 0.4; }
+  .tsave .btn { flex: 1 1 auto; }
+}
+@media (forced-colors: active) {
+  .spec:has(input:checked), .preset[aria-pressed="true"] { outline: var(--line-3) solid Highlight; outline-offset: calc(-1 * var(--line-3)); }
+  .spec:has(input:checked) .spec__lamp, .proof__live::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .spec:has(input:focus-visible), .accent__pick:has(input:focus-visible) { outline: var(--line-2) solid CanvasText; outline-offset: var(--line-2); }
+  .cstrip__sample { forced-color-adjust: none; }
+}

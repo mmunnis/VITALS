@@ -5,6 +5,7 @@ using Vitals.Api.Http;
 using Vitals.Api.Users;
 using Vitals.Core;
 using Vitals.Export;
+using Vitals.Export.OnCall;
 
 // While the build writes the OpenAPI document, no hosting startup runs (the launch profile's SpaProxy among them).
 var builder = WebApplication.CreateBuilder(BuildTimeDocument.HostArguments(args));
@@ -21,6 +22,7 @@ builder.Services.AddVitalsRequestLimits();
 builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
+builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
 
 var app = builder.Build();
 
@@ -73,6 +75,7 @@ api.MapSecretEndpoints();
 api.MapAuditEndpoints();
 api.MapAttachmentEndpoints();
 api.MapExportEndpoints();
+api.MapExportThemeEndpoints();
 
 // The published Angular client, for every other path that has no file extension.
 app.MapVitalsSpa();

@@ -57,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<ReviewScheduleService>();
         services.TryAddScoped<LookupService>();
         services.TryAddScoped<SettingsService>();
+        services.TryAddScoped<ExportThemeService>();
         services.TryAddScoped<TemplateService>();
         services.TryAddScoped<RecordService>();
         services.TryAddScoped<KnowledgeEntryService>();
@@ -67,6 +68,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<AuditService>();
         services.TryAddScoped<AttachmentService>();
         services.TryAddScoped<ExportBuilder>();
+        services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
         return services;

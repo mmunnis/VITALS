@@ -7,6 +7,7 @@ import { asArray } from '../fields/values';
 import { CLOCK, isoDay } from '../shared/dates';
 import { Icon } from '../shared/icon';
 import { actionFailure } from '../shared/problems';
+import { ExportThemes } from '../settings/export-theme.service';
 import { ToastService } from '../shared/toast.service';
 import { Downloads, type ExportFormat, ExportService, exportStem } from './export.service';
 import { type ShownSection, listOf } from './record-layout';
@@ -111,7 +112,7 @@ function count(n: number, one: string, many: string): string {
             <fieldset class="plain xopts" [disabled]="busy()">
               <fieldset class="fmtpick">
                 <legend class="flabel">Format</legend>
-                @for (f of formats; track f.value) {
+                @for (f of formats(); track f.value) {
                   <label class="fcard">
                     <input type="radio" name="xfmt" [value]="f.value" [checked]="format() === f.value" (change)="choose(f.value)" />
                     <span class="ftype" aria-hidden="true">{{ f.value }}</span>
@@ -200,6 +201,7 @@ function count(n: number, one: string, many: string): string {
 })
 export class ExportDialog {
   private readonly exports = inject(ExportService);
+  private readonly themes = inject(ExportThemes);
   private readonly downloads = inject(Downloads);
   private readonly toasts = inject(ToastService);
   private readonly now = inject(CLOCK);
@@ -216,7 +218,9 @@ export class ExportDialog {
   readonly links = input<readonly RecordLink[]>([]);
   readonly files = input<readonly Attachment[]>([]);
 
-  protected readonly formats = FORMATS;
+  /** The paper exports are made on (the export theme's), for the PDF plate: Letter until the theme is read. */
+  protected readonly paper = computed(() => (this.themes.current()?.paper === 'a4' ? 'A4' : 'Letter'));
+  protected readonly formats = computed(() => FORMATS.map((f) => (f.value === 'pdf' ? { ...f, what: `${this.paper()} pages, with page numbers` } : f)));
   protected readonly format = signal<ExportFormat>('html');
   protected readonly components = signal(true);
   protected readonly knowledge = signal(true);
@@ -235,7 +239,7 @@ export class ExportDialog {
 
   protected readonly busy = computed(() => this.phase() === 'preparing');
   protected readonly isSystem = computed(() => this.record().kind === 'system');
-  protected readonly chosen = computed(() => FORMATS.find((f) => f.value === this.format())!);
+  protected readonly chosen = computed(() => this.formats().find((f) => f.value === this.format())!);
 
   /** Markdown with attachments is a zip of the .md and an attachments folder. */
   protected readonly zipped = computed(() => this.format() === 'md' && this.attachments() && this.files().length > 0);
@@ -403,6 +407,8 @@ export class ExportDialog {
     this.phase.set('choose');
     this.done.set(null);
     this.dialog().nativeElement.showModal();
+    // The theme's paper, for the PDF plate; until it is read (or if it can't be) the plate says Letter, the default.
+    this.themes.ensure().catch(() => undefined);
     // Once the view shows the defaults, so the radio that has the focus is HTML's.
     afterNextRender(() => this.dialog().nativeElement.querySelector<HTMLInputElement>('input[name="xfmt"]:checked')?.focus(), { injector: this.injector });
   }

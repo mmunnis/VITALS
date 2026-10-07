@@ -28,3 +28,14 @@ public sealed record ExportRequest
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
 }
+
+/// <summary>Which file of a record's on-call summary to make (sub-project 3 spec 3c, 4).</summary>
+public sealed record OnCallExportRequest
+{
+    /// <summary>html, pdf, docx or md (an on-call summary has no JSON).</summary>
+    public string? Format { get; init; }
+
+    /// <summary>Members this version doesn't know: each is refused, at its name, rather than ignored.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Unknown { get; init; }
+}

@@ -31,7 +31,7 @@ public static class HtmlRenderer
         return new Writer(document, theme).Write();
     }
 
-    private sealed class Writer(ExportDocument document, ExportTheme theme)
+    internal sealed class Writer(ExportDocument document, ExportTheme theme)
     {
         private readonly StringBuilder _out = new();
         private int _cards;
@@ -297,7 +297,7 @@ public static class HtmlRenderer
             + string.Concat(rows.Select(r => $"<tr><th scope=\"row\">{E(r.Label)}</th><td>{Value(r.Value)}{(r.Note is { Length: > 0 } note ? $" <small>· {E(note)}</small>" : string.Empty)}</td></tr>"))
             + "</tbody></table>\n";
 
-        private string Table(TableBlock table)
+        internal static string Table(TableBlock table)
         {
             var html = new StringBuilder("<table class=\"d-table d-table--stack\">");
             var headed = table.Columns.Any(c => c.Header.Length > 0);
@@ -436,12 +436,15 @@ public static class HtmlRenderer
                 $"<li><span class=\"d-ftype\" aria-hidden=\"true\">{E(ExportImages.Extension(f.FileName))}</span><span><span class=\"d-mono\">{E(f.FileName)}</span><small>{E(ExportWording.FileFacts(f))}</small></span><span class=\"d-files__where\">{E(ExportWording.NotCarried(f))}</span></li>"))
             + "</ul>\n";
 
-        /// <summary>Runs as HTML: each piece of text encoded, styles as the sample's elements, links to checked addresses only.</summary>
+        /// <summary>
+        /// Runs as HTML: each piece of text encoded, styles as the sample's elements, links to checked addresses only (a
+        /// link to anything else is its text).
+        /// </summary>
         /// <remarks>
         /// Secondary text is small print after something else, or quiet text on its own ("None"). In a table, data in the
         /// monospaced font (a host name, a phone number) keeps to one line.
         /// </remarks>
-        private static string Inlines(IReadOnlyList<ExportInline> inlines, bool inTable = false)
+        internal static string Inlines(IReadOnlyList<ExportInline> inlines, bool inTable = false)
         {
             var html = new StringBuilder();
             for (var i = 0; i < inlines.Count; i++)
@@ -452,7 +455,8 @@ public static class HtmlRenderer
                     TextRun { Style: TextStyle.Muted } alone when i == 0 => $"<span class=\"d-muted\">{E(alone.Text)}</span>",
                     TextRun mono when inTable && mono.Style == TextStyle.Mono && !mono.Text.Contains(' ', StringComparison.Ordinal) && mono.Text.Length <= 40 => $"<span class=\"d-mono d-nowrap\">{E(mono.Text)}</span>",
                     TextRun run => Styled(E(run.Text), run.Style),
-                    LinkRun link => Styled($"<a{((link.Style & TextStyle.Mono) != 0 ? " class=\"d-mono\"" : string.Empty)} href=\"{E(link.Href)}\" rel=\"noreferrer\">{E(link.Text)}</a>", link.Style & ~TextStyle.Mono),
+                    LinkRun link when ExportValues.SafeHref(link.Href) is not null => Styled($"<a{((link.Style & TextStyle.Mono) != 0 ? " class=\"d-mono\"" : string.Empty)} href=\"{E(link.Href)}\" rel=\"noreferrer\">{E(link.Text)}</a>", link.Style & ~TextStyle.Mono),
+                    LinkRun unsafeLink => Styled(E(unsafeLink.Text), unsafeLink.Style),
                     LineBreak => "<br>",
                     _ => string.Empty,
                 });

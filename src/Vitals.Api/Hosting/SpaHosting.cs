@@ -20,6 +20,9 @@ public static partial class SpaHosting
 
     public const string IndexFile = "index.html";
 
+    /// <summary>The export stylesheet, built unhashed for the Export theme page's preview (angular.json, bundle "export-preview").</summary>
+    public const string ExportPreviewFile = "export-preview.css";
+
     public static IServiceCollection AddVitalsSpa(this IServiceCollection services) =>
         services.Configure<RouteOptions>(options => options.SetParameterPolicy<SpaRouteConstraint>(RouteConstraint));
 
@@ -50,15 +53,16 @@ public static partial class SpaHosting
         app.Environment.WebRootFileProvider is not NullFileProvider && app.Environment.WebRootFileProvider.GetFileInfo(IndexFile).Exists;
 
     /// <summary>
-    /// The Cache-Control a file of the client gets, by its path under wwwroot: none for index.html, a year for the
-    /// build's own hashed outputs (<c>main-</c>, <c>chunk-</c>, <c>styles-</c> and <c>polyfills-</c> files in the root,
-    /// and the hashed files under <c>media/</c>), the browser's own rules for anything else, such as a hand-named
-    /// <c>logo-DARKMODE.svg</c> that could change under the same name.
+    /// The Cache-Control a file of the client gets, by its path under wwwroot: none for index.html and for
+    /// export-preview.css (the export stylesheet the Export theme page links, unhashed, so a new version must be fetched
+    /// again), a year for the build's own hashed outputs (<c>main-</c>, <c>chunk-</c>, <c>styles-</c> and
+    /// <c>polyfills-</c> files in the root, and the hashed files under <c>media/</c>), the browser's own rules for
+    /// anything else, such as a hand-named <c>logo-DARKMODE.svg</c> that could change under the same name.
     /// </summary>
     public static string? CacheControlFor(string relativePath)
     {
         var path = relativePath.TrimStart('/');
-        return string.Equals(path, IndexFile, StringComparison.OrdinalIgnoreCase) ? "no-cache"
+        return string.Equals(path, IndexFile, StringComparison.OrdinalIgnoreCase) || string.Equals(path, ExportPreviewFile, StringComparison.OrdinalIgnoreCase) ? "no-cache"
             : BuildOutput().IsMatch(path) ? "public, max-age=31536000, immutable"
             : null;
     }

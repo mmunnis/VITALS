@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { authGuard, signedOutGuard } from './auth/auth.guard';
+import { adminGuard, authGuard, signedOutGuard } from './auth/auth.guard';
 import { Placeholder } from './shell/placeholder';
 import { unsavedChangesGuard } from './shared/unsaved-changes';
 import { Shell } from './shell/shell';
@@ -39,6 +39,13 @@ export const routes: Routes = [
         title: 'Knowledge entry',
       },
       { path: 'search', component: Placeholder, data: { heading: 'Search' }, title: 'Search' },
+      {
+        path: 'settings/export-theme',
+        loadComponent: () => import('./settings/export-theme-page').then((m) => m.ExportThemePage),
+        canActivate: [adminGuard],
+        canDeactivate: [unsavedChangesGuard],
+        title: 'Export theme',
+      },
     ],
   },
   { path: '**', redirectTo: '' },

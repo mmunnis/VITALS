@@ -9,11 +9,16 @@ import { ThemeSwitch } from '../preferences/theme-switch';
 import { Toasts } from '../shared/toasts';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 
-/** The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. */
+/**
+ * The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. An
+ * Administrator's name is an account menu (sub-project 3 spec 7a, the approved sample export-theme.html) holding the
+ * Export theme page and Sign out, until the admin area exists; everyone else has a Sign out button.
+ */
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:click)': 'clickedOutside($event)' },
   template: `
     <div class="app">
       <a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
@@ -46,16 +51,59 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
           <div class="topbar__spacer"></div>
           <app-theme-switch />
           @if (auth.user(); as user) {
-            <div class="user">
-              <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-              <span class="user__txt" aria-hidden="true">
-                <span class="user__name">{{ user.displayName }}</span>
-                <span class="user__role">{{ role() }}</span>
-              </span>
-              <span class="sr-only">Signed in as {{ user.displayName }}, {{ role() }}</span>
-            </div>
+            @if (isAdmin()) {
+              <div class="user usermenu" #userMenu>
+                <button
+                  class="user__btn"
+                  type="button"
+                  id="account-button"
+                  #accountButton
+                  aria-haspopup="menu"
+                  aria-controls="account-menu"
+                  [attr.aria-label]="user.displayName + ', ' + role() + ', account menu'"
+                  [attr.aria-expanded]="menuOpen()"
+                  (click)="toggleMenu()"
+                  (keydown)="buttonKey($event)"
+                >
+                  <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+                  <span class="user__txt">
+                    <span class="user__name">{{ user.displayName }}</span>
+                    <span class="user__role">{{ role() }}</span>
+                  </span>
+                  <svg class="ico ico--xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                @if (menuOpen()) {
+                  <div class="umenu" id="account-menu" role="menu" tabindex="-1" aria-labelledby="account-button" (keydown)="menuKey($event)">
+                    <div role="group" aria-label="Administration">
+                      <p class="umenu__k" aria-hidden="true">Administration</p>
+                      <a role="menuitem" routerLink="/settings/export-theme" tabindex="-1" [attr.aria-current]="onThemePage() ? 'page' : null" (click)="closeMenu(false)">
+                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.6-4-8.3-9-8.3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>
+                        Export theme
+                      </a>
+                    </div>
+                    <hr role="separator">
+                    <!-- While signing out the item stays focusable (aria-disabled), so the arrow keys still reach it. -->
+                    <button role="menuitem" type="button" tabindex="-1" [attr.aria-disabled]="signingOut() ? 'true' : null" (click)="closeMenu(false); signOut()">
+                      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg>
+                      Sign out
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="user">
+                <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+                <span class="user__txt" aria-hidden="true">
+                  <span class="user__name">{{ user.displayName }}</span>
+                  <span class="user__role">{{ role() }}</span>
+                </span>
+                <span class="sr-only">Signed in as {{ user.displayName }}, {{ role() }}</span>
+              </div>
+            }
           }
-          <button class="btn btn--sm" type="button" [disabled]="signingOut()" (click)="signOut()">Sign out</button>
+          @if (!isAdmin()) {
+            <button class="btn btn--sm" type="button" [disabled]="signingOut()" (click)="signOut()">Sign out</button>
+          }
         </header>
         <main class="content" id="main" tabindex="-1" #main>
           <router-outlet />
@@ -146,7 +194,18 @@ export class Shell {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
+  private readonly userMenu = viewChild<ElementRef<HTMLElement>>('userMenu');
+  private readonly accountButton = viewChild<ElementRef<HTMLButtonElement>>('accountButton');
+
   protected readonly signingOut = signal(false);
+
+  /** Administrators' account menu, open or not. */
+  protected readonly menuOpen = signal(false);
+
+  protected readonly isAdmin = computed(() => this.auth.user()?.roles.includes('Administrator') ?? false);
+
+  private readonly url = signal(this.router.url);
+  protected readonly onThemePage = computed(() => pathOf(this.url()) === '/settings/export-theme');
 
   constructor() {
     // A screen change is silent for a screen reader user unless focus moves: put it on the new screen's heading
@@ -159,6 +218,7 @@ export class Shell {
         takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe((event) => {
+        this.url.set(event.urlAfterRedirects);
         const path = pathOf(event.urlAfterRedirects);
         const sameScreen = path === screen;
         screen = path;
@@ -183,6 +243,65 @@ export class Shell {
 
   /** The highest role the user holds (the API lists them lowest first). */
   protected readonly role = computed(() => this.auth.user()?.roles.at(-1) ?? 'No role');
+
+  protected toggleMenu(): void {
+    if (this.menuOpen()) {
+      this.closeMenu(false);
+    } else {
+      this.openMenu('first');
+    }
+  }
+
+  /** The menu opens with its first item focused (its last, from the up arrow), as the sample's menus do. */
+  private openMenu(focus: 'first' | 'last'): void {
+    this.menuOpen.set(true);
+    afterNextRender(() => (focus === 'first' ? this.items()[0] : this.items().at(-1))?.focus(), { injector: this.injector });
+  }
+
+  /** Closes the menu; `back` returns the focus to the button (Escape), a click elsewhere leaves it where it went. */
+  protected closeMenu(back: boolean): void {
+    if (!this.menuOpen()) {
+      return;
+    }
+
+    this.menuOpen.set(false);
+    if (back) {
+      this.accountButton()?.nativeElement.focus();
+    }
+  }
+
+  protected buttonKey(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
+    }
+  }
+
+  /** Arrow keys, Home and End move through the items; Escape closes and goes back to the button; Tab closes. */
+  protected menuKey(event: KeyboardEvent): void {
+    const items = this.items();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const move = { ArrowDown: at + 1, ArrowUp: at - 1 + items.length, Home: 0, End: items.length - 1 }[event.key];
+    if (move !== undefined) {
+      event.preventDefault();
+      items[move % items.length]?.focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeMenu(true);
+    } else if (event.key === 'Tab') {
+      this.closeMenu(false);
+    }
+  }
+
+  protected clickedOutside(event: MouseEvent): void {
+    if (this.menuOpen() && !this.userMenu()?.nativeElement.contains(event.target as Node)) {
+      this.closeMenu(false);
+    }
+  }
+
+  private items(): HTMLElement[] {
+    return [...(this.userMenu()?.nativeElement.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  }
 
   /** The skip link is a button in disguise: a "#main" link would make the router reload the page from the base address. */
   protected skipToContent(event: Event): void {

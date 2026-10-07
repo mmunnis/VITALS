@@ -11,6 +11,10 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return inject(Router).createUrlTree(['/sign-in'], { queryParams: { returnUrl: state.url } });
 };
 
+/** Screens for Administrators only (the Export theme page): anyone else goes to the start page. */
+export const adminGuard: CanActivateFn = () =>
+  inject(AuthService).user()?.roles.includes('Administrator') ? true : inject(Router).createUrlTree(['/']);
+
 /** The sign-in page itself: a user who is already signed in goes to the app. */
 export const signedOutGuard: CanActivateFn = () =>
   inject(AuthService).isSignedIn() ? inject(Router).createUrlTree(['/']) : true;

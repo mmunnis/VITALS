@@ -521,6 +521,7 @@ describe('RecordPage: Mark reviewed', () => {
     const exportButton = [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Export')!;
     expect(exportButton.getAttribute('aria-haspopup')).toBe('dialog');
     exportButton.click();
+    http.expectOne('/api/v1/settings/export-theme').flush({ organizationName: null, logo: null, accent: '#111B27', headingFont: 'Barlow Condensed', bodyFont: 'Public Sans', footerLine: null, paper: 'letter', version: 0 });
     await harness.fixture.whenStable();
 
     const dialog = page.querySelector('app-export-dialog dialog')!;

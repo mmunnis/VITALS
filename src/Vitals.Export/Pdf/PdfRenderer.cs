@@ -27,7 +27,10 @@ public static class PdfRenderer
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(theme);
         PdfFonts.Register();
-        return new(ExportFileNames.For(document.Title.Name, document.Facts.Day, "pdf"), ContentType, new Writer(document, theme).Write());
+        lock (PdfFonts.Layout)
+        {
+            return new(ExportFileNames.For(document.Title.Name, document.Facts.Day, "pdf"), ContentType, new Writer(document, theme).Write());
+        }
     }
 
     /// <summary>One export's layout. Sizes are points: the sample's pixels times 0.75.</summary>
@@ -1633,66 +1636,8 @@ public static class PdfRenderer
             return text;
         }
 
-        /// <summary>
-        /// Text into a run, each character in a face that can draw it: the run's own face, else Martian Mono (which also has
-        /// Cyrillic, arrows and check marks), else "?" (PDFsharp would draw a box the width of nothing, over the next
-        /// letter). Break points (zero-width spaces) are kept: PDFsharp breaks lines there and draws nothing.
-        /// </summary>
-        private void Fill(FormattedText run, string text)
-        {
-            var face = PdfFonts.FaceOf(string.IsNullOrEmpty(run.Font.Name) ? _body : run.Font.Name, run.Font.Bold);
-            var mono = PdfFonts.FaceOf(Mono, run.Font.Bold);
-            var plain = new System.Text.StringBuilder();
-            var fallback = new System.Text.StringBuilder();
-            void Flush()
-            {
-                if (plain.Length > 0)
-                {
-                    run.AddText(plain.ToString());
-                    plain.Clear();
-                }
-
-                if (fallback.Length > 0)
-                {
-                    run.AddFormattedText(fallback.ToString()).Font.Name = Mono;
-                    fallback.Clear();
-                }
-            }
-
-            for (var i = 0; i < text.Length; i++)
-            {
-                var point = char.ConvertToUtf32(text, i);
-                var character = char.ConvertFromUtf32(point);
-                i += character.Length - 1;
-                if (point is 0x200B or ' ' || PdfFonts.Covers(face, point))
-                {
-                    if (fallback.Length > 0)
-                    {
-                        Flush();
-                    }
-
-                    plain.Append(character);
-                }
-                else
-                {
-                    if (plain.Length > 0)
-                    {
-                        Flush();
-                    }
-
-                    if (PdfFonts.Covers(mono, point))
-                    {
-                        fallback.Append(character);
-                    }
-                    else
-                    {
-                        plain.Append('?');
-                    }
-                }
-            }
-
-            Flush();
-        }
+        /// <summary>Text into a run, each character in a face that can draw it (<see cref="PdfRuns.Fill"/>).</summary>
+        private void Fill(FormattedText run, string text) => PdfRuns.Fill(run, text, _body);
 
         /// <summary>A label: the heading font's semibold, small capitals in the steel colour.</summary>
         private Paragraph Label(Paragraph paragraph, string text)

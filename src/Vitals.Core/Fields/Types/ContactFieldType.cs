@@ -117,12 +117,13 @@ public sealed class ContactFieldType : FieldTypeBase<NoSettings>
             ]))
             .ToList());
 
-    private static bool IsInternal(JsonNode? contact) => contact is JsonObject o && o["isInternal"] is JsonValue flag && JsonRead.IsBoolean(flag) && flag.GetValue<bool>();
+    /// <summary>Whether the contact works for the organization (the panel's "Internal"; "External" otherwise).</summary>
+    public static bool IsInternal(JsonNode? contact) => contact is JsonObject o && o["isInternal"] is JsonValue flag && JsonRead.IsBoolean(flag) && flag.GetValue<bool>();
 
     private static TextRun? Phone(JsonNode? contact) => ObjectValue.Str(contact, "phone") is { Length: > 0 } phone ? new TextRun(phone, TextStyle.Mono) : null;
 
     /// <summary>The email as a mailto link, or else the directory or portal address as a link named by its host.</summary>
-    private static ExportInline? Reach(JsonNode? contact)
+    public static ExportInline? Reach(JsonNode? contact)
     {
         if (ObjectValue.Str(contact, "email") is { Length: > 0 } email)
         {

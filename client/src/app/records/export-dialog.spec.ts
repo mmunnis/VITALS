@@ -6,6 +6,7 @@ import type { Attachment, RecordResponse } from '../api/types';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { provideFieldTypes } from '../fields/field-types';
 import { CLOCK } from '../shared/dates';
+import { DEFAULT_THEME, ExportThemes } from '../settings/export-theme.service';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
 import { ExportDialog } from './export-dialog';
@@ -61,11 +62,12 @@ describe('the export dialog', () => {
 
   afterEach(() => http.verify());
 
-  async function open(change?: (host: Host) => void) {
+  async function open(change?: (host: Host) => void, paper: 'letter' | 'a4' = 'letter') {
     const fixture = TestBed.createComponent(Host);
     change?.(fixture.componentInstance);
     await fixture.whenStable();
     fixture.componentInstance.dialog().open();
+    http.match('/api/v1/settings/export-theme').forEach((request) => request.flush({ ...DEFAULT_THEME, paper, version: 0 }));
     await fixture.whenStable();
     const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('dialog.xdlg')!;
     return { fixture, dialog };
@@ -115,6 +117,17 @@ describe('the export dialog', () => {
     expect(lines(dialog)[1]).toBe('Sensitive notice At the top of the file');
     expect(lines(dialog)[2]).toBe('6 sections, in template order Overview, Environments, Support contacts, Vendor, Certificates and secrets, Operations');
     expect(lines(dialog)).not.toContain('Certificates and secrets , left out Left out; the file says so');
+  });
+
+  it('says a PDF’s pages are the export theme’s paper, reading the theme once', async () => {
+    const { fixture, dialog } = await open(undefined, 'a4');
+
+    dialog.querySelector<HTMLInputElement>('input[value="pdf"]')!.click();
+    await fixture.whenStable();
+    expect(words(dialog.querySelector('.xlabel__what'))).toBe('A4 pages, with page numbers');
+    fixture.componentInstance.dialog().open();
+    http.expectNone('/api/v1/settings/export-theme');
+    expect(TestBed.inject(ExportThemes).current()?.paper).toBe('a4');
   });
 
   it('says what a PDF and a Word file hold, and that a PDF repeats the sensitive notice on every page', async () => {

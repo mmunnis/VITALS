@@ -33,7 +33,7 @@ public static class DocxRenderer
     }
 
     /// <summary>One export's document. Sizes are twips (twentieths of a point) and half-points, as WordprocessingML has them.</summary>
-    private sealed class Writer
+    internal sealed class Writer
     {
         private const long EmuPerPixel = 9525;
         private const long EmuPerTwip = 635;
@@ -989,7 +989,7 @@ public static class DocxRenderer
         }
 
         /// <summary>Run properties in schema order: font, bold, caps, colour, size, border, shading.</summary>
-        private static RunProperties Props(string? font = null, int? size = null, bool? bold = null, bool caps = false, string? color = null, string? fill = null, bool border = false)
+        internal static RunProperties Props(string? font = null, int? size = null, bool? bold = null, bool caps = false, string? color = null, string? fill = null, bool border = false)
         {
             var properties = new RunProperties();
             if (font is not null)
@@ -1031,7 +1031,7 @@ public static class DocxRenderer
         }
 
         /// <summary>A run of text, kept as written: XML can't hold control characters, so they are dropped.</summary>
-        private static Run Text(string text, RunProperties? properties = null)
+        internal static Run Text(string text, RunProperties? properties = null)
         {
             var run = new Run(new Text(Printed.Clean(text)) { Space = SpaceProcessingModeValues.Preserve });
             if (properties is not null)
@@ -1050,7 +1050,7 @@ public static class DocxRenderer
             new(new ParagraphProperties(new SpacingBetweenLines { Before = "0", After = "0", Line = "200", LineRule = LineSpacingRuleValues.Exact }));
 
         /// <summary>A table of fixed column widths, in twips, in a style of the file's.</summary>
-        private static Table NewTable(string? style, int[] widths)
+        internal static Table NewTable(string? style, int[] widths)
         {
             var properties = new TableProperties(
                 new TableWidth { Width = widths.Sum().ToString(CultureInfo.InvariantCulture), Type = TableWidthUnitValues.Dxa },
@@ -1075,7 +1075,7 @@ public static class DocxRenderer
                 new RightBorder { Val = style, Size = size, Space = 0, Color = color });
         }
 
-        private static TableCell Cell(
+        internal static TableCell Cell(
             int width,
             IEnumerable<OpenXmlElement> content,
             int span = 1,
@@ -1182,6 +1182,6 @@ public static class DocxRenderer
 
         private static string Bookmark(int number) => $"vitals_s{number}";
 
-        private static int Twips(double mm) => (int)Math.Round(mm * 1440 / 25.4);
+        internal static int Twips(double mm) => (int)Math.Round(mm * 1440 / 25.4);
     }
 }
