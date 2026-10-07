@@ -54,12 +54,12 @@ for (const theme of ['Light', 'Dark'] as const) {
   }
 }
 
-test('the keyboard moves through the Systems list’s filters in order, then into the rows', async ({ page }) => {
+test('the keyboard moves through the Systems list’s filters in order, then the page’s tick, then into the rows', async ({ page }) => {
   await signIn(page);
   await page.getByLabel('Name or alias').focus();
 
   const order: string[] = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
@@ -75,8 +75,9 @@ test('the keyboard moves through the Systems list’s filters in order, then int
     'Class D, no systems',
     'f-owner',
     'Show archived',
+    'Select the 6 systems on this page',
+    'Select Active Directory',
     'Active Directory',
-    'Harbor HR',
   ]);
 });
 
