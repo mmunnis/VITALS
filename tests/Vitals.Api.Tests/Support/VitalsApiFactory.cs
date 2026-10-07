@@ -56,6 +56,7 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
         // The launch profiles turn on SpaProxy, and spa.proxy.json is copied next to the tests: never let a test host start the Angular dev server.
         builder.UseSetting(WebHostDefaults.PreventHostingStartupKey, "true");
         builder.UseSetting("Api:Limits:UnsafeRequestsPerWindow", "100000");
+        builder.UseSetting("Api:Limits:SearchRequestsPerWindow", "100000");
         builder.UseSetting("Secrets:ActiveKeyId", SecretKeyId);
         builder.UseSetting($"Secrets:Keys:{SecretKeyId}", SecretKey);
     }

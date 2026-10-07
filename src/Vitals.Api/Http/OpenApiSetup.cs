@@ -82,6 +82,7 @@ public static class OpenApiSetup
                 }
 
                 ListAuditFilters(operation, metadata);
+                ListSearchKinds(operation, metadata);
                 return Task.CompletedTask;
             });
         });
@@ -109,6 +110,28 @@ public static class OpenApiSetup
             {
                 parameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. names.Select(n => (JsonNode)JsonValue.Create(n)!)] };
             }
+        }
+    }
+
+    /// <summary>The search's <c>kind</c> filter lists the kinds of hit it accepts; it stays strings in the handler, so a wrong one gets a 400 that says what to use.</summary>
+    private static void ListSearchKinds(OpenApiOperation operation, IEnumerable<object> metadata)
+    {
+        if (metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName != SearchEndpoints.SearchName || operation.Parameters is null)
+        {
+            return;
+        }
+
+        foreach (var parameter in operation.Parameters.OfType<OpenApiParameter>().Where(p => p.Name == "kind"))
+        {
+            parameter.Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Enum = [.. Enum.GetNames<Core.Search.SearchHitKind>().Select(n => (JsonNode)JsonValue.Create(JsonNamingPolicy.CamelCase.ConvertName(n))!)],
+                },
+            };
         }
     }
 

@@ -799,6 +799,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Searches every system, component, field value, knowledge entry and attachment, best match first. q: words (typos and partial words forgiven from 4 letters), "quoted phrases" and -excluded words, at most 200 characters; host names, IP addresses, KB numbers and thumbprints are matched exactly, first. Filters (each may repeat; any of its values, all filters together): kind (system, component, field, knowledgeEntry, attachment), type, class, template (ids), owner, environment; archived=true includes archived records. Counts per filter value, and rebuilding when this server's index is being rebuilt. */
+        get: operations["Search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. */
+        get: operations["QuickSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks every server to rebuild its search index from the database (each does within a few seconds, then catches up). Searches meanwhile answer from what is there and say rebuilding. */
+        post: operations["RebuildSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1243,6 +1294,17 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        QuickHostResponse: {
+            host: string;
+            hit: components["schemas"]["SearchHitResponse"];
+        };
+        QuickSearchResponse: {
+            records: components["schemas"]["SearchHitResponse"][];
+            knowledge: components["schemas"]["SearchHitResponse"][];
+            hosts: components["schemas"]["QuickHostResponse"][];
+            attachments: components["schemas"]["SearchHitResponse"][];
+            rebuilding: boolean;
+        };
         /** @enum {string} */
         RecordKind: "system" | "component";
         RecordLinkResponse: {
@@ -1363,6 +1425,91 @@ export interface components {
             reviewedAt: string;
             reviewedBy: string;
             note: null | string;
+        };
+        SearchAttachmentResponse: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            /** Format: int32 */
+            page: null | number;
+            pageName: null | string;
+        };
+        SearchCountResponse: {
+            value: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+        };
+        SearchCountsResponse: {
+            kind: components["schemas"]["SearchCountResponse"][];
+            type: components["schemas"]["SearchCountResponse"][];
+            class: components["schemas"]["SearchCountResponse"][];
+            template: components["schemas"]["SearchCountResponse"][];
+            owner: components["schemas"]["SearchCountResponse"][];
+            environment: components["schemas"]["SearchCountResponse"][];
+            archived: components["schemas"]["SearchCountResponse"][];
+        };
+        SearchFieldResponse: {
+            key: string;
+            label: string;
+            section: null | string;
+            type: string;
+            /** Format: uuid */
+            itemId: null | string;
+        };
+        /** @enum {string} */
+        SearchHitKind: "system" | "component" | "field" | "knowledgeEntry" | "attachment";
+        SearchHitResponse: {
+            id: string;
+            kind: components["schemas"]["SearchHitKind"];
+            title: string;
+            record: components["schemas"]["SearchRecordResponse"];
+            field: null | components["schemas"]["SearchFieldResponse"];
+            knowledge: null | components["schemas"]["SearchKnowledgeResponse"];
+            attachment: null | components["schemas"]["SearchAttachmentResponse"];
+            snippet: string;
+            reason: string;
+            exact: boolean;
+            /** Format: int32 */
+            strength: number;
+        };
+        SearchKnowledgeResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            displayNumber: string;
+        };
+        SearchRebuildResponse: {
+            /** Format: int64 */
+            generation: number;
+        };
+        SearchRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["RecordKind"];
+            /** Format: uuid */
+            systemId: string;
+            systemName: string;
+            /** Format: uuid */
+            parentComponentId: null | string;
+            parentComponentName: null | string;
+            classCode: null | string;
+            isArchived: boolean;
+        };
+        SearchResponse: {
+            hits: components["schemas"]["SearchHitResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            counts: components["schemas"]["SearchCountsResponse"];
+            rebuilding: boolean;
+            /** Format: int32 */
+            ignoredWords: number;
         };
         SectionDefinition: {
             key: string;
@@ -5799,6 +5946,187 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+        };
+    };
+    Search: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: ("system" | "component" | "field" | "knowledgeEntry" | "attachment")[];
+                type?: string[];
+                class?: string[];
+                template?: string[];
+                owner?: string[];
+                environment?: string[];
+                archived?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    QuickSearch: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickSearchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RebuildSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchRebuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

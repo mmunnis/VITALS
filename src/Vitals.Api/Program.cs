@@ -86,6 +86,7 @@ api.MapAttachmentEndpoints();
 api.MapExportEndpoints();
 api.MapExportThemeEndpoints();
 api.MapBulkExportEndpoints();
+api.MapSearchEndpoints();
 
 // The published Angular client, for every other path that has no file extension.
 app.MapVitalsSpa();

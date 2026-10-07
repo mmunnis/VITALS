@@ -238,6 +238,17 @@ public class BuildTimeDocumentTests
         Assert.Equal("string", QueryParameter("entityType")["schema"]!["type"]!.GetValue<string>());
     }
 
+    [Fact]
+    public void The_searchs_kind_filter_lists_the_kinds_of_hit()
+    {
+        var kind = Document()["paths"]!["/api/v1/search"]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "kind")!;
+
+        Assert.Equal("array", kind["schema"]!["type"]!.GetValue<string>());
+        Assert.Equal(
+            new[] { "system", "component", "field", "knowledgeEntry", "attachment" },
+            kind["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+    }
+
     private static JsonNode QueryParameter(string name) =>
         Document()["paths"]!["/api/v1/audit"]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == name)!;
 
