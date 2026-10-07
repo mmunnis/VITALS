@@ -4,11 +4,13 @@ namespace Vitals.Core.Export;
 public static class ExportFormats
 {
     /// <summary>The names a client sends, in the order the dialog offers them.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["html", "md", "json"];
+    public static IReadOnlyList<string> Names { get; } = ["html", "pdf", "docx", "md", "json"];
 
     public static string Name(ExportFormat format) => format switch
     {
         ExportFormat.Html => "html",
+        ExportFormat.Pdf => "pdf",
+        ExportFormat.Word => "docx",
         ExportFormat.Markdown => "md",
         ExportFormat.Json => "json",
         _ => throw new ArgumentOutOfRangeException(nameof(format)),
@@ -18,15 +20,19 @@ public static class ExportFormats
     public static ExportFormat? Parse(string? name) => name?.Trim().ToLowerInvariant() switch
     {
         "html" => ExportFormat.Html,
+        "pdf" => ExportFormat.Pdf,
+        "docx" => ExportFormat.Word,
         "md" => ExportFormat.Markdown,
         "json" => ExportFormat.Json,
         _ => null,
     };
 
-    /// <summary>"HTML", "Markdown", "JSON".</summary>
+    /// <summary>"HTML", "PDF", "Word", "Markdown", "JSON".</summary>
     public static string Label(ExportFormat format) => format switch
     {
         ExportFormat.Html => "HTML",
+        ExportFormat.Pdf => "PDF",
+        ExportFormat.Word => "Word",
         ExportFormat.Markdown => "Markdown",
         ExportFormat.Json => "JSON",
         _ => throw new ArgumentOutOfRangeException(nameof(format)),

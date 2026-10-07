@@ -88,6 +88,18 @@ public static class ExportImages
 
     public static bool IsImageType(string contentType) => ImageTypes.Contains(contentType);
 
+    /// <summary>
+    /// Whether <paramref name="format"/> shows an image of this type in place: HTML and Markdown every type above, Word
+    /// PNG, JPEG and GIF, PDF PNG and JPEG (PDFsharp reads no other), JSON none. Any other image is listed by name.
+    /// </summary>
+    public static bool ShowsInPlace(ExportFormat format, string contentType) => format switch
+    {
+        ExportFormat.Html or ExportFormat.Markdown => IsImageType(contentType),
+        ExportFormat.Word => contentType is "image/png" or "image/jpeg" or "image/gif",
+        ExportFormat.Pdf => contentType is "image/png" or "image/jpeg",
+        _ => false,
+    };
+
     /// <summary>The kind of file people read: "PNG image", "PDF", "Word document".</summary>
     public static string Describe(string fileName, string contentType)
     {

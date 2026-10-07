@@ -131,7 +131,7 @@ public class ExportEndpointsTests(SampleDataFactory samples) : IClassFixture<Sam
 
     [Theory]
     [InlineData("{}")]
-    [InlineData("""{"format":"pdf"}""")]
+    [InlineData("""{"format":"rtf"}""")]
     [InlineData("""{"format":" "}""")]
     public async Task A_missing_or_unknown_format_is_a_400_at_format(string body)
     {
@@ -139,7 +139,7 @@ public class ExportEndpointsTests(SampleDataFactory samples) : IClassFixture<Sam
 
         var response = await reader.Client.PostAsync($"/api/v1/records/{await samples.IdAsync(SampleData.HarborHr)}/export", RecordApi.RawJson(body));
 
-        Assert.Equal(["Choose a format: html, md, json."], (await response.ErrorsAsync())["format"]);
+        Assert.Equal(["Choose a format: html, pdf, docx, md, json."], (await response.ErrorsAsync())["format"]);
     }
 
     [Fact]
