@@ -514,6 +514,26 @@ describe('RecordPage: Mark reviewed', () => {
     expect(editLink(await open())).toBeUndefined();
   });
 
+  it('offers “Export” to Readers too, which opens the export dialog for the record', async () => {
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    const page = await open();
+
+    const exportButton = [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Export')!;
+    expect(exportButton.getAttribute('aria-haspopup')).toBe('dialog');
+    exportButton.click();
+    await harness.fixture.whenStable();
+
+    const dialog = page.querySelector('app-export-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('h2'))).toBe('Export Harbor HR');
+  });
+
+  it('puts “Export” just before “Edit” in an Editor’s toolbar', async () => {
+    const page = await open();
+
+    expect([...page.querySelectorAll('.toolbar .actions .btn')].map((b) => b.textContent?.trim())).toEqual(['Archive system', 'Mark reviewed', 'Add component', 'Add knowledge entry', 'Export', 'Edit']);
+  });
+
   it('asks for an optional note and says when the next review will be due', async () => {
     const page = await open();
 

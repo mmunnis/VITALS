@@ -1,0 +1,111 @@
+/* =====================================================================
+   SUB-PROJECT 3a: THE EXPORT DIALOG
+   From the approved sample docs/design-samples/sub-project-3/export-dialog.html
+   (its "SUB-PROJECT 3: EXPORTS" styles for the dialog; the on-call menu,
+   bulk export and the Export theme page follow in 3c).
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   FORMAT PLATES: one radio plate per format, its file type on a block
+   (the 2c file plates), what it is good for, and a lamp when chosen.
+   --------------------------------------------------------------------- */
+.fmtpick { display: flex; flex-direction: column; gap: var(--s-1); border: 0; padding: 0; margin: 0; min-width: 0; }
+.fmtpick > legend, .inclpick > legend { padding: 0; margin-bottom: var(--s-2); float: left; width: 100%; }
+.fmtpick > legend + * { clear: both; }
+.fcard {
+  position: relative; display: grid; grid-template-columns: var(--fcard-k) minmax(0, 1fr) auto; gap: var(--s-0) var(--s-3); align-items: center;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-2); border: var(--line) solid var(--c-steel); border-radius: var(--r-1); background: var(--c-raised); cursor: pointer;
+}
+.fcard input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.fcard .ftype { width: var(--fcard-k); height: var(--cls-md); grid-row: 1 / span 2; font-size: var(--fs-2xs); }
+.fcard__name { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; display: flex; align-items: baseline; gap: var(--s-2); }
+.fcard__ext { font: 400 var(--fs-mono-sm)/1 var(--f-mono); color: var(--c-steel); }
+.fcard__good { grid-column: 2; font-size: var(--fs-sm); color: var(--c-steel); line-height: 1.35; }
+.fcard__lamp { grid-column: 3; grid-row: 1 / span 2; width: var(--lamp); height: var(--lamp); border: var(--line) solid var(--c-steel); border-radius: var(--r-1); }
+.fcard:hover { border-color: var(--c-ink); }
+.fcard:has(input:checked) { border-color: var(--c-link); box-shadow: inset 0 0 0 var(--line) var(--c-link); background: var(--c-link-soft); }
+.fcard:has(input:checked) .ftype { background: var(--c-block); color: var(--c-on-block); border-color: var(--c-block); }
+.fcard:has(input:checked) .fcard__lamp { background: var(--c-amber); border-color: var(--c-amber-line); }
+.fcard:has(input:checked) .fcard__good { color: var(--c-ink); }
+.fcard:has(input:focus-visible) { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+.fcard:has(input:disabled) { opacity: 0.6; cursor: default; }
+
+/* ---------------------------------------------------------------------
+   INCLUDE: one switch per part, with what it holds for this record
+   --------------------------------------------------------------------- */
+.inclpick { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; }
+.incl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-0) var(--s-3); align-items: center; padding: var(--s-2) 0; border-top: var(--line) solid var(--c-hairline); }
+.incl:last-of-type { border-bottom: var(--line) solid var(--c-hairline); }
+.incl .switch { height: auto; grid-row: 1 / span 2; }
+.incl__name { font-weight: 600; font-size: var(--fs-md); line-height: 1.3; display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.incl__sub { grid-column: 2; font-size: var(--fs-sm); color: var(--c-steel); line-height: 1.35; }
+.incl__name .ico { color: var(--c-steel); }
+
+/* ---------------------------------------------------------------------
+   THE LABEL: what the file will contain, in the order it will contain it.
+   A printed tag on a crate: strip, file name, one line per part, with a
+   lamp lit for what goes in and an empty slot for what is left out.
+   --------------------------------------------------------------------- */
+.xgrid { display: grid; grid-template-columns: minmax(0, 1fr) var(--xlabel-w); gap: var(--s-5); align-items: start; }
+.xopts { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.xlabel { position: sticky; top: 0; border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); background: var(--c-raised); overflow: hidden; min-width: 0; }
+.xlabel__strip {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s-2);
+  padding: var(--s-1) var(--s-3); background: var(--c-block); color: var(--c-on-block);
+  font: 700 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+}
+.xlabel__strip h3 { font: inherit; }
+.xlabel__strip span { color: var(--c-on-block-dim); }
+.xlabel__file { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-0) var(--s-2); align-items: center; padding: var(--s-3); border-bottom: var(--line) solid var(--c-hairline); background: var(--c-panel); }
+.xlabel__file .ftype { grid-row: 1 / span 2; }
+.xlabel__name { font: 500 var(--fs-mono)/1.35 var(--f-mono); overflow-wrap: anywhere; }
+.xlabel__what { font-size: var(--fs-xs); color: var(--c-steel); }
+.xlines { padding: var(--s-1) 0; }
+.xline { display: grid; grid-template-columns: var(--s-5) minmax(0, 1fr); gap: 0 var(--s-1); padding: var(--s-1) var(--s-3); }
+.xline__lamp { width: var(--lamp); height: var(--lamp); margin-top: var(--s-1); background: var(--c-ink); border: var(--line) solid var(--c-ink); border-radius: var(--r-1); }
+.xline__t { font-size: var(--fs-sm); font-weight: 600; line-height: 1.35; }
+.xline__d { grid-column: 2; font-size: var(--fs-xs); color: var(--c-steel); line-height: 1.4; }
+.xline__d .mono { font-size: var(--fs-mono-sm); }
+.xline.is-off .xline__lamp { background: transparent; border-style: dashed; border-color: var(--c-steel); }
+.xline.is-off .xline__t { color: var(--c-steel); font-weight: 500; }
+.xline.is-sens .xline__lamp { background: var(--c-amber); border-color: var(--c-amber-line); }
+.xline.is-sens { background: var(--c-amber-soft); }
+.xline.is-new { animation: flash 1.4s var(--ease); }
+.xlabel__foot { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-2) var(--s-3); border-top: var(--line) solid var(--c-hairline); background: var(--c-panel); font-size: var(--fs-xs); color: var(--c-steel); }
+.xlabel__foot .ico { margin-top: var(--s-0); }
+
+/* The sensitive notice inside the dialog uses the 2b notice plate */
+.notice--sens .notice__k { background: var(--c-amber); color: var(--c-on-amber); }
+.notice--sens .notice__txt h3 { font: 600 var(--fs-md)/1.35 var(--f-body); }
+.notice--sens .notice__txt p { max-width: none; }
+.notice--sm .notice__k { min-width: 0; padding: var(--s-2) var(--s-3); }
+.notice--sm .notice__k .ico { width: var(--icon-md); height: var(--icon-md); }
+.notice--sm .notice__txt { padding: var(--s-2) var(--s-3); }
+.notice--sm .notice__txt h3 { font: 600 var(--fs-md)/1.35 var(--f-body); }
+.notice__txt h3:focus { outline: none; }
+
+.xfoot__status { display: inline-flex; align-items: center; gap: var(--s-2); margin-right: auto; font-size: var(--fs-sm); color: var(--c-steel); }
+.xfoot__status .mono { color: var(--c-ink); }
+.xdlg fieldset.plain:disabled .fcard, .xdlg fieldset.plain:disabled .incl { opacity: 0.6; }
+
+/* The record page's Export button */
+.btn--export .ico { transform: translateY(calc(-1 * var(--line))); }
+
+@media (max-width: 860px) {
+  .xgrid { grid-template-columns: minmax(0, 1fr); }
+  .xlabel { position: static; }
+}
+@media (max-width: 520px) {
+  .fcard__good { font-size: var(--fs-xs); }
+  .xfoot__status { width: 100%; }
+  .modal--lg { width: calc(100vw - var(--s-4)); }
+}
+@media (forced-colors: active) {
+  .fcard:has(input:checked) { outline: var(--line-3) solid Highlight; outline-offset: calc(-1 * var(--line-3)); }
+  .fcard:has(input:checked) .fcard__lamp, .xline.is-sens .xline__lamp { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .fcard:has(input:focus-visible) { outline: var(--line-2) solid CanvasText; outline-offset: var(--line-2); }
+  .xline__lamp { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; }
+  .xline.is-off .xline__lamp { background: Canvas; border-color: GrayText; }
+  .xlabel__strip { border-bottom: var(--line) solid; }
+}
+
