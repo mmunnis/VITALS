@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -52,4 +53,7 @@ public sealed class NumberFieldType : FieldTypeBase<NumberSettings>
             yield return Error(path.Property("min"), "The minimum must not be greater than the maximum.");
         }
     }
+
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        JsonRead.Decimal(value) is { } number ? ExportValues.Row(definition.Label, [new TextRun(ExportText.Number(number))]) : [];
 }

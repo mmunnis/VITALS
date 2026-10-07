@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -84,5 +85,27 @@ public sealed class ExternalReferenceFieldType : FieldTypeBase<ExternalReference
         {
             yield return IndexTerm.Of(IndexTermKind.ExternalId, id);
         }
+    }
+
+    /// <summary>The ID, its name under it, and its address.</summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (ObjectValue.Str(value, "externalId") is not { Length: > 0 } id)
+        {
+            return [];
+        }
+
+        List<ExportInline> inlines = [new TextRun(id, TextStyle.Mono)];
+        if (ObjectValue.Str(value, "name") is { Length: > 0 } name)
+        {
+            inlines.AddRange([LineBreak.Instance, new TextRun(name, TextStyle.Muted)]);
+        }
+
+        if (ObjectValue.Str(value, "url") is { Length: > 0 } url)
+        {
+            inlines.AddRange([LineBreak.Instance, ExportValues.Link(url, url, TextStyle.Mono)]);
+        }
+
+        return ExportValues.Row(definition.Label, inlines);
     }
 }

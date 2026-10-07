@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -76,5 +77,24 @@ public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
         {
             yield return IndexTerm.Of(IndexTermKind.LinkType, linkType);
         }
+    }
+
+    /// <summary>The linked record's name and the link's type ("Riverton ERP · Depends on").</summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (value is not JsonObject link || JsonRead.Guid(link["recordId"]) is not { } recordId)
+        {
+            return [];
+        }
+
+        List<ExportInline> inlines = context.RecordNames.TryGetValue(recordId, out var name)
+            ? [new TextRun(name, TextStyle.Bold)]
+            : [new TextRun("A record that no longer exists", TextStyle.Muted)];
+        if (JsonRead.String(link["linkType"]) is { Length: > 0 } code)
+        {
+            inlines.Add(new TextRun($" · {context.LinkTypeLabels.GetValueOrDefault(code) ?? code}", TextStyle.Muted));
+        }
+
+        return ExportValues.Row(definition.Label, inlines);
     }
 }

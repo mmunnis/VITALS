@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -87,5 +88,22 @@ public sealed class CertificateFieldType : FieldTypeBase<NoSettings>
         {
             yield return IndexTerm.Of(IndexTermKind.Host, host);
         }
+    }
+
+    /// <summary>A card of the certificate, only when sensitive fields are included.</summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (!context.IncludeSensitive || ObjectValue.Str(value, "subject") is not { Length: > 0 } subject)
+        {
+            return [];
+        }
+
+        var rows = new List<KeyValueRow>();
+        SecretFieldType.AddRow(rows, "Issuer", ObjectValue.Str(value, "issuer"), TextStyle.None);
+        SecretFieldType.AddRow(rows, "Thumbprint", ObjectValue.Str(value, "thumbprint"), TextStyle.Mono);
+        SecretFieldType.AddRow(rows, "Installed on", ObjectValue.Str(value, "installedOn"), TextStyle.Mono);
+        var expires = SecretFieldType.ExpiryRow(ObjectValue.Str(value, "expiresOn"), context.Today, rows);
+        SecretFieldType.AddRow(rows, "Renewal", ObjectValue.Str(value, "renewalNotes"), TextStyle.None);
+        return [new CardBlock(CardKind.Certificate, subject, rows) { Tag = expires is { } day ? ExpiryTag.For(day, context.Today) : null }];
     }
 }

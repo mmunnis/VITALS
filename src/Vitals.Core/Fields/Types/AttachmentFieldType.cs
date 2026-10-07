@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -81,4 +82,21 @@ public sealed class AttachmentFieldType : FieldTypeBase<NoSettings>
 
     public override bool HasValue(JsonNode? value, FieldDefinition definition) =>
         value is JsonObject attachment && attachment["attachmentIds"] is JsonArray { Count: > 0 };
+
+    /// <summary>The files' names; the files themselves are in the Attachments section when attachments are included.</summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (value is not JsonObject attachment || attachment["attachmentIds"] is not JsonArray ids)
+        {
+            return [];
+        }
+
+        var names = ids
+            .Select(JsonRead.Guid)
+            .OfType<Guid>()
+            .Select(id => context.Attachments.TryGetValue(id, out var file)
+                ? (IReadOnlyList<ExportInline>)[new TextRun(file.FileName, TextStyle.Mono)]
+                : [new TextRun("A file that is no longer attached", TextStyle.Muted)]);
+        return ExportValues.Row(definition.Label, ExportValues.Lines(names));
+    }
 }

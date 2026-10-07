@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -263,5 +264,27 @@ public sealed class TableFieldType(FieldTypeRegistry registry) : FieldTypeBase<T
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The field's label with its rows as a table under it, the column labels as headers; a column of a type this build
+    /// doesn't know shows its JSON.
+    /// </summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (value is not JsonArray array || Columns(definition) is not { } columns)
+        {
+            return [];
+        }
+
+        var rows = array
+            .OfType<JsonObject>()
+            .Select(row => (ExportRow)new ExportDataRow(columns
+                .Select(column => column.Type is { } type
+                    ? ExportValues.InlinesOf(type.Export(row[column.Column.Key], column.Definition, context))
+                    : row[column.Column.Key] is { } raw ? ExportValues.Text(raw.ToJsonString(), TextStyle.Mono) : [])
+                .ToList()))
+            .ToList();
+        return rows.Count == 0 ? [] : [new KeyValueBlock([new KeyValueRow(definition.Label, [new TableBlock(columns.Select(c => new ExportColumn(c.Column.Label)).ToList(), rows)])])];
     }
 }

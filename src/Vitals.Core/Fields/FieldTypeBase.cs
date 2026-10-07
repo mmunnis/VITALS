@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields;
 
@@ -53,6 +54,10 @@ public abstract partial class FieldTypeBase<TSettings> : IFieldType
     public virtual IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition definition) => [];
 
     public virtual IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition definition) => [];
+
+    /// <summary>By default the value's text beside the field's label.</summary>
+    public virtual IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        ExportValues.Row(definition.Label, ExportValues.Text(JsonRead.String(value)));
 
     protected virtual IEnumerable<FieldError> ValidateParsedSettings(TSettings settings, FieldPath path) => [];
 
