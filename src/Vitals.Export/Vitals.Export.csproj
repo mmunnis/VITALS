@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Word (Open XML SDK, MIT) and PDF (PDFsharp and MigraDoc, MIT): sub-project 3b. -->
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="PDFsharp-MigraDoc" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -12,5 +17,9 @@
     <EmbeddedResource Include="Html\export.css" LogicalName="Vitals.Export.Html.export.css" />
     <!-- The app's fonts (@fontsource, SIL Open Font License 1.1, licences beside them), embedded in HTML exports. -->
     <EmbeddedResource Include="Fonts\*.woff2" LogicalName="Vitals.Export.Fonts.%(Filename)%(Extension)" />
+    <!-- The same families as TrueType, from their upstream releases (same licences), embedded in PDF exports. -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="Vitals.Export.Fonts.%(Filename)%(Extension)" />
+    <!-- The fonts' licences go with every build that carries them (OFL 1.1, section 2). -->
+    <None Update="Fonts\OFL-*.txt" Link="licenses\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
