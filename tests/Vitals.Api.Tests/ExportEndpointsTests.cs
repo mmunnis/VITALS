@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using UglyToad.PdfPig;
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
 using Vitals.Api.Hosting;
@@ -93,8 +94,31 @@ public class ExportEndpointsTests(SampleDataFactory samples) : IClassFixture<Sam
         Assert.False(envelope["options"]!["includeKnowledge"]!.GetValue<bool>());
     }
 
+    [Fact]
+    public async Task Pdf_and_word_files_come_as_attachments_named_for_the_record()
+    {
+        var reader = await ApiSession.WithRoleAsync(samples.Seeded, Roles.Reader);
+
+        var pdf = await ExportAsync(reader, SampleData.HarborHr, new { format = "pdf" });
+        var word = await ExportAsync(reader, SampleData.HarborHr, new { format = "docx", includeComponents = false });
+
+        Assert.Equal(("application/pdf", $"Harbor-HR-{Today}.pdf"), (pdf.Content.Headers.ContentType!.MediaType, pdf.Content.Headers.ContentDisposition!.FileNameStar));
+        Assert.True(pdf.Headers.CacheControl!.NoStore);
+        using (var document = PdfDocument.Open(await pdf.Content.ReadAsByteArrayAsync()))
+        {
+            Assert.Equal("Harbor HR", document.Information.Title);
+            Assert.Contains("01 OVERVIEW", string.Join(" ", document.GetPage(1).GetWords().Select(w => w.Text)), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(("application/vnd.openxmlformats-officedocument.wordprocessingml.document", $"Harbor-HR-{Today}.docx"), (word.Content.Headers.ContentType!.MediaType, word.Content.Headers.ContentDisposition!.FileNameStar));
+        using var zip = new ZipArchive(await word.Content.ReadAsStreamAsync());
+        Assert.Contains(zip.Entries, e => e.FullName == "word/document.xml");
+    }
+
     [Theory]
     [InlineData("html")]
+    [InlineData("pdf")]
+    [InlineData("docx")]
     [InlineData("md")]
     [InlineData("json")]
     public async Task No_secret_value_reaches_any_format_even_with_sensitive_fields(string format)
@@ -105,9 +129,12 @@ public class ExportEndpointsTests(SampleDataFactory samples) : IClassFixture<Sam
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var bytes = await response.Content.ReadAsByteArrayAsync();
-        var texts = format == "md"
-            ? new ZipArchive(new MemoryStream(bytes)).Entries.Select(e => new StreamReader(e.Open(), Encoding.Latin1).ReadToEnd())
-            : [Encoding.UTF8.GetString(bytes)];
+        var texts = format switch
+        {
+            "md" or "docx" => new ZipArchive(new MemoryStream(bytes)).Entries.Select(e => new StreamReader(e.Open(), Encoding.Latin1).ReadToEnd()).ToList(),
+            "pdf" => PdfText(bytes),
+            _ => [Encoding.UTF8.GetString(bytes)],
+        };
         Assert.All(texts, text => Assert.DoesNotContain(SampleData.SftpSecretValue, text, StringComparison.Ordinal));
         Assert.Contains(texts, text => text.Contains("svc_harbor_sftp", StringComparison.Ordinal) || text.Contains("svc\\_harbor\\_sftp", StringComparison.Ordinal));
     }
@@ -200,6 +227,13 @@ public class ExportEndpointsTests(SampleDataFactory samples) : IClassFixture<Sam
         Assert.Equal("application/schema+json", response.Content.Headers.ContentType!.MediaType);
         Assert.Equal(JsonExporter.Schema, await response.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.Client.GetAsync("/api/v1/exports/schema/v1")).StatusCode);
+    }
+
+    /// <summary>A PDF's words, page by page (PdfPig).</summary>
+    private static List<string> PdfText(byte[] bytes)
+    {
+        using var document = PdfDocument.Open(bytes);
+        return [.. document.GetPages().Select(p => string.Join(" ", p.GetWords().Select(w => w.Text)))];
     }
 
     private sealed class FailingRenderer : IExportRenderer

@@ -87,7 +87,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exports a system or component as a file: html (one stand-alone file), md (Markdown; a .zip with an attachments folder when attachments are included) or json (vitals.export/v1). Sensitive fields are secrets and certificates, metadata only; a secret's value is never exported. The file is an attachment named after the record and the day, never cached; the export is recorded in the audit log. */
+        /** Exports a system or component as a file: html (one stand-alone file), pdf (printed pages), docx (Word), md (Markdown; a .zip with an attachments folder when attachments are included) or json (vitals.export/v1). Sensitive fields are secrets and certificates, metadata only; a secret's value is never exported. The file is an attachment named after the record and the day, never cached; the export is recorded in the audit log. */
         post: operations["ExportRecord"];
         delete?: never;
         options?: never;
@@ -1556,6 +1556,8 @@ export interface operations {
                 };
                 content: {
                     "text/html": components["schemas"]["Stream"];
+                    "application/pdf": components["schemas"]["Stream"];
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": components["schemas"]["Stream"];
                     "text/markdown": components["schemas"]["Stream"];
                     "application/zip": components["schemas"]["Stream"];
                     "application/json": components["schemas"]["Stream"];
