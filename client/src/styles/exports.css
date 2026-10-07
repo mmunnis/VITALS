@@ -151,3 +151,76 @@
   .xmenu__head { border-bottom: var(--line) solid; }
   .xmenu [role="menuitem"]:focus-visible { outline: var(--line-2) solid CanvasText; }
 }
+
+/* ---------------------------------------------------------------------
+   BULK EXPORT (3c): the Systems list's job chip, the dialog's fixed row, and the job plate with one tick per system
+   (the approved sample export-dialog.html, "Bulk export"). A long list of systems shares its ticks out, at most 48.
+   --------------------------------------------------------------------- */
+.incl.is-fixed .incl__name { color: var(--c-steel); }
+.incl__fixed { display: grid; place-items: center; width: var(--switch-w); height: var(--switch-h); grid-row: 1 / span 2; color: var(--c-steel); border: var(--line) dashed var(--c-steel); border-radius: var(--r-1); }
+.jobchip {
+  display: inline-flex; align-items: center; gap: var(--s-1); margin-left: var(--s-1); padding: 0 var(--s-1);
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-panel);
+  font: 500 var(--fs-mono-sm)/1.6 var(--f-mono); color: var(--c-ink);
+}
+.jobchip.is-ready { background: var(--c-amber); border-color: var(--c-amber-line); color: var(--c-on-amber); font: 700 var(--fs-3xs)/1.8 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.job { border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-2); overflow: hidden; background: var(--c-raised); }
+.job__strip { display: flex; justify-content: space-between; gap: var(--s-2) var(--s-4); flex-wrap: wrap; padding: var(--s-1) var(--s-4); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); font: 600 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.job__strip h3 { font: inherit; }
+.job__body { padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
+.job__count { display: flex; align-items: baseline; gap: var(--s-2) var(--s-3); flex-wrap: wrap; }
+.job__n { font: 700 var(--fs-3xl)/0.9 var(--f-label); font-variant-numeric: tabular-nums; }
+.job__n small { font-size: var(--fs-xl); color: var(--c-steel); }
+.job__now { font-size: var(--fs-md); }
+.job__now strong { font-weight: 600; }
+.jobmeter { display: grid; grid-template-columns: repeat(var(--ticks, 12), minmax(0, 1fr)); gap: var(--line-2); padding: var(--s-1); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); }
+.jobmeter i { height: var(--job-tick-h); background: var(--c-hairline); border-radius: var(--line); }
+.jobmeter i.on { background: var(--c-amber); }
+.jobmeter i.now { background: var(--c-amber-soft); box-shadow: inset 0 0 0 var(--line) var(--c-amber-line); animation: lamp 1.2s var(--ease) infinite; }
+.jobmeter.is-done i { background: var(--c-go); }
+.jobmeter__k { display: flex; justify-content: space-between; gap: var(--s-2); font: 600 var(--fs-3xs)/1.4 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.job__note { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--c-steel); }
+.job__note .ico { margin-top: var(--s-0); flex: none; }
+.zip { border-top: var(--line) solid var(--c-hairline); }
+.zip li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); align-items: center; padding: var(--s-1) 0; border-bottom: var(--line) solid var(--c-hairline); font-size: var(--fs-sm); }
+.zip .mono { overflow-wrap: anywhere; }
+.zip small { color: var(--c-steel); font-size: var(--fs-xs); }
+
+/* Chosen systems (3c-2): the selection as a manifest plate, and the line a waiting export stands in */
+.chosen { border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); overflow: hidden; }
+.chosen__strip { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2) var(--s-4); padding: var(--s-1) var(--s-3); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); font: 600 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.chosen__strip h3 { font: inherit; }
+.chosen__scroll { max-height: calc(var(--chosen-row) * 5.5); overflow-y: auto; }
+.chosen__scroll:focus-visible { outline-offset: calc(-1 * var(--line-2)); }
+.chosen__list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); align-items: center; min-height: var(--chosen-row); padding: var(--s-1) var(--s-3); border-bottom: var(--line) solid var(--c-hairline); font-size: var(--fs-sm); }
+.chosen__list li:last-child { border-bottom: 0; }
+.mcls { display: inline-grid; place-items: center; width: calc(var(--s-5) + var(--s-0)); height: calc(var(--s-5) + var(--s-0)); background: var(--c-block); color: var(--c-on-block); border-radius: var(--r-1); font: 700 var(--fs-md)/1 var(--f-label); }
+.mcls.hatch { background-color: var(--c-raised); color: var(--c-ink); border: var(--line) solid var(--c-steel); }
+.chosen__name { font-weight: 600; overflow-wrap: anywhere; }
+.chosen__foot { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-2) var(--s-3); border-top: var(--line) solid var(--c-hairline); background: var(--c-panel); font-size: var(--fs-xs); color: var(--c-steel); }
+.chosen__foot .ico { margin-top: var(--s-0); flex: none; }
+.wait { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-3) var(--s-5); align-items: end; }
+.queue { display: flex; align-items: flex-end; gap: var(--s-1); }
+.queue li { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); font: 600 var(--fs-3xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.queue__slot { display: grid; place-items: center; width: var(--queue-slot-w); height: var(--queue-slot-h); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-panel); color: var(--c-steel); font: 500 var(--fs-mono-sm)/1 var(--f-mono); text-transform: none; letter-spacing: 0; }
+.queue li.is-running .queue__slot { background: var(--c-block); border-color: var(--c-block); color: var(--c-amber); }
+.queue li.is-yours { color: var(--c-ink); }
+.queue li.is-yours .queue__slot { border: var(--line-2) solid var(--c-amber-line); background: var(--c-amber-soft); color: var(--c-ink); }
+.queue__arrow { align-self: center; margin-bottom: calc(var(--s-4) + var(--s-0)); color: var(--c-hairline-strong); }
+.jobmeter.is-waiting i { background: transparent; box-shadow: inset 0 0 0 var(--line) var(--c-hairline-strong); }
+@media (max-width: 700px) {
+  .wait { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .jobchip.is-ready { border-bottom: var(--line) solid; }
+  .jobmeter i { forced-color-adjust: none; background: Canvas; outline: var(--line) solid GrayText; }
+  .jobmeter i.on, .jobmeter.is-done i { background: CanvasText; outline: 0; }
+  .jobmeter i.now { background: Highlight; }
+  .jobmeter.is-waiting i { outline: var(--line) dashed GrayText; }
+  .queue__slot, .mcls { border: var(--line) solid; }
+  .queue li.is-running .queue__slot { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .queue li.is-yours .queue__slot { forced-color-adjust: none; background: Canvas; border: var(--line-3) solid Highlight; color: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jobmeter i.now { animation: none; }
+}
