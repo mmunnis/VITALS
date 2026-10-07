@@ -1,6 +1,5 @@
 using Lucene.Net.Index;
 using Lucene.Net.Search;
-using Lucene.Net.Search.Similarities;
 using Lucene.Net.Store;
 using Lucene.Net.Util;
 using Vitals.Core.Search;
@@ -10,7 +9,7 @@ namespace Vitals.Search.Index;
 
 /// <summary>
 /// The Lucene.NET index in a folder of its own on the server's disk (<c>Search:IndexPath</c>, the index itself in its
-/// <c>lucene</c> folder, which is the only thing ever deleted). Scored with BM25. <see cref="Open"/> must be called
+/// <c>lucene</c> folder, which is the only thing ever deleted). Scored with BM25 (<see cref="VitalsSimilarity"/>). <see cref="Open"/> must be called
 /// before anything else; until it succeeds the index is empty and searches say it is being rebuilt. Closing it drops
 /// whatever wasn't committed: the indexer commits after each batch, with the state that batch reached.
 /// </summary>
@@ -198,7 +197,7 @@ public sealed partial class SearchIndex : ISearchIndex, IDisposable
         var config = new IndexWriterConfig(LuceneVersion.LUCENE_48, VitalsAnalyzer.Instance)
         {
             OpenMode = OpenMode.CREATE_OR_APPEND,
-            Similarity = new BM25Similarity(),
+            Similarity = VitalsSimilarity.Instance,
         };
         _writer = new IndexWriter(_open, config);
         State = IndexState.From(_writer.CommitData);
@@ -236,6 +235,6 @@ public sealed partial class SearchIndex : ISearchIndex, IDisposable
 
     private sealed class Bm25Searchers : SearcherFactory
     {
-        public override IndexSearcher NewSearcher(IndexReader reader) => new(reader) { Similarity = new BM25Similarity() };
+        public override IndexSearcher NewSearcher(IndexReader reader) => new(reader) { Similarity = VitalsSimilarity.Instance };
     }
 }

@@ -9,7 +9,8 @@ namespace Vitals.Search.Index;
 /// How a <see cref="SearchDocument"/> is held in Lucene. Its text goes into five analyzed fields, one per weight, which
 /// queries boost (a system's name or alias ×10, a component's ×5, a knowledge entry's title ×6, short values ×2, long
 /// text ×1); its exact terms into a keyword field; what filters it into doc values (kind, type, class, template, owner,
-/// environments, archived); and the whole document, as JSON, into one stored field, which results and snippets read.
+/// environments, archived); and the whole document, as JSON, into one stored field, which results and snippets read
+/// (long texts kept to their first <see cref="StoredTextLimit"/> characters there).
 /// </summary>
 public static class IndexFields
 {
@@ -34,6 +35,12 @@ public static class IndexFields
     /// <summary>The analyzed fields, with their boosts, strongest first.</summary>
     public static IReadOnlyList<(string Field, float Boost)> Weighted { get; } =
         [(SystemName, 10f), (KnowledgeTitle, 6f), (ComponentName, 5f), (Short, 2f), (Long, 1f)];
+
+    /// <summary>
+    /// How much of a part's text a document keeps for showing (snippets): the first 50,000 characters. All of it is
+    /// indexed, so a match further on is still found; the snippet then shows the start.
+    /// </summary>
+    public const int StoredTextLimit = 50_000;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -61,13 +68,14 @@ public static class IndexFields
         var lucene = new Document
         {
             new StringField(Id, document.Id, Field.Store.YES),
+            new SortedDocValuesField(Id, new BytesRef(document.Id)),
             new StringField(System, record.SystemId.ToString(), Field.Store.NO),
             new StringField(Kind, KindName(document.Kind), Field.Store.NO),
             new SortedDocValuesField(Kind, new BytesRef(KindName(document.Kind))),
             new StringField(Archived, record.IsArchived ? "true" : "false", Field.Store.NO),
             new SortedDocValuesField(Archived, new BytesRef(record.IsArchived ? "true" : "false")),
             new SortedDocValuesField(Template, new BytesRef(record.TemplateId.ToString())),
-            new StoredField(Stored, JsonSerializer.Serialize(document, Json)),
+            new StoredField(Stored, JsonSerializer.Serialize(Kept(document), Json)),
         };
         AddValue(lucene, Type, record.TypeCode);
         AddValue(lucene, Class, record.ClassCode);
@@ -93,6 +101,17 @@ public static class IndexFields
     public static SearchDocument FromLucene(Document document) =>
         JsonSerializer.Deserialize<SearchDocument>(document.Get(Stored), Json)
         ?? throw new InvalidDataException($"The stored search document {document.Get(Id)} is empty.");
+
+    /// <summary>The document as it is kept for showing: each part's text cut to <see cref="StoredTextLimit"/> (never inside a surrogate pair).</summary>
+    private static SearchDocument Kept(SearchDocument document) =>
+        document.Parts.All(p => p.Text.Length <= StoredTextLimit)
+            ? document
+            : document with
+            {
+                Parts = [.. document.Parts.Select(p => p.Text.Length <= StoredTextLimit
+                    ? p
+                    : p with { Text = p.Text[..(char.IsHighSurrogate(p.Text[StoredTextLimit - 1]) ? StoredTextLimit - 1 : StoredTextLimit)] })],
+            };
 
     private static void AddValue(Document document, string field, string? value)
     {

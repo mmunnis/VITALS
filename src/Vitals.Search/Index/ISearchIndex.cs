@@ -56,4 +56,7 @@ public interface ISearchIndex
 
     /// <summary>Every document searches see, in no particular order.</summary>
     IReadOnlyList<SearchDocument> Documents();
+
+    /// <summary>A page of hits for a search, with its counts; see <see cref="SearchIndex.Search"/>.</summary>
+    Query.SearchResults Search(Query.SearchRequest request);
 }
