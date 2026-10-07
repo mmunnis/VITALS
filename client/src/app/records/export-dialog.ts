@@ -35,9 +35,17 @@ type Phase = 'choose' | 'preparing' | 'done' | 'failed';
 
 export const FORMATS: readonly FormatChoice[] = [
   { value: 'html', label: 'HTML', good: 'Good for reading in any browser, offline, and printing.', what: 'One file, readable offline and printable' },
+  { value: 'pdf', label: 'PDF', good: 'Good for printing, binders and change tickets.', what: 'Letter pages, with page numbers' },
+  { value: 'docx', label: 'Word', good: 'Good for handover documents people will edit.', what: 'Word headings, so the navigation pane works' },
   { value: 'md', label: 'Markdown', good: 'Good for a wiki or a Git repository.', what: 'Plain text with headings' },
   { value: 'json', label: 'JSON', good: 'Good for scripts, and for importing later.', what: 'The record as stored, schema vitals.export/v1' },
 ];
+
+/** The image types PDF and Word show in place; HTML and Markdown show every image a browser shows inline. */
+const PLACED: Partial<Record<ExportFormat, readonly string[]>> = {
+  pdf: ['image/png', 'image/jpeg'],
+  docx: ['image/png', 'image/jpeg', 'image/gif'],
+};
 
 /** A field that holds secrets or certificates: what "Sensitive fields" adds (metadata only). */
 export function isSensitiveField(field: Pick<LayoutField, 'type' | 'settings'>): boolean {
@@ -145,7 +153,7 @@ function count(n: number, one: string, many: string): string {
                   <div class="notice__k"><app-icon name="lock" /><span class="notice__small">Sensitive</span></div>
                   <div class="notice__txt">
                     <h3 id="sens-h">Contains sensitive fields: secrets and certificates, metadata only.</h3>
-                    <p>Names, vault locations, owners and expiry dates go in; a secret’s value never does. The file says so at the top, and the audit log records it.</p>
+                    <p>Names, vault locations, owners and expiry dates go in; a secret’s value never does. The file says so at the top{{ format() === 'pdf' ? ' and on every page' : '' }}, and the audit log records it.</p>
                   </div>
                 </section>
               }
@@ -244,7 +252,11 @@ export class ExportDialog {
     return names;
   });
 
-  private readonly images = computed(() => this.files().filter((f) => f.inline).length);
+  /** The images the chosen format shows in place (the API's ExportImages.ShowsInPlace); the rest are listed by name. */
+  private readonly images = computed(() => {
+    const types = PLACED[this.format()];
+    return this.files().filter((f) => f.inline && (!types || types.includes(f.contentType))).length;
+  });
 
   /** The certificates and secrets an export would add: the record's own, and those of its components that the page knows of. */
   private readonly sensitiveCounts = computed(() => {
@@ -289,6 +301,7 @@ export class ExportDialog {
       return 'No attachments';
     }
 
+    const where = { pdf: 'on the page', docx: 'in the document' }[this.format() as 'pdf' | 'docx'] ?? 'inside the file';
     switch (this.format()) {
       case 'md':
         return `${total === 1 ? 'The file' : `All ${total} files`} in an attachments folder, in a .zip with the .md`;
@@ -296,7 +309,7 @@ export class ExportDialog {
         return `Name, type, size and SHA-256 of ${total === 1 ? 'the file' : `all ${total} files`}; no file contents`;
       default:
         return [
-          images > 0 ? `${images === 1 ? 'The image' : `${images} images`} inside the file` : null,
+          images > 0 ? `${images === 1 ? 'The image' : `${images} images`} ${where}` : null,
           others > 0 ? `${images > 0 ? count(others, 'other file', 'other files') : count(others, 'file', 'files')} listed by name` : null,
         ]
           .filter(Boolean)
@@ -329,7 +342,8 @@ export class ExportDialog {
       const pinned = record.layout.flatMap((s) => s.fields).filter((f) => f.pinned && record.values[f.key] != null).map((f) => f.label);
       lines.push({ title: 'Title block', detail: [classCode ? `Class ${classCode}` : 'Class', 'type, owner, review dates', ...pinned].join(', '), on: true });
       if (sensitive) {
-        lines.push({ title: 'Sensitive notice', detail: this.format() === 'md' ? 'A quoted notice at the top' : 'At the top of the file', on: true, sensitive: true });
+        const notice = { md: 'A quoted notice at the top', pdf: 'At the top, and in the header of every page', docx: 'At the top of the document' }[this.format() as 'md' | 'pdf' | 'docx'] ?? 'At the top of the file';
+        lines.push({ title: 'Sensitive notice', detail: notice, on: true, sensitive: true });
       }
 
       const sections = this.sections().filter((s) => sensitive || !s.groups.every((g) => (g.kind === 'grid' ? g.fields : [g.field]).every((f) => isSensitiveField(f.field))));
@@ -356,8 +370,11 @@ export class ExportDialog {
 
     const files = this.files();
     const images = this.images();
+    const placed = (where: string) => [images > 0 ? `${count(images, 'image', 'images')} ${where}` : null, files.length - images > 0 ? `${count(files.length - images, 'file', 'files')} listed by name` : null].filter(Boolean).join(' · ');
     const attachmentLine = {
-      html: [images > 0 ? `${count(images, 'image', 'images')} inside the file` : null, files.length - images > 0 ? `${count(files.length - images, 'file', 'files')} listed by name` : null].filter(Boolean).join(' · '),
+      html: placed('inside the file'),
+      pdf: placed('on the page'),
+      docx: placed('in the document'),
       md: `${count(files.length, 'file', 'files')} in attachments/${images > 0 ? `; ${images === 1 ? 'the image' : 'images'} linked in place` : ''}`,
       json: `${count(files.length, 'file', 'files')} as name, size and SHA-256`,
     }[this.format()];
