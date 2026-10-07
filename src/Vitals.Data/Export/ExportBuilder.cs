@@ -225,11 +225,36 @@ public sealed class ExportBuilder(
     /// The Export audit event (sub-project 3 spec 3a): who exported which record, in which format, with which options and
     /// under which file name, and whether sensitive fields were included. Written once the file has been made.
     /// </summary>
-    public async Task AuditAsync(ExportBundle bundle, string fileName, CancellationToken cancellationToken = default)
+    public Task AuditAsync(ExportBundle bundle, string fileName, CancellationToken cancellationToken = default) =>
+        AuditExportAsync(bundle, fileName, null, cancellationToken);
+
+    /// <summary>
+    /// The Export audit event of a system exported in a bulk export (sub-project 3 spec 9: each one is audited), as
+    /// <see cref="AuditAsync"/> writes it for a single export, with the bulk export's id. Its file name is the one it has
+    /// in the .zip.
+    /// </summary>
+    public Task AuditInBulkAsync(ExportBundle bundle, string fileName, Guid bulkExportId, CancellationToken cancellationToken = default) =>
+        AuditExportAsync(bundle, fileName, bulkExportId, cancellationToken);
+
+    private async Task AuditExportAsync(ExportBundle bundle, string fileName, Guid? bulkExportId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(bundle);
         var record = bundle.Data.Record;
         var options = bundle.Facts.Options;
+        var changes = new JsonObject
+        {
+            ["format"] = ExportFormats.Name(options.Format),
+            ["fileName"] = fileName,
+            ["includeComponents"] = options.IncludeComponents && record.Kind == "system",
+            ["includeKnowledge"] = options.IncludeKnowledge,
+            ["includeAttachments"] = options.IncludeAttachments,
+            ["includeSensitive"] = options.IncludeSensitive,
+        };
+        if (bulkExportId is { } job)
+        {
+            changes["bulkExport"] = job.ToString();
+        }
+
         db.AuditEvents.Add(new AuditEventEntity
         {
             At = clock.GetUtcNow().UtcDateTime,
@@ -239,15 +264,56 @@ public sealed class ExportBuilder(
             EntityId = record.Id.ToString(),
             RecordId = record.Id,
             Action = AuditAction.Export,
-            Changes = new JsonObject
-            {
-                ["format"] = ExportFormats.Name(options.Format),
-                ["fileName"] = fileName,
-                ["includeComponents"] = options.IncludeComponents && record.Kind == "system",
-                ["includeKnowledge"] = options.IncludeKnowledge,
-                ["includeAttachments"] = options.IncludeAttachments,
-                ["includeSensitive"] = options.IncludeSensitive,
-            }.ToJsonString(),
+            Changes = changes.ToJsonString(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The systems a bulk export of every system holds (sub-project 3c), by name: the active ones, and the archived ones
+    /// too when asked.
+    /// </summary>
+    public async Task<IReadOnlyList<(Guid Id, string Name)>> SystemsAsync(bool includeArchived, CancellationToken cancellationToken = default)
+    {
+        var systems = await db.Records.OfType<SystemRecord>()
+            .AsNoTracking()
+            .Where(s => includeArchived || !s.IsArchived)
+            .Select(s => new { s.Id, s.Name })
+            .ToListAsync(cancellationToken);
+        return [.. systems.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).Select(s => (s.Id, s.Name))];
+    }
+
+    /// <summary>
+    /// The chosen systems of a bulk export (sub-project 3 spec 9), by name: those of the ids that are systems, archived or
+    /// not. An id that isn't a system (unknown, deleted, or a component) is left out, so the caller can say which.
+    /// </summary>
+    public async Task<IReadOnlyList<(Guid Id, string Name)>> SystemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var systems = await db.Records.OfType<SystemRecord>()
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.Id))
+            .Select(s => new { s.Id, s.Name })
+            .ToListAsync(cancellationToken);
+        return [.. systems.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).Select(s => (s.Id, s.Name))];
+    }
+
+    /// <summary>
+    /// An audit event of a bulk export (sub-project 3c, 9): <see cref="AuditAction.Create"/> when it is asked for,
+    /// <see cref="AuditAction.Export"/> when its file is downloaded, each with what it holds.
+    /// </summary>
+    public async Task AuditBulkAsync(Guid jobId, AuditAction action, JsonObject changes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        db.AuditEvents.Add(new AuditEventEntity
+        {
+            At = clock.GetUtcNow().UtcDateTime,
+            UserId = user.UserId,
+            UserName = UserStamp.Name(user),
+            EntityType = AuditEntityTypes.BulkExport,
+            EntityId = jobId.ToString(),
+            Action = action,
+            Changes = changes.ToJsonString(),
         });
         await db.SaveChangesAsync(cancellationToken);
     }

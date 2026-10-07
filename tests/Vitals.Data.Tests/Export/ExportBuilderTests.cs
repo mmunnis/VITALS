@@ -324,4 +324,64 @@ public sealed class ExportBuilderTests : IAsyncLifetime
             """{"format":"md","fileName":"Harbor-HR-2026-10-03.zip","includeComponents":true,"includeKnowledge":false,"includeAttachments":true,"includeSensitive":true}""",
             audit.Changes);
     }
+
+    [Fact]
+    public async Task A_bulk_export_holds_the_active_systems_by_name_and_the_archived_ones_when_asked()
+    {
+        var active = await _host.RunAsync<ExportBuilder, IReadOnlyList<(Guid Id, string Name)>>(builder => builder.SystemsAsync(includeArchived: false));
+        var all = await _host.RunAsync<ExportBuilder, IReadOnlyList<(Guid Id, string Name)>>(builder => builder.SystemsAsync(includeArchived: true));
+
+        Assert.Contains(active, s => s.Name == SampleData.HarborHr);
+        Assert.DoesNotContain(active, s => s.Name == SampleData.PeopleTrack || s.Name == SampleData.PayrollExportFeed);
+        Assert.Equal(active.Select(s => s.Name).Append(SampleData.PeopleTrack).Order(StringComparer.CurrentCultureIgnoreCase), all.Select(s => s.Name));
+        Assert.Equal(active.Select(s => s.Name).Order(StringComparer.CurrentCultureIgnoreCase), active.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task A_bulk_export_of_chosen_systems_holds_those_that_are_systems_archived_or_not_by_name()
+    {
+        var harbor = await IdAsync(SampleData.HarborHr);
+        var peopleTrack = await IdAsync(SampleData.PeopleTrack);
+        var feed = await IdAsync(SampleData.PayrollExportFeed);
+        var keystone = await IdAsync(SampleData.KeystoneAccess);
+
+        var chosen = await _host.RunAsync<ExportBuilder, IReadOnlyList<(Guid Id, string Name)>>(builder =>
+            builder.SystemsAsync([peopleTrack, harbor, feed, Guid.CreateVersion7(), keystone]));
+
+        Assert.Equal([(harbor, SampleData.HarborHr), (keystone, SampleData.KeystoneAccess), (peopleTrack, SampleData.PeopleTrack)], chosen);
+    }
+
+    [Fact]
+    public async Task A_system_exported_in_a_bulk_export_is_audited_with_its_job()
+    {
+        var bundle = await BuildAsync(SampleData.HarborHr, new ExportOptions(ExportFormat.Pdf, IncludeAttachments: false));
+        var job = Guid.CreateVersion7();
+
+        await _host.RunAsync<ExportBuilder, bool>(async b =>
+        {
+            await b.AuditInBulkAsync(bundle, "Harbor-HR.pdf", job);
+            return true;
+        });
+
+        var audit = await _host.ReadAsync(db => db.AuditEvents.AsNoTracking().SingleAsync(e => e.Action == AuditAction.Export));
+        Assert.Equal((AuditEntityTypes.System, bundle.Data.Record.Id), (audit.EntityType, audit.RecordId!.Value));
+        Assert.Equal(
+            $$"""{"format":"pdf","fileName":"Harbor-HR.pdf","includeComponents":true,"includeKnowledge":true,"includeAttachments":false,"includeSensitive":false,"bulkExport":"{{job}}"}""",
+            audit.Changes);
+    }
+
+    [Fact]
+    public async Task A_bulk_export_is_audited_under_its_job()
+    {
+        var job = Guid.CreateVersion7();
+
+        await _host.RunAsync<ExportBuilder, bool>(async builder =>
+        {
+            await builder.AuditBulkAsync(job, AuditAction.Create, new System.Text.Json.Nodes.JsonObject { ["format"] = "html", ["includeArchived"] = false });
+            return true;
+        });
+
+        var audit = await _host.ReadAsync(db => db.AuditEvents.SingleAsync(e => e.EntityType == AuditEntityTypes.BulkExport));
+        Assert.Equal((job.ToString(), AuditAction.Create, (Guid?)null, """{"format":"html","includeArchived":false}"""), (audit.EntityId, audit.Action, audit.RecordId, audit.Changes));
+    }
 }

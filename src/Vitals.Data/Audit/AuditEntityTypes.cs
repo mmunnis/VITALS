@@ -16,4 +16,7 @@ public static class AuditEntityTypes
     public const string Setting = "Setting";
     public const string User = "User";
     public const string UserRole = "UserRole";
+
+    /// <summary>A bulk export of every system (sub-project 3c): started, then downloaded. Its id is the job's.</summary>
+    public const string BulkExport = "BulkExport";
 }

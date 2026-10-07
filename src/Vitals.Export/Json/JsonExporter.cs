@@ -51,6 +51,9 @@ public static class JsonExporter
             Encoding.UTF8.GetBytes(json + "\n"));
     }
 
+    /// <summary>How every JSON export is written: indented, letters of every language readable, the rest escaped.</summary>
+    internal static JsonWriterOptions WriterOptions => new() { Indented = true, Encoder = Written.Encoder };
+
     /// <summary>The envelope: schema, when, by whom, the options, whether it holds sensitive fields, then the content.</summary>
     public static JsonObject Envelope(ExportBundle bundle)
     {
