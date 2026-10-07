@@ -1,0 +1,148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:vitals:export:v1",
+  "title": "VITALS export, version 1",
+  "description": "A system or component exported from VITALS as JSON (schema id vitals.export/v1), written from the stored record. Secret values are never included: a secret says only whether a value is stored (hasStoredValue). Attachments are metadata with their SHA-256; file contents are never included. A change to this format is a new version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "exportedAt", "exportedBy", "options", "containsSensitive", "record", "links"],
+  "properties": {
+    "schema": { "enum": ["vitals.export/v1"] },
+    "exportedAt": { "$ref": "#/definitions/dateTime" },
+    "exportedBy": { "type": "string" },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "includeComponents", "includeKnowledge", "includeAttachments", "includeSensitive"],
+      "properties": {
+        "format": { "enum": ["json"] },
+        "includeComponents": { "type": "boolean" },
+        "includeKnowledge": { "type": "boolean" },
+        "includeAttachments": { "type": "boolean" },
+        "includeSensitive": { "type": "boolean" }
+      }
+    },
+    "containsSensitive": { "type": "boolean", "description": "True when secrets and certificates are included (metadata only)." },
+    "record": { "$ref": "#/definitions/record" },
+    "components": { "type": "array", "items": { "$ref": "#/definitions/record" }, "description": "A system's components, when chosen: each top-level component, then its own components." },
+    "knowledgeEntries": { "type": "array", "items": { "$ref": "#/definitions/knowledgeEntry" }, "description": "Newest first, including those on the system's components." },
+    "links": { "type": "array", "items": { "$ref": "#/definitions/link" } },
+    "attachments": { "type": "array", "items": { "$ref": "#/definitions/attachment" } }
+  },
+  "definitions": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "dateTime": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "aliases", "template", "values", "extraSections", "extraFields", "nextReviewDue", "isArchived", "createdAt", "createdBy", "updatedAt", "updatedBy"],
+      "properties": {
+        "id": { "$ref": "#/definitions/uuid" },
+        "kind": { "enum": ["system", "component"] },
+        "systemId": { "$ref": "#/definitions/uuid" },
+        "parentComponentId": { "$ref": "#/definitions/uuid" },
+        "sortOrder": { "type": "integer" },
+        "name": { "type": "string" },
+        "shortDescription": { "type": "string" },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "typeCode": { "type": "string" },
+        "classCode": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerEmail": { "type": "string" },
+        "template": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "name", "version"],
+          "properties": {
+            "id": { "$ref": "#/definitions/uuid" },
+            "name": { "type": "string" },
+            "version": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "values": { "type": "object", "description": "The record document's values by field key, as stored (spec 1 section 4.3), each secret with hasStoredValue." },
+        "extraSections": { "type": "array", "items": { "$ref": "#/definitions/sectionDefinition" } },
+        "extraFields": { "type": "array", "items": { "$ref": "#/definitions/fieldDefinition" } },
+        "lastReviewedAt": { "$ref": "#/definitions/dateTime" },
+        "lastReviewedBy": { "type": "string" },
+        "nextReviewDue": { "$ref": "#/definitions/date" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "$ref": "#/definitions/dateTime" },
+        "createdBy": { "type": "string" },
+        "updatedAt": { "$ref": "#/definitions/dateTime" },
+        "updatedBy": { "type": "string" }
+      }
+    },
+    "sectionDefinition": {
+      "type": "object",
+      "required": ["key", "title"],
+      "properties": {
+        "key": { "type": "string" },
+        "title": { "type": "string" },
+        "order": { "type": "integer" }
+      }
+    },
+    "fieldDefinition": {
+      "type": "object",
+      "required": ["key", "section", "label", "type"],
+      "properties": {
+        "key": { "type": "string" },
+        "section": { "type": "string" },
+        "label": { "type": "string" },
+        "type": { "type": "string" },
+        "settings": { "type": "object" },
+        "help": { "type": "string" },
+        "required": { "type": "boolean" },
+        "order": { "type": "integer" },
+        "pinned": { "type": "boolean" }
+      }
+    },
+    "knowledgeEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "number", "displayNumber", "recordId", "title", "solution", "tags", "createdAt", "createdBy", "updatedAt", "updatedBy"],
+      "properties": {
+        "id": { "$ref": "#/definitions/uuid" },
+        "number": { "type": "integer", "minimum": 1 },
+        "displayNumber": { "type": "string", "pattern": "^KB-\\d{4,}$" },
+        "recordId": { "$ref": "#/definitions/uuid" },
+        "title": { "type": "string" },
+        "symptoms": { "type": "string", "description": "Rich text: the sanitized HTML subset of spec 1 section 4.4." },
+        "cause": { "type": "string" },
+        "solution": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "$ref": "#/definitions/dateTime" },
+        "createdBy": { "type": "string" },
+        "updatedAt": { "$ref": "#/definitions/dateTime" },
+        "updatedBy": { "type": "string" }
+      }
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "fromRecordId", "toRecordId", "linkTypeCode"],
+      "properties": {
+        "id": { "$ref": "#/definitions/uuid" },
+        "fromRecordId": { "$ref": "#/definitions/uuid" },
+        "toRecordId": { "$ref": "#/definitions/uuid" },
+        "linkTypeCode": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "recordId", "fileName", "contentType", "sizeBytes", "sha256", "uploadedAt", "uploadedBy"],
+      "properties": {
+        "id": { "$ref": "#/definitions/uuid" },
+        "recordId": { "$ref": "#/definitions/uuid" },
+        "fileName": { "type": "string" },
+        "contentType": { "type": "string" },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "uploadedAt": { "$ref": "#/definitions/dateTime" },
+        "uploadedBy": { "type": "string" }
+      }
+    }
+  }
+}

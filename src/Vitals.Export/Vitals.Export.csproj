@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vitals.Export.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The JSON Schema of the JSON export, served at GET exports/schema/v1 (sub-project 3 spec 3a). -->
+    <EmbeddedResource Include="Json\vitals.export.v1.schema.json" LogicalName="Vitals.Export.vitals.export.v1.schema.json" />
+  </ItemGroup>
+</Project>
