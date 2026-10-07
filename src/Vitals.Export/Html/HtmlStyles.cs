@@ -54,7 +54,7 @@ internal static class HtmlStyles
     private static string Pages(ExportDocument document, ExportTheme theme)
     {
         var head = $"\"{theme.SafeHeadingFont}\", \"Arial Narrow\", sans-serif";
-        var footer = ExportWording.ExportedBy(document) + (string.IsNullOrWhiteSpace(theme.FooterLine) ? string.Empty : $"  ·  {theme.FooterLine.Trim()}");
+        var footer = ExportWording.PageFooter(document, theme);
         var size = theme.Paper == PaperSize.A4 ? "A4" : "letter";
         return "\n/* Pages, written for this export */\n"
             + $"@page {{\n  size: {size};\n  margin: 18mm 16mm 20mm;\n"
