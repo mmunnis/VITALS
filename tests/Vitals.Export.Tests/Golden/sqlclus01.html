@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="doc" data-paper="letter">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="author" content="Marcus Lee">
+<meta name="generator" content="VITALS">
+<title>SQLCLUS01 · VITALS</title>
+<style>…</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="d-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="d-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></symbol>
+  <symbol id="d-cert" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M7 8h10M7 11.5h5"/><circle cx="16" cy="14" r="2.5"/><path d="M14.5 16l-.5 4.5 2-1 2 1-.5-4.5"/></symbol>
+  <symbol id="d-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/></symbol>
+</svg>
+<main class="d-desk">
+<article class="d-sheet" aria-labelledby="doc-title">
+<header class="d-run"><span class="d-org"><span class="d-org__name">VITALS</span></span><span>System record &#183; Exported Oct 3, 2026</span></header>
+<section class="d-plate" aria-label="SQLCLUS01 at a glance">
+<div class="d-plate__strip"><span>VITALS · System record</span><span>Database server template v1</span><span>Exported Oct 3, 2026 at 14:32 UTC</span></div>
+<div class="d-plate__body">
+<div class="d-class" role="img" aria-label="Class A, reviewed every 90 days"><span class="d-class__k">Class</span><span class="d-class__v">A</span><span class="d-class__f">90-day review</span></div>
+<div class="d-plate__main">
+<div class="d-plate__title"><h1 id="doc-title">SQLCLUS01</h1><p class="d-aka"><span>Also known as</span><span>Production SQL cluster</span></p><p class="d-plate__desc">Two-node SQL Server cluster that holds the county’s application databases: payroll, permits and grants.</p></div>
+<dl class="d-cells">
+<div class="d-cell"><dt class="d-label"><svg class="d-ico" aria-hidden="true"><use href="#d-pin"/></svg>Clustered</dt><dd>Yes</dd></div>
+<div class="d-cell"><dt class="d-label"><svg class="d-ico" aria-hidden="true"><use href="#d-pin"/></svg>Generic host name</dt><dd><span class="d-mono">sqlclus01.corp.riverton.example</span></dd></div>
+<div class="d-cell"><dt class="d-label">Type</dt><dd>Infrastructure</dd></div>
+<div class="d-cell"><dt class="d-label">Owner</dt><dd>Nadia Kerr<small>nadia.kerr@riverton.example</small></dd></div>
+<div class="d-cell"><dt class="d-label">Template</dt><dd>Database server (v1)</dd></div>
+<div class="d-cell"><dt class="d-label">Last reviewed</dt><dd>Sep 8, 2026<small>by Nadia Kerr, 25 days before this export</small></dd></div>
+<div class="d-cell"><dt class="d-label">Next review due</dt><dd>Dec 7, 2026<small>Class A: every 90 days</small></dd></div>
+</dl>
+</div>
+</div>
+<div class="d-plate__foot"><span class="d-incl"><span class="d-label">In this file</span><span>Components</span><span>Knowledge entries</span><span>Attachments</span><span class="is-off">Sensitive fields left out</span></span></div>
+</section>
+<nav class="d-toc" aria-labelledby="toc-h"><span class="d-label" id="toc-h">Contents</span><ol><li><span>01</span><a href="#sec-overview">Overview</a></li><li><span>02</span><a href="#sec-databaseServer">Database server</a></li><li><span>03</span><a href="#sec-environments">Environments</a></li><li><span>04</span><a href="#sec-supportContacts">Support contacts</a></li><li><span>05</span><a href="#sec-panel-components">Components</a></li><li><span>06</span><a href="#sec-panel-knowledge">Common problems and solutions</a></li><li><span>07</span><a href="#sec-panel-links">Links</a></li><li class="is-out"><span aria-hidden="true">—</span><span>Certificates and secrets <em>left out</em></span></li></ol></nav>
+<section class="d-sec" id="sec-overview" aria-labelledby="h-sec-overview">
+<h2 class="d-h2" id="h-sec-overview"><span class="d-no">01</span>Overview</h2>
+<div class="d-prose"><p>Applications connect to the generic host name <code>sqlclus01.corp.riverton.example</code> or one of its DNS aliases, never to a node, so a failover doesn’t change their connection strings.</p><p>Patching: one node at a time on the second Sunday of the month, after failing the databases over to the other node.</p></div>
+</section>
+<section class="d-sec" id="sec-databaseServer" aria-labelledby="h-sec-databaseServer">
+<h2 class="d-h2" id="h-sec-databaseServer"><span class="d-no">02</span>Database server</h2>
+<table class="d-kv"><tbody><tr><th scope="row">DNS aliases</th><td><span class="d-mono">sqlprod.corp.riverton.example</span><br><span class="d-mono">payroll-db.corp.riverton.example</span></td></tr><tr><th scope="row">Engine and version</th><td>SQL Server 2022 Enterprise, CU 14</td></tr><tr><th scope="row">Instances</th><td><div class="d-prose"><table class="d-table d-table--stack"><thead><tr><th scope="col">Instance</th><th scope="col">Port</th></tr></thead><tbody><tr><td data-k="Instance">MSSQLSERVER</td><td data-k="Port">1433</td></tr><tr><td data-k="Instance">REPORTING</td><td data-k="Port">14333</td></tr></tbody></table>
+</div></td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-environments" aria-labelledby="h-sec-environments">
+<h2 class="d-h2" id="h-sec-environments"><span class="d-no">03</span>Environments<span class="d-h2__end">2 servers</span></h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Host</th><th scope="col">DNS aliases</th><th scope="col">Platform</th></tr></thead><tbody><tr class="d-grp"><th scope="colgroup" colspan="3">Production<span>2 servers</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">sqlclus01-n1.corp.riverton.example</span></td><td data-k="DNS aliases"><span class="d-mono d-nowrap">hrsql-p02.corp.riverton.example</span></td><td data-k="Platform">Virtual</td></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">sqlclus01-n2.corp.riverton.example</span></td><td data-k="DNS aliases"></td><td data-k="Platform">Virtual</td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-supportContacts" aria-labelledby="h-sec-supportContacts">
+<h2 class="d-h2" id="h-sec-supportContacts"><span class="d-no">04</span>Support contacts</h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col" class="d-col-phone">Phone</th><th scope="col">Email or portal</th></tr></thead><tbody><tr><td data-k="Name"><strong>DBA Team</strong><br><small>Internal</small></td><td data-k="Role">Primary support (team)</td><td data-k="Phone"><span class="d-mono d-nowrap">x4700</span></td><td data-k="Email or portal"><a href="mailto:dba@riverton.example" rel="noreferrer">dba@riverton.example</a></td></tr><tr><td data-k="Name"><strong>Nadia Kerr</strong><br><small>Internal</small></td><td data-k="Role">Database administrator</td><td data-k="Phone"><span class="d-mono d-nowrap">x4721</span></td><td data-k="Email or portal"><a href="mailto:nadia.kerr@riverton.example" rel="noreferrer">nadia.kerr@riverton.example</a></td></tr><tr><td data-k="Name"><strong>Server Team</strong><br><small>Internal</small></td><td data-k="Role">Virtual hosts and storage</td><td data-k="Phone"><span class="d-mono d-nowrap">x4650</span></td><td data-k="Email or portal"><a href="mailto:servers@riverton.example" rel="noreferrer">servers@riverton.example</a></td></tr></tbody></table>
+</section>
+<section class="d-left-out"><svg class="d-ico" aria-hidden="true"><use href="#d-lock"/></svg><span><strong>Certificates and secrets were left out of this export.</strong> Their details are in VITALS, on SQLCLUS01’s page.</span></section>
+<section class="d-sec" id="sec-panel-components" aria-labelledby="h-sec-panel-components">
+<h2 class="d-h2" id="h-sec-panel-components"><span class="d-no">05</span>Components<span class="d-h2__end">1 component</span></h2>
+<article class="d-comp" aria-labelledby="c-1">
+<div class="d-comp__head"><span class="d-comp__k">Component of SQLCLUS01 &#183; Database template v1</span><div class="d-comp__name"><h3 class="d-h3" id="c-1">Payroll database</h3><span class="d-comp__kinds"><span class="d-kind">Database</span><span class="d-kind">Infrastructure</span></span></div><p class="d-comp__desc">Pay runs, pay history and deductions for Harbor HR.</p></div>
+<div class="d-comp__part">
+<h4 class="d-h4">Database</h4>
+<table class="d-kv"><tbody><tr><th scope="row">Database name</th><td>HarborPayroll</td></tr><tr><th scope="row">Instance</th><td>MSSQLSERVER</td></tr><tr><th scope="row">Data owner</th><td><strong>Priya Raman</strong><small> &#183; Payroll lead</small><br><span class="d-mono">x4471</span> &#183; <a href="mailto:priya.raman@riverton.example" rel="noreferrer">priya.raman@riverton.example</a></td></tr><tr><th scope="row">Purpose</th><td>Pay runs, pay history and deductions for Harbor HR. The Payroll export feed reads the closed payroll from it every night.</td></tr><tr><th scope="row">Backup schedule</th><td>Full nightly at 01:00; log every 15 minutes</td></tr><tr><th scope="row">Retention</th><td>Full backups 35 days, log backups 7 days. Year-end copies 7 years.</td></tr><tr><th scope="row">Maintenance window</th><td>Second Sunday of the month, 02:00–04:00 Central, with SQLCLUS01’s patching</td></tr></tbody></table>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Restore procedure</h4>
+<div class="d-prose"><ol><li>Tell Payroll (Priya Raman, x4471), then pause the Payroll export feed in the job console.</li><li>Restore the last full backup from <code>\\bkp01\sql\HarborPayroll</code> with <code>NORECOVERY</code>.</li><li>Apply the log backups up to the chosen time; the last one <code>WITH RECOVERY</code>.</li><li>Run <code>DBCC CHECKDB (HarborPayroll)</code>, and check last night’s pay run totals with Payroll.</li><li>Resume the export feed.</li></ol></div>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Links</h4>
+<table class="d-table d-table--stack"><thead><tr><th scope="col" class="d-col-link">Link</th><th scope="col">Record</th><th scope="col">Note</th></tr></thead><tbody><tr><td data-k="Link"><span class="d-label">Required by</span></td><td data-k="Record"><strong>Harbor HR</strong><br><small>System &#183; Vended &#183; class A</small></td><td data-k="Note">Pay runs, pay history and deductions live here.</td></tr><tr><td data-k="Link"><span class="d-label">Required by</span></td><td data-k="Record"><strong>Payroll export feed</strong><br><small>Interface on Harbor HR</small></td><td data-k="Note">Reads the closed payroll every night at 01:30.</td></tr></tbody></table>
+</div>
+</article>
+</section>
+<section class="d-sec" id="sec-panel-knowledge" aria-labelledby="h-sec-panel-knowledge">
+<h2 class="d-h2" id="h-sec-panel-knowledge"><span class="d-no">06</span>Common problems and solutions<span class="d-h2__end">3 entries, newest first</span></h2>
+<div>
+<article class="d-kb" id="kb-0045" aria-labelledby="kb-0045-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0045</span></span><div><h3 class="d-kb__title" id="kb-0045-t"><span class="d-sr">KB-0045 </span>Applications lose their connection after a failover</h3><p class="d-kb__meta"><span>Sep 21, 2026 &#183; Nadia Kerr</span><span class="d-tagword">failover</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>Right after the cluster fails over, some applications report “A network-related error occurred” for about a minute.</dd><dt class="d-label">Cause</dt><dd>They connect to a node’s own name instead of the generic host name, so they follow the old node.</dd><dt class="d-label">Solution</dt><dd>Change the connection string to <code>sqlclus01.corp.riverton.example</code> or one of its DNS aliases, then restart the application.</dd></dl></div></article>
+<article class="d-kb" id="kb-0041" aria-labelledby="kb-0041-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0041</span></span><div><h3 class="d-kb__title" id="kb-0041-t"><span class="d-sr">KB-0041 </span>Year-end pay run fills the log drive</h3><p class="d-kb__meta"><span class="d-chip">Payroll database</span><span>Sep 17, 2026 &#183; Nadia Kerr</span><span class="d-tagword">year-end &#183; disk</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>The year-end pay run stops with “The transaction log for database HarborPayroll is full”.</dd><dt class="d-label">Cause</dt><dd>The year-end run writes far more than a normal night, and the log backups can’t keep up.</dd><dt class="d-label">Solution</dt><dd>Take a log backup at once, then grow the log drive by 20 GB before the next year-end run.</dd></dl></div></article>
+<article class="d-kb" id="kb-0039" aria-labelledby="kb-0039-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0039</span></span><div><h3 class="d-kb__title" id="kb-0039-t"><span class="d-sr">KB-0039 </span>Backups fail on the node that just became active</h3><p class="d-kb__meta"><span>Sep 15, 2026 &#183; Nadia Kerr</span><span class="d-tagword">backup</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>The first nightly backup after a failover fails with “Cannot open backup device”.</dd><dt class="d-label">Cause</dt><dd>The backup share’s permissions name each node, and only the old one was added.</dd><dt class="d-label">Solution</dt><dd>Give both nodes’ computer accounts write access to <code>\\bkp01\sql</code>, then run the backup job again.</dd></dl></div></article>
+</div>
+</section>
+<section class="d-sec" id="sec-panel-links" aria-labelledby="h-sec-panel-links">
+<h2 class="d-h2" id="h-sec-panel-links"><span class="d-no">07</span>Links</h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col" class="d-col-link">Link</th><th scope="col">Record</th><th scope="col">Note</th></tr></thead><tbody><tr><td data-k="Link"><span class="d-label">Depends on</span></td><td data-k="Record"><strong>Active Directory</strong><br><small>System &#183; Vended &#183; class C</small></td><td data-k="Note">Service accounts and the failover cluster’s sign-in.</td></tr></tbody></table>
+</section>
+<section class="d-xrec" aria-labelledby="xrec-h"><div class="d-plate__strip"><span id="xrec-h">Export record</span><span>vitals.export/v1</span></div>
+<dl class="d-cells">
+<div class="d-cell"><dt class="d-label">Exported</dt><dd>Oct 3, 2026 at 14:32 UTC</dd></div>
+<div class="d-cell"><dt class="d-label">By</dt><dd>Marcus Lee</dd></div>
+<div class="d-cell"><dt class="d-label">Format</dt><dd>HTML, one file</dd></div>
+<div class="d-cell"><dt class="d-label">Included</dt><dd>Components, knowledge entries, attachments. Sensitive fields left out.</dd></div>
+<div class="d-cell"><dt class="d-label">Record last changed</dt><dd>Oct 3, 2026 by Marcus Lee</dd></div>
+</dl>
+<p class="d-xrec__note">A copy of SQLCLUS01 as it was when it was exported. The record in VITALS is the one to trust; it may have changed since.</p></section>
+<footer class="d-foot"><span>VITALS</span><span>Exported Oct 3, 2026 by Marcus Lee</span></footer>
+</article>
+</main>
+</body>
+</html>

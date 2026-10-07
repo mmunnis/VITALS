@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 using Vitals.Core.RichText;
 
 namespace Vitals.Core.Fields.Types;
@@ -75,4 +76,7 @@ public sealed class RichTextFieldType : FieldTypeBase<NoSettings>
             yield return new SearchText(text, SearchWeight.Long);
         }
     }
+
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        RichTextBlocks.Convert(JsonRead.String(value), context) is { Count: > 0 } blocks ? [new KeyValueBlock([new KeyValueRow(definition.Label, blocks)])] : [];
 }

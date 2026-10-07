@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields;
 
@@ -44,4 +45,11 @@ public interface IFieldType
     IEnumerable<WatchedDate> GetWatchedDates(JsonNode? value, FieldDefinition definition);
 
     IEnumerable<IndexTerm> GetIndexTerms(JsonNode? value, FieldDefinition definition);
+
+    /// <summary>
+    /// The value as export blocks (sub-project 3 spec 4): usually one label-and-value row, a table for lists of servers
+    /// and contacts, a card for a certificate or secret (only when <see cref="ExportContext.IncludeSensitive"/>), and
+    /// nothing for no value. Renderers only ever see these blocks.
+    /// </summary>
+    IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context);
 }

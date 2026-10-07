@@ -6,6 +6,7 @@ using Vitals.Core.Records;
 using Vitals.Core.Templates;
 using Vitals.Data.Attachments;
 using Vitals.Data.Audit;
+using Vitals.Data.Export;
 using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
@@ -65,6 +66,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<SecretValueService>();
         services.TryAddScoped<AuditService>();
         services.TryAddScoped<AttachmentService>();
+        services.TryAddScoped<ExportBuilder>();
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
         return services;

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -60,4 +61,32 @@ public sealed class UrlFieldType : FieldTypeBase<NoSettings>
     public override bool HasValue(JsonNode? value, FieldDefinition definition) => !string.IsNullOrWhiteSpace(ObjectValue.Str(value, "url"));
 
     public override IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition) => ObjectValue.Short(value, "label", "url");
+
+    /// <summary>
+    /// The label, then the address as a link (an address that isn't http or https stays text); a label that is the address
+    /// without its scheme is the link's text.
+    /// </summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        ExportValues.Row(definition.Label, Inlines(value));
+
+    internal static IReadOnlyList<ExportInline> Inlines(JsonNode? value)
+    {
+        if (ObjectValue.Str(value, "url") is not { Length: > 0 } url)
+        {
+            return [];
+        }
+
+        // A label that is just the address without its scheme (support.northwind.example) names the link itself.
+        var label = ObjectValue.Str(value, "label")?.Trim();
+        var bare = url.Trim();
+        bare = bare[(bare.IndexOf("://", StringComparison.Ordinal) is var at and >= 0 ? at + 3 : 0)..].TrimEnd('/');
+        if (string.IsNullOrEmpty(label) || string.Equals(label, url.Trim(), StringComparison.Ordinal))
+        {
+            return [ExportValues.Link(url, url, TextStyle.Mono)];
+        }
+
+        return string.Equals(label, bare, StringComparison.OrdinalIgnoreCase)
+            ? [ExportValues.Link(url, label)]
+            : [new TextRun(label), LineBreak.Instance, ExportValues.Link(url, url, TextStyle.Mono)];
+    }
 }

@@ -45,6 +45,9 @@ public enum AuditAction
     Archive,
     Restore,
     PasswordReset,
+
+    /// <summary>A record was exported (sub-project 3): the format, the options and the file name are in the event.</summary>
+    Export,
 }
 
 /// <summary>
@@ -77,7 +80,8 @@ public sealed class AuditEventEntity
     /// A JSON object. For changes: each audited property with its <c>old</c> and <c>new</c> value (only <c>new</c> on
     /// Create, only <c>old</c> on Delete, only the changed properties on Update), <c>{ "redacted": true }</c> for a
     /// property whose value is never recorded (a password, a secret value), and for a record's document the changed
-    /// field keys with their old and new values. For Reveal: the secret's field key, item id and name.
+    /// field keys with their old and new values. For Reveal: the secret's field key, item id and name. For Export: the
+    /// format, the file name and the options (components, knowledge entries, attachments, sensitive fields).
     /// </summary>
     public required string Changes { get; set; }
 }

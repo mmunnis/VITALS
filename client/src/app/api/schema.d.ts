@@ -78,6 +78,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exports a system or component as a file: html (one stand-alone file), md (Markdown; a .zip with an attachments folder when attachments are included) or json (vitals.export/v1). Sensitive fields are secrets and certificates, metadata only; a secret's value is never exported. The file is an attachment named after the record and the day, never cached; the export is recorded in the audit log. */
+        post: operations["ExportRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/schema/v1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The JSON Schema (draft-07) of the JSON export, vitals.export/v1. */
+        get: operations["GetExportSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/antiforgery": {
         parameters: {
             query?: never;
@@ -671,7 +705,7 @@ export interface components {
             uploadedBy: string;
         };
         /** @enum {string} */
-        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset";
+        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";
         AuditEventResponse: {
             /** Format: uuid */
             id: string;
@@ -793,6 +827,13 @@ export interface components {
             name: string;
             /** Format: date */
             expiresOn: string;
+        };
+        ExportRequest: {
+            format?: null | string;
+            includeComponents?: boolean;
+            includeKnowledge?: boolean;
+            includeAttachments?: boolean;
+            includeSensitive?: boolean;
         };
         FieldDefinition: {
             key: string;
@@ -1445,7 +1486,7 @@ export interface operations {
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
-                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset";
+                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";
                 from?: string;
                 to?: string;
             };
@@ -1471,6 +1512,127 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": components["schemas"]["Stream"];
+                    "text/markdown": components["schemas"]["Stream"];
+                    "application/zip": components["schemas"]["Stream"];
+                    "application/json": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetExportSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/schema+json": string;
                 };
             };
             /** @description Unauthorized */

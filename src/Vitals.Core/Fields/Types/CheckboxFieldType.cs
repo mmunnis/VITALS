@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -19,4 +20,7 @@ public sealed class CheckboxFieldType : FieldTypeBase<NoSettings>
     }
 
     public override bool HasValue(JsonNode? value, FieldDefinition definition) => JsonRead.IsBoolean(value);
+
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        JsonRead.IsBoolean(value) ? ExportValues.Row(definition.Label, [new TextRun(value!.GetValue<bool>() ? "Yes" : "No")]) : [];
 }

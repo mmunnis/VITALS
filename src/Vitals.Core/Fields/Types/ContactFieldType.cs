@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -73,4 +74,67 @@ public sealed class ContactFieldType : FieldTypeBase<NoSettings>
     public override bool HasValue(JsonNode? value, FieldDefinition definition) => !string.IsNullOrWhiteSpace(ObjectValue.Str(value, "name"));
 
     public override IEnumerable<SearchText> GetSearchText(JsonNode? value, FieldDefinition definition) => ObjectValue.Short(value, "name", "role", "email");
+
+    /// <summary>One contact: the name and role, then phone, email and directory link.</summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (ObjectValue.Str(value, "name") is not { Length: > 0 } name)
+        {
+            return [];
+        }
+
+        List<ExportInline> who = [new TextRun(name, TextStyle.Bold)];
+        if (ObjectValue.Str(value, "role") is { Length: > 0 } role)
+        {
+            who.Add(new TextRun($" · {role}", TextStyle.Muted));
+        }
+
+        var reach = new List<ExportInline>();
+        foreach (var part in new[] { Phone(value), Reach(value) }.Where(p => p is not null))
+        {
+            if (reach.Count > 0)
+            {
+                reach.Add(new TextRun(" · "));
+            }
+
+            reach.Add(part!);
+        }
+
+        return ExportValues.Row(definition.Label, ExportValues.Lines([who, reach]));
+    }
+
+    /// <summary>A list of contacts as the sample's table: name (internal or external), role, phone, and email or portal.</summary>
+    public static TableBlock Table(IEnumerable<JsonNode?> contacts) => new(
+        [new ExportColumn("Name"), new ExportColumn("Role"), new ExportColumn("Phone", ColumnWidth.Phone), new ExportColumn("Email or portal")],
+        contacts
+            .Where(c => ObjectValue.Str(c, "name") is { Length: > 0 })
+            .Select(c => (ExportRow)new ExportDataRow(
+            [
+                [new TextRun(ObjectValue.Str(c, "name")!, TextStyle.Bold), LineBreak.Instance, new TextRun(IsInternal(c) ? "Internal" : "External", TextStyle.Muted)],
+                ExportValues.Text(ObjectValue.Str(c, "role")),
+                Phone(c) is { } phone ? [phone] : [],
+                Reach(c) is { } reach ? [reach] : [],
+            ]))
+            .ToList());
+
+    private static bool IsInternal(JsonNode? contact) => contact is JsonObject o && o["isInternal"] is JsonValue flag && JsonRead.IsBoolean(flag) && flag.GetValue<bool>();
+
+    private static TextRun? Phone(JsonNode? contact) => ObjectValue.Str(contact, "phone") is { Length: > 0 } phone ? new TextRun(phone, TextStyle.Mono) : null;
+
+    /// <summary>The email as a mailto link, or else the directory or portal address as a link named by its host.</summary>
+    private static ExportInline? Reach(JsonNode? contact)
+    {
+        if (ObjectValue.Str(contact, "email") is { Length: > 0 } email)
+        {
+            return ExportValues.Link($"mailto:{email}", email);
+        }
+
+        if (ObjectValue.Str(contact, "directoryUrl") is { Length: > 0 } url)
+        {
+            var text = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.AbsolutePath == "/" && uri.Query.Length == 0 ? uri.Host : url;
+            return ExportValues.Link(url, text);
+        }
+
+        return null;
+    }
 }

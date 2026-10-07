@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vitals.Export.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The JSON Schema of the JSON export, served at GET exports/schema/v1 (sub-project 3 spec 3a). -->
+    <EmbeddedResource Include="Json\vitals.export.v1.schema.json" LogicalName="Vitals.Export.vitals.export.v1.schema.json" />
+    <!-- The HTML export's stylesheet, from the approved sample docs/design-samples/sub-project-3/exported-system.html. -->
+    <EmbeddedResource Include="Html\export.css" LogicalName="Vitals.Export.Html.export.css" />
+    <!-- The app's fonts (@fontsource, SIL Open Font License 1.1, licences beside them), embedded in HTML exports. -->
+    <EmbeddedResource Include="Fonts\*.woff2" LogicalName="Vitals.Export.Fonts.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -35,4 +36,7 @@ public sealed class DateFieldType : FieldTypeBase<DateSettings>
             yield return new WatchedDate(definition.Key, null, WatchKind.Date, definition.Label, date);
         }
     }
+
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        Validators.TryParseDate(JsonRead.String(value), out var date) ? ExportValues.Row(definition.Label, [new TextRun(ExportText.Day(date))]) : [];
 }

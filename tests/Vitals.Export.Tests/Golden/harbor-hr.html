@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" class="doc is-sensitive" data-paper="letter">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="author" content="Marcus Lee">
+<meta name="generator" content="VITALS">
+<title>Harbor HR · VITALS</title>
+<style>…</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="d-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="d-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></symbol>
+  <symbol id="d-cert" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M7 8h10M7 11.5h5"/><circle cx="16" cy="14" r="2.5"/><path d="M14.5 16l-.5 4.5 2-1 2 1-.5-4.5"/></symbol>
+  <symbol id="d-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/></symbol>
+</svg>
+<main class="d-desk">
+<article class="d-sheet" aria-labelledby="doc-title">
+<header class="d-run"><span class="d-org"><span class="d-org__name">VITALS</span></span><span>System record &#183; Exported Oct 3, 2026</span></header>
+<section class="d-plate" aria-label="Harbor HR at a glance">
+<div class="d-plate__strip"><span>VITALS · System record</span><span>Vended System template v1</span><span>Exported Oct 3, 2026 at 14:32 UTC</span></div>
+<div class="d-plate__body">
+<div class="d-class" role="img" aria-label="Class A, reviewed every 90 days"><span class="d-class__k">Class</span><span class="d-class__v">A</span><span class="d-class__f">90-day review</span></div>
+<div class="d-plate__main">
+<div class="d-plate__title"><h1 id="doc-title">Harbor HR</h1><p class="d-aka"><span>Also known as</span><span>HRIS</span><span>Harbor</span><span>the HR system</span></p><p class="d-plate__desc">Cloud HR and payroll platform used by all 1,900 county employees for time entry, pay, and benefits.</p></div>
+<dl class="d-cells">
+<div class="d-cell"><dt class="d-label"><svg class="d-ico" aria-hidden="true"><use href="#d-pin"/></svg>ServiceNow CI</dt><dd><span class="d-mono">CI0004127</span><br><small>Harbor HR Production</small></dd></div>
+<div class="d-cell"><dt class="d-label">Type</dt><dd>Vended</dd></div>
+<div class="d-cell"><dt class="d-label">Owner</dt><dd>Dana Whitfield<small>dana.whitfield@riverton.example</small></dd></div>
+<div class="d-cell"><dt class="d-label">Template</dt><dd>Vended System (v1)</dd></div>
+<div class="d-cell"><dt class="d-label">Last reviewed</dt><dd>Aug 23, 2026<small>by Dana Whitfield, 41 days before this export</small></dd></div>
+<div class="d-cell"><dt class="d-label">Next review due</dt><dd>Nov 21, 2026<small>Class A: every 90 days</small></dd></div>
+</dl>
+</div>
+</div>
+<div class="d-plate__foot"><span class="d-incl"><span class="d-label">In this file</span><span>Components</span><span>Knowledge entries</span><span>Attachments</span><span>Sensitive fields (metadata only)</span></span></div>
+</section>
+<section class="d-notice" aria-labelledby="sens-h"><div class="d-notice__k"><svg class="d-ico" aria-hidden="true"><use href="#d-lock"/></svg>Sensitive</div><div class="d-notice__txt"><strong id="sens-h">Contains sensitive fields: secrets and certificates (metadata only)</strong><p>Their names, where they’re used, vault locations, owners and expiry dates are included. Secret values never leave VITALS: each secret says “Value stored in VITALS” or “No value stored”. Keep this file where only the people who need it can read it.</p></div></section>
+<nav class="d-toc" aria-labelledby="toc-h"><span class="d-label" id="toc-h">Contents</span><ol><li><span>01</span><a href="#sec-overview">Overview</a></li><li><span>02</span><a href="#sec-environments">Environments</a></li><li><span>03</span><a href="#sec-supportContacts">Support contacts</a></li><li><span>04</span><a href="#sec-vendor">Vendor</a></li><li><span>05</span><a href="#sec-license">License and contract</a></li><li><span>06</span><a href="#sec-certificatesAndSecrets">Certificates and secrets</a></li><li><span>07</span><a href="#sec-operations">Operations</a></li><li><span>08</span><a href="#sec-panel-components">Components</a></li><li><span>09</span><a href="#sec-panel-knowledge">Common problems and solutions</a></li><li><span>10</span><a href="#sec-panel-links">Links</a></li><li><span>11</span><a href="#sec-panel-attachments">Attachments</a></li></ol></nav>
+<section class="d-sec" id="sec-overview" aria-labelledby="h-sec-overview">
+<h2 class="d-h2" id="h-sec-overview"><span class="d-no">01</span>Overview</h2>
+<div class="d-prose"><p>Northwind hosts the application. Riverton runs the SAML sign-in connector, the nightly roster sync from the ERP, and the payroll export feed to the bank.</p><p>Most outages that are “ours” involve one of these three components. Vendor-side outages are posted at status.northwind.example.</p></div>
+</section>
+<section class="d-sec" id="sec-environments" aria-labelledby="h-sec-environments">
+<h2 class="d-h2" id="h-sec-environments"><span class="d-no">02</span>Environments<span class="d-h2__end">5 servers</span></h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Host</th><th scope="col" class="d-col-ip">IP</th><th scope="col">Role</th><th scope="col">URL</th></tr></thead><tbody><tr class="d-grp"><th scope="colgroup" colspan="4">Production<span>3 servers</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-p01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.4.11</span></td><td data-k="Role">App / SAML connector</td><td data-k="URL"><a href="https://harbor.riverton.example/" rel="noreferrer">harbor.riverton.example</a></td></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-p02.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.4.12</span></td><td data-k="Role">App / roster sync</td><td data-k="URL"><span class="d-muted">None</span></td></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrsql-p01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.6.30</span></td><td data-k="Role">Database (export staging)</td><td data-k="URL"><span class="d-muted">None</span></td></tr><tr class="d-grp"><th scope="colgroup" colspan="4">Integration<span>1 server</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-i01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.30.4.11</span></td><td data-k="Role">All roles</td><td data-k="URL"><a href="https://harbor-int.riverton.example/" rel="noreferrer">harbor-int.riverton.example</a></td></tr><tr class="d-grp"><th scope="colgroup" colspan="4">Development<span>1 server</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrapp-d01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.40.4.11</span></td><td data-k="Role">All roles</td><td data-k="URL"><span class="d-muted">None</span></td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-supportContacts" aria-labelledby="h-sec-supportContacts">
+<h2 class="d-h2" id="h-sec-supportContacts"><span class="d-no">03</span>Support contacts</h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col" class="d-col-phone">Phone</th><th scope="col">Email or portal</th></tr></thead><tbody><tr><td data-k="Name"><strong>Dana Whitfield</strong><br><small>Internal</small></td><td data-k="Role">System owner</td><td data-k="Phone"><span class="d-mono d-nowrap">x4412</span></td><td data-k="Email or portal"><a href="mailto:dana.whitfield@riverton.example" rel="noreferrer">dana.whitfield@riverton.example</a></td></tr><tr><td data-k="Name"><strong>HRIS Team</strong><br><small>Internal</small></td><td data-k="Role">Primary support (team)</td><td data-k="Phone"><span class="d-mono d-nowrap">x4400</span></td><td data-k="Email or portal"><a href="mailto:hris@riverton.example" rel="noreferrer">hris@riverton.example</a></td></tr><tr><td data-k="Name"><strong>Priya Raman</strong><br><small>Internal</small></td><td data-k="Role">Payroll lead (business)</td><td data-k="Phone"><span class="d-mono d-nowrap">x4471</span></td><td data-k="Email or portal"><a href="mailto:priya.raman@riverton.example" rel="noreferrer">priya.raman@riverton.example</a></td></tr><tr><td data-k="Name"><strong>Northwind Support Desk</strong><br><small>External</small></td><td data-k="Role">Vendor support</td><td data-k="Phone"><span class="d-mono d-nowrap">1-800-555-0142</span></td><td data-k="Email or portal"><a href="https://support.northwind.example/" rel="noreferrer">support.northwind.example</a></td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-vendor" aria-labelledby="h-sec-vendor">
+<h2 class="d-h2" id="h-sec-vendor"><span class="d-no">04</span>Vendor</h2>
+<table class="d-kv"><tbody><tr><th scope="row">Vendor name</th><td>Northwind Cloud Systems</td></tr><tr><th scope="row">Support portal</th><td><a href="https://support.northwind.example/" rel="noreferrer">support.northwind.example</a></td></tr><tr><th scope="row">Contract number</th><td>NW-22-0193</td></tr><tr><th scope="row">Renewal date</th><td>Jun 30, 2027</td></tr><tr><th scope="row">Escalation notes</th><td>Tier 2 through the support portal, then the account manager, Chris Delgado.</td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-license" aria-labelledby="h-sec-license">
+<h2 class="d-h2" id="h-sec-license"><span class="d-no">05</span>License and contract</h2>
+<table class="d-kv"><tbody><tr><th scope="row">License count</th><td>2,100</td></tr><tr><th scope="row">License model</th><td>Named users, annual subscription</td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-certificatesAndSecrets" aria-labelledby="h-sec-certificatesAndSecrets">
+<h2 class="d-h2" id="h-sec-certificatesAndSecrets"><span class="d-no">06</span>Certificates and secrets<span class="d-h2__end">Metadata only</span></h2>
+<article class="d-cs" aria-labelledby="cs-1"><div class="d-cs__head"><span class="d-kind"><svg class="d-ico" aria-hidden="true"><use href="#d-cert"/></svg>Certificate</span><h3 class="d-cs__name" id="cs-1">harbor.riverton.example</h3><span class="d-tag d-tag--warn"><span>Expires in</span><span>12 d</span></span></div><table class="d-kv"><tbody><tr><th scope="row">Issuer</th><td>Sectigo RSA OV</td></tr><tr><th scope="row">Thumbprint</th><td><span class="d-mono">9F:3A:61:0B:7E:44:D2:19:8C:5A:E3:27:B0:6F:91:D4:3E:88:2A:C1</span></td></tr><tr><th scope="row">Installed on</th><td><span class="d-mono">vip-harbor-443</span></td></tr><tr><th scope="row">Expires</th><td>Oct 15, 2026 <small>· 12 days after this export</small></td></tr><tr><th scope="row">Renewal</th><td>Request through the PKI form. The F5 team installs it on the virtual server vip-harbor-443.</td></tr></tbody></table>
+</article>
+<article class="d-cs" aria-labelledby="cs-2"><div class="d-cs__head"><span class="d-kind"><svg class="d-ico" aria-hidden="true"><use href="#d-key"/></svg>Secret</span><h3 class="d-cs__name" id="cs-2">Northwind API client secret</h3></div><table class="d-kv"><tbody><tr><th scope="row">Used by</th><td>Nightly roster sync</td></tr><tr><th scope="row">Location</th><td><span class="d-mono">kv/apps/harbor/northwind-api</span></td></tr><tr><th scope="row">Owner</th><td>Dana Whitfield</td></tr><tr><th scope="row">Expires</th><td>Feb 14, 2027</td></tr><tr><th scope="row">Value</th><td><span class="d-slot d-slot--none"><svg class="d-ico" aria-hidden="true"><use href="#d-lock"/></svg>No value stored</span></td></tr></tbody></table>
+</article>
+</section>
+<section class="d-sec" id="sec-operations" aria-labelledby="h-sec-operations">
+<h2 class="d-h2" id="h-sec-operations"><span class="d-no">07</span>Operations<span class="d-local">Added to this record</span></h2>
+<table class="d-kv"><tbody><tr><th scope="row">Maintenance window</th><td>Sundays 02:00–04:00 Central (vendor-managed)</td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-panel-components" aria-labelledby="h-sec-panel-components">
+<h2 class="d-h2" id="h-sec-panel-components"><span class="d-no">08</span>Components<span class="d-h2__end">3 components</span></h2>
+<article class="d-comp" aria-labelledby="c-1">
+<div class="d-comp__head"><span class="d-comp__k">Component of Harbor HR &#183; Scheduled Job template v1</span><div class="d-comp__name"><h3 class="d-h3" id="c-1">Nightly roster sync</h3><span class="d-comp__kinds"><span class="d-kind">Scheduled Job</span><span class="d-kind">Developed</span></span></div><p class="d-comp__desc">Copies new hires, transfers and leavers from the ERP into Harbor HR every night.</p></div>
+<div class="d-comp__part">
+<h4 class="d-h4">Overview</h4>
+<div class="d-prose"><p>Reads employee records from Riverton ERP and sends the changes to Harbor HR through the Northwind API.</p></div>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Job</h4>
+<table class="d-kv"><tbody><tr><th scope="row">Schedule</th><td>Nightly at 23:00</td></tr><tr><th scope="row">Host</th><td><span class="d-mono">hrapp-p02.corp.riverton.example</span></td></tr><tr><th scope="row">Run account</th><td>svc_harbor_roster</td></tr><tr><th scope="row">Failure handling</th><td>The job emails the HRIS Team when it fails. Re-run it from the job console once the ERP is reachable; it picks up every change since the last good run.</td></tr></tbody></table>
+</div>
+</article>
+<article class="d-comp" aria-labelledby="c-2">
+<div class="d-comp__head"><span class="d-comp__k">Component of Harbor HR &#183; Interface template v1</span><div class="d-comp__name"><h3 class="d-h3" id="c-2">Payroll export feed</h3><span class="d-comp__kinds"><span class="d-kind">Interface</span><span class="d-kind">Developed</span></span></div><p class="d-comp__desc">Sends the payroll file from Harbor HR to the bank every night.</p></div>
+<div class="d-comp__part">
+<h4 class="d-h4">Overview</h4>
+<div class="d-prose"><p>Exports the closed payroll from the staging database and sends it to the bank over SFTP. The bank expects the file by 03:00.</p></div>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Environments</h4>
+<table class="d-table d-table--stack"><thead><tr><th scope="col">Host</th><th scope="col" class="d-col-ip">IP</th><th scope="col">Role</th></tr></thead><tbody><tr class="d-grp"><th scope="colgroup" colspan="3">Production<span>1 server</span></th></tr><tr><td data-k="Host"><span class="d-mono d-nowrap">hrsql-p01.corp.riverton.example</span></td><td data-k="IP"><span class="d-mono d-nowrap">10.20.6.30</span></td><td data-k="Role">Export staging</td></tr></tbody></table>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Interface</h4>
+<table class="d-kv"><tbody><tr><th scope="row">Direction</th><td>Outbound</td></tr><tr><th scope="row">Protocol</th><td>SFTP</td></tr><tr><th scope="row">Endpoint host</th><td><span class="d-mono">sftp.northwind.example</span></td></tr><tr><th scope="row">Schedule</th><td>Nightly at 01:30</td></tr><tr><th scope="row">Transfer settings</th><td><div class="d-prose"><p>Transfer method: SFTP to sftp.northwind.example, 30 s timeout.</p><p>The outbound firewall rule RIV-HR-SFTP on fw-edge-02 allows port 22.</p></div></td></tr></tbody></table>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Certificates and secrets</h4>
+<article class="d-cs" aria-labelledby="cs-3"><div class="d-cs__head"><span class="d-kind"><svg class="d-ico" aria-hidden="true"><use href="#d-key"/></svg>Secret</span><h5 class="d-cs__name" id="cs-3">svc_harbor_sftp</h5><span class="d-tag d-tag--warn"><span>Expires in</span><span>28 d</span></span></div><table class="d-kv"><tbody><tr><th scope="row">Used by</th><td>Payroll export feed</td></tr><tr><th scope="row">Location</th><td><span class="d-mono">kv/apps/harbor/sftp</span></td></tr><tr><th scope="row">Owner</th><td>Dana Whitfield</td></tr><tr><th scope="row">Expires</th><td>Oct 31, 2026 <small>· 28 days after this export</small></td></tr><tr><th scope="row">Value</th><td><span class="d-slot"><svg class="d-ico" aria-hidden="true"><use href="#d-lock"/></svg>Value stored in VITALS</span></td></tr></tbody></table>
+</article>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Links</h4>
+<table class="d-table d-table--stack"><thead><tr><th scope="col" class="d-col-link">Link</th><th scope="col">Record</th><th scope="col">Note</th></tr></thead><tbody><tr><td data-k="Link"><span class="d-label">Depends on</span></td><td data-k="Record"><strong>Payroll database</strong><br><small>Database on SQLCLUS01</small></td><td data-k="Note">Reads the closed payroll every night at 01:30.</td></tr></tbody></table>
+</div>
+</article>
+<article class="d-comp" aria-labelledby="c-3">
+<div class="d-comp__head"><span class="d-comp__k">Component of Harbor HR &#183; Integration template v1</span><div class="d-comp__name"><h3 class="d-h3" id="c-3">SAML sign-in connector</h3><span class="d-comp__kinds"><span class="d-kind">Integration</span><span class="d-kind">Vended</span></span></div><p class="d-comp__desc">Signs county staff in to Harbor HR with their network accounts.</p></div>
+<div class="d-comp__part">
+<h4 class="d-h4">Overview</h4>
+<div class="d-prose"><p>Northwind&#39;s SAML connector, installed on hrapp-p01. It trusts the county&#39;s sign-in service and passes the user on to Harbor HR.</p></div>
+</div>
+<div class="d-comp__part">
+<h4 class="d-h4">Integration</h4>
+<table class="d-kv"><tbody><tr><th scope="row">Integrated product</th><td>Riverton sign-in (Active Directory)</td></tr><tr><th scope="row">Protocol</th><td>SAML</td></tr><tr><th scope="row">Endpoint URL</th><td>Assertion consumer service<br><a class="d-mono" href="https://harbor.riverton.example/saml/acs" rel="noreferrer">https://harbor.riverton.example/saml/acs</a></td></tr><tr><th scope="row">Configuration notes</th><td>The connector rejects sign-ins when the server clock is more than 2 seconds off. See KB-0027.</td></tr></tbody></table>
+</div>
+</article>
+</section>
+<section class="d-sec" id="sec-panel-knowledge" aria-labelledby="h-sec-panel-knowledge">
+<h2 class="d-h2" id="h-sec-panel-knowledge"><span class="d-no">09</span>Common problems and solutions<span class="d-h2__end">6 entries, newest first</span></h2>
+<div>
+<article class="d-kb" id="kb-0031" aria-labelledby="kb-0031-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0031</span></span><div><h3 class="d-kb__title" id="kb-0031-t"><span class="d-sr">KB-0031 </span>Payroll export fails with SFTP timeout</h3><p class="d-kb__meta"><span class="d-chip">Payroll export feed</span><span>Sep 12, 2026 &#183; Marcus Lee</span><span class="d-tagword">sftp &#183; firewall</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>The nightly export job logs “Connection timed out (port 22)” and the bank reports a missing file.</dd><dt class="d-label">Cause</dt><dd>A firmware update on fw-edge-02 reset the outbound rule RIV-HR-SFTP.</dd><dt class="d-label">Solution</dt><dd>Re-apply rule RIV-HR-SFTP, then run <code>Test-NetConnection sftp.northwind.example -Port 22</code> and re-run the export from the job console.</dd></dl></div></article>
+<article class="d-kb" id="kb-0027" aria-labelledby="kb-0027-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0027</span></span><div><h3 class="d-kb__title" id="kb-0027-t"><span class="d-sr">KB-0027 </span>Users stuck in a “Session expired” loop after sign-in</h3><p class="d-kb__meta"><span class="d-chip">SAML sign-in connector</span><span>Aug 2, 2026 &#183; Dana Whitfield</span><span class="d-tagword">saml &#183; sign-in</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>Users sign in, see Harbor HR for a moment, and land back on the sign-in page with “Session expired”.</dd><dt class="d-label">Cause</dt><dd>Clock drift on hrapp-p01.</dd><dt class="d-label">Solution</dt><dd>Run <code>w32tm /resync</code> on hrapp-p01 and confirm the offset is under 2 seconds.</dd></dl></div></article>
+<article class="d-kb" id="kb-0024" aria-labelledby="kb-0024-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0024</span></span><div><h3 class="d-kb__title" id="kb-0024-t"><span class="d-sr">KB-0024 </span>Timecards missing for new hires</h3><p class="d-kb__meta"><span class="d-chip">Nightly roster sync</span><span>Jun 20, 2026 &#183; Dana Whitfield</span><span class="d-tagword">roster &#183; payroll</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>A new hire can sign in but has no timecard.</dd><dt class="d-label">Cause</dt><dd>The ERP record has a blank cost center, so the sync skips it.</dd><dt class="d-label">Solution</dt><dd>Ask Payroll to fill the cost center; the next sync picks it up.</dd></dl></div></article>
+<article class="d-kb" id="kb-0019" aria-labelledby="kb-0019-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0019</span></span><div><h3 class="d-kb__title" id="kb-0019-t"><span class="d-sr">KB-0019 </span>Benefits page loads blank in Edge</h3><p class="d-kb__meta"><span>Apr 8, 2026 &#183; Marcus Lee</span><span class="d-tagword">browser</span></p><dl class="d-kb__body"><dt class="d-label">Symptoms</dt><dd>The Benefits page shows an empty frame in Microsoft Edge.</dd><dt class="d-label">Cause</dt><dd>Stale site data after a vendor release.</dd><dt class="d-label">Solution</dt><dd>Clear site data for harbor.riverton.example.</dd></dl></div></article>
+<article class="d-kb" id="kb-0012" aria-labelledby="kb-0012-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0012</span></span><div><h3 class="d-kb__title" id="kb-0012-t"><span class="d-sr">KB-0012 </span>Pay stubs show the prior period</h3><p class="d-kb__meta"><span>Jan 15, 2026 &#183; Dana Whitfield</span><span class="d-tagword">vendor</span></p><dl class="d-kb__body"><dt class="d-label">Cause</dt><dd>A vendor cache.</dd><dt class="d-label">Solution</dt><dd>Open a Northwind ticket and reference “cache flush”.</dd></dl></div></article>
+<article class="d-kb" id="kb-0008" aria-labelledby="kb-0008-t"><span class="d-kbplate" aria-hidden="true"><span>KB</span><span>0008</span></span><div><h3 class="d-kb__title" id="kb-0008-t"><span class="d-sr">KB-0008 </span>Open enrollment cutover checklist</h3><p class="d-kb__meta"><span>Nov 3, 2025 &#183; Dana Whitfield</span><span class="d-tagword">checklist</span></p><dl class="d-kb__body"><dt class="d-label">Solution</dt><dd><div class="d-prose"><ol><li>Confirm the new plan year with Benefits.</li><li>Freeze benefit changes in Harbor HR at 17:00 on the last day.</li><li>Ask Northwind to run the cutover job.</li><li>Check five employees&#39; elections the next morning.</li></ol></div></dd></dl></div></article>
+</div>
+</section>
+<section class="d-sec" id="sec-panel-links" aria-labelledby="h-sec-panel-links">
+<h2 class="d-h2" id="h-sec-panel-links"><span class="d-no">10</span>Links</h2>
+<table class="d-table d-table--stack"><thead><tr><th scope="col" class="d-col-link">Link</th><th scope="col">Record</th><th scope="col">Note</th></tr></thead><tbody><tr><td data-k="Link"><span class="d-label">Depends on</span></td><td data-k="Record"><strong>Payroll database</strong><br><small>Database on SQLCLUS01</small></td><td data-k="Note">Pay runs, pay history and deductions live here.</td></tr><tr><td data-k="Link"><span class="d-label">Depends on</span></td><td data-k="Record"><strong>Riverton ERP</strong><br><small>System &#183; Vended &#183; class C</small></td><td data-k="Note">The nightly roster sync reads employee records from the ERP.</td></tr><tr><td data-k="Link"><span class="d-label">Integrates with</span></td><td data-k="Record"><strong>Active Directory</strong><br><small>System &#183; Vended &#183; class C</small></td><td data-k="Note">Staff sign in through the SAML sign-in connector.</td></tr><tr><td data-k="Link"><span class="d-label">Replaces</span></td><td data-k="Record"><strong>PeopleTrack</strong><br><small>System &#183; archived</small></td><td data-k="Note">Retired 2022.</td></tr></tbody></table>
+</section>
+<section class="d-sec" id="sec-panel-attachments" aria-labelledby="h-sec-panel-attachments">
+<h2 class="d-h2" id="h-sec-panel-attachments"><span class="d-no">11</span>Attachments<span class="d-h2__end">1 image in this file</span></h2>
+<figure class="d-fig"><img src="data:image/png;base64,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" alt="harbor-architecture.png"><figcaption><span class="d-ftype d-ftype--img" aria-hidden="true">png</span><span class="d-mono">harbor-architecture.png</span><span>PNG image &#183; 2 KB &#183; Added Oct 3, 2026 by Marcus Lee</span></figcaption></figure>
+</section>
+<section class="d-xrec" aria-labelledby="xrec-h"><div class="d-plate__strip"><span id="xrec-h">Export record</span><span>vitals.export/v1</span></div>
+<dl class="d-cells">
+<div class="d-cell"><dt class="d-label">Exported</dt><dd>Oct 3, 2026 at 14:32 UTC</dd></div>
+<div class="d-cell"><dt class="d-label">By</dt><dd>Marcus Lee</dd></div>
+<div class="d-cell"><dt class="d-label">Format</dt><dd>HTML, one file</dd></div>
+<div class="d-cell"><dt class="d-label">Included</dt><dd>Components, knowledge entries, attachments, sensitive fields (metadata only)</dd></div>
+<div class="d-cell"><dt class="d-label">Record last changed</dt><dd>Oct 3, 2026 by Marcus Lee</dd></div>
+</dl>
+<p class="d-xrec__note">A copy of Harbor HR as it was when it was exported. The record in VITALS is the one to trust; it may have changed since.</p></section>
+<footer class="d-foot"><span>VITALS</span><span>Exported Oct 3, 2026 by Marcus Lee</span></footer>
+</article>
+</main>
+</body>
+</html>

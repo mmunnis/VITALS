@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -146,4 +147,29 @@ public sealed class ListFieldType(FieldTypeRegistry registry) : FieldTypeBase<Li
         value is JsonArray array && Item(definition) is { } item
             ? array.SelectMany(element => select(item.Type, element, item.Definition))
             : [];
+
+    /// <summary>
+    /// Servers and contacts as tables, certificates and secrets as cards (when sensitive fields are included), and any
+    /// other items as one label with a line per item. Items of a type this build does not know are shown as their JSON.
+    /// </summary>
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context)
+    {
+        if (value is not JsonArray array || array.Count == 0)
+        {
+            return [];
+        }
+
+        if (Item(definition) is not { } item)
+        {
+            return ExportValues.Row(definition.Label, ExportValues.Text(value.ToJsonString(), TextStyle.Mono));
+        }
+
+        return item.Type switch
+        {
+            ServerFieldType => [ServerFieldType.Table([.. array], item.Definition)],
+            ContactFieldType => [ContactFieldType.Table(array)],
+            SecretFieldType or CertificateFieldType => [.. array.SelectMany(element => item.Type.Export(element, item.Definition, context))],
+            _ => ExportValues.Row(definition.Label, ExportValues.Lines(array.Select(element => ExportValues.InlinesOf(item.Type.Export(element, item.Definition, context))))),
+        };
+    }
 }

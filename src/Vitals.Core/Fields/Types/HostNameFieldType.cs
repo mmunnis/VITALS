@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
@@ -47,4 +48,7 @@ public sealed class HostNameFieldType : FieldTypeBase<NoSettings>
             yield return IndexTerm.Of(IndexTermKind.Host, s);
         }
     }
+
+    public override IReadOnlyList<ExportBlock> Export(JsonNode? value, FieldDefinition definition, ExportContext context) =>
+        ExportValues.Row(definition.Label, ExportValues.Text(JsonRead.String(value), TextStyle.Mono));
 }
