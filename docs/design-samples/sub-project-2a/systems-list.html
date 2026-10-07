@@ -802,6 +802,7 @@ body[data-role="reader"] [data-editor] { display: none !important; }
   color: var(--c-steel); background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline);
 }
 .rtab thead th.th-cls { padding: var(--s-2) 0; text-align: center; }
+.rtab thead td { background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); }
 .rtab thead th.t-right { text-align: right; }
 .rtab tbody td, .rtab tbody th { padding: var(--s-2) var(--s-4); border-bottom: var(--line) solid var(--c-hairline); vertical-align: middle; text-align: left; font-weight: 400; }
 .rtab tbody tr:last-child > * { border-bottom: 0; }
@@ -893,6 +894,114 @@ body[data-role="reader"] [data-editor] { display: none !important; }
   .clsfilter button[aria-pressed="true"] { outline: var(--line-2) solid; outline-offset: calc(-1 * var(--line-2) - var(--s-0)); }
   .spine { border-right: var(--line-2) solid; }
 }
+
+/* =====================================================================
+   CHOOSING SYSTEMS (sub-project 3c, spec 3 section 9)
+   A tick column beside the class spine, and the tally bar: an ink key
+   block ("Chosen") and the count, the ways to widen or clear the choice,
+   and "Export N systems". Ticked rows are washed blue; the tick itself is
+   an ink square with an amber check, like a switch that is on.
+   ===================================================================== */
+:root {
+  --pick-w: 48px;
+  --pick-box: 18px;
+  --tally-n: 30px;
+}
+body:not([data-role="admin"]) [data-admin] { display: none !important; }
+
+.rtab col.c-pick { width: var(--pick-w); }
+.rtab .pick { padding: 0 !important; text-align: center !important; }
+.pick__hit {
+  display: grid; place-items: center; width: 100%; min-height: var(--control-h-lg);
+  cursor: pointer;
+}
+.tick {
+  appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer;
+  display: inline-grid; place-items: center;
+  width: var(--pick-box); height: var(--pick-box);
+  background: var(--c-raised); border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.tick:hover { border-color: var(--c-ink); }
+.tick::after { content: ""; display: block; }
+.tick:checked { background: var(--c-block); border-color: var(--c-block); }
+.tick:checked::after {
+  width: calc(var(--pick-box) * 0.28); height: calc(var(--pick-box) * 0.55);
+  margin-top: calc(var(--pick-box) * -0.1);
+  border: solid var(--c-amber); border-width: 0 var(--line-2) var(--line-2) 0; transform: rotate(45deg);
+}
+.tick:indeterminate { background: var(--c-block); border-color: var(--c-block); }
+.tick:indeterminate::after { width: calc(var(--pick-box) * 0.5); height: var(--line-2); background: var(--c-amber); }
+.tick:focus-visible { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--line-2); }
+
+.rrow.is-picked > :not(.spine) { background: var(--c-link-soft); }
+.rrow.is-picked:hover > :not(.spine) { background: var(--c-link-soft); }
+.rrow.is-picked .spine { box-shadow: inset var(--s-1) 0 0 var(--c-amber); }
+
+/* The tally bar: docked under the top bar while the list scrolls */
+.selbar {
+  position: sticky; top: var(--topbar-h); z-index: 5;
+  display: flex; align-items: center; gap: var(--s-2) var(--s-4); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-4); background: var(--c-panel);
+  border-bottom: var(--line-2) solid var(--c-plate-edge);
+  box-shadow: 0 var(--line) 0 var(--c-hairline);
+  animation: selbar-in var(--dur-slow) var(--ease);
+}
+@keyframes selbar-in { from { opacity: 0; transform: translateY(calc(-1 * var(--s-1))); } to { opacity: 1; transform: none; } }
+.tally {
+  display: inline-flex; align-items: stretch; flex: none;
+  border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-1); overflow: hidden; background: var(--c-raised);
+}
+.tally__k {
+  display: flex; align-items: center; padding: 0 var(--s-2);
+  background: var(--c-block); color: var(--c-on-block);
+  font: 700 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+}
+.tally__n { padding: var(--s-0) var(--s-3); font: 700 var(--tally-n)/1 var(--f-label); font-variant-numeric: tabular-nums; min-width: var(--s-8); text-align: center; }
+.selbar__txt { display: flex; flex-direction: column; gap: var(--s-0); min-width: 0; font-size: var(--fs-sm); color: var(--c-steel); }
+.selbar__txt strong { font-size: var(--fs-md); color: var(--c-ink); font-weight: 600; }
+.selbar__ways { display: flex; align-items: center; gap: var(--s-1) var(--s-4); flex-wrap: wrap; font-size: var(--fs-sm); }
+.selbar__ways .sep { width: var(--line); height: var(--s-4); background: var(--c-hairline-strong); }
+.selbar__go { margin-left: auto; }
+.selall { display: none; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--c-ink); cursor: pointer; }
+
+@media (max-width: 900px) {
+  .selbar { top: 0; }
+}
+@media (max-width: 700px) {
+  .rtab col.c-pick { width: 0; }
+  .rtab thead .pick { display: none; }
+  .rrow { grid-template-columns: var(--spine-w-sm) var(--pick-w) minmax(0, 1fr) minmax(0, 1fr); }
+  .rrow > .pick { grid-column: 2; grid-row: 1 / span 3; display: flex !important; align-items: flex-start; padding: var(--s-2) 0 0 !important; }
+  .rrow > .pick .pick__hit { min-height: var(--control-h-lg); }
+  .rrow__name { grid-column: 3 / 5; padding-left: 0 !important; }
+  .rtab .col-type { grid-column: 3; padding-left: 0 !important; }
+  .rrow .col-owner { grid-column: 4; }
+  .rrow .col-rev { grid-column: 3; padding-left: 0 !important; }
+  .rrow .col-exp { grid-column: 4; }
+  .selall { display: inline-flex; }
+  /* On a phone the tally bar docks to the bottom of the screen, where the thumb is */
+  .selbar {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tally go" "ways ways";
+    padding: var(--s-2) var(--s-3) calc(var(--s-2) + env(safe-area-inset-bottom)); gap: var(--s-2) var(--s-3);
+    border-top: var(--line-2) solid var(--c-plate-edge); border-bottom: 0; box-shadow: var(--sh-pop);
+  }
+  .tally { grid-area: tally; }
+  .selbar__txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .selbar__go { grid-area: go; justify-self: end; }
+  .selbar__ways { grid-area: ways; padding-top: var(--s-1); border-top: var(--line) solid var(--c-hairline); }
+  body.has-selbar .content { padding-bottom: calc(var(--s-9) * 2.4); }
+}
+@media (forced-colors: active) {
+  .tick { forced-color-adjust: none; background: Canvas; border-color: CanvasText; }
+  .tick:checked, .tick:indeterminate { background: Highlight; border-color: Highlight; }
+  .tick:checked::after { border-color: HighlightText; }
+  .tick:indeterminate::after { background: HighlightText; }
+  .rrow.is-picked > :not(.spine) { outline: var(--line) solid Highlight; outline-offset: calc(-1 * var(--line)); }
+  .tally__k { border-right: var(--line) solid; }
+  .selbar { border: var(--line-2) solid; }
+}
 </style>
 </head>
 <body data-role="editor">
@@ -923,6 +1032,7 @@ body[data-role="reader"] [data-editor] { display: none !important; }
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
   <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M10 6h2M10 9h2M10 12h2M10 15h2v3h-2z"/></symbol>
 </svg>
 
 <div class="chrome" id="chrome" role="region" aria-label="Sample controls">
@@ -939,11 +1049,19 @@ body[data-role="reader"] [data-editor] { display: none !important; }
         <button type="button" data-state-set="archived" aria-pressed="false">Archived</button>
       </div>
     </div>
+    <div class="chrome__grp" role="group" aria-label="Choosing systems (3c)">
+      <span class="chrome__k" aria-hidden="true">Selection</span>
+      <div class="seg">
+        <button type="button" data-state-set="ticked" aria-pressed="false">3 ticked</button>
+        <button type="button" data-state-set="matching" aria-pressed="false">All class A</button>
+      </div>
+    </div>
     <div class="chrome__grp" role="group" aria-label="Signed-in role">
       <span class="chrome__k" aria-hidden="true">Role</span>
       <div class="seg">
-        <button type="button" data-role-set="editor" aria-pressed="true">Editor</button>
         <button type="button" data-role-set="reader" aria-pressed="false">Reader</button>
+        <button type="button" data-role-set="editor" aria-pressed="true">Editor</button>
+        <button type="button" data-role-set="admin" aria-pressed="false">Administrator</button>
       </div>
     </div>
   </div>
@@ -990,8 +1108,9 @@ body[data-role="reader"] [data-editor] { display: none !important; }
       <h1 class="page-title" id="page-title" tabindex="-1">Systems</h1>
       <p class="page-sub">Every system the department runs. Type a name, or what people call it.</p>
     </div>
-    <div class="actions" data-editor>
-      <button class="btn btn--primary" type="button" data-toast="New system opens the create dialog: template, name, type and class. It arrives in 2b."><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New system</button>
+    <div class="actions">
+      <a class="btn" href="../sub-project-3/export-dialog.html#bulk" data-admin aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>Bulk export</a>
+      <button class="btn btn--primary" type="button" data-editor data-toast="New system opens the create dialog: template, name, type and class. It arrives in 2b."><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New system</button>
     </div>
   </div>
 
@@ -1035,15 +1154,28 @@ body[data-role="reader"] [data-editor] { display: none !important; }
     </form>
 
     <div class="reg__status">
+      <label class="selall" id="selall-m"><input class="tick" type="checkbox" id="pick-page-m"><span id="pick-page-m-t">Select this page</span></label>
       <p id="status" role="status"></p>
       <button class="linkbtn clear" type="button" id="clear" hidden>Clear filters</button>
     </div>
 
+    <div class="selbar" id="selbar" role="region" aria-label="Selected systems" hidden>
+      <span class="tally" aria-hidden="true"><span class="tally__k">Selected</span><span class="tally__n" id="sel-n">3</span></span>
+      <p class="selbar__txt"><strong id="sel-what">3 systems selected</strong><span id="sel-sub">2 on this page, 1 on another page</span></p>
+      <div class="selbar__ways">
+        <button class="linkbtn" type="button" id="sel-all">Select all 11 matching these filters</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="linkbtn" type="button" id="sel-clear">Clear</button>
+      </div>
+      <a class="btn btn--primary selbar__go" id="sel-go" href="../sub-project-3/export-dialog.html#bulk-chosen" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg><span id="sel-go-t">Export 3 systems</span></a>
+    </div>
+    <p class="sr-only" id="sel-live" aria-live="polite"></p>
+
     <table class="rtab" id="tab">
       <caption class="sr-only">Systems, sorted by name</caption>
-      <colgroup><col class="c-cls"><col><col class="c-type col-type"><col class="c-owner"><col class="c-rev"><col class="c-exp"></colgroup>
+      <colgroup><col class="c-cls"><col class="c-pick"><col><col class="c-type col-type"><col class="c-owner"><col class="c-rev"><col class="c-exp"></colgroup>
       <thead>
-        <tr><th scope="col" class="th-cls">Class</th><th scope="col">System</th><th scope="col" class="col-type">Type</th><th scope="col">Owner</th><th scope="col">Last review</th><th scope="col" class="t-right">Expiring ≤ 30 days</th></tr>
+        <tr><th scope="col" class="th-cls">Class</th><td class="pick"><label class="pick__hit"><input class="tick" type="checkbox" id="pick-page" aria-label="Select the 10 systems on this page"></label></td><th scope="col">System</th><th scope="col" class="col-type">Type</th><th scope="col">Owner</th><th scope="col">Last review</th><th scope="col" class="t-right">Expiring ≤ 30 days</th></tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
@@ -1128,7 +1260,7 @@ var VS = (function () {
   var roleListeners = [];
   function setRole(r) {
     document.body.setAttribute('data-role', r);
-    $$('[data-role-text]').forEach(function (el) { el.textContent = r === 'reader' ? 'Reader' : 'Editor'; });
+    $$('[data-role-text]').forEach(function (el) { el.textContent = { reader: 'Reader', editor: 'Editor', admin: 'Administrator' }[r]; });
     $$('[data-role-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.roleSet === r)); });
     roleListeners.forEach(function (f) { f(r); });
   }
@@ -1172,7 +1304,10 @@ var VS = (function () {
     { name: 'PeopleTrack', desc: 'The HR system before Harbor HR. Retired in 2022.', aliases: [], type: 'Vended', cls: 'C', owner: null, rev: 'Nov 8, 2021', age: 1790, exp: 0, archived: 'Jan 12, 2023' }
   ];
 
-  var st = { mode: 'results', q: '', type: '', cls: {}, owner: '', archived: false, page: 1, size: 10 };
+  var st = { mode: 'results', q: '', type: '', cls: {}, owner: '', archived: false, page: 1, size: 10, picked: {} };
+  var MAX_PICK = 1000;
+  function pickedNames() { return SYSTEMS.filter(function (s) { return st.picked[s.name]; }).map(function (s) { return s.name; }); }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   var saved = parseInt(VS.read(ROWS_KEY), 10);
   if ([10, 25, 50, 100].indexOf(saved) >= 0) st.size = saved;
   $('#rpp').value = String(st.size);
@@ -1219,8 +1354,10 @@ var VS = (function () {
       if (a) alias = '<span class="aka">Also known as ' + hi(a, q) + '</span> · ';
     }
     var link = s.href ? 'href="' + s.href + '"' : 'href="#" data-unavailable="Only Harbor HR has a page in the design samples."';
-    return '<tr class="rrow">' +
+    var on = !!st.picked[s.name];
+    return '<tr class="rrow' + (on ? ' is-picked' : '') + '">' +
       '<td class="spine' + (s.archived ? ' hatch' : '') + '"><span class="spine__v" aria-hidden="true">' + s.cls + '</span><span class="spine__k" aria-hidden="true">' + (s.archived ? 'Archived' : CYCLE[s.cls] + ' d') + '</span><span class="sr-only">Class ' + s.cls + (s.archived ? ', archived' : '') + '</span></td>' +
+      '<td class="pick"><label class="pick__hit"><input class="tick" type="checkbox" data-pick="' + esc(s.name) + '" aria-label="Select ' + esc(s.name) + '"' + (on ? ' checked' : '') + '></label></td>' +
       '<th scope="row" class="rrow__name"><a ' + link + '>' + hi(s.name, alias ? '' : q) + '</a><span class="rrow__desc">' + alias + esc(s.desc) + '</span></th>' +
       '<td class="col-type" data-label="Type"><span class="rrow__type">' + s.type + '</span></td>' +
       '<td class="col-owner" data-label="Owner">' + (s.owner ? '<span class="rrow__owner">' + esc(s.owner) + '</span>' : '<span class="noowner">No owner set</span>') + '</td>' +
@@ -1231,7 +1368,7 @@ var VS = (function () {
   function skeleton() {
     var w = ['46%', '62%', '38%', '55%', '70%', '44%'], h = '';
     w.forEach(function (x) {
-      h += '<tr class="skelrow" aria-hidden="true"><td class="spine"><span class="skel"></span></td>' +
+      h += '<tr class="skelrow" aria-hidden="true"><td class="spine"><span class="skel"></span></td><td class="pick"></td>' +
         '<td><span class="skel" style="width:' + x + '"></span><span class="skel skel--sm" style="width:80%"></span></td>' +
         '<td class="col-type"><span class="skel" style="width:70%"></span></td><td><span class="skel" style="width:75%"></span></td>' +
         '<td><span class="skel" style="width:60%"></span><span class="skel skel--sm" style="width:40%"></span></td><td><span class="skel" style="width:50%;margin-left:auto"></span></td></tr>';
@@ -1258,6 +1395,8 @@ var VS = (function () {
     $('#clear').hidden = !filteredOn;
     $('#f-q-clear').hidden = !st.q;
 
+    $('#selall-m').hidden = st.mode !== 'results' || !filtered().length;
+    if (st.mode !== 'results' || !filtered().length) renderPick([], filtered());
     if (st.mode === 'loading') {
       rows.innerHTML = skeleton(); tab.setAttribute('aria-busy', 'true');
       status.textContent = 'Loading systems…';
@@ -1291,6 +1430,7 @@ var VS = (function () {
     else if (filteredOn) status.innerHTML = '<strong>' + total + '</strong> of ' + pool + ' systems match' + (st.q.trim() ? ' “' + esc(st.q.trim()) + '”' : '') + '.';
     else status.innerHTML = '<strong>' + total + '</strong> systems, sorted by name.';
 
+    renderPick(slice, list);
     var p = '<span class="pager__pos">' + (from + 1) + '–' + (from + slice.length) + ' of ' + total + '</span>';
     if (pages > 1) {
       p += pageBtn('<svg class="ico ico--xs" aria-hidden="true"><use href="#i-chevl"/></svg>', st.page - 1, { icon: true, disabled: st.page === 1, aria: 'Previous page' });
@@ -1299,6 +1439,69 @@ var VS = (function () {
     }
     $('#pager').innerHTML = p;
   }
+
+  /* Choosing systems: ticks, the page's tick, the tally bar */
+  var lastSaid = '';
+  function say(text) { if (text === lastSaid) return; lastSaid = text; $('#sel-live').textContent = text; }
+  function renderPick(slice, matching) {
+    var names = pickedNames(), n = names.length;
+    var onPage = slice.filter(function (s) { return st.picked[s.name]; }).length;
+    [$('#pick-page'), $('#pick-page-m')].forEach(function (box) {
+      box.checked = slice.length > 0 && onPage === slice.length;
+      box.indeterminate = onPage > 0 && onPage < slice.length;
+      box.disabled = slice.length === 0;
+    });
+    $('#pick-page').setAttribute('aria-label', 'Select the ' + plural(slice.length, 'system', 'systems') + ' on this page');
+    $('#pick-page-m-t').textContent = 'Select the ' + slice.length + ' on this page';
+    var bar = $('#selbar');
+    bar.hidden = n === 0;
+    document.body.classList.toggle('has-selbar', n > 0);
+    if (!n) return;
+    $('#sel-n').textContent = n;
+    $('#sel-what').textContent = plural(n, 'system', 'systems') + ' selected';
+    var away = n - onPage;
+    $('#sel-sub').textContent = away === 0 ? 'All on this page' : onPage ? onPage + ' on this page, ' + away + ' on other pages or filtered out' : 'On other pages or filtered out';
+    var m = matching.length, all = m > 0 && matching.every(function (s) { return st.picked[s.name]; });
+    var filteredOn = !!(st.q.trim() || st.type || st.owner.trim() || Object.keys(st.cls).some(function (k) { return st.cls[k]; }));
+    if (all && filteredOn && n === m) $('#sel-sub').textContent = 'Every system that matches these filters';
+    var selAll = $('#sel-all');
+    selAll.hidden = all || m === 0;
+    selAll.textContent = filteredOn ? 'Select all ' + m + ' matching these filters' : 'Select all ' + m + (st.archived ? ' archived systems' : ' systems');
+    selAll.disabled = m > MAX_PICK;
+    $('.selbar__ways .sep').hidden = selAll.hidden;
+    $('#sel-go-t').textContent = 'Export ' + plural(n, 'system', 'systems');
+    $('#sel-go').href = '../sub-project-3/export-dialog.html?systems=' + encodeURIComponent(names.join('|')) + '#bulk-chosen';
+  }
+  function pick(names, on) {
+    var had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pick : null;
+    names.forEach(function (name) { if (on) st.picked[name] = true; else delete st.picked[name]; });
+    render();
+    /* The rows are drawn again: the tick that was used keeps the focus */
+    if (had) { var again = $$('[data-pick]').filter(function (b) { return b.dataset.pick === had; })[0]; if (again) again.focus(); }
+    var n = pickedNames().length;
+    say(n ? plural(n, 'system', 'systems') + ' selected.' : 'No systems selected.');
+  }
+  $('#rows').addEventListener('change', function (e) {
+    var box = e.target.closest('[data-pick]'); if (!box) return;
+    pick([box.dataset.pick], box.checked);
+  });
+  function pagePick(on) {
+    var list = filtered(), from = (st.page - 1) * st.size;
+    pick(list.slice(from, from + st.size).map(function (s) { return s.name; }), on);
+  }
+  $('#pick-page').addEventListener('change', function () { pagePick(this.checked); });
+  $('#pick-page-m').addEventListener('change', function () { pagePick(this.checked); });
+  $('#sel-all').addEventListener('click', function () {
+    var m = filtered();
+    pick(m.map(function (s) { return s.name; }), true);
+    say('All ' + plural(m.length, 'matching system', 'matching systems') + ' selected: ' + plural(pickedNames().length, 'system', 'systems') + ' in all.');
+    $('#sel-go').focus();
+  });
+  $('#sel-clear').addEventListener('click', function () {
+    st.picked = {}; render(); say('Selection cleared. No systems selected.');
+    var box = window.matchMedia('(max-width: 700px)').matches ? $('#pick-page-m') : $('#pick-page');
+    box.focus();
+  });
 
   /* Filters */
   var qIn = $('#f-q');
@@ -1342,7 +1545,7 @@ var VS = (function () {
 
   /* A click anywhere on a row opens the system */
   $('#rows').addEventListener('click', function (e) {
-    if (e.target.closest('a')) return;
+    if (e.target.closest('a') || e.target.closest('.pick')) return;
     var tr = e.target.closest('.rrow'); if (!tr) return;
     var a = tr.querySelector('a'); if (a) a.click();
   });
@@ -1355,16 +1558,23 @@ var VS = (function () {
 
   /* Sample states */
   function setState(s) {
-    clearAll(); st.mode = 'results';
+    clearAll(); st.mode = 'results'; st.picked = {};
     if (s === 'nomatch') { qIn.value = 'payroll'; st.q = 'payroll'; }
     if (s === 'loading' || s === 'error') st.mode = s;
     if (s === 'archived') setArchived(true);
+    if (s === 'ticked') { ['Harbor HR', 'Keystone Access', 'Riverton ERP'].forEach(function (n) { st.picked[n] = true; }); }
+    if (s === 'matching') {
+      st.cls.A = true; $('[data-cls="A"]').setAttribute('aria-pressed', 'true');
+      SYSTEMS.filter(function (x) { return x.cls === 'A' && !x.archived; }).forEach(function (x) { st.picked[x.name] = true; });
+    }
     VS.markState(s); render();
   }
   $$('[data-state-set]').forEach(function (b) { b.addEventListener('click', function () { history.replaceState(null, '', '#' + b.dataset.stateSet + location.search); setState(b.dataset.stateSet); }); });
   var start = location.hash.slice(1);
   var q0 = new URLSearchParams(location.search).get('q');
-  setState(['results', 'nomatch', 'loading', 'error', 'archived'].indexOf(start) >= 0 ? start : 'results');
+  setState(['results', 'nomatch', 'loading', 'error', 'archived', 'ticked', 'matching'].indexOf(start) >= 0 ? start : 'results');
+  var role0 = new URLSearchParams(location.search).get('role');
+  if (role0) VS.setRole(role0);
   if (q0 && start !== 'nomatch') { qIn.value = q0; st.q = q0; render(); }
 })();
 </script>
