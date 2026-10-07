@@ -671,7 +671,7 @@ export interface components {
             uploadedBy: string;
         };
         /** @enum {string} */
-        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset";
+        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";
         AuditEventResponse: {
             /** Format: uuid */
             id: string;
@@ -1445,7 +1445,7 @@ export interface operations {
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
-                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset";
+                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";
                 from?: string;
                 to?: string;
             };

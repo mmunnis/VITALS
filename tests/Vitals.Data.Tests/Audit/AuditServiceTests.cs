@@ -126,6 +126,6 @@ public sealed class AuditServiceTests : RecordTestBase
         var result = await new AuditService(db).SearchAsync(new AuditQuery(Page: 0, PageSize: 201, EntityType: "Widget", Action: "Peek", From: TestData.Now, To: TestData.Now));
 
         Assert.Equal(["page", "pageSize", "entityType", "action", "to"], result.Errors.Select(e => e.Path));
-        Assert.Contains(new FieldError("action", "Use one of: create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset."), result.Errors);
+        Assert.Contains(new FieldError("action", "Use one of: create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export."), result.Errors);
     }
 }
