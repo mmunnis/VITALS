@@ -13,10 +13,25 @@ public sealed class StorageOptions
     public const string Section = "Storage";
     public const long MaxAllowedBytes = 1024L * 1024 * 1024;
 
+    /// <summary>The largest <see cref="MaxBulkExportBytes"/>: 64 GB.</summary>
+    public const long MaxBulkExportLimit = 64L * 1024 * 1024 * 1024;
+
     public static readonly IReadOnlyList<string> DefaultExtensions = ["png", "jpg", "jpeg", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "txt", "csv", "vsdx", "zip"];
 
     /// <summary>A relative path is relative to the API project folder (the content root), as for the SQLite database.</summary>
     public string AttachmentsPath { get; set; } = "App_Data/attachments";
+
+    /// <summary>
+    /// Where a bulk export's .zip waits to be downloaded (sub-project 3 spec 3c): a folder of its own, kept for at most a
+    /// day; relative to the API project folder like <see cref="AttachmentsPath"/>.
+    /// </summary>
+    public string BulkExportsPath { get; set; } = "App_Data/bulk-exports";
+
+    /// <summary>
+    /// The largest a bulk export's .zip may grow (spec 3 section 8: a cap on large exports): one that passes it stops,
+    /// saying so. 1 GB unless set.
+    /// </summary>
+    public long MaxBulkExportBytes { get; set; } = 1024L * 1024 * 1024;
 
     public long MaxAttachmentBytes { get; set; } = 25L * 1024 * 1024;
 
@@ -42,9 +57,23 @@ public sealed class StorageOptions
             problems.Add($"{Section}:AttachmentsPath must name a folder.");
         }
 
+        if (string.IsNullOrWhiteSpace(BulkExportsPath))
+        {
+            problems.Add($"{Section}:BulkExportsPath must name a folder.");
+        }
+        else if (!string.IsNullOrWhiteSpace(AttachmentsPath) && Overlap(AttachmentsPath, BulkExportsPath))
+        {
+            problems.Add($"{Section}:BulkExportsPath must be a folder of its own, not the attachments folder or a folder inside or around it.");
+        }
+
         if (MaxAttachmentBytes is < 1 or > MaxAllowedBytes)
         {
             problems.Add($"{Section}:MaxAttachmentBytes must be from 1 to {MaxAllowedBytes.ToString(CultureInfo.InvariantCulture)}.");
+        }
+
+        if (MaxBulkExportBytes is < 1 or > MaxBulkExportLimit)
+        {
+            problems.Add($"{Section}:MaxBulkExportBytes must be from 1 to {MaxBulkExportLimit.ToString(CultureInfo.InvariantCulture)}.");
         }
 
         if (Extensions.Count == 0)
@@ -73,4 +102,12 @@ public sealed class StorageOptions
         _ when bytes >= 1024 && bytes % 1024 == 0 => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024} KB"),
         _ => string.Create(CultureInfo.InvariantCulture, $"{bytes:N0} bytes"),
     };
+
+    /// <summary>Whether two folders are the same, or one holds the other.</summary>
+    private static bool Overlap(string first, string second)
+    {
+        static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;
+        var (a, b) = (Full(first), Full(second));
+        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
+    }
 }

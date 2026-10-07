@@ -232,7 +232,7 @@ public class BuildTimeDocumentTests
             new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export" },
             QueryParameter("action")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(
-            new[] { "System", "Component", "Template", "TemplateVersion", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole" },
+            new[] { "System", "Component", "Template", "TemplateVersion", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole", "BulkExport" },
             QueryParameter("entityType")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal("string", QueryParameter("action")["schema"]!["type"]!.GetValue<string>());
         Assert.Equal("string", QueryParameter("entityType")["schema"]!["type"]!.GetValue<string>());

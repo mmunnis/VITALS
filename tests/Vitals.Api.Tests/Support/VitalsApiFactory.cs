@@ -9,7 +9,7 @@ namespace Vitals.Api.Tests.Support;
 /// <summary>
 /// The API in the Testing environment: its own in-memory SQLite database, an admin account seeded with
 /// <see cref="AdminPassword"/>, an in-memory secret key (never user-secrets), attachments in a temporary folder that is
-/// deleted with the factory, and a rate limit high enough never to get in a test's way. Neither reference data nor
+/// deleted with the factory (and bulk exports in another), and a rate limit high enough never to get in a test's way. Neither reference data nor
 /// sample data is seeded, even when a test switches to the Development environment, so tests never depend on their
 /// content: they add what they need (<see cref="ReferenceData"/>), and seeding tests turn them on
 /// (<c>Seed:ReferenceData</c>, <c>Seed:SampleData</c>). No hosting startup assembly runs, so SpaProxy never starts the
@@ -27,9 +27,13 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
     /// <summary>Where this factory's hosts keep attachments (startup creates it, and checks that it can be written).</summary>
     public string AttachmentsPath { get; } = Path.Combine(Path.GetTempPath(), $"vitals-test-attachments-{Guid.CreateVersion7():N}");
 
+    /// <summary>Where this factory's hosts keep bulk exports' files (deleted with the factory).</summary>
+    public string BulkExportsPath { get; } = Path.Combine(Path.GetTempPath(), $"vitals-test-bulk-{Guid.CreateVersion7():N}");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Storage:AttachmentsPath", AttachmentsPath);
+        builder.UseSetting("Storage:BulkExportsPath", BulkExportsPath);
         builder.UseEnvironment("Testing");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:ReferenceData", "false");
@@ -48,6 +52,11 @@ public sealed class VitalsApiFactory : WebApplicationFactory<Program>
         if (disposing && Directory.Exists(AttachmentsPath))
         {
             Directory.Delete(AttachmentsPath, recursive: true);
+        }
+
+        if (disposing && Directory.Exists(BulkExportsPath))
+        {
+            Directory.Delete(BulkExportsPath, recursive: true);
         }
     }
 }

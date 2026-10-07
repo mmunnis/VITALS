@@ -6732,9 +6732,9 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _to be filled in: the branch, the base it started from, and the pull request._
-- **Final counts:** _to be filled in._
-- **Divergences:** _to be filled in._
+- **Delivery:** `feature/3c-2-bulk-export` from main `dad6463` (after the revised 3c-2 plan merged as PR #30), the code base the plan expected. This plan is its own pull request; sub-project 4 follows on its own branch.
+- **Final counts:** Core 549, Data 670, Api 772, Export 191, with 0 warnings. The client has 665 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 79 tests.
+- **Divergences:** none. Every block was applied verbatim, and every fails-first step failed as written. Commit trailers name the model that wrote each commit.
 - **Reviews:** none beyond the review while the plan was written, as Michael chose on 2026-10-05.
 
 ## Next: sub-project 4 (search)

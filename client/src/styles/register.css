@@ -186,6 +186,92 @@
   .spine { border-right: var(--line-2) solid; }
 }
 
+/* ---------------------------------------------------------------------
+   CHOOSING SYSTEMS (3c-2; the updated sample systems-list.html): a tick column beside the class spine, and the tally
+   bar (an ink key block, the count, the ways to widen or clear the choice, and "Export N systems"). Ticked rows are
+   washed blue; a tick is an ink square with an amber check, like a switch that is on. On a phone the bar docks to the
+   bottom of the screen.
+   --------------------------------------------------------------------- */
+.rtab col.c-pick { width: var(--pick-w); }
+/* Above the name's link, which covers the rest of the row */
+.rtab .pick { position: relative; z-index: 1; padding: 0 !important; text-align: center !important; }
+.rtab thead td { background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); }
+.pick__hit { display: grid; place-items: center; width: 100%; min-height: var(--control-h-lg); cursor: pointer; }
+.tick {
+  appearance: none; margin: 0; flex: none; cursor: pointer; display: inline-grid; place-items: center;
+  width: var(--pick-box); height: var(--pick-box); background: var(--c-raised);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.tick:hover { border-color: var(--c-ink); }
+.tick::after { content: ""; display: block; }
+.tick:checked, .tick:indeterminate { background: var(--c-block); border-color: var(--c-block); }
+.tick:checked::after {
+  width: calc(var(--pick-box) * 0.28); height: calc(var(--pick-box) * 0.55); margin-top: calc(var(--pick-box) * -0.1);
+  border: solid var(--c-amber); border-width: 0 var(--line-2) var(--line-2) 0; transform: rotate(45deg);
+}
+.tick:indeterminate::after { width: calc(var(--pick-box) * 0.5); height: var(--line-2); background: var(--c-amber); }
+.tick:focus-visible { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--line-2); }
+.rrow.is-picked > :not(.spine), .rrow.is-picked:hover > :not(.spine) { background: var(--c-link-soft); }
+.rrow.is-picked .spine { box-shadow: inset var(--s-1) 0 0 var(--c-amber); }
+.selall { display: none; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--c-ink); cursor: pointer; }
+.selbar {
+  position: sticky; top: var(--topbar-h); z-index: 5;
+  display: flex; align-items: center; gap: var(--s-2) var(--s-4); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-4); background: var(--c-panel);
+  border-bottom: var(--line-2) solid var(--c-plate-edge); box-shadow: 0 var(--line) 0 var(--c-hairline);
+  animation: selbar-in var(--dur-slow) var(--ease);
+}
+@keyframes selbar-in { from { opacity: 0; transform: translateY(calc(-1 * var(--s-1))); } to { opacity: 1; transform: none; } }
+.tally { display: inline-flex; align-items: stretch; flex: none; border: var(--line-2) solid var(--c-plate-edge); border-radius: var(--r-1); overflow: hidden; background: var(--c-raised); }
+.tally__k { display: flex; align-items: center; padding: 0 var(--s-2); background: var(--c-block); color: var(--c-on-block); font: 700 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.tally__n { padding: var(--s-0) var(--s-3); min-width: var(--s-8); text-align: center; font: 700 var(--tally-n)/1 var(--f-label); font-variant-numeric: tabular-nums; }
+.selbar__txt { display: flex; flex-direction: column; gap: var(--s-0); min-width: 0; font-size: var(--fs-sm); color: var(--c-steel); }
+.selbar__txt strong { font-size: var(--fs-md); color: var(--c-ink); font-weight: 600; }
+.selbar__ways { display: flex; align-items: center; gap: var(--s-1) var(--s-4); flex-wrap: wrap; font-size: var(--fs-sm); }
+.selbar__ways .sep { width: var(--line); height: var(--s-4); background: var(--c-hairline-strong); }
+.selbar__ways .linkbtn[aria-disabled="true"] { color: var(--c-steel); cursor: progress; }
+.selbar__note { color: var(--c-steel); }
+.selbar__go { margin-left: auto; }
+@media (max-width: 900px) {
+  .selbar { top: 0; }
+}
+@media (max-width: 700px) {
+  .rtab col.c-pick { width: 0; }
+  .rtab thead .pick { display: none; }
+  .rrow { grid-template-columns: var(--spine-w-sm) var(--pick-w) minmax(0, 1fr) minmax(0, 1fr); }
+  .rrow > .pick { grid-column: 2; grid-row: 1 / span 3; display: flex !important; align-items: flex-start; padding: var(--s-2) 0 0 !important; }
+  .rrow__name { grid-column: 3 / 5; padding-left: 0 !important; }
+  .rtab .col-type { grid-column: 3; padding-left: 0 !important; }
+  .rrow .col-owner { grid-column: 4; }
+  .rrow .col-rev { grid-column: 3; padding-left: 0 !important; }
+  .rrow .col-exp { grid-column: 4; }
+  .selall { display: inline-flex; }
+  .selbar {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tally go" "ways ways";
+    padding: var(--s-2) var(--s-3); gap: var(--s-2) var(--s-3);
+    border-top: var(--line-2) solid var(--c-plate-edge); border-bottom: 0; box-shadow: var(--sh-pop);
+  }
+  .tally { grid-area: tally; }
+  .selbar__txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .selbar__go { grid-area: go; justify-self: end; }
+  .selbar__ways { grid-area: ways; padding-top: var(--s-1); border-top: var(--line) solid var(--c-hairline); }
+  .sreg.has-selbar { margin-bottom: calc(var(--s-9) * 2); }
+}
+@media (forced-colors: active) {
+  .tick { forced-color-adjust: none; background: Canvas; border-color: CanvasText; }
+  .tick:checked, .tick:indeterminate { background: Highlight; border-color: Highlight; }
+  .tick:checked::after { border-color: HighlightText; }
+  .tick:indeterminate::after { background: HighlightText; }
+  .rrow.is-picked > :not(.spine) { outline: var(--line) solid Highlight; outline-offset: calc(-1 * var(--line)); }
+  .tally__k { border-right: var(--line) solid; }
+  .selbar { border: var(--line-2) solid; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .selbar { animation: none; }
+}
+
 .kreg .reg__filters { grid-template-columns: minmax(0, 1fr); }
 .kreg .fcell { flex-direction: row; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
 .kreg .fcell .label { flex: none; }

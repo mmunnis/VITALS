@@ -5,13 +5,39 @@
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Systems</h1>
       <p class="page-sub">Every system the department runs. Type a name, or what people call it.</p>
     </div>
-    @if (canEdit()) {
-      <div class="actions"><button class="btn btn--primary" type="button" (click)="create.open()"><app-icon name="plus" />New system</button></div>
+    @if (canEdit() || isAdmin() || myJob()) {
+      <div class="actions">
+        @if (isAdmin()) {
+          <button class="btn" type="button" aria-haspopup="dialog" (click)="openBulk()">
+            <app-icon name="zip" />Bulk export
+            @if (myJob(); as job) {
+              <ng-container *ngTemplateOutlet="chip; context: { $implicit: job }" />
+            }
+          </button>
+        } @else if (myJob(); as job) {
+          <button class="btn" type="button" aria-haspopup="dialog" (click)="openMine()">
+            <app-icon name="zip" />Your bulk export
+            <ng-container *ngTemplateOutlet="chip; context: { $implicit: job }" />
+          </button>
+        }
+        @if (canEdit()) {
+          <button class="btn btn--primary" type="button" (click)="create.open()"><app-icon name="plus" />New system</button>
+        }
+      </div>
     }
   </div>
+  <ng-template #chip let-job>
+    @if (job.state === 'running') {
+      <span class="jobchip"><span class="spin" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">{{ job.done }}/{{ job.total }}</span><span class="sr-only">, running: {{ job.done }} of {{ job.total }} systems</span></span>
+    } @else if (job.state === 'waiting') {
+      <span class="jobchip"><span aria-hidden="true">Waiting · {{ place(job) }}</span><span class="sr-only">, waiting, {{ place(job) }} in line</span></span>
+    } @else {
+      <span class="jobchip is-ready"><span class="sr-only">, </span>Ready</span>
+    }
+  </ng-template>
   <app-create-dialog #create kind="system" />
 
-  <section class="reg sreg" aria-labelledby="reg-title">
+  <section class="reg sreg" [class.has-selbar]="pickedCount() > 0" aria-labelledby="reg-title">
     <div class="reg__strip" aria-hidden="true">
       <span>{{ archived() ? 'VITALS · Archived systems' : 'VITALS · Systems register' }}</span>
       <span>{{ cycles() ? 'Review cycle by class: ' + cycles() : '' }}</span>
@@ -80,6 +106,12 @@
     </form>
 
     <div class="reg__status">
+      @if (rows().length > 0) {
+        <label class="selall">
+          <input #pageTickPhone class="tick" type="checkbox" [checked]="pageState() === 'all'" [indeterminate]="pageState() === 'some'" (change)="togglePage($event)" />
+          <span>Select the {{ rows().length }} on this page</span>
+        </label>
+      }
       <p role="status">
         @if (failure()) {
           Nothing to show.
@@ -100,6 +132,26 @@
         <button class="linkbtn clear" type="button" (click)="clearFilters(q)">Clear filters</button>
       }
     </div>
+
+    @if (pickedCount() > 0) {
+      <div class="selbar" role="region" aria-label="Selected systems">
+        <span class="tally" aria-hidden="true"><span class="tally__k">Selected</span><span class="tally__n">{{ pickedCount() }}</span></span>
+        <p class="selbar__txt"><strong>{{ systemsText(pickedCount()) }} selected</strong><span>{{ pickedWhere() }}</span></p>
+        <div class="selbar__ways">
+          @if (!allMatching() && (shown()?.total ?? 0) > 0) {
+            @if ((shown()?.total ?? 0) > maxChosen) {
+              <span class="selbar__note">A bulk export holds at most {{ maxChosen.toLocaleString('en-US') }} systems: narrow the filters to select them all.</span>
+            } @else {
+              <button class="linkbtn" type="button" [attr.aria-disabled]="selecting() ? 'true' : null" (click)="selectMatching()">{{ selecting() ? 'Selecting…' : selectAllText() }}</button>
+            }
+            <span class="sep" aria-hidden="true"></span>
+          }
+          <button class="linkbtn" type="button" (click)="clearSelection()">Clear</button>
+        </div>
+        <button class="btn btn--primary selbar__go" type="button" aria-haspopup="dialog" (click)="exportChosen()"><app-icon name="zip" />Export {{ systemsText(pickedCount()) }}</button>
+      </div>
+    }
+    <p class="sr-only" aria-live="polite">{{ said() }}</p>
 
     @if (failure(); as failure) {
       <div class="regmsg">
@@ -127,10 +179,17 @@
     } @else {
       <table class="rtab" [attr.aria-busy]="list.isLoading()">
         <caption class="sr-only">Systems, sorted by name</caption>
-        <colgroup><col class="c-cls" /><col /><col class="c-type col-type" /><col class="c-owner" /><col class="c-rev" /><col class="c-exp" /></colgroup>
+        <colgroup><col class="c-cls" /><col class="c-pick" /><col /><col class="c-type col-type" /><col class="c-owner" /><col class="c-rev" /><col class="c-exp" /></colgroup>
         <thead>
           <tr>
             <th scope="col" class="th-cls">Class</th>
+            <td class="pick">
+              @if (rows().length > 0) {
+                <label class="pick__hit">
+                  <input #pageTick class="tick" type="checkbox" [checked]="pageState() === 'all'" [indeterminate]="pageState() === 'some'" [attr.aria-label]="'Select the ' + systemsText(rows().length) + ' on this page'" (change)="togglePage($event)" />
+                </label>
+              }
+            </td>
             <th scope="col">System</th>
             <th scope="col" class="col-type">Type</th>
             <th scope="col">Owner</th>
@@ -143,6 +202,7 @@
             @for (width of ['46%', '62%', '38%', '55%', '70%', '44%']; track $index) {
               <tr class="skelrow" aria-hidden="true">
                 <td class="spine"><span class="skel"></span></td>
+                <td class="pick"></td>
                 <td><span class="skel" [style.width]="width"></span><span class="skel skel--sm" style="width: 80%"></span></td>
                 <td class="col-type"><span class="skel" style="width: 70%"></span></td>
                 <td><span class="skel" style="width: 75%"></span></td>
@@ -152,11 +212,14 @@
             }
           }
           @for (row of rows(); track row.system.id) {
-            <tr class="rrow">
+            <tr class="rrow" [class.is-picked]="picked().has(row.system.id)">
               <td class="spine" [class.hatch]="row.system.isArchived">
                 <span class="spine__v" aria-hidden="true">{{ row.system.classCode }}</span>
                 <span class="spine__k" aria-hidden="true">{{ row.cycle }}</span>
                 <span class="sr-only">Class {{ row.system.classCode }}{{ row.system.isArchived ? ', archived' : '' }}</span>
+              </td>
+              <td class="pick">
+                <label class="pick__hit"><input class="tick" type="checkbox" [checked]="picked().has(row.system.id)" [attr.aria-label]="'Select ' + row.system.name" (change)="toggle(row.system, $event)" /></label>
               </td>
               <th scope="row" class="rrow__name">
                 <a [routerLink]="['/systems', row.system.id]">@for (s of row.name; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
@@ -210,4 +273,5 @@
       }
     }
   </section>
+  <app-bulk-export-dialog />
 </section>

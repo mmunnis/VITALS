@@ -1,5 +1,6 @@
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
+using Vitals.Api.Exports;
 using Vitals.Api.Hosting;
 using Vitals.Api.Http;
 using Vitals.Api.Users;
@@ -23,6 +24,12 @@ builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
+builder.Services.AddSingleton<BulkExports>();
+if (!BuildTimeDocument.IsGenerating)
+{
+    builder.Services.AddHostedService<BulkExportWorker>();
+    builder.Services.AddHostedService<BulkExportSweeper>();
+}
 
 var app = builder.Build();
 
@@ -76,6 +83,7 @@ api.MapAuditEndpoints();
 api.MapAttachmentEndpoints();
 api.MapExportEndpoints();
 api.MapExportThemeEndpoints();
+api.MapBulkExportEndpoints();
 
 // The published Angular client, for every other path that has no file extension.
 app.MapVitalsSpa();

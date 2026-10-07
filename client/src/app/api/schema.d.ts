@@ -66,7 +66,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset), from (inclusive) and to (exclusive), in UTC.
+         * The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export), from (inclusive) and to (exclusive), in UTC.
          * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value).
          */
         get: operations["SearchAudit"];
@@ -731,6 +731,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exports/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks for a bulk export in one format (html, pdf, docx, md or json): of the chosen systems (systemIds, 1 to 1,000 ids of systems, archived or not), for anyone who can read them; or, without systemIds, of every system (archived ones too when includeArchived is true), for Administrators only. Each system comes with its components and knowledge entries; attachments and sensitive fields are always left out. It waits its turn and runs in the background: follow it at the Location. Each person has one waiting or running at a time (a 409 names it, activeJobId), and a full line is a 503. Asking is recorded in the audit log. */
+        post: operations["StartBulkExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/bulk/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your newest bulk export since VITALS started (waiting, running, ready, failed or removed), or null: what the Systems list shows. Only your own. */
+        get: operations["GetLatestBulkExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/bulk/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your bulk export: waiting (placeInLine, 1 when it is next), running (done of total systems, and the one now), ready (its file, size and what is in it, and when it is removed), failed (failedBecause: system, at the system in current; storage, the .zip couldn't be written; start, the systems couldn't be read or your account is no longer active; size, the .zip grew past Storage:MaxBulkExportBytes at the system in current) or removed (removedBecause: downloaded, expired a day after it finished, or replaced by your next one). Someone else's is a 404. */
+        get: operations["GetBulkExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/bulk/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your finished bulk export, vitals-export-{day}.zip: a file for each system, vitals-export.json (each system's vitals.export/v1 envelope) and README.txt (which systems, and any chosen one deleted meanwhile). It is sent once and removed after the download, never cached; the download is recorded in the audit log. Someone else's is a 404. */
+        get: operations["DownloadBulkExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -774,6 +842,45 @@ export interface components {
             action: components["schemas"]["AuditAction"];
             changes: components["schemas"]["JsonObject"];
         };
+        BulkExportResponse: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["BulkExportState"];
+            format: string;
+            includeArchived: boolean;
+            /** Format: int32 */
+            chosenCount: null | number;
+            /** Format: date-time */
+            startedAt: string;
+            startedBy: string;
+            /** Format: int32 */
+            placeInLine: null | number;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            done: number;
+            current: null | string;
+            failedBecause: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            fileName: null | string;
+            /** Format: int64 */
+            sizeBytes: null | number;
+            /** Format: int32 */
+            systemFiles: number;
+            /** Format: int64 */
+            jsonBytes: number;
+            /** Format: int64 */
+            readmeBytes: number;
+            notExported: string[];
+            /** Format: date-time */
+            removedAt: null | string;
+            removedBecause: null | string;
+        };
+        /** @enum {string} */
+        BulkExportState: "waiting" | "running" | "ready" | "failed" | "removed";
         ComponentNodeResponse: {
             /** Format: uuid */
             id: string;
@@ -1007,6 +1114,9 @@ export interface components {
             systemName: null | string;
             /** Format: date-time */
             createdAt: string;
+        };
+        LatestBulkExportResponse: {
+            job: null | components["schemas"]["BulkExportResponse"];
         };
         LayoutFieldResponse: {
             key: string;
@@ -1275,6 +1385,11 @@ export interface components {
             expiryReminderWindows: number[];
             /** Format: int64 */
             version: number;
+        };
+        StartBulkExportRequest: {
+            format?: null | string;
+            systemIds?: null | string[];
+            includeArchived?: boolean;
         };
         /** Format: binary */
         Stream: string;
@@ -1572,7 +1687,7 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
-                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole";
+                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport";
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
@@ -5461,6 +5576,229 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartBulkExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartBulkExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkExportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLatestBulkExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestBulkExportResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBulkExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkExportResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DownloadBulkExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
                 };
             };
         };

@@ -307,3 +307,14 @@
   --logo-slot-w: 168px;
   --logo-slot-h: 56px;
 }
+
+/* Sub-project 3c-2 sizes, from the updated samples (systems-list.html, export-dialog.html): the Systems list's ticks
+   and tally, the dialog's list of chosen systems and the line a waiting bulk export stands in. */
+:root {
+  --pick-w: 48px;
+  --pick-box: 18px;
+  --tally-n: 30px;
+  --chosen-row: 34px;
+  --queue-slot-w: 52px;
+  --queue-slot-h: 30px;
+}

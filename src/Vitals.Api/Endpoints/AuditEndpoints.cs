@@ -56,7 +56,7 @@ public static class AuditEndpoints
             .ProducesValidationProblem()
             .WithName(SearchAuditName)
             .WithDescription(ChangesDescription)
-            .WithSummary("The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset), from (inclusive) and to (exclusive), in UTC.");
+            .WithSummary("The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export), from (inclusive) and to (exclusive), in UTC.");
 
         return api;
     }

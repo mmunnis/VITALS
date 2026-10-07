@@ -82,6 +82,10 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "PUT api/v1/settings/export-theme", Policies.CanAdminister },
         { "PUT api/v1/settings/export-theme/logo", Policies.CanAdminister },
         { "GET api/v1/settings/export-theme/logo", Policies.CanRead },
+        { "POST api/v1/exports/bulk", Policies.CanRead },
+        { "GET api/v1/exports/bulk/latest", Policies.CanRead },
+        { "GET api/v1/exports/bulk/{id:guid}", Policies.CanRead },
+        { "GET api/v1/exports/bulk/{id:guid}/file", Policies.CanRead },
     };
 
     [Fact]

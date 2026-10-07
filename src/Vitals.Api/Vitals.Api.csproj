@@ -20,6 +20,9 @@
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Vitals.Api.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Development settings (a known admin password, sample data) never leave the developer's machine. -->
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
