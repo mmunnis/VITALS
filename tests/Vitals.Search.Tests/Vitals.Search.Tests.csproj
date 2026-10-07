@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <!-- Writes a PDF that needs a password (PDFsharp, MIT, already pinned for exports). -->
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vitals.Search\Vitals.Search.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Small real files of each type the extractors read (sub-project 4 spec 6). -->
+    <None Update="Samples\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

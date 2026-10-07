@@ -1,0 +1,3 @@
+﻿Harbor HR notes
+The nightly payroll export runs at 02:00 and retries twice.
+Café rota: Dana Whitfield

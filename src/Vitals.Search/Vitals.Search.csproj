@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Attachment text (sub-project 4): PDF with PdfPig (Apache-2.0); Word, Excel and PowerPoint with the Open XML SDK (MIT). -->
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vitals.Search.Tests" />
+  </ItemGroup>
+</Project>
