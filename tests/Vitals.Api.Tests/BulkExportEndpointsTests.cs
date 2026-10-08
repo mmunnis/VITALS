@@ -379,6 +379,8 @@ public sealed class BulkExportEndpointsTests(SampleDataFactory samples) : IClass
         using (var scope = slow.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<VitalsDbContext>();
+            await db.MissingFields.Where(m => m.RecordId == doomed).ExecuteDeleteAsync();
+            await db.RecordContacts.Where(c => c.RecordId == doomed).ExecuteDeleteAsync();
             await db.Records.Where(r => r.Id == doomed).ExecuteDeleteAsync();
         }
 

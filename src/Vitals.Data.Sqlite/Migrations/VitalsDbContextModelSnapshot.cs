@@ -316,13 +316,13 @@ namespace Vitals.Data.Sqlite.Migrations
 
                     b.HasIndex("At");
 
-                    b.HasIndex("UserId");
-
                     b.HasIndex("EntityId", "At");
 
                     b.HasIndex("EntityType", "EntityId");
 
                     b.HasIndex("RecordId", "At");
+
+                    b.HasIndex("UserId", "RecordId", "At", "Action");
 
                     b.ToTable("AuditEvents", (string)null);
                 });
@@ -652,6 +652,77 @@ namespace Vitals.Data.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("LookupValues", (string)null);
+                });
+
+            modelBuilder.Entity("Vitals.Data.Entities.MissingFieldEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SystemId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordId");
+
+                    b.HasIndex("SystemId");
+
+                    b.ToTable("MissingFields", (string)null);
+                });
+
+            modelBuilder.Entity("Vitals.Data.Entities.RecordContactEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SystemId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("RecordId");
+
+                    b.HasIndex("SystemId");
+
+                    b.ToTable("RecordContacts", (string)null);
                 });
 
             modelBuilder.Entity("Vitals.Data.Entities.RecordEntity", b =>
@@ -1182,6 +1253,36 @@ namespace Vitals.Data.Sqlite.Migrations
                     b.HasOne("Vitals.Data.Entities.RecordEntity", null)
                         .WithMany()
                         .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitals.Data.Entities.MissingFieldEntity", b =>
+                {
+                    b.HasOne("Vitals.Data.Entities.RecordEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Vitals.Data.Entities.RecordEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SystemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitals.Data.Entities.RecordContactEntity", b =>
+                {
+                    b.HasOne("Vitals.Data.Entities.RecordEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Vitals.Data.Entities.RecordEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SystemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
