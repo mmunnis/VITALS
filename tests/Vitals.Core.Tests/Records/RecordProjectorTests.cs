@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
+using Vitals.Core.Templates;
 using Vitals.Core.Tests.Support;
 
 namespace Vitals.Core.Tests.Records;
@@ -58,6 +60,79 @@ public class RecordProjectorTests
             Values = F.Obj("""{"environments":[{"host":"a","environment":"Production"},{"host":"b","environment":"Production"}]}"""),
         };
         Assert.Single(_projector.Project(document, SampleTemplates.Vended()).IndexTerms, t => t.Kind == IndexTermKind.Environment);
+    }
+
+    [Theory]
+    [InlineData("""{}""", new[] { "supportContacts", "vendorName" })]
+    [InlineData("""{"vendorName":"Northwind","supportContacts":[]}""", new[] { "supportContacts" })]
+    [InlineData("""{"vendorName":"Northwind","supportContacts":[{"name":"HRIS Team"}]}""", new string[0])]
+    [InlineData("""{"vendorName":" ","supportContacts":null}""", new[] { "supportContacts", "vendorName" })]
+    public void Required_fields_left_empty_are_listed_as_the_save_reports_them(string valuesJson, string[] keys)
+    {
+        var template = WithRequiredContacts();
+        var document = new DocumentProcessor(F.Registry).Process(new RecordDocument { Values = F.Obj(valuesJson) }, template, FakeContext.Default);
+
+        var missing = _projector.Project(document.Document, template).MissingRequired;
+
+        Assert.Equal(keys, missing.Select(m => m.FieldKey));
+        Assert.Equal(document.MissingRequired, missing.Select(m => m.FieldKey));
+    }
+
+    [Fact]
+    public void A_missing_field_carries_its_label()
+    {
+        var missing = _projector.Project(new RecordDocument(), WithRequiredContacts()).MissingRequired;
+
+        Assert.Equal([new MissingField("supportContacts", "Support contacts"), new MissingField("vendorName", "Vendor name")], missing);
+    }
+
+    [Fact]
+    public void Support_contacts_are_read_in_order_with_their_email_in_lower_case()
+    {
+        var document = new RecordDocument
+        {
+            Values = F.Obj("""
+                {"supportContacts":[
+                  {"name":"Dana Whitfield","email":"Dana.Whitfield@Riverton.example","isInternal":true},
+                  {"name":"Northwind Support Desk","directoryUrl":"https://support.northwind.example","isInternal":false},
+                  {"name":" HRIS Team ","email":"hris@riverton.example","isInternal":true},
+                  {"role":"Nobody in particular"},
+                  {"email":"oncall@riverton.example"}
+                ]}
+                """),
+        };
+
+        var contacts = _projector.Project(document, SampleTemplates.Vended()).SupportContacts;
+
+        Assert.Equal(
+            [
+                new SupportContact("Dana Whitfield", "dana.whitfield@riverton.example", true),
+                new SupportContact("Northwind Support Desk", null, false),
+                new SupportContact("HRIS Team", "hris@riverton.example", true),
+                new SupportContact(null, "oncall@riverton.example", false),
+            ],
+            contacts);
+    }
+
+    [Fact]
+    public void A_record_without_support_contacts_has_none()
+    {
+        Assert.Empty(_projector.Project(new RecordDocument { Values = F.Obj("""{"supportContacts":"not a list"}""") }, SampleTemplates.Vended()).SupportContacts);
+        Assert.Empty(_projector.Project(new RecordDocument(), SampleTemplates.Vended()).SupportContacts);
+    }
+
+    /// <summary>The Vended sample with support contacts required, as the seeded system templates have them.</summary>
+    private static TemplateDefinition WithRequiredContacts()
+    {
+        var template = SampleTemplates.Vended();
+        return template with
+        {
+            Fields =
+            [
+                new FieldDefinition { Key = "supportContacts", Section = "supportContacts", Label = "Support contacts", Type = "list", Settings = new JsonObject { ["itemType"] = "contact" }, Required = true, Order = 10 },
+                .. template.Fields,
+            ],
+        };
     }
 
     [Fact]
