@@ -3,6 +3,7 @@ using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
+using Vitals.Data.Reminders;
 using Vitals.Data.Reviews;
 using Vitals.Data.Templates;
 
@@ -18,9 +19,10 @@ namespace Vitals.Data.Dashboard;
 /// then, with a threshold, records not reviewed (or, never reviewed, added) that many days ago or more, oldest first.</item>
 /// <item><b>Incomplete:</b> records with required fields left empty (<c>MissingFields</c>), systems without an owner
 /// email, and systems with no knowledge entries on themselves or their active components, most gaps first.</item>
-/// <item><b>Recently updated by you:</b> the records the signed-in person changed (the audit log; exports and reveals
-/// aren't changes), the latest first, each with what that change was.</item>
+/// <item><b>Recently updated by you:</b> the records the signed-in person changed (the audit log; exports, reveals and
+/// acknowledgements aren't changes), the latest first, each with what that change was.</item>
 /// </list>
+/// An expiring row and an overdue review carry their open reminder, and the acknowledgement that quiets it (sub-project 5b).
 /// <b>Only mine</b> narrows the first three to records whose owner or internal support contact has the account's email
 /// (ignoring case, through <c>RecordContacts</c>); a component counts its system's people too. An account without an
 /// email gets everything, and the result says so.
@@ -150,12 +152,14 @@ public sealed class DashboardService(VitalsDbContext db, ReviewScheduleService r
             .ToListAsync(cancellationToken);
         await records.LoadAsync(rows.Select(w => w.RecordId), cancellationToken);
         var contacts = await InternalContactsAsync(rows.SelectMany(w => new[] { w.RecordId, w.SystemId }), cancellationToken);
+        var reminders = await ReminderService.MarksAsync(db, rows.Select(w => w.RecordId), today, cancellationToken);
 
         var items = rows.Select(w =>
         {
             var daysLeft = w.ExpiresOn.DayNumber - today.DayNumber;
             var (owner, contact) = People(records.Get(w.RecordId), records.Get(w.SystemId), contacts);
-            return new ExpiringRow(records.Describe(w.RecordId), w.FieldKey, w.ItemId, w.Kind, w.Name, w.ExpiresOn, daysLeft, SeverityOf(daysLeft), owner, contact);
+            var reminder = reminders.GetValueOrDefault(ReminderItemEntity.KeyOf(ReminderSubject.Expiry, w.RecordId, w.FieldKey, w.ItemId, w.ExpiresOn));
+            return new ExpiringRow(records.Describe(w.RecordId), w.FieldKey, w.ItemId, w.Kind, w.Name, w.ExpiresOn, daysLeft, SeverityOf(daysLeft), owner, contact, reminder);
         });
         return new DashboardPanel<ExpiringRow>([.. items], total, page.Page, page.PageSize);
     }
@@ -194,6 +198,7 @@ public sealed class DashboardService(VitalsDbContext db, ReviewScheduleService r
         var shown = ordered.Skip(Skip(page)).Take(page.PageSize).ToList();
         await records.LoadAsync(shown.Select(r => r.Id), cancellationToken);
         var cycles = await reviewSchedule.LoadCyclesAsync(cancellationToken);
+        var reminders = await ReminderService.MarksAsync(db, shown.Where(r => r.NextReviewDue < today).Select(r => r.Id), today, cancellationToken);
 
         var items = shown.Select(r =>
         {
@@ -209,7 +214,8 @@ public sealed class DashboardService(VitalsDbContext db, ReviewScheduleService r
                 cycles.ForClass(record.ClassCode) ?? cycles.DefaultCycleDays,
                 r.NextReviewDue,
                 overdue ? today.DayNumber - r.NextReviewDue.DayNumber : null,
-                overdue ? null : r.NextReviewDue.DayNumber - today.DayNumber);
+                overdue ? null : r.NextReviewDue.DayNumber - today.DayNumber,
+                overdue ? reminders.GetValueOrDefault(ReminderItemEntity.KeyOf(ReminderSubject.Review, r.Id, null, null, r.NextReviewDue)) : null);
         });
         return new DashboardPanel<ReviewRow>([.. items], ordered.Count, page.Page, page.PageSize);
     }
@@ -288,6 +294,7 @@ public sealed class DashboardService(VitalsDbContext db, ReviewScheduleService r
         var latest =
             from e in db.AuditEvents.AsNoTracking()
             where e.UserId == userId && e.RecordId != null && e.Action != AuditAction.Export && e.Action != AuditAction.Reveal
+                && e.EntityType != Audit.AuditEntityTypes.ReminderAcknowledgement
             group e by e.RecordId into g
             select new { RecordId = g.Key, At = g.Max(e => e.At) };
         var changed =

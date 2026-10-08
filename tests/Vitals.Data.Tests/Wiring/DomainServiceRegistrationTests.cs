@@ -68,6 +68,8 @@ public class DomainServiceRegistrationTests
         var settings = scope.ServiceProvider.GetRequiredService<ReminderSettingsService>();
 
         Assert.Same(settings, scope.ServiceProvider.GetRequiredService<ReminderSettingsService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReminderService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReminderRunner>());
     }
 
     [Fact]

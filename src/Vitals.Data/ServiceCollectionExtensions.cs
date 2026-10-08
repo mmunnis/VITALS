@@ -88,6 +88,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<ReminderSettingsService>(provider, configuration));
         services.TryAddSingleton<IEmailSender>(_ => new MailKitEmailSender());
         services.TryAddScoped<ReminderRunner>();
+        services.TryAddScoped<ReminderService>();
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
         return services;
