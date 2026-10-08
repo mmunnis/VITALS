@@ -172,3 +172,8 @@ Each phase is one pull request, done when its plan's own checks pass (no review 
 - MailKit's version and licence, checked and pinned.
 - Server time zone versus UTC for `Reminders:RunAt`, and how "today" is defined for windows (UTC, as review dates are, per the design log).
 - Whether "Recently updated by you" needs an audit index on (user, time).
+
+## Samples approved
+
+Michael approved the samples in `docs/design-samples/sub-project-5/` on 2026-10-08: the dashboard, Acknowledge, the reminder email, and the reminder settings and log.
+
