@@ -52,9 +52,36 @@ public class StartupLoggingTests(VitalsApiFactory factory) : IClassFixture<Vital
 
         _ = Hosted("Production", logs, ("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString())).Services;
 
-        var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning && e.Category == StartupWork.LoggerName);
-        Assert.Contains("HTTPS", warning.Message, StringComparison.Ordinal);
+        var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning && e.Category == StartupWork.LoggerName && e.Message.Contains("HTTPS", StringComparison.Ordinal));
         Assert.Contains("sign-in", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Outside_development_keys_kept_unencrypted_log_a_warning_and_a_certificate_setting_none()
+    {
+        var plain = new LogCollector();
+        var encrypted = new LogCollector();
+        var pfx = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}.pfx");
+        using (var rsa = System.Security.Cryptography.RSA.Create(2048))
+        {
+            var request = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=VITALS test", rsa, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            File.WriteAllBytes(pfx, certificate.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx, "pfx-Pass-1"));
+        }
+
+        try
+        {
+            _ = Hosted("Production", plain, ("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString())).Services;
+            _ = Hosted("Production", encrypted, ("ConnectionStrings:Vitals", DatabaseSetup.InMemoryConnectionString()), ("DataProtection:CertificatePath", pfx), ("DataProtection:CertificatePassword", "pfx-Pass-1")).Services;
+        }
+        finally
+        {
+            File.Delete(pfx);
+        }
+
+        var warning = Assert.Single(plain.Entries, e => e.Level == LogLevel.Warning && e.Category == StartupWork.LoggerName && e.Message.Contains("unencrypted", StringComparison.Ordinal));
+        Assert.Contains("DataProtection:CertificateThumbprint", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(encrypted.Entries, e => e.Message.Contains("unencrypted", StringComparison.Ordinal));
     }
 
     [Theory]

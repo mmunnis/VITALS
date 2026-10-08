@@ -99,6 +99,14 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
         return new LoadedExportTheme(content is null ? theme with { Logo = null } : theme, content);
     }
 
+    /// <summary>The logos whose files are kept: the theme's, and those uploaded and waiting for a save.</summary>
+    public async Task<IReadOnlyList<ExportThemeLogo>> StoredLogosAsync(CancellationToken cancellationToken = default)
+    {
+        var current = Values(await ReadAsync<StoredTheme>(ThemeKey, cancellationToken)).Logo;
+        var uploads = await db.AppSettings.AsNoTracking().Where(s => s.Key.StartsWith(LogoUploadPrefix)).Select(s => s.Value).ToListAsync(cancellationToken);
+        return [.. uploads.Select(value => Parse<StoredLogo>(value)?.ToLogo()).Prepend(current).OfType<ExportThemeLogo>().DistinctBy(l => l.Id)];
+    }
+
     /// <summary>The current logo, open for reading, or NotFound (logged when the theme has a logo whose file has gone).</summary>
     public async Task<OperationResult<ExportThemeLogoContent>> OpenLogoAsync(CancellationToken cancellationToken = default)
     {
@@ -107,7 +115,7 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
             return OperationResult<ExportThemeLogoContent>.NotFound(NoLogoMessage);
         }
 
-        if (Open(logo) is not { } content)
+        if (await OpenAsync(logo, cancellationToken) is not { } content)
         {
             return OperationResult<ExportThemeLogoContent>.NotFound(LogoMissingMessage);
         }
@@ -145,13 +153,13 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
             return OperationResult<ExportThemeLogo>.Invalid(FilePath, "The logo is larger than 1 MB. Save a smaller copy, about 600 px wide, and upload that.");
         }
 
-        // From here on the file is on disk: whatever goes wrong, it must not stay there unrecorded.
+        // From here on the file is stored: whatever goes wrong, it must not stay there unrecorded.
         StoredLogo upload;
         try
         {
-            if (Refusal(saved, type, name, pictureCheck) is { } refusal)
+            if (await RefusalAsync(saved, type, name, pictureCheck, cancellationToken) is { } refusal)
             {
-                DeleteQuietly(saved.StoragePath);
+                await DeleteQuietlyAsync(saved.StoragePath);
                 return OperationResult<ExportThemeLogo>.Invalid(FilePath, refusal);
             }
 
@@ -169,7 +177,7 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
         }
         catch
         {
-            DeleteQuietly(saved.StoragePath);
+            await DeleteQuietlyAsync(saved.StoragePath);
             throw;
         }
 
@@ -310,14 +318,14 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
     }
 
     /// <summary>Why a stored upload can't be a logo, or null.</summary>
-    private string? Refusal(StoredFile saved, FileType type, string name, Func<byte[], string, string?>? pictureCheck)
+    private async Task<string?> RefusalAsync(StoredFile saved, FileType type, string name, Func<byte[], string, string?>? pictureCheck, CancellationToken cancellationToken)
     {
         if (saved.SizeBytes == 0)
         {
             return "The file is empty.";
         }
 
-        using var content = store.OpenRead(saved.StoragePath) ?? throw new IOException("A file that was just stored could not be read back.");
+        await using var content = await store.OpenReadAsync(saved.StoragePath, cancellationToken) ?? throw new IOException("A file that was just stored could not be read back.");
         if (!type.Matches(content))
         {
             return $"{name}'s content isn't a {(type.ContentType == "image/png" ? "PNG" : "JPEG")} image.";
@@ -330,16 +338,16 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
 
         using var copy = new MemoryStream();
         content.Position = 0;
-        content.CopyTo(copy);
+        await content.CopyToAsync(copy, cancellationToken);
         return pictureCheck(copy.ToArray(), type.ContentType);
     }
 
     /// <summary>The logo's file, open for reading, or null (logged) when it is missing or can't be opened.</summary>
-    private Stream? Open(ExportThemeLogo logo)
+    private async Task<Stream?> OpenAsync(ExportThemeLogo logo, CancellationToken cancellationToken)
     {
         try
         {
-            if (store.OpenRead(logo.Id.ToString("N")) is { } stream)
+            if (await store.OpenReadAsync(logo.Id.ToString("N"), cancellationToken) is { } stream)
             {
                 return stream;
             }
@@ -357,7 +365,7 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
     /// <summary>A logo's bytes, or null (logged) when its file can't be read or isn't the size it was saved at.</summary>
     private async Task<byte[]?> ContentAsync(ExportThemeLogo logo, CancellationToken cancellationToken)
     {
-        await using var stream = Open(logo);
+        await using var stream = await OpenAsync(logo, cancellationToken);
         if (stream is null)
         {
             return null;
@@ -431,15 +439,15 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
             return;
         }
 
-        DeleteQuietly(path);
+        await DeleteQuietlyAsync(path);
     }
 
     /// <summary>Removes a file nothing points at. A failure is logged: the save or refusal it follows is the answer.</summary>
-    private void DeleteQuietly(string storagePath)
+    private async Task DeleteQuietlyAsync(string storagePath)
     {
         try
         {
-            store.Delete(storagePath);
+            await store.DeleteAsync(storagePath, CancellationToken.None);
         }
         catch (Exception ex)
         {

@@ -9,7 +9,11 @@ using Vitals.Data.Search;
 
 namespace Vitals.Data.Attachments;
 
-/// <summary>An attachment's metadata. <see cref="Inline"/>: browsers may show it in place (PNG, JPEG, GIF and WebP images).</summary>
+/// <summary>
+/// An attachment's metadata. <see cref="Inline"/>: browsers may show it in place (PNG, JPEG, GIF and WebP images).
+/// <see cref="Available"/>: its file can be read; false for a file the move into the database found missing or changed,
+/// until an editor uploads it again.
+/// </summary>
 public sealed record AttachmentDetails(
     Guid Id,
     Guid RecordId,
@@ -19,7 +23,8 @@ public sealed record AttachmentDetails(
     string Sha256,
     bool Inline,
     DateTime UploadedAt,
-    string UploadedBy);
+    string UploadedBy,
+    bool Available = true);
 
 /// <summary>An attachment with its content, open for reading. The caller disposes <see cref="Content"/>.</summary>
 public sealed record AttachmentContent(AttachmentDetails Attachment, Stream Content);
@@ -27,11 +32,12 @@ public sealed record AttachmentContent(AttachmentDetails Attachment, Stream Cont
 /// <summary>
 /// Files attached to a system or component (spec 4.5). An upload is checked before it is kept: an allowed extension, the
 /// size limit, and content that matches the extension. The content type comes from the extension, never from the
-/// upload. The file is stored under a generated name, its text is read for search (sub-project 4 spec 4a: a row a page
-/// in AttachmentText, or the reason it wasn't read; a file whose text can't be read is still kept), then its row and
-/// its text are saved together (and audited); if that save fails the file is removed again. Deleting an attachment
-/// deletes its text with it. Archived records are read-only: their attachments can be listed and downloaded, not added
-/// or deleted. None of this touches the record itself (its stamp, UpdatedAt and archive batch stay as they are).
+/// upload. The file is stored under a generated name (in the database, a chunk at a time: the multi-server spec, 3.2),
+/// its text is read for search (sub-project 4 spec 4a: a row a page in AttachmentText, or the reason it wasn't read; a
+/// file whose text can't be read is still kept), then its row and its text are saved together (and audited); if that
+/// save fails the file is removed again. Deleting an attachment deletes its text and its file with it, in one
+/// transaction. Archived records are read-only: their attachments can be listed and downloaded, not added or deleted.
+/// None of this touches the record itself (its stamp, UpdatedAt and archive batch stay as they are).
 /// </summary>
 public sealed class AttachmentService(
     VitalsDbContext db,
@@ -88,13 +94,13 @@ public sealed class AttachmentService(
             return OperationResult<AttachmentDetails>.Invalid(FilePath, $"The file is larger than the limit of {settings.MaxSizeText}.");
         }
 
-        // From here on the file is on disk: whatever goes wrong, it must not stay there without its row.
+        // From here on the file is stored: whatever goes wrong, it must not stay there without its row.
         AttachmentEntity attachment;
         try
         {
-            if (Refusal(stored, type) is { } refusal)
+            if (await RefusalAsync(stored, type, cancellationToken) is { } refusal)
             {
-                DeleteQuietly(stored.StoragePath);
+                await DeleteQuietlyAsync(stored.StoragePath);
                 return OperationResult<AttachmentDetails>.Invalid(FilePath, refusal);
             }
 
@@ -117,14 +123,14 @@ public sealed class AttachmentService(
         }
         catch
         {
-            DeleteQuietly(stored.StoragePath);
+            await DeleteQuietlyAsync(stored.StoragePath);
             throw;
         }
 
         return OperationResult<AttachmentDetails>.Ok(ToDetails(attachment));
     }
 
-    /// <summary>A record's attachments, newest first.</summary>
+    /// <summary>A record's attachments, newest first, each saying whether its file can be read.</summary>
     public async Task<OperationResult<IReadOnlyList<AttachmentDetails>>> ListAsync(Guid recordId, CancellationToken cancellationToken = default)
     {
         if (!await db.Records.AnyAsync(r => r.Id == recordId, cancellationToken))
@@ -133,10 +139,11 @@ public sealed class AttachmentService(
         }
 
         var attachments = await db.Attachments.AsNoTracking().Where(a => a.RecordId == recordId).ToListAsync(cancellationToken);
+        var available = await store.WhichExistAsync([.. attachments.Select(a => a.StoragePath)], cancellationToken);
         return OperationResult<IReadOnlyList<AttachmentDetails>>.Ok(attachments
             .OrderByDescending(a => a.UploadedAt)
             .ThenBy(a => a.FileName, StringComparer.OrdinalIgnoreCase)
-            .Select(ToDetails)
+            .Select(a => ToDetails(a) with { Available = available.Contains(a.StoragePath) })
             .ToList());
     }
 
@@ -149,7 +156,7 @@ public sealed class AttachmentService(
             return OperationResult<AttachmentContent>.NotFound(AttachmentMissingMessage);
         }
 
-        if (store.OpenRead(attachment.StoragePath) is not { } content)
+        if (await store.OpenReadAsync(attachment.StoragePath, cancellationToken) is not { } content)
         {
             logger.LogError("The file of attachment {AttachmentId} ({StoragePath}) is missing from storage.", attachment.Id, attachment.StoragePath);
             return OperationResult<AttachmentContent>.NotFound(FileMissingMessage);
@@ -159,9 +166,9 @@ public sealed class AttachmentService(
     }
 
     /// <summary>
-    /// Deletes an attachment that the record no longer uses (in an attachment field, or as an image in rich text). The
-    /// row goes first, then the file, so a row never points at a missing file; a file that cannot be deleted is logged
-    /// and left behind.
+    /// Deletes an attachment that the record no longer uses (in an attachment field, or as an image in rich text): its
+    /// row, its text and its file go in one transaction, so a row never points at a missing file and no file outlives
+    /// its row.
     /// </summary>
     public async Task<OperationResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -184,6 +191,7 @@ public sealed class AttachmentService(
 
         db.AttachmentText.RemoveRange(await db.AttachmentText.Where(t => t.AttachmentId == id).ToListAsync(cancellationToken));
         db.Attachments.Remove(attachment);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -195,15 +203,8 @@ public sealed class AttachmentService(
             return OperationResult<Guid>.Ok(id);
         }
 
-        try
-        {
-            store.Delete(attachment.StoragePath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "The file of deleted attachment {AttachmentId} ({StoragePath}) could not be deleted.", attachment.Id, attachment.StoragePath);
-        }
-
+        await store.DeleteAsync(attachment.StoragePath, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return OperationResult<Guid>.Ok(id);
     }
 
@@ -213,7 +214,7 @@ public sealed class AttachmentService(
     /// </summary>
     private async Task<ExtractedText> ReadTextAsync(string storagePath, string extension, CancellationToken cancellationToken)
     {
-        await using var content = store.OpenRead(storagePath) ?? throw new IOException("A file that was just stored could not be read back.");
+        await using var content = await store.OpenReadAsync(storagePath, cancellationToken) ?? throw new IOException("A file that was just stored could not be read back.");
         try
         {
             return await extractor.ExtractAsync(extension, content, cancellationToken);
@@ -229,11 +230,11 @@ public sealed class AttachmentService(
     /// Removes a file that must not be kept. A failure is logged and swallowed: it must not replace the refusal or the
     /// error that made the file unwanted.
     /// </summary>
-    private void DeleteQuietly(string storagePath)
+    private async Task DeleteQuietlyAsync(string storagePath)
     {
         try
         {
-            store.Delete(storagePath);
+            await store.DeleteAsync(storagePath, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -242,14 +243,14 @@ public sealed class AttachmentService(
     }
 
     /// <summary>Why a stored upload cannot be kept, or null.</summary>
-    private string? Refusal(StoredFile stored, FileType type)
+    private async Task<string?> RefusalAsync(StoredFile stored, FileType type, CancellationToken cancellationToken)
     {
         if (stored.SizeBytes == 0)
         {
             return "The file is empty.";
         }
 
-        using var content = store.OpenRead(stored.StoragePath) ?? throw new IOException("A file that was just stored could not be read back.");
+        await using var content = await store.OpenReadAsync(stored.StoragePath, cancellationToken) ?? throw new IOException("A file that was just stored could not be read back.");
         return type.Matches(content) ? null : $"The file's content is not a .{type.Extension} file.";
     }
 

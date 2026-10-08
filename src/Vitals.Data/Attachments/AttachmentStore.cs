@@ -6,31 +6,37 @@ using Microsoft.Extensions.Options;
 
 namespace Vitals.Data.Attachments;
 
-/// <summary>A file the store wrote: its generated name, its size and the SHA-256 of its content (lower-case hex).</summary>
+/// <summary>A file a store wrote: its generated name, its size and the SHA-256 of its content (lower-case hex).</summary>
 public sealed record StoredFile(string StoragePath, long SizeBytes, string Sha256);
 
 /// <summary>
-/// Where attachment files live (spec 4.5). Files are stored under names the store generates, never the uploaded name,
-/// so an upload can never choose or overwrite a path. The disk store is the only one for now.
+/// Where attachment files live (spec 4.5; the multi-server spec, 3.2): in the database (<see cref="DatabaseAttachmentStore"/>),
+/// so every server reads the same files. Files are stored under names the store generates, never the uploaded name, so
+/// an upload can never choose or overwrite a file.
 /// </summary>
 public interface IAttachmentStore
 {
-    /// <summary>Writes <paramref name="content"/> under a new name. Returns null, keeping nothing, when it is longer than <paramref name="maxBytes"/>.</summary>
+    /// <summary>Stores <paramref name="content"/> under a new name. Returns null, keeping nothing, when it is longer than <paramref name="maxBytes"/>.</summary>
     Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default);
 
-    /// <summary>The stored file, open for reading, or null when it is missing.</summary>
-    Stream? OpenRead(string storagePath);
+    /// <summary>The stored file, open for reading (it can seek and knows its length), or null when it is missing.</summary>
+    Task<Stream?> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes a stored file. A file that is already gone is not an error.</summary>
-    void Delete(string storagePath);
+    /// <summary>Deletes a stored file, in the caller's transaction when it has one. A file that is already gone is not an error.</summary>
+    Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default);
+
+    /// <summary>Which of these files can be read (names that aren't the store's never can).</summary>
+    Task<IReadOnlySet<string>> WhichExistAsync(IReadOnlyCollection<string> storagePaths, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Attachments on disk under <see cref="StorageOptions.AttachmentsPath"/>, one file per attachment, named with a new
-/// version 7 Guid (32 hex digits, no extension). Only names of that shape are ever opened or deleted, so a changed
-/// <c>StoragePath</c> in the database cannot reach another file.
+/// The folder attachments were kept in before VITALS kept them in the database (<see cref="StorageOptions.AttachmentsPath"/>),
+/// one file per attachment, named with a version 7 Guid (32 hex digits, no extension). It is only read now, by the
+/// one-off move of those files into the database; only names of that shape are ever opened, so a changed
+/// <c>StoragePath</c> in the database cannot reach another file. (Saving and deleting stay for tests that set up an old
+/// folder.)
 /// </summary>
-public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options, ILogger<DiskAttachmentStore>? logger = null) : IAttachmentStore
+public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options, ILogger<DiskAttachmentStore>? logger = null)
 {
     private const int BufferBytes = 81920;
 
@@ -38,6 +44,9 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
 
     /// <summary>The folder, as an absolute path.</summary>
     public string Root => Path.GetFullPath(options.Value.AttachmentsPath);
+
+    /// <summary>Whether the folder is on this server and holds anything.</summary>
+    public bool HasFiles => Directory.Exists(Root) && Directory.EnumerateFileSystemEntries(Root).Any();
 
     public async Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default)
     {
@@ -95,6 +104,9 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
             log.LogWarning(ex, "The unwanted attachment file {StoragePath} could not be deleted.", name);
         }
     }
+
+    /// <summary>Whether a file of this name is in the folder.</summary>
+    public bool Exists(string storagePath) => File.Exists(PathOf(storagePath));
 
     public Stream? OpenRead(string storagePath)
     {

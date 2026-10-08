@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Api.Auth;
+using Vitals.Api.Http;
 using Vitals.Api.Search;
 using Vitals.Data;
 using Vitals.Data.Seeding;
@@ -23,17 +24,18 @@ public static class StartupWork
     public const string SampleDataOutsideDevelopmentKey = "Seed:SampleDataOutsideDevelopment";
 
     /// <summary>
-    /// The startup order of spec 3: the secret key (created in Development when there is none), the attachments folder,
-    /// the bulk exports folder and the search index folder (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
+    /// The startup order of spec 3: the secret key (created in Development when there is none), the bulk exports folder
+    /// and the search index folder (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
     /// migrations, the roles, the reference data, the admin account, the sample data (Seed:SampleData, which stores a
-    /// secret value, so the key comes first), then a warning about stored secret values whose key is gone.
+    /// secret value, so the key comes first), all under the startup lock (<see cref="IStartupLock"/>: one server at a
+    /// time on SQL Server), then a warning about stored secret values whose key is gone.
     /// </summary>
     public static async Task InitializeVitalsAsync(this WebApplication app)
     {
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LoggerName);
         WarnWhenNotServedOverHttps(app, logger);
+        DataProtectionSetup.WarnWhenKeysAreUnencrypted(app.Environment, app.Configuration, logger);
         SecretKeySetup.Resolve(app, logger);
-        StorageSetup.CheckAttachmentsFolder(app.Services, logger);
         StorageSetup.CheckBulkExportsFolder(app.Services, app.Environment.ContentRootPath, app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), logger);
         SearchSetup.CheckIndexFolder(app.Services, app.Environment.ContentRootPath, app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), logger);
 
@@ -45,6 +47,31 @@ public static class StartupWork
 
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
+
+        // One server at a time (the multi-server spec, 3.5); the seeders also cope with another doing the same work.
+        IAsyncDisposable held;
+        try
+        {
+            held = await app.Services.GetRequiredService<IStartupLock>().AcquireAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "{Problem} VITALS cannot start.", ex is InvalidOperationException ? ex.Message : "The startup lock could not be taken.");
+            throw;
+        }
+
+        await using (held)
+        {
+            await RunUnderLockAsync(app, services, logger);
+        }
+
+        await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
+        app.Services.GetRequiredService<ServerReadiness>().StartupDone();
+    }
+
+    /// <summary>The work only one server may do at a time: migrations, the roles, reference data, the admin account and sample data.</summary>
+    private static async Task RunUnderLockAsync(WebApplication app, IServiceProvider services, ILogger logger)
+    {
         try
         {
             await services.GetRequiredService<VitalsDbContext>().Database.MigrateAsync();
@@ -89,8 +116,6 @@ public static class StartupWork
                     development ? " To start again, stop the API and delete the development database under App_Data, or set Seed:SampleData=false." : "");
             }
         }
-
-        await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
     }
 
     /// <summary>A seeding step that fails stops startup, logged as Critical: the app must not run on half its reference data.</summary>
@@ -109,11 +134,12 @@ public static class StartupWork
 
     /// <summary>
     /// Outside Development the sign-in and antiforgery cookies are HTTPS-only. Once the server is listening, warns when
-    /// none of its addresses is HTTPS (and it is not IIS in-process, where IIS holds the certificate).
+    /// none of its addresses is HTTPS (and it is not IIS in-process, where IIS holds the certificate, nor behind a listed
+    /// proxy, which says when it was reached over HTTPS).
     /// </summary>
     private static void WarnWhenNotServedOverHttps(WebApplication app, ILogger logger)
     {
-        if (app.Environment.IsDevelopment())
+        if (app.Environment.IsDevelopment() || ProxySetup.IsConfigured(app.Configuration))
         {
             return;
         }
@@ -126,7 +152,7 @@ public static class StartupWork
             {
                 logger.LogWarning(
                     "VITALS is not listening on an HTTPS address. Outside Development, sign-in and every change need HTTPS: serve it directly over HTTPS, "
-                    + "run it in-process in IIS, or put it behind a proxy that terminates TLS (forwarded headers are not supported yet, so that does not work for now).");
+                    + "run it in-process in IIS, or put it behind a proxy that terminates TLS and list that proxy in Proxy:KnownProxies or Proxy:KnownNetworks.");
             }
         });
     }

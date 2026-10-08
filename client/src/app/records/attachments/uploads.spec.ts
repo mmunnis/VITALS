@@ -9,7 +9,7 @@ import { UploadQueue } from './uploads';
 
 const RECORD = 'rec-1';
 const file = (name: string, size = 1000) => new File([new Uint8Array(size)], name);
-const attachment = (name: string): Attachment => ({ id: `a-${name}`, recordId: RECORD, fileName: name, contentType: 'application/pdf', sizeBytes: 1000, sha256: 'x', inline: false, uploadedAt: '2026-10-03T12:00:00Z', uploadedBy: 'Marcus Lee' });
+const attachment = (name: string): Attachment => ({ id: `a-${name}`, recordId: RECORD, fileName: name, contentType: 'application/pdf', sizeBytes: 1000, sha256: 'x', inline: false, uploadedAt: '2026-10-03T12:00:00Z', uploadedBy: 'Marcus Lee', available: true });
 
 describe('the upload queue', () => {
   let http: HttpTestingController;

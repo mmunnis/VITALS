@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,11 @@ namespace Vitals.Data;
 /// <summary>
 /// The VITALS database. Portable between SQLite and SQL Server: no provider-specific SQL, JSON stored as text,
 /// UTC DateTime timestamps, DateOnly calendar dates and enums stored as strings. ASP.NET Core Identity's tables
-/// (users, roles and their claims, logins and tokens) live here too.
+/// (users, roles and their claims, logins and tokens) live here too, and so do the data-protection keys every server
+/// shares (<see cref="IDataProtectionKeyContext"/>).
 /// </summary>
 public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
-    : IdentityDbContext<VitalsUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<VitalsUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<RecordEntity> Records => Set<RecordEntity>();
 
@@ -48,6 +50,14 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
     public DbSet<AttachmentTextEntity> AttachmentText => Set<AttachmentTextEntity>();
 
     public DbSet<SearchChangeEntity> SearchChanges => Set<SearchChangeEntity>();
+
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    public DbSet<AttachmentChunkEntity> AttachmentChunks => Set<AttachmentChunkEntity>();
+
+    public DbSet<BulkExportJobEntity> BulkExportJobs => Set<BulkExportJobEntity>();
+
+    public DbSet<BulkExportChunkEntity> BulkExportChunks => Set<BulkExportChunkEntity>();
 
     /// <summary>Domain actions to record for the next save (see <see cref="AuditInterceptor"/>).</summary>
     public AuditLabels Audit { get; } = new();

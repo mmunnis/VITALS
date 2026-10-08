@@ -9,6 +9,7 @@ namespace Vitals.Api.Contracts;
 /// <param name="ContentType">Derived from the file's extension, never taken from the upload.</param>
 /// <param name="Sha256">The SHA-256 of the content, lower-case hex.</param>
 /// <param name="Inline">True for PNG, JPEG, GIF and WebP images, which browsers may show in place; everything else downloads.</param>
+/// <param name="Available">False when its file couldn't be moved into the database (it was missing or had changed): it can't be downloaded until an editor uploads it again.</param>
 public sealed record AttachmentResponse(
     Guid Id,
     Guid RecordId,
@@ -18,10 +19,11 @@ public sealed record AttachmentResponse(
     string Sha256,
     bool Inline,
     DateTime UploadedAt,
-    string UploadedBy)
+    string UploadedBy,
+    bool Available)
 {
     public static AttachmentResponse From(AttachmentDetails a) =>
-        new(a.Id, a.RecordId, a.FileName, a.ContentType, a.SizeBytes, a.Sha256, a.Inline, a.UploadedAt, a.UploadedBy);
+        new(a.Id, a.RecordId, a.FileName, a.ContentType, a.SizeBytes, a.Sha256, a.Inline, a.UploadedAt, a.UploadedBy, a.Available);
 }
 
 /// <summary>

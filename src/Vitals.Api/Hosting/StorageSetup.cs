@@ -9,8 +9,9 @@ namespace Vitals.Api.Hosting;
 /// The Storage settings (spec 4.5): bound from configuration, a relative <c>AttachmentsPath</c> (and
 /// <c>BulkExportsPath</c>, sub-project 3) resolved against the
 /// content root (the API project folder under <c>dotnet run</c>, as for the SQLite database), and checked when the host
-/// starts, so a setting that allows SVG or HTML, or a type VITALS cannot check, stops startup with the reason. Startup
-/// also checks that the folder can be written.
+/// starts, so a setting that allows SVG or HTML, or a type VITALS cannot check, stops startup with the reason.
+/// Attachments are kept in the database; <c>AttachmentsPath</c> is only read by the one-off move of the files kept there
+/// before, so startup neither creates nor needs it. Startup checks that the bulk exports folder can be written.
 /// </summary>
 public static class StorageSetup
 {
@@ -44,28 +45,6 @@ public static class StorageSetup
             .Configure<IOptions<StorageOptions>>((form, storage) =>
                 form.MultipartBodyLengthLimit = storage.Value.MaxAttachmentBytes + MultipartAllowanceBytes);
         return builder;
-    }
-
-    /// <summary>
-    /// Creates the attachments folder when it is missing and checks that VITALS can write and delete a file there, so a
-    /// folder it cannot use stops startup (logged as Critical) instead of failing the first upload.
-    /// </summary>
-    public static void CheckAttachmentsFolder(IServiceProvider services, ILogger logger)
-    {
-        var folder = services.GetRequiredService<IOptions<StorageOptions>>().Value.AttachmentsPath;
-        try
-        {
-            Directory.CreateDirectory(folder);
-            var probe = Path.Combine(folder, $".write-check-{Guid.NewGuid():N}");
-            File.WriteAllBytes(probe, []);
-            File.Delete(probe);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            var message = $"VITALS cannot write attachments to {folder}. Set {StorageOptions.Section}:AttachmentsPath to a folder it can write.";
-            logger.LogCritical(ex, "{Problem} VITALS cannot start.", message);
-            throw new InvalidOperationException(message, ex);
-        }
     }
 
     /// <summary>
@@ -108,7 +87,7 @@ public static class StorageSetup
                     Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
                 }
 
-                var foreign = Directory.EnumerateFiles(folder).Select(Path.GetFileName).FirstOrDefault(name => !BulkExports.IsBulkFile(name!) && !IsSystemFile(Path.Combine(folder, name!)));
+                var foreign = Directory.EnumerateFiles(folder).Select(Path.GetFileName).FirstOrDefault(name => !BulkExportFiles.IsBulkFile(name!) && !IsSystemFile(Path.Combine(folder, name!)));
                 if (foreign is not null)
                 {
                     problem = $"VITALS cannot keep bulk exports in {folder}: it holds {foreign}, which isn't a bulk export. {own}";

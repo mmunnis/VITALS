@@ -12,7 +12,7 @@ import { UploadLimitsService, UploadQueue } from './uploads';
 
 const diagram: Attachment = {
   id: '0199b1a0-0000-7000-8000-00000000d1a6', recordId: HARBOR_ID, fileName: 'harbor-architecture.png', contentType: 'image/png',
-  sizeBytes: 188_416, sha256: 'ab', inline: true, uploadedAt: '2026-09-02T15:00:00Z', uploadedBy: 'Dana Whitfield',
+  sizeBytes: 188_416, sha256: 'ab', inline: true, uploadedAt: '2026-09-02T15:00:00Z', uploadedBy: 'Dana Whitfield', available: true,
 };
 const runbook: Attachment = { ...diagram, id: '0199b1a0-0000-7000-8000-0000000000f1', fileName: 'harbor-dr-runbook.pdf', contentType: 'application/pdf', sizeBytes: 1_258_291, inline: false, uploadedAt: '2026-09-30T15:00:00Z', uploadedBy: 'Marcus Lee' };
 
@@ -72,6 +72,18 @@ describe('the Attachments panel', () => {
     expect(words(page.querySelector('.files li'))).toBe('PDF harbor-dr-runbook.pdf PDF · 1.2 MB Added Sep 30 by Marcus Lee Download harbor-dr-runbook.pdf');
     expect(page.querySelector('.files a')?.getAttribute('href')).toBe(`/api/v1/attachments/${runbook.id}`);
     expect(page.querySelector('.files a')?.hasAttribute('download')).toBe(true);
+  });
+
+  it('lists an unavailable file with the files, with nothing to open or download but Delete', async () => {
+    const { fixture, page } = await render();
+    fixture.componentInstance.files.set([{ ...diagram, available: false }, runbook]);
+    await fixture.whenStable();
+
+    expect(page.querySelector('.figure')).toBeNull();
+    expect(words(page.querySelector('.files li'))).toBe('PNG harbor-architecture.png PNG image · 184 KB Added Sep 2 by Dana Whitfield Used in Long description File unavailable: upload it again');
+    expect(page.querySelector('.files li button')?.getAttribute('aria-label')).toBe('Delete harbor-architecture.png');
+    expect(page.querySelectorAll('.files a')).toHaveLength(1);
+    expect(page.querySelector('.files a')?.getAttribute('href')).toBe(`/api/v1/attachments/${runbook.id}`);
   });
 
   it('leaves the size limit out until it is known, and asks for it again', async () => {

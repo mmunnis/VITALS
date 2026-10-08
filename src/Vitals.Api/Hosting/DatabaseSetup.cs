@@ -7,6 +7,9 @@ public static class DatabaseSetup
 {
     public const string TestingEnvironment = "Testing";
 
+    /// <summary>How long a server waits for another to finish its startup work (SQL Server only): 300 seconds unless set.</summary>
+    public const string LockTimeoutKey = "Startup:LockTimeoutSeconds";
+
     private static readonly string ConnectionStringKey = $"ConnectionStrings:{VitalsDbOptions.ConnectionStringName}";
 
     /// <summary>
@@ -40,7 +43,19 @@ public static class DatabaseSetup
 
         builder.Services.AddVitalsData(configuration);
         builder.Services.AddSingleton<SqliteKeepAlive>();
+        builder.Services.AddSingleton<IStartupLock>(_ => VitalsDbOptions.ReadProvider(configuration) == DatabaseProvider.SqlServer
+            ? new SqlServerStartupLock(VitalsDbOptions.ReadConnectionString(configuration), LockTimeout(configuration))
+            : new NoStartupLock());
         return builder;
+    }
+
+    /// <summary>Startup:LockTimeoutSeconds, from 1 to 3,600 (300 unless set).</summary>
+    public static TimeSpan LockTimeout(IConfiguration configuration)
+    {
+        var seconds = configuration.GetValue(LockTimeoutKey, 300);
+        return seconds is >= 1 and <= 3600
+            ? TimeSpan.FromSeconds(seconds)
+            : throw new InvalidOperationException($"{LockTimeoutKey} must be from 1 to 3600, not {seconds}.");
     }
 
     /// <summary>A named in-memory SQLite database shared by every connection that uses the same name (Cache=Shared).</summary>

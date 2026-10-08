@@ -29,8 +29,9 @@ public static class ServiceCollectionExtensions
     /// Every context gets the <see cref="AuditInterceptor"/>, so every audited change writes its audit event, and the
     /// <see cref="SearchChangeInterceptor"/>, so every change search shows writes a change feed row. The secret
     /// keys are read from configuration (Secrets:ActiveKeyId, Secrets:Keys) when they are first needed; the API resolves
-    /// <see cref="SecretKeyRing"/> at startup, so a missing or malformed key stops it there. Attachments are stored on disk
-    /// as <see cref="StorageOptions"/> says; the API binds those options from the Storage section and checks them at startup.
+    /// <see cref="SecretKeyRing"/> at startup, so a missing or malformed key stops it there. Attachments are stored in the
+    /// database (<see cref="DatabaseAttachmentStore"/>), within the limits <see cref="StorageOptions"/> sets; the API binds
+    /// those options from the Storage section and checks them at startup.
     /// The host registers the <see cref="Core.Search.IAttachmentTextExtractor"/> that reads uploads' text for search.
     /// Configuration is read when the first DbContext is created, so values added after this call still apply.
     /// Register your own FieldTypeRegistry, TimeProvider or ICurrentUser before calling this to replace the defaults.
@@ -55,7 +56,6 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<SearchChangeInterceptor>();
         services.TryAddSingleton(_ => SecretKeyRing.FromConfiguration(configuration));
         services.TryAddSingleton<SecretProtector>();
-        services.TryAddSingleton<IAttachmentStore, DiskAttachmentStore>();
         services.AddLogging();
 
         services.TryAddScoped<ReviewScheduleService>();
@@ -70,6 +70,10 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<UserPreferencesService>();
         services.TryAddScoped<SecretValueService>();
         services.TryAddScoped<AuditService>();
+        services.TryAddSingleton<DiskAttachmentStore>();
+        services.TryAddScoped<DatabaseAttachmentStore>();
+        services.TryAddScoped<IAttachmentStore>(provider => provider.GetRequiredService<DatabaseAttachmentStore>());
+        services.TryAddScoped<AttachmentMove>();
         services.TryAddScoped<AttachmentService>();
         services.TryAddScoped<AttachmentTextPass>();
         services.TryAddScoped<SearchDocumentSource>();

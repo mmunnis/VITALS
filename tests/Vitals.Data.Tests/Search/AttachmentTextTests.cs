@@ -29,10 +29,10 @@ public sealed class AttachmentTextTests : RecordTestBase, IDisposable
     }
 
     private AttachmentService Attachments(VitalsDbContext db) =>
-        new(db, new DiskAttachmentStore(_storage), _storage, TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
+        new(db, new DatabaseAttachmentStore(db), _storage, TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
 
     private AttachmentTextPass Pass(VitalsDbContext db) =>
-        new(db, new DiskAttachmentStore(_storage), TextExtractor, Clock, NullLogger<AttachmentTextPass>.Instance);
+        new(db, new DatabaseAttachmentStore(db), TextExtractor, Clock, NullLogger<AttachmentTextPass>.Instance);
 
     private async Task<AttachmentDetails> UploadAsync(Guid recordId, string fileName, byte[] content)
     {
@@ -130,13 +130,22 @@ public sealed class AttachmentTextTests : RecordTestBase, IDisposable
     }
 
     [Fact]
-    public async Task The_pass_records_a_file_missing_from_storage()
+    public async Task The_pass_records_a_file_missing_from_storage_once_files_have_moved_into_the_database()
     {
         var system = await CreateSystemAsync();
         var missing = await AddWithoutTextAsync(system.Id, "notes.txt", content: null);
 
+        // Until the move from disk has finished, the file may be on another server's disk: it waits for a later start.
         await using (var db = Context())
         {
+            Assert.Equal(0, await Pass(db).RunAsync());
+        }
+
+        Assert.Empty(await TextOfAsync(missing));
+        await using (var db = Context())
+        {
+            db.Counters.Add(new CounterEntity { Name = AttachmentMove.FinishedCounter, Value = 0 });
+            await db.SaveChangesAsync();
             Assert.Equal(1, await Pass(db).RunAsync());
         }
 
@@ -215,7 +224,7 @@ public sealed class AttachmentTextTests : RecordTestBase, IDisposable
 
         await using (var db = Context())
         {
-            var pass = new AttachmentTextPass(db, new DiskAttachmentStore(_storage), new StopsVitals(stopping), Clock, NullLogger<AttachmentTextPass>.Instance);
+            var pass = new AttachmentTextPass(db, new DatabaseAttachmentStore(db), new StopsVitals(stopping), Clock, NullLogger<AttachmentTextPass>.Instance);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.RunAsync(stopping.Token));
         }
 
@@ -236,9 +245,8 @@ public sealed class AttachmentTextTests : RecordTestBase, IDisposable
     /// <summary>An attachment as one uploaded before search existed: its file stored, its row saved, no text.</summary>
     private async Task<Guid> AddWithoutTextAsync(Guid recordId, string fileName, byte[]? content)
     {
-        var store = new DiskAttachmentStore(_storage);
-        var stored = content is null ? null : await store.SaveAsync(new MemoryStream(content), _storage.Value.MaxAttachmentBytes, CancellationToken.None);
         await using var db = Context();
+        var stored = content is null ? null : await new DatabaseAttachmentStore(db).SaveAsync(new MemoryStream(content), _storage.Value.MaxAttachmentBytes, CancellationToken.None);
         var attachment = new AttachmentEntity
         {
             RecordId = recordId,

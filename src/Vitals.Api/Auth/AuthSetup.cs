@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Vitals.Api.Hosting;
 using Vitals.Data;
@@ -116,13 +115,8 @@ public static class AuthSetup
             options.Cookie.SecurePolicy = secure;
         });
 
-        // Tests never write keys to the developer's profile.
-        if (builder.Environment.IsEnvironment(DatabaseSetup.TestingEnvironment))
-        {
-            services.AddDataProtection().UseEphemeralDataProtectionProvider();
-        }
-
-        return builder;
+        // The keys behind the cookies and tokens, shared by every server.
+        return builder.AddVitalsDataProtection();
     }
 
     private static Task StatusAsync(HttpResponse response, int statusCode)

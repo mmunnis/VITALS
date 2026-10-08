@@ -22,15 +22,20 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 builder.Services.AddVitalsOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddVitalsRequestLimits();
+builder.Services.AddVitalsProxies(builder.Configuration);
 builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
+builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
-builder.Services.AddSingleton<BulkExports>();
+builder.Services.AddScoped<BulkExportQueue>();
+builder.Services.AddSingleton<BulkExportFiles>();
+builder.Services.AddSingleton<BulkExportWorker>();
 if (!BuildTimeDocument.IsGenerating)
 {
-    builder.Services.AddHostedService<BulkExportWorker>();
+    builder.Services.AddHostedService(services => services.GetRequiredService<BulkExportWorker>());
     builder.Services.AddHostedService<BulkExportSweeper>();
+    builder.Services.AddHostedService<AttachmentMoveService>();
 }
 
 var app = builder.Build();
@@ -40,6 +45,8 @@ if (!BuildTimeDocument.IsGenerating)
     await app.InitializeVitalsAsync();
 }
 
+// The proxies' forwarded headers come first, so everything after sees the scheme and client address they saw.
+app.UseVitalsForwardedHeaders();
 app.UseVitalsSecurityHeaders();
 
 // Development gets the developer exception page and plain HTTP (the Angular dev server's proxy talks to the API over
@@ -48,7 +55,9 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler();
     app.UseHsts();
-    app.UseHttpsRedirection();
+
+    // A load balancer's probe over plain HTTP gets the server's state, never a redirect it would count as down.
+    app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api/v1/health"), branch => branch.UseHttpsRedirection());
 }
 
 app.UseStatusCodePages();

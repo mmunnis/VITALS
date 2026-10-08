@@ -40,7 +40,7 @@ public sealed class ExportThemeServiceTests : IDisposable
     private VitalsDbContext Context() => _database.CreateContext(new AuditInterceptor(_user, _clock));
 
     private ExportThemeService Service(VitalsDbContext db) =>
-        new(db, new DiskAttachmentStore(Options.Create(new StorageOptions { AttachmentsPath = _root })), _clock, _user, _log);
+        new(db, new DatabaseAttachmentStore(db), _clock, _user, _log);
 
     private async Task<T> RunAsync<T>(Func<ExportThemeService, Task<T>> action)
     {
@@ -48,7 +48,18 @@ public sealed class ExportThemeServiceTests : IDisposable
         return await action(Service(db));
     }
 
-    private string[] Files() => Directory.Exists(_root) ? [.. Directory.GetFiles(_root).Select(Path.GetFileName).OfType<string>()] : [];
+    /// <summary>The names of the stored files (a file's chunks share its name).</summary>
+    private string[] Files()
+    {
+        using var db = _database.CreateContext();
+        return [.. db.AttachmentChunks.Select(c => c.FileId).Distinct().AsEnumerable().Select(id => id.ToString("N"))];
+    }
+
+    private void DeleteFile(string name)
+    {
+        using var db = _database.CreateContext();
+        db.AttachmentChunks.Where(c => c.FileId == Guid.ParseExact(name, "N")).ExecuteDelete();
+    }
 
     private async Task<ExportThemeLogo> UploadAsync(string name = "riverton-county-logo.png", byte[]? content = null)
     {
@@ -141,12 +152,15 @@ public sealed class ExportThemeServiceTests : IDisposable
 
         Assert.Equal(logo, saved.Theme.Logo);
         Assert.Equal(Png, loaded.LogoContent);
-        await using (var opened = await RunAsync(async s => (await s.OpenLogoAsync()).Value!.Content))
+        // The stored file is read through the service's context, so while that is open (as a request's is).
+        var opened = await RunAsync(async s =>
         {
+            await using var content = (await s.OpenLogoAsync()).Value!.Content;
             using var copy = new MemoryStream();
-            await opened.CopyToAsync(copy);
-            Assert.Equal(Png, copy.ToArray());
-        }
+            await content.CopyToAsync(copy);
+            return copy.ToArray();
+        });
+        Assert.Equal(Png, opened);
 
         await using var db = Context();
         Assert.False(await db.AppSettings.AnyAsync(s => s.Key.StartsWith(ExportThemeService.LogoUploadPrefix)));
@@ -195,11 +209,10 @@ public sealed class ExportThemeServiceTests : IDisposable
     [Fact]
     public async Task A_stored_theme_never_deletes_an_attachments_file()
     {
-        var path = Guid.CreateVersion7().ToString("N");
-        Directory.CreateDirectory(_root);
-        await File.WriteAllBytesAsync(Path.Combine(_root, path), Png);
+        string path;
         await using (var db = Context())
         {
+            path = (await new DatabaseAttachmentStore(db).SaveAsync(new MemoryStream(Png), Png.Length))!.StoragePath;
             var template = TestData.Template();
             db.Templates.Add(template);
             db.TemplateVersions.Add(TestData.Version(template));
@@ -296,7 +309,7 @@ public sealed class ExportThemeServiceTests : IDisposable
     {
         var logo = await UploadAsync();
         await SaveAsync(Riverton with { LogoId = logo.Id });
-        File.Delete(Path.Combine(_root, Assert.Single(Files())));
+        DeleteFile(Assert.Single(Files()));
 
         var loaded = await RunAsync(s => s.LoadAsync());
         var opened = await RunAsync(s => s.OpenLogoAsync());

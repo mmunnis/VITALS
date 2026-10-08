@@ -4,8 +4,11 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Vitals.Api.Auth;
 using Vitals.Api.Tests.Support;
+using Vitals.Data;
 using Vitals.Data.Attachments;
 
 namespace Vitals.Api.Tests;
@@ -28,7 +31,8 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal(("harbor-architecture.png", "image/png", 16L, true), (attachment["fileName"]!.GetValue<string>(), attachment["contentType"]!.GetValue<string>(), attachment["sizeBytes"]!.GetValue<long>(), attachment["inline"]!.GetValue<bool>()));
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(PngBytes)), attachment["sha256"]!.GetValue<string>());
         var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
-        Assert.Equal(attachment.Id(), Assert.Single((await reader.Client.GetFromJsonAsync<JsonArray>(Url(system)))!)!.Id());
+        var listed = Assert.Single((await reader.Client.GetFromJsonAsync<JsonArray>(Url(system)))!)!;
+        Assert.Equal((attachment.Id(), true, true), (listed.Id(), listed["available"]!.GetValue<bool>(), attachment["available"]!.GetValue<bool>()));
         var download = await reader.Client.GetAsync($"/api/v1/attachments/{attachment.Id()}");
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal(PngBytes, await download.Content.ReadAsByteArrayAsync());
@@ -88,7 +92,7 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
     public async Task A_form_with_too_many_or_too_long_extra_values_is_refused_and_nothing_is_stored(int extraValues, int valueLength)
     {
         var (editor, system) = await SystemAsync();
-        var filesBefore = Directory.Exists(factory.AttachmentsPath) ? Directory.GetFiles(factory.AttachmentsPath).Length : 0;
+        var filesBefore = await StoredChunksAsync();
         using var form = Form("harbor-architecture.png", PngBytes);
         for (var i = 0; i < extraValues; i++)
         {
@@ -99,7 +103,13 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
 
         Assert.Equal(["The upload may hold only the file and a few short values."], (await response.ErrorsAsync())["file"]);
         Assert.Empty((await editor.Client.GetFromJsonAsync<JsonArray>(Url(system)))!);
-        Assert.Equal(filesBefore, Directory.GetFiles(factory.AttachmentsPath).Length);
+        Assert.Equal(filesBefore, await StoredChunksAsync());
+    }
+
+    private async Task<int> StoredChunksAsync()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<VitalsDbContext>().AttachmentChunks.CountAsync();
     }
 
     [Fact]
