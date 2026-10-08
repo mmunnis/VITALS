@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Vitals.Api.Hosting;
 using Vitals.Core.Search;
 using Vitals.Data.Search;
 using Vitals.Search.Index;
@@ -26,6 +27,7 @@ public sealed class SearchIndexer(
     SearchIndex index,
     IServiceScopeFactory scopes,
     IOptions<SearchOptions> options,
+    ServerReadiness readiness,
     TimeProvider clock,
     ILogger<SearchIndexer> logger) : BackgroundService
 {
@@ -126,6 +128,9 @@ public sealed class SearchIndexer(
             {
                 index.Rebuilding = false;
             }
+
+            // Built or brought up to date once: this server can take people (GET health/ready).
+            readiness.SearchReady();
 
             var now = clock.GetUtcNow().UtcDateTime;
             if (now >= _nextTrim)

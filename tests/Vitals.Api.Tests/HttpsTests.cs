@@ -29,10 +29,21 @@ public class HttpsTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFacto
     [Fact]
     public async Task Outside_development_plain_http_is_sent_to_https()
     {
-        var response = await ClientFor(Host("Testing"), Plain).GetAsync("/api/v1/health?x=1");
+        var response = await ClientFor(Host("Testing"), Plain).GetAsync("/api/v1/field-types?x=1");
 
         Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
-        Assert.Equal("https://vitals.example/api/v1/health?x=1", response.Headers.Location?.OriginalString);
+        Assert.Equal("https://vitals.example/api/v1/field-types?x=1", response.Headers.Location?.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/health")]
+    [InlineData("/api/v1/health/ready")]
+    public async Task Outside_development_a_load_balancers_probe_over_plain_http_gets_its_answer_not_a_redirect(string path)
+    {
+        var response = await ClientFor(Host("Testing"), Plain).GetAsync(path);
+
+        Assert.NotEqual(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+        Assert.Null(response.Headers.Location);
     }
 
     [Fact]

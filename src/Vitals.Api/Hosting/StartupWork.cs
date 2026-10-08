@@ -66,6 +66,7 @@ public static class StartupWork
         }
 
         await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
+        app.Services.GetRequiredService<ServerReadiness>().StartupDone();
     }
 
     /// <summary>The work only one server may do at a time: migrations, the roles, reference data, the admin account and sample data.</summary>

@@ -25,6 +25,7 @@ builder.Services.AddVitalsRequestLimits();
 builder.Services.AddVitalsProxies(builder.Configuration);
 builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
+builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
 builder.Services.AddScoped<BulkExportQueue>();
@@ -54,7 +55,9 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler();
     app.UseHsts();
-    app.UseHttpsRedirection();
+
+    // A load balancer's probe over plain HTTP gets the server's state, never a redirect it would count as down.
+    app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api/v1/health"), branch => branch.UseHttpsRedirection());
 }
 
 app.UseStatusCodePages();
