@@ -62,6 +62,14 @@ public class SearchServerTests(VitalsApiFactory factory) : IClassFixture<VitalsA
         return $"{response["total"]} | {string.Join(" | ", hits)} | {response["counts"]!.ToJsonString()}";
     }
 
+    /// <summary>The quick results for "hrapp" but how long the server took, which is each server's own.</summary>
+    private static async Task<string> QuickAsync(ApiSession reader)
+    {
+        var quick = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=hrapp"))!;
+        quick.Remove("tookMs");
+        return quick.ToJsonString();
+    }
+
     [Fact]
     public async Task Two_servers_on_one_database_give_the_same_answers()
     {
@@ -80,9 +88,7 @@ public class SearchServerTests(VitalsApiFactory factory) : IClassFixture<VitalsA
                 Assert.Equal(await AnswerAsync(onFirst, query), await AnswerAsync(onSecond, query));
             }
 
-            Assert.Equal(
-                (await onFirst.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=hrapp"))!.ToJsonString(),
-                (await onSecond.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=hrapp"))!.ToJsonString());
+            Assert.Equal(await QuickAsync(onFirst), await QuickAsync(onSecond));
         }
         finally
         {

@@ -35,13 +35,24 @@ public sealed record SearchFieldResponse(string Key, string Label, string? Secti
 
 public sealed record SearchKnowledgeResponse(Guid Id, long Number, string DisplayNumber);
 
-/// <summary>Where an attachment hit is: the file, and the page, sheet or slide (none for a match on its name).</summary>
+/// <summary>Where an attachment hit is: the file, the page, sheet or slide (none for a match on its name), and the file's size.</summary>
 /// <param name="PageName">A sheet's name.</param>
-public sealed record SearchAttachmentResponse(Guid Id, string FileName, int? Page, string? PageName);
+public sealed record SearchAttachmentResponse(Guid Id, string FileName, int? Page, string? PageName, long SizeBytes);
+
+/// <summary>
+/// The host a hit on a server or a host name is about (sub-project 4 spec section 9), as the record's page shows it to
+/// every reader.
+/// </summary>
+/// <param name="Name">The name that matched: the server's own, or the DNS alias that matched.</param>
+/// <param name="Environment">The server's environment, as the lookup labels it.</param>
+/// <param name="Address">The server's IP addresses, comma-separated.</param>
+/// <param name="AliasOf">For a DNS alias, the server it points at.</param>
+public sealed record SearchHostResponse(string Name, string? Environment, string? Address, string? AliasOf);
 
 /// <summary>
 /// One hit (sub-project 4 spec 4a): what it is, its title, its record, where the match was, a snippet, why it ranked,
-/// whether an exact term matched, and its strength next to the best hit (1 to 4).
+/// whether an exact term matched, and its strength next to the best hit (1 to 4); with what the screens show of it
+/// (spec section 9): how many of the query's terms it matched, its date, and the host a hit on a host is about.
 /// </summary>
 /// <param name="Snippet">HTML: the text is escaped, and only <c>&lt;mark&gt;</c> elements are added, around the matches.</param>
 /// <param name="Reason">"Name", "Alias", "Host name", "KB title", "In Servers", "In runbook.pdf, page 3" and the like.</param>
@@ -50,6 +61,12 @@ public sealed record SearchAttachmentResponse(Guid Id, string FileName, int? Pag
 /// short description, an entry's first text (symptoms, cause or solution), at most about 180 characters. Null for
 /// fields and attachments.
 /// </param>
+/// <param name="TermsMatched">How many of the query's words and phrases the hit matched, of <paramref name="TermsTotal"/>.</param>
+/// <param name="Date">
+/// The hit's date (UTC), which <c>sort=newest</c> orders by: a knowledge entry's (when it was added), an attachment's
+/// upload, a record's last change for the record and its fields.
+/// </param>
+/// <param name="Host">The host a hit on a server or a host name is about; null for every other hit.</param>
 public sealed record SearchHitResponse(
     string Id,
     SearchHitKind Kind,
@@ -62,7 +79,11 @@ public sealed record SearchHitResponse(
     string Reason,
     string? Context,
     bool Exact,
-    int Strength)
+    int Strength,
+    int TermsMatched,
+    int TermsTotal,
+    DateTime Date,
+    SearchHostResponse? Host)
 {
     /// <summary>The longest context, in characters, before it is cut at a word and ends in "…".</summary>
     public const int ContextLength = 180;
@@ -91,7 +112,7 @@ public sealed record SearchHitResponse(
                 record.IsArchived),
             document.Field is { } field ? new SearchFieldResponse(field.Key, field.Label, field.Section, field.Type, field.ItemId) : null,
             document.Knowledge is { } entry ? new SearchKnowledgeResponse(entry.Id, entry.Number, entry.DisplayNumber) : null,
-            document.Attachment is { } file ? new SearchAttachmentResponse(file.Id, file.FileName, file.Page > 0 ? file.Page : null, file.PageName) : null,
+            document.Attachment is { } file ? new SearchAttachmentResponse(file.Id, file.FileName, file.Page > 0 ? file.Page : null, file.PageName, file.SizeBytes) : null,
             hit.Snippet,
             hit.Reason,
             Shorten(document.Kind switch
@@ -101,8 +122,18 @@ public sealed record SearchHitResponse(
                 _ => null,
             }),
             hit.Exact,
-            hit.Strength);
+            hit.Strength,
+            hit.TermsMatched,
+            hit.TermsTotal,
+            document.Date,
+            document.Field?.Host is { } host ? HostOf(hit.Host ?? host.Name, host, labels) : null);
     }
+
+    private static SearchHostResponse HostOf(string name, SearchHostInfo host, SearchLabels labels) => new(
+        name,
+        labels.EnvironmentLabel(host.Environment),
+        host.Addresses.Count > 0 ? string.Join(", ", host.Addresses) : null,
+        name == host.Name ? null : host.Name);
 
     /// <summary>Text with its white space collapsed, cut at a word before <see cref="ContextLength"/> characters with "…".</summary>
     internal static string? Shorten(string? text)
@@ -143,10 +174,11 @@ public sealed record SearchCountsResponse(
     IReadOnlyList<SearchCountResponse> Archived);
 
 /// <summary>
-/// <c>GET search</c>: a page of hits, best first, the total, the counts, and whether this server's index is being
-/// rebuilt (the results may then be incomplete).
+/// <c>GET search</c>: a page of hits in the order asked for, the total, the counts, whether this server's index is being
+/// rebuilt (the results may then be incomplete), and how long the search took.
 /// </summary>
 /// <param name="IgnoredWords">Words and phrases past the sixteenth, which the search left out.</param>
+/// <param name="TookMs">How long this server's index took to answer, in milliseconds.</param>
 public sealed record SearchResponse(
     IReadOnlyList<SearchHitResponse> Hits,
     int Total,
@@ -154,7 +186,8 @@ public sealed record SearchResponse(
     int PageSize,
     SearchCountsResponse Counts,
     bool Rebuilding,
-    int IgnoredWords);
+    int IgnoredWords,
+    int TookMs);
 
 /// <summary>A host name or address that starts with the query, and the hit it is in.</summary>
 public sealed record QuickHostResponse(string Host, SearchHitResponse Hit);
@@ -172,7 +205,8 @@ public sealed record QuickSearchResponse(
     int Total,
     int RecordsTotal,
     int KnowledgeTotal,
-    int AttachmentsTotal);
+    int AttachmentsTotal,
+    int TookMs);
 
 /// <summary><c>POST search/rebuild</c>: the rebuild generation every server's index will be rebuilt to.</summary>
 public sealed record SearchRebuildResponse(long Generation);

@@ -806,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Searches every system, component, field value, knowledge entry and attachment, best match first. q: words (typos and partial words forgiven from 4 letters), "quoted phrases" and -excluded words, at most 200 characters; host names, IP addresses, KB numbers and thumbprints are matched exactly, first. Filters (each may repeat; any of its values, all filters together): kind (system, component, field, knowledgeEntry, attachment), type, class, template (ids), owner, environment; archived=true includes archived records. Counts per filter value, and rebuilding when this server's index is being rebuilt. */
+        /** Searches every system, component, field value, knowledge entry and attachment, best match first. q: words (typos and partial words forgiven from 4 letters), "quoted phrases" and -excluded words, at most 200 characters; host names (or their first label, with a digit), IP addresses, KB numbers and thumbprints are matched exactly, first. Filters (each may repeat; any of its values, all filters together): kind (system, component, field, knowledgeEntry, attachment), type, class, template (ids), owner, environment; archived=true includes archived records. sort: best (the default), newest or system (the system's name), each best match first among equals. Counts per filter value, rebuilding when this server's index is being rebuilt, and tookMs. */
         get: operations["Search"];
         put?: never;
         post?: never;
@@ -823,7 +823,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. total is how many hits GET search has for q, and each group's total how many it has. */
+        /** The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. total is how many hits GET search has for q, each group's total how many it has, and tookMs how long this server's index took. */
         get: operations["QuickSearch"];
         put?: never;
         post?: never;
@@ -1312,6 +1312,8 @@ export interface components {
             knowledgeTotal: number;
             /** Format: int32 */
             attachmentsTotal: number;
+            /** Format: int32 */
+            tookMs: number;
         };
         /** @enum {string} */
         RecordKind: "system" | "component";
@@ -1441,6 +1443,8 @@ export interface components {
             /** Format: int32 */
             page: null | number;
             pageName: null | string;
+            /** Format: int64 */
+            sizeBytes: number;
         };
         SearchCountResponse: {
             value: string;
@@ -1481,6 +1485,19 @@ export interface components {
             exact: boolean;
             /** Format: int32 */
             strength: number;
+            /** Format: int32 */
+            termsMatched: number;
+            /** Format: int32 */
+            termsTotal: number;
+            /** Format: date-time */
+            date: string;
+            host: null | components["schemas"]["SearchHostResponse"];
+        };
+        SearchHostResponse: {
+            name: string;
+            environment: null | string;
+            address: null | string;
+            aliasOf: null | string;
         };
         SearchKnowledgeResponse: {
             /** Format: uuid */
@@ -1524,6 +1541,8 @@ export interface components {
             rebuilding: boolean;
             /** Format: int32 */
             ignoredWords: number;
+            /** Format: int32 */
+            tookMs: number;
         };
         SectionDefinition: {
             key: string;
@@ -5975,6 +5994,7 @@ export interface operations {
                 owner?: string[];
                 environment?: string[];
                 archived?: boolean;
+                sort?: string;
                 page?: number;
                 pageSize?: number;
             };

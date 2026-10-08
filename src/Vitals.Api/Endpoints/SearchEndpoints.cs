@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,10 @@ public static class SearchEndpoints
     private static readonly IReadOnlyDictionary<string, SearchHitKind> Kinds =
         Enum.GetValues<SearchHitKind>().ToDictionary(k => JsonNamingPolicy.CamelCase.ConvertName(k.ToString()), k => k, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The orders <c>sort</c> takes: <c>best</c> (the default), <c>newest</c> and <c>system</c>.</summary>
+    private static readonly IReadOnlyDictionary<string, SearchSort> Sorts =
+        Enum.GetValues<SearchSort>().ToDictionary(s => JsonNamingPolicy.CamelCase.ConvertName(s.ToString()), s => s, StringComparer.OrdinalIgnoreCase);
+
     public static RouteGroupBuilder MapSearchEndpoints(this RouteGroupBuilder api)
     {
         var search = api.MapGroup("/search").WithTags("Search");
@@ -46,11 +51,17 @@ public static class SearchEndpoints
                     string[]? owner = null,
                     string[]? environment = null,
                     bool archived = false,
+                    string? sort = null,
                     int page = 1,
                     int pageSize = 25) =>
                 {
                     var errors = new List<FieldError>();
                     CheckQuery(q, errors);
+                    if (!Sorts.TryGetValue(string.IsNullOrWhiteSpace(sort) ? "best" : sort, out var order))
+                    {
+                        errors.Add(new FieldError("sort", $"Use {string.Join(", ", Sorts.Keys.SkipLast(1))} or {Sorts.Keys.Last()}."));
+                    }
+
                     if (page < 1)
                     {
                         errors.Add(new FieldError("page", "Use a page number of 1 or more."));
@@ -87,6 +98,7 @@ public static class SearchEndpoints
                         Owners = Values("owner", owner, errors),
                         Environments = Values("environment", environment, errors),
                         IncludeArchived = archived,
+                        Sort = order,
                         Page = page,
                         PageSize = pageSize,
                     };
@@ -95,7 +107,9 @@ public static class SearchEndpoints
                         return ApiResults.ValidationProblem(errors);
                     }
 
+                    var started = Stopwatch.GetTimestamp();
                     var results = index.Search(request);
+                    var tookMs = TookMs(started);
                     var labels = await SearchLabels.LoadAsync(db, cancellationToken);
                     return TypedResults.Ok(new SearchResponse(
                         [.. results.Hits.Select(h => SearchHitResponse.From(h, labels))],
@@ -104,14 +118,15 @@ public static class SearchEndpoints
                         pageSize,
                         labels.Counts(results.Counts),
                         results.Rebuilding,
-                        results.IgnoredWords));
+                        results.IgnoredWords,
+                        tookMs));
                 })
             .WithMetadata(new SearchRateLimit())
             .Produces<SearchResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName(SearchName)
-            .WithSummary("Searches every system, component, field value, knowledge entry and attachment, best match first. q: words (typos and partial words forgiven from 4 letters), \"quoted phrases\" and -excluded words, at most 200 characters; host names, IP addresses, KB numbers and thumbprints are matched exactly, first. Filters (each may repeat; any of its values, all filters together): kind (system, component, field, knowledgeEntry, attachment), type, class, template (ids), owner, environment; archived=true includes archived records. Counts per filter value, and rebuilding when this server's index is being rebuilt.");
+            .WithSummary("Searches every system, component, field value, knowledge entry and attachment, best match first. q: words (typos and partial words forgiven from 4 letters), \"quoted phrases\" and -excluded words, at most 200 characters; host names (or their first label, with a digit), IP addresses, KB numbers and thumbprints are matched exactly, first. Filters (each may repeat; any of its values, all filters together): kind (system, component, field, knowledgeEntry, attachment), type, class, template (ids), owner, environment; archived=true includes archived records. sort: best (the default), newest or system (the system's name), each best match first among equals. Counts per filter value, rebuilding when this server's index is being rebuilt, and tookMs.");
 
         search.MapGet("/quick", async (ISearchIndex index, VitalsDbContext db, CancellationToken cancellationToken, string? q = null) =>
                 {
@@ -122,7 +137,9 @@ public static class SearchEndpoints
                         return ApiResults.ValidationProblem(errors);
                     }
 
+                    var started = Stopwatch.GetTimestamp();
                     var quick = index.Quick(q);
+                    var tookMs = TookMs(started);
                     var labels = await SearchLabels.LoadAsync(db, cancellationToken);
                     return TypedResults.Ok(new QuickSearchResponse(
                         [.. quick.Records.Select(h => SearchHitResponse.From(h, labels))],
@@ -133,14 +150,15 @@ public static class SearchEndpoints
                         quick.Total,
                         quick.RecordsTotal,
                         quick.KnowledgeTotal,
-                        quick.AttachmentsTotal));
+                        quick.AttachmentsTotal,
+                        tookMs));
                 })
             .WithMetadata(new SearchRateLimit())
             .Produces<QuickSearchResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("QuickSearch")
-            .WithSummary("The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. total is how many hits GET search has for q, and each group's total how many it has.");
+            .WithSummary("The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. total is how many hits GET search has for q, each group's total how many it has, and tookMs how long this server's index took.");
 
         search.MapPost("/rebuild", async (SearchFeed feed, CancellationToken cancellationToken) =>
                 TypedResults.Accepted((string?)null, new SearchRebuildResponse(await feed.RaiseGenerationAsync(cancellationToken))))
@@ -151,6 +169,9 @@ public static class SearchEndpoints
 
         return api;
     }
+
+    /// <summary>The milliseconds since <paramref name="started"/>, rounded up.</summary>
+    private static int TookMs(long started) => (int)Math.Ceiling(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
     private static void CheckQuery(string? q, List<FieldError> errors)
     {

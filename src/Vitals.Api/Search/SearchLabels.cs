@@ -54,6 +54,10 @@ public sealed class SearchLabels
     public string? TypeLabel(string? code) =>
         code is null ? null : Find(LookupCategories.SystemType, code)?.Label ?? code;
 
+    /// <summary>An environment as the lookup labels it, or as written when the lookups don't have it.</summary>
+    public string? EnvironmentLabel(string? code) =>
+        code is null ? null : Find(LookupCategories.Environment, code)?.Label ?? code;
+
     /// <summary>A template's name, or null for one VITALS doesn't have.</summary>
     public string? TemplateName(Guid id) =>
         _templates.FirstOrDefault(t => t.Id == id).Name;
