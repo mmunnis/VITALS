@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { DashboardReviewItem } from '../api/types';
+import type { AcknowledgeTarget } from '../reminders/acknowledge-dialog';
+import { AcknowledgedNote } from '../reminders/acknowledged-note';
 import { Icon } from '../shared/icon';
 import { RECORDS, THRESHOLDS, recordLink, reviewView } from './dashboard-view';
 import type { PanelPage } from './expiring-panel';
@@ -10,11 +12,12 @@ import { PanelFoot } from './panel-foot';
 /**
  * Needs review (sub-project 5 spec 3 "5a"; the sample's second panel): records past their review date, most overdue
  * first, then, with the person's threshold ("Also show records not reviewed in 180+ days", saved for them), records not
- * reviewed in that many days, oldest first. Each row shows its age drawn against its class's cycle.
+ * reviewed in that many days, oldest first. Each row shows its age drawn against its class's cycle. Editors acknowledge
+ * an overdue review from its row (sub-project 5b), and an acknowledged one shows its note under its row.
  */
 @Component({
   selector: 'app-review-panel',
-  imports: [Icon, PanelEmpty, PanelFoot, RouterLink],
+  imports: [AcknowledgedNote, Icon, PanelEmpty, PanelFoot, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel" aria-labelledby="q-review" [attr.aria-busy]="busy()">
@@ -49,11 +52,16 @@ import { PanelFoot } from './panel-foot';
         } @else {
           <table class="tbl tbl--stack">
             <thead>
-              <tr><th scope="col" class="col-days">Status</th><th scope="col">Record</th><th scope="col">Owner</th><th scope="col">Last reviewed</th></tr>
+              <tr>
+                <th scope="col" class="col-days">Status</th><th scope="col">Record</th><th scope="col">Owner</th><th scope="col">Last reviewed</th>
+                @if (canEdit()) {
+                  <th scope="col" class="col-act"><span class="sr-only">Acknowledge</span></th>
+                }
+              </tr>
             </thead>
             <tbody>
               @for (row of rows(); track row.item.record.id) {
-                <tr>
+                <tr [class.has-ack]="row.item.reminder?.acknowledgement">
                   <td class="col-days">
                     <span class="dtag" [class.dtag--crit]="row.view.tag.tone === 'crit'">
                       <span class="dtag__k">{{ row.view.tag.key }}</span><span class="dtag__v">{{ row.view.tag.days }}<small>d</small></span>
@@ -90,7 +98,22 @@ import { PanelFoot } from './panel-foot';
                       </span>
                     </div>
                   </td>
+                  @if (canEdit()) {
+                    <td class="col-act">
+                      @if (row.item.overdueDays !== null && !row.item.reminder?.acknowledgement) {
+                        <button class="btn btn--sm" type="button" (click)="acknowledge.emit(target(row.item))">
+                          <app-icon name="ack" size="xs" />Acknowledge<span class="sr-only"> {{ row.item.record.name }}’s review</span>
+                        </button>
+                      }
+                    </td>
+                  }
                 </tr>
+                @if (row.item.reminder?.acknowledgement; as acknowledgement) {
+                  <tr class="ackrow">
+                    <td class="ackrow__pad"></td>
+                    <td [attr.colspan]="canEdit() ? 4 : 3"><app-acknowledged-note [acknowledgement]="acknowledgement" [reminder]="{ subject: 'review', dueOn: row.item.nextReviewDue }" /></td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -123,7 +146,16 @@ import { PanelFoot } from './panel-foot';
     .gauge__txt { font: 400 var(--fs-mono-sm)/1.2 var(--f-mono); color: var(--c-steel); white-space: nowrap; }
     .gauge__txt b { color: var(--c-ink); font-weight: 500; }
     .loading { padding: var(--s-5) var(--s-4); color: var(--c-steel); }
-    @media (max-width: 700px) { .col-days { width: 100%; } }
+    .col-act { width: var(--col-act); text-align: right; white-space: nowrap; }
+    tr.has-ack td { border-bottom: 0; }
+    .ackrow td { padding-top: 0; }
+    .ackrow td.ackrow__pad { padding: 0; }
+    @media (max-width: 700px) {
+      .col-days { width: 100%; }
+      tr.has-ack { border-bottom: 0; padding-bottom: 0; }
+      td.ackrow__pad { display: none; }
+      td.col-act { width: 100%; text-align: left; padding-top: var(--s-2); }
+    }
     @media (forced-colors: active) {
       .gauge__fill { forced-color-adjust: none; background: GrayText; }
       .gauge__over, .gauge__tick { forced-color-adjust: none; background: CanvasText; }
@@ -141,6 +173,10 @@ export class ReviewPanel {
   /** "Review cycle by class: A 90 days · B 180 · C and D 365". */
   readonly cycles = input('');
 
+  /** Editors acknowledge overdue reviews from their rows; everyone sees an acknowledged one's note. */
+  readonly canEdit = input(false);
+
+  readonly acknowledge = output<AcknowledgeTarget>();
   readonly thresholdChange = output<number>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
@@ -153,6 +189,20 @@ export class ReviewPanel {
   protected readonly recordLink = recordLink;
   protected readonly rows = computed(() => (this.panel()?.items ?? []).map((item) => ({ item, view: reviewView(item) })));
   protected readonly choices = computed(() => [...new Set([...THRESHOLDS, this.threshold()])].sort((a, b) => a - b));
+
+  protected target(item: DashboardReviewItem): AcknowledgeTarget {
+    return {
+      recordId: item.record.id,
+      recordName: item.record.name,
+      systemName: item.record.systemName,
+      component: item.record.kind === 'component',
+      subject: 'review',
+      fieldKey: null,
+      itemId: null,
+      dueOn: item.nextReviewDue,
+      reminderId: item.reminder?.id ?? null,
+    };
+  }
 
   protected choose(event: Event): void {
     this.thresholdChange.emit(Number((event.target as HTMLSelectElement).value));

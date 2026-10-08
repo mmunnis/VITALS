@@ -26,6 +26,7 @@
     </div>
   </div>
   <app-create-dialog #create kind="system" />
+  <app-acknowledge-dialog #ack [you]="email()" (acknowledged)="dashboard.reload()" />
 
   @if (failure(); as failure) {
     <section class="notice notice--err" role="alert" aria-labelledby="dash-failed">
@@ -45,6 +46,8 @@
         [panel]="shown()?.expiring"
         [mine]="shown()?.mine ?? false"
         [busy]="busy()"
+        [canEdit]="canEdit()"
+        (acknowledge)="ack.open($event)"
         (pageChange)="setPage('expiring', $event)"
         (pageSizeChange)="setSize('expiring', $event)"
       />
@@ -54,6 +57,8 @@
         [busy]="busy()"
         [threshold]="threshold()"
         [cycles]="cycles()"
+        [canEdit]="canEdit()"
+        (acknowledge)="ack.open($event)"
         (thresholdChange)="setThreshold($event)"
         (pageChange)="setPage('review', $event)"
         (pageSizeChange)="setSize('review', $event)"

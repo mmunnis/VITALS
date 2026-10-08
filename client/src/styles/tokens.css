@@ -334,3 +334,24 @@
   --gauge-h: 8px;
   --gap-k: 96px;
 }
+
+/* Sub-project 5b sizes, from the same samples: the window ladder, the Acknowledge column, a reminder's history, the
+   Reminder settings page and the Reminders log. */
+:root {
+  --ladder-h: 8px;
+  --needle-h: 30px;
+  --ladder-lbl-h: 44px;
+  --lamp-lg: 12px;
+  --ladder-max: 640px;
+  --col-act: 136px;
+  --rlog-when: 120px;
+  --rlog-what: 128px;
+  --settings-form-w: 680px;
+  --splate-k: 96px;
+  --port-w: 112px;
+  --wadd-w: 88px;
+  --time-w: 148px;
+  --col-when: 84px;
+  --col-ev: 168px;
+  --col-state: 220px;
+}
