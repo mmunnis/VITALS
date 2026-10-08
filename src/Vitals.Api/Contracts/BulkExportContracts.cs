@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Vitals.Api.Exports;
 using Vitals.Core.Export;
+using Vitals.Data.Entities;
 
 namespace Vitals.Api.Contracts;
 

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Time.Testing;
 using Vitals.Api.Exports;
 using Vitals.Core.Export;
 using Vitals.Data.Attachments;
+using Vitals.Data.Entities;
 
 namespace Vitals.Api.Tests;
 

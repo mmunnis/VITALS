@@ -3,43 +3,9 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using Vitals.Core.Export;
 using Vitals.Data.Attachments;
+using Vitals.Data.Entities;
 
 namespace Vitals.Api.Exports;
-
-/// <summary>
-/// Where a bulk export is: waiting its turn in line, making its file, its file ready to download, stopped, or its file
-/// removed.
-/// </summary>
-public enum BulkExportState
-{
-    Waiting,
-    Running,
-    Ready,
-    Failed,
-    Removed,
-}
-
-/// <summary>
-/// Why a bulk export stopped, in words a person can act on (never the error's own text, which is logged): a system's
-/// file couldn't be made, the .zip couldn't be written (the disk is full, or the folder can't be written), the systems
-/// or the export theme couldn't be read (or the person's account is no longer active), or the .zip grew past
-/// <see cref="StorageOptions.MaxBulkExportBytes"/>.
-/// </summary>
-public enum BulkExportFailure
-{
-    System,
-    Storage,
-    Start,
-    Size,
-}
-
-/// <summary>Why a bulk export's file is gone: it was downloaded, a day passed, or a newer bulk export replaced it.</summary>
-public enum BulkExportRemoval
-{
-    Downloaded,
-    Expired,
-    Replaced,
-}
 
 /// <summary>A system chosen for a bulk export, with the name it had when it was chosen.</summary>
 public sealed record ChosenSystem(Guid Id, string Name);
