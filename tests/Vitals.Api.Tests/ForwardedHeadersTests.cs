@@ -70,6 +70,55 @@ public class ForwardedHeadersTests(VitalsApiFactory factory) : IClassFixture<Vit
         Assert.Equal("https://vitals.example/api/v1/field-types", response.Headers.Location?.OriginalString);
     }
 
+    [Theory]
+    [InlineData("10.1.2.3")]
+    [InlineData("172.20.0.4")]
+    [InlineData("192.168.1.10")]
+    [InlineData("127.0.0.1")]
+    [InlineData("::1")]
+    [InlineData("fd00::5")]
+    [InlineData("::ffff:10.1.2.3")]
+    public async Task With_private_networks_trusted_https_said_by_an_internal_address_is_believed(string from)
+    {
+        var response = await GetAsync(Host(("Proxy:TrustPrivateNetworks", "true")), from, proto: "https");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.True(response.Headers.Contains("Strict-Transport-Security"));
+    }
+
+    [Theory]
+    [InlineData("203.0.113.9")]
+    [InlineData("172.32.0.1")]
+    [InlineData("2001:db8::1")]
+    [InlineData("::ffff:203.0.113.9")]
+    public async Task With_private_networks_trusted_https_said_by_a_public_address_is_ignored(string from)
+    {
+        var response = await GetAsync(Host(("Proxy:TrustPrivateNetworks", "true")), from, proto: "https");
+
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Each_client_behind_an_internal_load_balancer_is_rate_limited_on_its_own()
+    {
+        var host = Host(("Proxy:TrustPrivateNetworks", "true"), ("Api:Limits:UnsafeRequestsPerWindow", "2"));
+        var http = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://vitals.example") });
+
+        async Task<HttpStatusCode> PostAsync(string client)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout");
+            request.Headers.Add(From, "10.0.0.5");
+            request.Headers.Add("X-Forwarded-For", client);
+            return (await http.SendAsync(request)).StatusCode;
+        }
+
+        var first = new[] { await PostAsync("203.0.113.1"), await PostAsync("203.0.113.1"), await PostAsync("203.0.113.1") };
+        var other = await PostAsync("203.0.113.2");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, first[2]);
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, other);
+    }
+
     [Fact]
     public async Task Each_client_behind_a_known_proxy_is_rate_limited_on_its_own_and_behind_another_all_as_one()
     {

@@ -717,3 +717,8 @@ Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the a
 - A crash between storing an upload's chunks and saving its row leaves chunks nothing reads (as files on disk could be left before).
 - A file's chunks are read with a blocking query when a caller reads synchronously (an upload's content check reads a few bytes that way).
 - A certificate can't be rotated without signing everyone out once (only one certificate decrypts the keys).
+
+## 2026-10-08: Trusting load balancers without their addresses
+
+**`Proxy:TrustPrivateNetworks` believes forwarded headers from any private or loopback address.** That means 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, fc00::/7 and ::1, alongside listing proxies by address or network, which is still the stricter option. It is off by default. *Why:* Michael pointed out that installers usually don't know or control their load balancers' addresses. VITALS uses the headers only to recognise HTTPS (without them a TLS-terminating load balancer causes a redirect loop) and to count signed-out requests per client for the rate limit. Someone on the internal network who can reach a server directly could fake either, but neither grants access, and account lockout still protects passwords.
+
