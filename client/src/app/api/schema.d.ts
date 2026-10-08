@@ -163,6 +163,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/{id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A record's reminders: who they go to (never its external contacts), each date or overdue review with where it stands, its next reminder and its history (what went to whom and how each delivery went, acknowledgements with their notes, its closing), and a system's components. */
+        get: operations["GetRecordReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledges a reminder with a note (required, at most 500 characters): quiet until its next window (a date's) or for the overdue repeat (a review). 409 when there is nothing to acknowledge (the date changed, it is further off than the first window, the review isn't overdue, the record is archived). */
+        post: operations["AcknowledgeReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Reminders log, newest first: every digest (to whom, how it went, its tries and the problem), acknowledgement and closing in the last days (7, 30, 90 or 365), with the runs of those days. Filters: record (text in a record's or system's name), person (text in an address or a name), state (delivered, notDelivered, acknowledged, closed); page from 1, pageSize 1 to 100 (25 unless set). */
+        get: operations["GetReminderLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/antiforgery": {
         parameters: {
             query?: never;
@@ -884,10 +935,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Reminders settings with their version (the relay's password only as passwordSet), which of them the server's configuration sets, and how reminders stand: the last run, the next, digests waiting, the last 30 days. */
+        get: operations["GetReminderSettings"];
+        /** Saves the Reminders settings the configuration doesn't set. Turning reminders on needs the relay's host, the sender's address and the public address; signing in needs STARTTLS or TLS; smtp.password null keeps it, empty removes it, and a changed relay needs it again. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. */
+        put: operations["UpdateReminderSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/reminders/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a test email to the signed-in Administrator's address, through the relay on the page (saved or not; configured values win). The answer says whether the relay took it, or what went wrong in plain words. 400 when the account has no email (to) or the page lacks what sending needs. */
+        post: operations["SendTestReminderEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcknowledgeReminderRequest: {
+            /** Format: uuid */
+            recordId: string;
+            subject: components["schemas"]["ReminderSubject"];
+            fieldKey?: null | string;
+            /** Format: uuid */
+            itemId?: null | string;
+            /** Format: date */
+            dueOn: string;
+            note?: null | string;
+        };
         AddedReviewResponse: {
             review: components["schemas"]["ReviewResponse"];
             /** Format: date-time */
@@ -984,6 +1081,13 @@ export interface components {
             isArchived: boolean;
             children: components["schemas"]["ComponentNodeResponse"][];
         };
+        ComponentRemindersResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            open: number;
+        };
         ConflictProblem: {
             type?: null | string;
             title?: null | string;
@@ -1077,6 +1181,7 @@ export interface components {
             severity: components["schemas"]["ExpirySeverity"];
             owner: null | string;
             contact: null | string;
+            reminder: null | components["schemas"]["DashboardReminder"];
         };
         DashboardExpiringPanel: {
             items: components["schemas"]["DashboardExpiringItem"][];
@@ -1130,6 +1235,11 @@ export interface components {
             systemName: string;
             classCode: null | string;
         };
+        DashboardReminder: {
+            /** Format: uuid */
+            id: string;
+            acknowledgement: null | components["schemas"]["ReminderAcknowledgementResponse"];
+        };
         DashboardResponse: {
             /** Format: date */
             today: string;
@@ -1159,6 +1269,7 @@ export interface components {
             overdueDays: null | number;
             /** Format: int32 */
             dueInDays: null | number;
+            reminder: null | components["schemas"]["DashboardReminder"];
         };
         DashboardReviewPanel: {
             items: components["schemas"]["DashboardReviewItem"][];
@@ -1169,6 +1280,8 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        /** @enum {string} */
+        EmailProblemKind: "hostNotFound" | "unreachable" | "secure" | "signIn" | "sender" | "recipient" | "other";
         ExpiringItemResponse: {
             /** Format: uuid */
             recordId: string;
@@ -1385,6 +1498,12 @@ export interface components {
             /** Format: uuid */
             concurrencyStamp: string;
         };
+        NextReminderResponse: {
+            /** Format: int32 */
+            window: null | number;
+            /** Format: date */
+            on: string;
+        };
         OnCallExportRequest: {
             format?: null | string;
         };
@@ -1462,6 +1581,8 @@ export interface components {
             tookMs: number;
         };
         /** @enum {string} */
+        RecordContactRole: "owner" | "internal" | "external";
+        /** @enum {string} */
         RecordKind: "system" | "component";
         RecordLinkResponse: {
             /** Format: uuid */
@@ -1508,6 +1629,20 @@ export interface components {
             match: components["schemas"]["LookupMatch"];
             alias: null | string;
             host: null | components["schemas"]["RecordLookupHostResponse"];
+        };
+        RecordRemindersResponse: {
+            enabled: boolean;
+            runAt: string;
+            timeZone: string;
+            windows: number[];
+            /** Format: int32 */
+            overdueRepeatDays: number;
+            /** Format: date */
+            today: string;
+            recipients: components["schemas"]["ReminderPersonResponse"][];
+            neverEmailed: components["schemas"]["ReminderPersonResponse"][];
+            items: components["schemas"]["ReminderResponse"][];
+            components: components["schemas"]["ComponentRemindersResponse"][];
         };
         RecordResponse: {
             /** Format: uuid */
@@ -1561,6 +1696,219 @@ export interface components {
             /** Format: uuid */
             concurrencyStamp: string;
         };
+        ReminderAcknowledgementResponse: {
+            by: string;
+            /** Format: date-time */
+            at: string;
+            note: string;
+            /** Format: date */
+            quietUntil: null | string;
+        };
+        /** @enum {string} */
+        ReminderClosedReason: "renewed" | "removed" | "reviewed" | "rescheduled" | "archived";
+        ReminderClosureResponse: {
+            reason: components["schemas"]["ReminderClosedReason"];
+            /** Format: date-time */
+            at: string;
+            by: null | string;
+            /** Format: date */
+            changedTo: null | string;
+        };
+        ReminderDeliveryResponse: {
+            email: string;
+            name: null | string;
+            state: components["schemas"]["ReminderDeliveryState"];
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            lastTriedAt: null | string;
+            /** Format: date-time */
+            deliveredAt: null | string;
+            problem: null | string;
+        };
+        /** @enum {string} */
+        ReminderDeliveryState: "pending" | "sending" | "delivered" | "failed" | "gaveUp" | "unconfirmed" | "withdrawn";
+        /** @enum {string} */
+        ReminderEventKind: "sent" | "acknowledged" | "closed";
+        ReminderEventResponse: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["ReminderEventKind"];
+            /** Format: int32 */
+            window: null | number;
+            /** Format: int32 */
+            ordinal: null | number;
+            deliveries: components["schemas"]["ReminderDeliveryResponse"][];
+            by: null | string;
+            note: null | string;
+            /** Format: date */
+            quietUntil: null | string;
+        };
+        ReminderLogEntryResponse: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["ReminderLogKind"];
+            items: components["schemas"]["ReminderLogItemResponse"][];
+            email: null | string;
+            name: null | string;
+            deliveryState: null | components["schemas"]["ReminderDeliveryState"];
+            /** Format: int32 */
+            attempts: number;
+            problem: null | string;
+            willRetry: boolean;
+            by: null | string;
+            note: null | string;
+            /** Format: date */
+            quietUntil: null | string;
+            reason: null | components["schemas"]["ReminderClosedReason"];
+            /** Format: date */
+            changedTo: null | string;
+        };
+        ReminderLogItemResponse: {
+            /** Format: uuid */
+            reminderId: string;
+            /** Format: uuid */
+            recordId: string;
+            recordKind: components["schemas"]["RecordKind"];
+            recordName: string;
+            /** Format: uuid */
+            systemId: string;
+            systemName: string;
+            subject: components["schemas"]["ReminderSubject"];
+            kind: null | components["schemas"]["WatchKind"];
+            name: string;
+            /** Format: date */
+            dueOn: string;
+            /** Format: int32 */
+            window: null | number;
+            /** Format: int32 */
+            ordinal: null | number;
+        };
+        /** @enum {string} */
+        ReminderLogKind: "digest" | "acknowledged" | "closed";
+        ReminderLogResponse: {
+            entries: components["schemas"]["ReminderLogEntryResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            runs: components["schemas"]["ReminderRunResponse"][];
+        };
+        ReminderPersonResponse: {
+            name: null | string;
+            email: null | string;
+            role: components["schemas"]["RecordContactRole"];
+        };
+        ReminderResponse: {
+            /** Format: uuid */
+            id: null | string;
+            subject: components["schemas"]["ReminderSubject"];
+            fieldKey: null | string;
+            /** Format: uuid */
+            itemId: null | string;
+            kind: null | components["schemas"]["WatchKind"];
+            name: string;
+            /** Format: date */
+            dueOn: string;
+            /** Format: int32 */
+            days: number;
+            state: components["schemas"]["ReminderState"];
+            /** Format: int32 */
+            window: null | number;
+            next: null | components["schemas"]["NextReminderResponse"];
+            closed: null | components["schemas"]["ReminderClosureResponse"];
+            events: components["schemas"]["ReminderEventResponse"][];
+        };
+        ReminderRunResponse: {
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            server: string;
+            state: components["schemas"]["ReminderRunState"];
+            /** Format: int32 */
+            digests: number;
+            /** Format: int32 */
+            delivered: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int32 */
+            retried: number;
+            problem: null | string;
+        };
+        /** @enum {string} */
+        ReminderRunState: "running" | "finished" | "failed";
+        ReminderSettingsRequest: {
+            enabled: boolean;
+            smtp: components["schemas"]["ReminderSmtpRequest"];
+            senderName?: null | string;
+            senderAddress?: null | string;
+            publicBaseUrl?: null | string;
+            runAt?: null | string;
+            windows?: null | number[];
+            /** Format: int32 */
+            overdueRepeatDays: number;
+            /** Format: int64 */
+            expectedVersion?: null | number;
+        };
+        ReminderSettingsResponse: {
+            enabled: boolean;
+            smtp: components["schemas"]["ReminderSmtpResponse"];
+            senderName: string;
+            senderAddress: null | string;
+            publicBaseUrl: null | string;
+            runAt: string;
+            timeZone: string;
+            windows: number[];
+            /** Format: int32 */
+            overdueRepeatDays: number;
+            configured: string[];
+            configurationProblems: string[];
+            yourEmail: null | string;
+            status: components["schemas"]["ReminderStatusResponse"];
+            /** Format: int64 */
+            version: number;
+        };
+        ReminderSmtpRequest: {
+            host?: null | string;
+            /** Format: int32 */
+            port: number;
+            security: components["schemas"]["SmtpSecurity"];
+            userName?: null | string;
+            password?: null | string;
+        };
+        ReminderSmtpResponse: {
+            host: null | string;
+            /** Format: int32 */
+            port: number;
+            security: components["schemas"]["SmtpSecurity"];
+            userName: null | string;
+            passwordSet: boolean;
+        };
+        /** @enum {string} */
+        ReminderState: "open" | "acknowledged" | "closed";
+        ReminderStatusResponse: {
+            lastRun: null | components["schemas"]["ReminderRunResponse"];
+            /** Format: date-time */
+            nextRunAt: null | string;
+            /** Format: int32 */
+            waiting: number;
+            firstWaiting: null | string;
+            /** Format: int32 */
+            firstWaitingAttempts: number;
+            /** Format: int32 */
+            digestsLast30Days: number;
+            /** Format: int32 */
+            peopleLast30Days: number;
+            /** Format: int32 */
+            acknowledgedLast30Days: number;
+        };
+        /** @enum {string} */
+        ReminderSubject: "expiry" | "review";
         ReplaceLookupsRequest: {
             values: components["schemas"]["LookupValueRequest"][];
             /** Format: int64 */
@@ -1712,6 +2060,8 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        /** @enum {string} */
+        SmtpSecurity: "none" | "startTls" | "tls";
         StartBulkExportRequest: {
             format?: null | string;
             systemIds?: null | string[];
@@ -1784,6 +2134,17 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             createdBy: string;
+        };
+        TestEmailProblem: {
+            kind: components["schemas"]["EmailProblemKind"];
+            title: string;
+            advice: string;
+            technical: string;
+        };
+        TestEmailResponse: {
+            delivered: boolean;
+            to: string;
+            problem: null | components["schemas"]["TestEmailProblem"];
         };
         UpdateComponentRequest: {
             name: string;
@@ -2329,6 +2690,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecordReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordRemindersResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcknowledgeReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReminderLog: {
+        parameters: {
+            query?: {
+                record?: string;
+                person?: string;
+                state?: "delivered" | "notDelivered" | "acknowledged" | "closed";
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderLogResponse"];
                 };
             };
             /** @description Bad Request */
@@ -6369,6 +6911,173 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReminderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettingsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateReminderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SendTestReminderEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEmailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Unauthorized */

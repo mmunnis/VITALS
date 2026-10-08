@@ -29,7 +29,7 @@ export const erp = system(ERP, 'Riverton ERP', 'C');
 export function expiring(item: Partial<DashboardExpiringItem> & Pick<DashboardExpiringItem, 'record' | 'name' | 'daysLeft'>): DashboardExpiringItem {
   const date = new Date(Date.UTC(2026, 9, 3 + item.daysLeft)).toISOString().slice(0, 10);
   const severity = item.daysLeft <= 7 ? 'critical' : item.daysLeft <= 30 ? 'warning' : 'upcoming';
-  return { fieldKey: 'certificates', itemId: null, kind: 'certificate', expiresOn: date, severity, owner: null, contact: null, ...item };
+  return { fieldKey: 'certificates', itemId: null, kind: 'certificate', expiresOn: date, severity, owner: null, contact: null, reminder: null, ...item };
 }
 
 export function reviewItem(item: Partial<DashboardReviewItem> & Pick<DashboardReviewItem, 'record' | 'ageDays' | 'cycleDays'>): DashboardReviewItem {
@@ -43,6 +43,7 @@ export function reviewItem(item: Partial<DashboardReviewItem> & Pick<DashboardRe
     nextReviewDue: due,
     overdueDays: overdue ? item.ageDays - item.cycleDays : null,
     dueInDays: overdue ? null : item.cycleDays - item.ageDays,
+    reminder: null,
     ...item,
   };
 }
