@@ -4,6 +4,13 @@ import { chooseTheme, expectAccessible, openHarbor, openPayrollFeed, quickSearch
 /** Each 2a screen, and the states that add something to look at. */
 const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
+    name: 'the dashboard, for an account without an email',
+    open: async (page) => {
+      await page.goto('/dashboard');
+      await expect(page.locator('.pempty, section.panel tbody tr').first()).toBeVisible();
+    },
+  },
+  {
     name: 'the Systems list',
     open: async (page) => {
       await page.goto('/systems');
@@ -115,7 +122,7 @@ for (const theme of ['Light', 'Dark'] as const) {
 }
 
 test('the keyboard moves through the Systems list’s filters in order, then the page’s tick, then into the rows', async ({ page }) => {
-  await signIn(page);
+  await signIn(page, '/systems');
   await page.getByLabel('Name or alias').focus();
 
   const order: string[] = [];
@@ -157,7 +164,7 @@ test('the keyboard reaches a record page’s outline, then its sections’ contr
 
 test('focus stays visible in forced-colors mode', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
-  await signIn(page);
+  await signIn(page, '/systems');
   await page.getByLabel('Name or alias').focus();
   await page.keyboard.press('Tab');
 

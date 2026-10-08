@@ -325,3 +325,12 @@
   --qr-w: 640px;
   --legend-k: 232px;
 }
+
+/* Sub-project 5 sizes, from the 5 samples (docs/design-samples/sub-project-5/, approved 2026-10-08): the dashboard's
+   Only mine plate, the review gauge and the Incomplete panel's tag column. */
+:root {
+  --mine-w: 400px;
+  --gauge-w: 120px;
+  --gauge-h: 8px;
+  --gap-k: 96px;
+}

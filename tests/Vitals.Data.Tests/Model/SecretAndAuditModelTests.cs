@@ -11,7 +11,7 @@ public sealed class SecretAndAuditModelTests : IDisposable
     public void Dispose() => _database.Dispose();
 
     [Fact]
-    public async Task Audit_events_are_indexed_by_time_record_user_and_entity()
+    public async Task Audit_events_are_indexed_by_time_record_user_and_entity_and_a_persons_changes_by_record()
     {
         await using var db = _database.CreateContext();
 
@@ -25,7 +25,7 @@ public sealed class SecretAndAuditModelTests : IDisposable
                 $"{nameof(AuditEventEntity.EntityId)},{nameof(AuditEventEntity.At)}",
                 $"{nameof(AuditEventEntity.EntityType)},{nameof(AuditEventEntity.EntityId)}",
                 $"{nameof(AuditEventEntity.RecordId)},{nameof(AuditEventEntity.At)}",
-                nameof(AuditEventEntity.UserId),
+                $"{nameof(AuditEventEntity.UserId)},{nameof(AuditEventEntity.RecordId)},{nameof(AuditEventEntity.At)},{nameof(AuditEventEntity.Action)}",
             ],
             indexes);
     }

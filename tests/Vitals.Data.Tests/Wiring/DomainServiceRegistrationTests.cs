@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Vitals.Core.Search;
 using Vitals.Data.Attachments;
 using Vitals.Data.Audit;
+using Vitals.Data.Dashboard;
 using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
@@ -45,6 +46,16 @@ public class DomainServiceRegistrationTests
         Assert.NotNull(first.ServiceProvider.GetRequiredService<ReviewScheduleService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<TemplateService>(), first.ServiceProvider.GetRequiredService<TemplateService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<TemplateService>(), second.ServiceProvider.GetRequiredService<TemplateService>());
+    }
+
+    [Fact]
+    public void Dashboard_services_resolve_per_scope()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<DashboardService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<DashboardRowsPass>());
     }
 
     [Fact]

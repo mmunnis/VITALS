@@ -5,9 +5,10 @@ import { SAMPLE_SECRET, chooseTheme, signIn } from './support';
 test('reading: find Harbor HR by an alias, read it, reveal a secret, mark it reviewed, and keep the theme', async ({ page }) => {
   await page.clock.install();
 
-  // 1. Sign in; the Systems list is the start page.
+  // 1. Sign in; the dashboard is the start page, and the rail goes to the Systems list.
   await signIn(page);
-  await expect(page).toHaveURL(/\/systems$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Systems' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Systems' })).toBeVisible();
 
   // 2. Filter Systems by an alias and open Harbor HR.

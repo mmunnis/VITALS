@@ -1,6 +1,5 @@
 import type { Routes } from '@angular/router';
 import { adminGuard, authGuard, signedOutGuard } from './auth/auth.guard';
-import { Placeholder } from './shell/placeholder';
 import { unsavedChangesGuard } from './shared/unsaved-changes';
 import { Shell } from './shell/shell';
 import { SignIn } from './sign-in/sign-in';
@@ -22,9 +21,9 @@ export const routes: Routes = [
     component: Shell,
     canActivate: [authGuard],
     children: [
-      // The Systems list is the start page until the dashboard exists (sub-project 5).
-      { path: '', pathMatch: 'full', redirectTo: 'systems' },
-      { path: 'dashboard', component: Placeholder, data: { heading: 'Dashboard' }, title: 'Dashboard' },
+      // The dashboard is the start page (sub-project 5 spec 3 "5a").
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard-page').then((m) => m.DashboardPage), title: 'Dashboard' },
       { path: 'systems', loadComponent: () => import('./systems/systems-list').then((m) => m.SystemsList), title: 'Systems' },
       { path: 'systems/:id', loadComponent: recordPage, data: { kind: 'system' }, title: 'System', canDeactivate: [unsavedChangesGuard] },
       { path: 'systems/:id/edit', loadComponent: editPage, data: { kind: 'system' }, title: 'Edit system', canDeactivate: [unsavedChangesGuard] },

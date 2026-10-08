@@ -31,16 +31,17 @@ public class UserAuditTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
     }
 
     [Fact]
-    public async Task Changing_roles_and_deactivating_are_recorded()
+    public async Task Changing_roles_the_email_and_deactivating_are_recorded()
     {
         var admin = await ApiSession.AdminAsync(factory);
         var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("roles"), "Editor");
 
-        var updated = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = user.DisplayName, roles = new[] { "Reader" }, isActive = false });
+        var updated = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = user.DisplayName, email = "roles@riverton.example", roles = new[] { "Reader" }, isActive = false });
 
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var account = Assert.Single(await EventsAsync(admin, $"entityType=User&entityId={user.Id}&action=update"))!;
         Assert.Equal((true, false), (account["changes"]!["isActive"]!["old"]!.GetValue<bool>(), account["changes"]!["isActive"]!["new"]!.GetValue<bool>()));
+        Assert.Equal("roles@riverton.example", account["changes"]!["email"]!["new"]!.GetValue<string>());
         var roles = (await EventsAsync(admin, "entityType=UserRole")).Where(e => e!["entityId"]!.GetValue<string>().StartsWith($"{user.Id}/", StringComparison.Ordinal)).ToList();
         Assert.Contains(roles, e => e!["action"]!.GetValue<string>() == "delete" && e["changes"]!["role"]!["old"]!.GetValue<string>() == "Editor");
         Assert.Contains(roles, e => e!["action"]!.GetValue<string>() == "create" && e["changes"]!["role"]!["new"]!.GetValue<string>() == "Reader");

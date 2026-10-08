@@ -41,6 +41,10 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
 
     public DbSet<FieldIndexEntity> FieldIndex => Set<FieldIndexEntity>();
 
+    public DbSet<RecordContactEntity> RecordContacts => Set<RecordContactEntity>();
+
+    public DbSet<MissingFieldEntity> MissingFields => Set<MissingFieldEntity>();
+
     public DbSet<UserPreferencesEntity> UserPreferences => Set<UserPreferencesEntity>();
 
     public DbSet<SecretValueEntity> SecretValues => Set<SecretValueEntity>();

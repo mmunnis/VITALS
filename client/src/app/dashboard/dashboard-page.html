@@ -1,0 +1,80 @@
+<section class="screen" aria-labelledby="dash-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">{{ eyebrow() }}</p>
+      <h1 class="page-title" id="dash-title" tabindex="-1" data-focus>Work queue</h1>
+      <p class="page-sub">{{ sub() }}</p>
+    </div>
+    <div class="headbar">
+      <div class="mine" [class.is-on]="mineOn()" [class.is-off]="noEmail()">
+        <button class="switch" type="button" role="switch" id="mine-sw" [attr.aria-checked]="mineOn()" [attr.aria-disabled]="noEmail() ? 'true' : null" aria-describedby="mine-who" (click)="toggleMine()">
+          <span class="switch__track" aria-hidden="true"></span>Only mine
+        </button>
+        <span class="mine__who" id="mine-who">
+          @if (noEmail()) {
+            Your account has no email address, so VITALS can’t tell which records are yours. An Administrator can add one.
+          } @else if (mineOn() && email()) {
+            Records where <b>{{ email() }}</b> is the owner or an internal contact
+          } @else {
+            Records where you are the owner or an internal contact
+          }
+        </span>
+      </div>
+      @if (canEdit()) {
+        <button class="btn btn--primary" type="button" (click)="create.open()"><app-icon name="plus" />New system</button>
+      }
+    </div>
+  </div>
+  <app-create-dialog #create kind="system" />
+
+  @if (failure(); as failure) {
+    <section class="notice notice--err" role="alert" aria-labelledby="dash-failed">
+      <div class="notice__k"><app-icon name="alert" size="md" /><span class="notice__small">Not loaded</span></div>
+      <div class="notice__txt">
+        <h2 id="dash-failed">The dashboard didn’t load</h2>
+        <p>{{ failure }}</p>
+      </div>
+      <div class="notice__act"><button class="btn" type="button" (click)="dashboard.reload()"><app-icon name="retry" />Try again</button></div>
+    </section>
+  }
+
+  @if (shown() || !failure()) {
+  <div class="dash">
+    <div class="dash__col">
+      <app-expiring-panel
+        [panel]="shown()?.expiring"
+        [mine]="shown()?.mine ?? false"
+        [busy]="busy()"
+        (pageChange)="setPage('expiring', $event)"
+        (pageSizeChange)="setSize('expiring', $event)"
+      />
+      <app-review-panel
+        [panel]="shown()?.review"
+        [mine]="shown()?.mine ?? false"
+        [busy]="busy()"
+        [threshold]="threshold()"
+        [cycles]="cycles()"
+        (thresholdChange)="setThreshold($event)"
+        (pageChange)="setPage('review', $event)"
+        (pageSizeChange)="setSize('review', $event)"
+      />
+    </div>
+    <div class="dash__col dash__col--side">
+      <app-incomplete-panel
+        [panel]="shown()?.incomplete"
+        [mine]="shown()?.mine ?? false"
+        [busy]="busy()"
+        [canEdit]="canEdit()"
+        (pageChange)="setPage('incomplete', $event)"
+        (pageSizeChange)="setSize('incomplete', $event)"
+      />
+      <app-recent-panel
+        [panel]="shown()?.recent"
+        [busy]="busy()"
+        (pageChange)="setPage('recent', $event)"
+        (pageSizeChange)="setSize('recent', $event)"
+      />
+    </div>
+  </div>
+  }
+</section>

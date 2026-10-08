@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Core.Records;
 using Vitals.Core.Templates;
+using Vitals.Data.Dashboard;
 using Vitals.Data.Entities;
 using Vitals.Data.Lookups;
 using Vitals.Data.Reviews;
@@ -18,8 +19,8 @@ namespace Vitals.Data.Records;
 /// <item>the document is normalized and validated by <see cref="DocumentProcessor"/> against a preloaded
 /// <see cref="DbFieldValidationContext"/>; environments and link types inside it take the lookup's spelling;</item>
 /// <item>the name must be unique among active siblings, compared trimmed and ignoring case;</item>
-/// <item><c>NextReviewDue</c> is computed, and the record's <c>ExpiryWatches</c> and <c>FieldIndex</c> rows are rebuilt
-/// in the same SaveChanges as the record.</item>
+/// <item><c>NextReviewDue</c> is computed, and the record's <c>ExpiryWatches</c>, <c>FieldIndex</c>, <c>RecordContacts</c>
+/// and <c>MissingFields</c> rows are rebuilt in the same SaveChanges as the record.</item>
 /// </list>
 /// Malformed input is Invalid with path-keyed errors and nothing is written. Empty required fields never block a save.
 /// </summary>
@@ -209,6 +210,7 @@ public sealed partial class RecordService(
         var projection = projector.Project(document, definition);
         db.ExpiryWatches.AddRange(projection.WatchedDates.Select(w => ExpiryWatchEntity.Create(record.Id, systemId, w)));
         db.FieldIndex.AddRange(projection.IndexTerms.Select(t => FieldIndexEntity.Create(record.Id, systemId, t)));
+        await DashboardRows.ReplaceAsync(db, record, systemId, projection, cancellationToken);
 
         var secrets = SecretSlots.Find(document, EffectiveLayout.Build(definition, document), registry).ToHashSet();
         var values = await db.SecretValues.Where(s => s.RecordId == record.Id).ToListAsync(cancellationToken);

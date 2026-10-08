@@ -41,7 +41,7 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UpdateUser")
-            .WithSummary("Changes a user's display name, roles and whether they can sign in. The last active administrator cannot be removed.");
+            .WithSummary("Changes a user's display name, email address, roles and whether they can sign in. The last active administrator cannot be removed.");
 
         users.MapPost("/{id:guid}/reset-password", async (Guid id, ResetPasswordRequest request, UserAdministration admin, CancellationToken cancellationToken) =>
                 ApiResults.NoContent(await admin.ResetPasswordAsync(id, request.NewPassword, cancellationToken)))
