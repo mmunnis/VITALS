@@ -6,6 +6,7 @@ using Vitals.Api.Auth;
 using Vitals.Api.Http;
 using Vitals.Api.Search;
 using Vitals.Data;
+using Vitals.Data.Dashboard;
 using Vitals.Data.Seeding;
 
 namespace Vitals.Api.Hosting;
@@ -69,7 +70,10 @@ public static class StartupWork
         app.Services.GetRequiredService<ServerReadiness>().StartupDone();
     }
 
-    /// <summary>The work only one server may do at a time: migrations, the roles, reference data, the admin account and sample data.</summary>
+    /// <summary>
+    /// The work only one server may do at a time: migrations, the dashboard's rows for records saved before them, the
+    /// roles, reference data, the admin account and sample data.
+    /// </summary>
     private static async Task RunUnderLockAsync(WebApplication app, IServiceProvider services, ILogger logger)
     {
         try
@@ -82,6 +86,7 @@ public static class StartupWork
             throw;
         }
 
+        await FillDashboardRowsAsync(services, logger);
         await IdentitySeeding.EnsureRolesAsync(services);
         if (app.Configuration.GetValue(ReferenceDataKey, true))
         {
@@ -115,6 +120,23 @@ public static class StartupWork
                     () => services.GetRequiredService<SampleDataSeeder>().SeedAsync(),
                     development ? " To start again, stop the API and delete the development database under App_Data, or set Seed:SampleData=false." : "");
             }
+        }
+    }
+
+    /// <summary>
+    /// The dashboard's contacts and missing fields for records saved before sub-project 5 (once a database). A failure
+    /// doesn't stop startup: saves write their own rows, and the pass is tried again at the next start.
+    /// </summary>
+    private static async Task FillDashboardRowsAsync(IServiceProvider services, ILogger logger)
+    {
+        try
+        {
+            await services.GetRequiredService<DashboardRowsPass>().RunAsync();
+        }
+        catch (Exception ex)
+        {
+            services.GetRequiredService<VitalsDbContext>().ChangeTracker.Clear();
+            logger.LogError(ex, "The dashboard's contacts and missing fields could not be filled in for records saved before them. They are tried again at the next start; until then Only mine and Incomplete may leave those records out.");
         }
     }
 

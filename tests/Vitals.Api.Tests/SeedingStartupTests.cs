@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Vitals.Api.Hosting;
 using Vitals.Api.Tests.Support;
 using Vitals.Data;
+using Vitals.Data.Dashboard;
 using Vitals.Data.Seeding;
 
 namespace Vitals.Api.Tests;
@@ -44,6 +45,39 @@ public class SeedingStartupTests(VitalsApiFactory factory) : IClassFixture<Vital
         Assert.Equal(365, settings["defaultReviewCycleDays"]!.GetValue<int>());
         Assert.DoesNotContain(ReferenceDataSeeder.VersionKey, settings.ToJsonString(), StringComparison.OrdinalIgnoreCase);
         Assert.Empty(await ItemsAsync(admin, "/api/v1/systems"));
+    }
+
+    [Fact]
+    public async Task Startup_fills_the_dashboards_rows_for_records_saved_before_them_once()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"vitals-test-{Guid.CreateVersion7():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var database = ("ConnectionStrings:Vitals", (string?)$"Data Source={Path.Combine(folder, "vitals.db")};Pooling=False");
+            await using (var before = factory.With(database, (StartupWork.ReferenceDataKey, "true"), (SampleDataSeeder.EnabledKey, "true"), (StartupWork.SampleDataOutsideDevelopmentKey, "true")))
+            {
+                // As a database from before the dashboard has it: records, but no rows and no counter.
+                using var scope = before.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<VitalsDbContext>();
+                await db.RecordContacts.ExecuteDeleteAsync();
+                await db.MissingFields.ExecuteDeleteAsync();
+                await db.Counters.Where(c => c.Name == DashboardRowsPass.CounterName).ExecuteDeleteAsync();
+            }
+
+            await using var after = factory.With(database);
+            using var check = after.Services.CreateScope();
+            var filled = check.ServiceProvider.GetRequiredService<VitalsDbContext>();
+
+            Assert.Equal(DashboardRowsPass.Version, (await filled.Counters.SingleAsync(c => c.Name == DashboardRowsPass.CounterName)).Value);
+            Assert.Contains("dana.whitfield@riverton.example", await filled.RecordContacts.Select(c => c.Email).ToListAsync());
+            Assert.Contains("supportContacts", await filled.MissingFields.Select(m => m.FieldKey).ToListAsync());
+            Assert.Equal(0, await check.ServiceProvider.GetRequiredService<DashboardRowsPass>().RunAsync());
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
