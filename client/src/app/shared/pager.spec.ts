@@ -12,6 +12,14 @@ class Host {
   readonly total = signal(11);
 }
 
+@Component({
+  imports: [Pager],
+  template: `<app-pager label="Result pages" [sizeChoice]="false" [keepFocus]="false" [page]="page()" [pageSize]="10" [total]="30" (pageChange)="page.set($event)" />`,
+})
+class Bare {
+  readonly page = signal(1);
+}
+
 describe('Pager', () => {
   async function render(page: number, size: number, total: number) {
     const fixture = TestBed.createComponent(Host);
@@ -34,6 +42,23 @@ describe('Pager', () => {
     expect(page.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('1');
     expect(page.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')?.disabled).toBe(true);
     expect(page.querySelector('nav')?.getAttribute('aria-label')).toBe('Pages');
+  });
+
+  it('can leave out rows per page, and leave the focus to the screen', async () => {
+    const fixture = TestBed.createComponent(Bare);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const next = page.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!;
+    next.focus();
+
+    next.click();
+    await fixture.whenStable();
+
+    expect(page.querySelector('select, .reg__foot')).toBeNull();
+    expect(page.querySelector('nav')?.getAttribute('aria-label')).toBe('Result pages');
+    expect(fixture.componentInstance.page()).toBe(2);
+    expect(page.querySelector('.pager__pos')?.textContent).toBe('11–20 of 30');
+    expect(document.activeElement).not.toBe(page.querySelector('[aria-current="page"]'));
   });
 
   it('moves to the page chosen and keeps focus on it', async () => {

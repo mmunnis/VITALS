@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output } from '@angular/core';
 import { Icon } from './icon';
 
@@ -6,24 +7,32 @@ export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
 
 /**
  * A register's foot: rows per page on the left, the position and the page buttons on the right (the 2a samples'
- * pager). Long runs of pages are shortened to the first, the last and the ones around the current page.
+ * pager). Long runs of pages are shortened to the first, the last and the ones around the current page. A screen that
+ * offers rows per page elsewhere (the Search page) shows the position and buttons alone, and may take the focus itself.
  */
 @Component({
   selector: 'app-pager',
-  imports: [Icon],
+  imports: [Icon, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="reg__foot">
-      <label class="rpp">Rows per page
-        <span class="select select--sm">
-          <select [value]="pageSize()" (change)="changeSize($event)">
-            @for (size of sizes(); track size) {
-              <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
-            }
-          </select>
-          <app-icon name="down" size="xs" />
-        </span>
-      </label>
+    @if (sizeChoice()) {
+      <div class="reg__foot">
+        <label class="rpp">Rows per page
+          <span class="select select--sm">
+            <select [value]="pageSize()" (change)="changeSize($event)">
+              @for (size of sizes(); track size) {
+                <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+              }
+            </select>
+            <app-icon name="down" size="xs" />
+          </span>
+        </label>
+        <ng-container *ngTemplateOutlet="nav" />
+      </div>
+    } @else {
+      <ng-container *ngTemplateOutlet="nav" />
+    }
+    <ng-template #nav>
       <nav class="pager" [attr.aria-label]="label()">
         <span class="pager__pos">{{ position() }}</span>
         @if (pages() > 1) {
@@ -42,7 +51,7 @@ export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
           </button>
         }
       </nav>
-    </div>
+    </ng-template>
   `,
   styles: `:host { display: block; } .pager__gap { padding: 0 var(--s-1); }`,
 })
@@ -56,6 +65,12 @@ export class Pager {
 
   /** The name of the page buttons' landmark. */
   readonly label = input('Pages');
+
+  /** Rows per page, beside the pages (the lists), or not (the Search page has its own). */
+  readonly sizeChoice = input(true);
+
+  /** The pager keeps the focus after a page change; or the screen moves it (the Search page, to its results). */
+  readonly keepFocus = input(true);
 
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
@@ -88,6 +103,10 @@ export class Pager {
    */
   protected go(page: number, pressed?: 'Previous page' | 'Next page'): void {
     this.pageChange.emit(page);
+    if (!this.keepFocus()) {
+      return;
+    }
+
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
