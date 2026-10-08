@@ -39,6 +39,12 @@ export const routes: Routes = [
       },
       { path: 'search', loadComponent: () => import('./search/search-page').then((m) => m.SearchPage), data: { titleQuery: 'q' }, title: 'Search' },
       {
+        path: 'settings/reminders/log',
+        loadComponent: () => import('./settings/reminders-log-page').then((m) => m.RemindersLogPage),
+        canActivate: [adminGuard],
+        title: 'Reminders log',
+      },
+      {
         path: 'settings/reminders',
         loadComponent: () => import('./settings/reminder-settings-page').then((m) => m.ReminderSettingsPage),
         canActivate: [adminGuard],

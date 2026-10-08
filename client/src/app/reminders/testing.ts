@@ -1,4 +1,4 @@
-import type { RecordReminders, Reminder, ReminderDelivery, ReminderEvent, ReminderSettings } from '../api/types';
+import type { RecordReminders, Reminder, ReminderDelivery, ReminderEvent, ReminderLogEntry, ReminderLogItem, ReminderRun, ReminderSettings } from '../api/types';
 
 /** Harbor HR's reminders as the 5 samples show them, on Saturday, October 3, 2026. */
 export const TODAY = '2026-10-03';
@@ -125,4 +125,49 @@ export function reminderSettings(overrides: Partial<ReminderSettings> = {}): Rem
     version: 3,
     ...overrides,
   };
+}
+
+/** A reminder in a log line: Harbor HR’s Payroll export feed’s secret, in its 30-day window. */
+export function logItem(overrides: Partial<ReminderLogItem> = {}): ReminderLogItem {
+  return {
+    reminderId: 'c1000000-0000-7000-8000-000000000002',
+    recordId: 'e1000000-0000-7000-8000-000000000001',
+    recordKind: 'component',
+    recordName: 'Payroll export feed',
+    systemId: 'b1000000-0000-7000-8000-000000000001',
+    systemName: 'Harbor HR',
+    subject: 'expiry',
+    kind: 'secret',
+    name: 'svc_harbor_sftp',
+    dueOn: '2026-11-02',
+    window: 30,
+    ordinal: 1,
+    ...overrides,
+  };
+}
+
+/** A digest to one address, delivered at the 07:00 run on Oct 3. */
+export function digestEntry(email: string, overrides: Partial<ReminderLogEntry> = {}): ReminderLogEntry {
+  return {
+    at: '2026-10-03T12:00:02Z',
+    kind: 'digest',
+    items: [logItem()],
+    email,
+    name: null,
+    deliveryState: 'delivered',
+    attempts: 1,
+    problem: null,
+    willRetry: false,
+    by: null,
+    note: null,
+    quietUntil: null,
+    reason: null,
+    changedTo: null,
+    ...overrides,
+  };
+}
+
+/** The Oct 3 run on vitals-app-02. */
+export function run(overrides: Partial<ReminderRun> = {}): ReminderRun {
+  return { day: '2026-10-03', startedAt: '2026-10-03T12:00:00Z', finishedAt: '2026-10-03T12:00:04Z', server: 'vitals-app-02', state: 'finished', digests: 3, delivered: 2, failed: 1, retried: 0, problem: null, ...overrides };
 }

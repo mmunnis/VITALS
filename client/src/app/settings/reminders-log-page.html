@@ -1,0 +1,201 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Administration <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Reminders log</h1>
+      <p class="page-sub">Every digest sent, every delivery that failed and when it will be tried again, and every acknowledgement with its note. Newest first.</p>
+    </div>
+    <div class="actions"><a class="btn" routerLink="/settings/reminders"><app-icon name="bell" />Reminder settings</a></div>
+  </div>
+
+  @if (relayDown(); as down) {
+    <div class="notices">
+      <section class="notice notice--err" aria-labelledby="ln-down">
+        <div class="notice__k"><span class="notice__big">{{ down.waiting }}</span><span class="notice__small">Waiting</span></div>
+        <div class="notice__txt">
+          <h2 id="ln-down">{{ down.title }}</h2>
+          <p>{{ down.text }}</p>
+        </div>
+        <div class="notice__act"><a class="btn btn--sm" routerLink="/settings/reminders" fragment="s5"><app-icon name="send" size="xs" />Test the relay</a></div>
+      </section>
+    </div>
+  }
+
+  <section class="reg" aria-labelledby="page-title">
+    <div class="reg__strip" aria-hidden="true"><span>VITALS · Reminders log</span><span></span><span>{{ runLine() }}</span></div>
+    <form class="reg__filters reg__filters--log" role="search" aria-label="Filter the log" (submit)="$event.preventDefault()">
+      <div class="fcell">
+        <label class="label" for="f-rec">Record</label>
+        <div class="qbox">
+          <app-icon name="search" />
+          <input #rec class="input input--sm" id="f-rec" type="search" placeholder="Any record" autocomplete="off" spellcheck="false" maxlength="100" [value]="record()" (input)="record.set(text($event))" />
+        </div>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-to">Recipient or person</label>
+        <div class="qbox">
+          <app-icon name="user" />
+          <input class="input input--sm" id="f-to" type="search" placeholder="Any address or name" autocomplete="off" spellcheck="false" maxlength="100" [value]="person()" (input)="person.set(text($event))" />
+        </div>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-state">State</label>
+        <span class="select select--block">
+          <select id="f-state" (change)="setState($event)">
+            @for (s of states; track s.value) {
+              <option [value]="s.value" [selected]="state() === s.value">{{ s.label }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-date">Date</label>
+        <span class="select select--block">
+          <select id="f-date" (change)="setDays($event)">
+            @for (d of dayChoices; track d.value) {
+              <option [value]="d.value" [selected]="days() === d.value">{{ d.label }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+    </form>
+
+    @if (chips().length > 0) {
+      <div class="chips">
+        Filtered by
+        @for (chip of chips(); track chip.key) {
+          <button class="lchip" type="button" (click)="clear(chip.key, rec)">{{ chip.label }}<app-icon name="x" size="xs" /><span class="sr-only">, remove</span></button>
+        }
+        <button class="linkbtn" type="button" (click)="clear('all', rec)">Clear all</button>
+      </div>
+    }
+
+    <div class="reg__status">
+      <p role="status">
+        @if (failure()) {
+          Nothing to show.
+        } @else if (!shown()) {
+          Loading the log…
+        } @else {
+          <strong>{{ shown()!.total === 1 ? '1 entry' : shown()!.total + ' entries' }}</strong> · {{ daysLabel() }}
+        }
+      </p>
+      <label class="rpp">Show
+        <span class="select select--sm">
+          <select aria-label="Entries per page" (change)="setPageSize($event)">
+            @for (size of sizes; track size) {
+              <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </label>
+    </div>
+
+    @if (failure(); as failure) {
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h2>The log didn’t load</h2>
+          <p>{{ failure }} Your filters are kept.</p>
+          <div class="actions"><button class="btn" type="button" (click)="log.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    } @else if (shown()?.total === 0) {
+      <div class="regmsg">
+        <span class="slot" aria-hidden="true">0</span>
+        <div class="regmsg__body">
+          @if (chips().length > 0) {
+            <h2>No entries match</h2>
+            <p>Nothing in the {{ daysLabel() }} matches these filters. Try a longer date range, or clear a filter.</p>
+            <div class="actions"><button class="btn" type="button" (click)="clear('all', rec)">Clear filters</button></div>
+          } @else {
+            <h2>Nothing in the log</h2>
+            <p>No digest went out in the {{ daysLabel() }}, nobody acknowledged a reminder, and none closed.</p>
+          }
+        </div>
+      </div>
+    } @else if (shown()) {
+      <table class="tbl tbl--stack logtbl" [attr.aria-busy]="log.isLoading()">
+        <caption class="sr-only">The reminders log, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="col-when">Time</th>
+            <th scope="col" class="col-ev">Entry</th>
+            <th scope="col">Record and item</th>
+            <th scope="col">Recipient or person</th>
+            <th scope="col" class="col-state">State</th>
+          </tr>
+        </thead>
+        @for (day of dayList(); track day.day) {
+          <tbody>
+            <tr class="grp">
+              <th scope="colgroup" colspan="5">{{ day.heading }}@if (day.run) {<span>{{ day.run }}</span>}</th>
+            </tr>
+            @for (row of day.rows; track row.key) {
+              <tr>
+                <td class="col-when"><span class="mono">{{ row.time }}</span></td>
+                <td class="col-ev" data-label="Entry"><span class="ev" [class.ev--fail]="row.tone === 'fail'" [class.ev--ack]="row.tone === 'ack'" [class.ev--closed]="row.tone === 'closed'">{{ row.event }}</span></td>
+                <td data-label="Record">
+                  <span class="lrec">
+                    @if (row.link) {
+                      <a [routerLink]="row.link" fragment="sec-panel-reminders">{{ row.title }}</a>
+                    } @else {
+                      {{ row.title }}
+                    }
+                  </span>
+                  @if (row.items.length > 0) {
+                    <details class="dsum">
+                      <summary><app-icon name="chev" size="xs" />{{ row.items.length }} items</summary>
+                      <ul class="items">
+                        @for (item of row.items; track $index) {
+                          <li><a [routerLink]="item.link" fragment="sec-panel-reminders">{{ item.record }}</a> · {{ item.what }}</li>
+                        }
+                      </ul>
+                    </details>
+                  } @else if (row.sub) {
+                    <span class="cell-sub" [class.mono]="row.mono">{{ row.sub }}</span>
+                  }
+                  @if (row.note) {
+                    <p class="lnote">{{ row.note }}</p>
+                  }
+                  @if (row.error) {
+                    <p class="lerr">{{ row.error }}</p>
+                  }
+                  @if (row.text) {
+                    <p class="ltext">{{ row.text }}</p>
+                  }
+                </td>
+                <td [attr.data-label]="row.email ? 'To' : 'By'">
+                  @if (row.email) {
+                    <span class="addr-chip" [class.is-fail]="row.tag.tone === 'crit'">{{ row.email.slice(0, row.email.indexOf('@') + 1) }}<wbr />{{ row.email.slice(row.email.indexOf('@') + 1) }}</span>
+                  } @else {
+                    <b>{{ row.person }}</b>
+                  }
+                </td>
+                <td class="col-state" data-label="State">
+                  <span class="state">
+                    <span class="stag" [class.stag--go]="row.tag.tone === 'go'" [class.stag--outline-crit]="row.tag.tone === 'crit'" [class.stag--ack]="row.tag.tone === 'ack'" [class.stag--quiet]="row.tag.tone === 'quiet'"><span>{{ row.tag.label }}</span></span>
+                    @if (row.small) {
+                      <small>{{ row.small }}</small>
+                    }
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    }
+    <div class="lfoot">
+      <span>Kept for a year, then removed. Acknowledgements also stay in each record’s history.</span>
+      @if (shown(); as current) {
+        @if (current.total > 0) {
+          <app-pager [page]="page()" [pageSize]="pageSize()" [total]="current.total" [sizeChoice]="false" label="Log pages" (pageChange)="page.set($event)" />
+        }
+      }
+    </div>
+  </section>
+</section>
