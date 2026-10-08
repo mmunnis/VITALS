@@ -7852,11 +7852,16 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _(branch, base commit, who built it)_
-- **Final counts:** _(the six .NET projects, the client, Playwright; warnings; the initial bundle)_
-- **Divergences:** _(anything done differently from the plans, and why)_
-- **Michael's decisions applied:** _(from "For Michael" below)_
-- **Reviews:** _(none beyond the review while the plans were written, as Michael chose on 2026-10-05)_
+- **Delivery:** `feature/5b-reminders` from main `74e4a22` (after 5a, PR #38), built by session vitals-3d from plans 1–3. The three plans are one pull request.
+- **Final counts:** Email 30, Search 112, Export 191, Core 578, Data 910, Api 909, with 0 warnings. The client has 826 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 112 tests. The initial bundle is 548.95 kB of the 550 kB budget, and the preview is its own 6.39 kB lazy chunk.
+- **Divergences:** plans 1–3 were built as written. One task was added at Michael's request: the reminder email preview ("See what a reminder email looks like").
+  - **The endpoint:** `GET reminders/preview`, for Administrators. It builds the digest the signed-in Administrator would get, or a labelled example, and never sends anything.
+  - **The page:** it shows the HTML in an `<iframe sandbox="">` and the plain text beside it.
+  - **How the frame is filled:** its content is set directly rather than through an Angular binding. The sanitizer strips the email's inline styles, and `DomSanitizer` would push the bundle over budget. The HTML comes from VITALS's own escaping renderer, and the frame has no permissions.
+  - **Accessibility checks:** axe skips the frame and checks the email's HTML on its own page.
+  - **Links:** until a public address is set, the preview's links start with `https://vitals.example.org`.
+- **Michael's decisions applied (2026-10-08):** a daily time in the server's time zone (no cron); the test email goes only to the Administrator's own address; 3 tries and a year of log; the email preview added. The other "For Michael" items were built as the plans decided.
+- **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
 
 ## Next: sub-project 6 (SSO, role refinement, audit history)
 
