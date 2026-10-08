@@ -3,13 +3,20 @@ import { type Page, expect, test } from '@playwright/test';
 import { addDevelopedVersion2, chooseTheme, openCluster, openEdit, openHarbor, openPayrollFeed, quickSearch, signIn } from './support';
 
 /**
- * Pictures of every 2a, 2b, 2c, 3a and 4 screen, wide and on a phone, light and dark, in e2e-screenshots/, to put beside
- * the approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/, sub-project-2c/, sub-project-3/ and
- * sub-project-4/. Nothing is compared automatically.
+ * Pictures of every 2a, 2b, 2c, 3a, 4 and 5a screen, wide and on a phone, light and dark, in e2e-screenshots/, to put
+ * beside the approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/, sub-project-2c/, sub-project-3/,
+ * sub-project-4/ and sub-project-5/. Nothing is compared automatically.
  */
 const folder = 'e2e-screenshots';
 
 const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
+  {
+    name: 'dashboard',
+    open: async (page) => {
+      await page.goto('/dashboard');
+      await expect(page.locator('section.panel tbody tr').first()).toBeVisible();
+    },
+  },
   {
     name: 'systems-list',
     open: async (page) => {
