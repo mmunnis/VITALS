@@ -14,7 +14,7 @@ import { FEED_ID, HARBOR_ENTRIES, HARBOR_ID, HARBOR_LINKS, PAYROLL_DB_ID, entry,
 
 const diagram: Attachment = {
   id: '0199b1a0-0000-7000-8000-00000000d1a6', recordId: HARBOR_ID, fileName: 'harbor-architecture.png', contentType: 'image/png',
-  sizeBytes: 188_416, sha256: 'ab', inline: true, uploadedAt: '2026-09-30T15:00:00Z', uploadedBy: 'Marcus Lee',
+  sizeBytes: 188_416, sha256: 'ab', inline: true, uploadedAt: '2026-09-30T15:00:00Z', uploadedBy: 'Marcus Lee', available: true,
 };
 
 describe('RecordPage: a system', () => {

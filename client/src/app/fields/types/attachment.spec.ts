@@ -16,6 +16,7 @@ const diagram: Attachment = {
   inline: true,
   uploadedAt: '2026-09-30T15:00:00Z',
   uploadedBy: 'Marcus Lee',
+  available: true,
 };
 const runbook: Attachment = { ...diagram, id: '0199b1a0-0000-7000-8000-0000000000f1', fileName: 'cutover runbook.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sizeBytes: 2_516_582, inline: false };
 

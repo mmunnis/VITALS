@@ -24,6 +24,9 @@ public interface IAttachmentStore
 
     /// <summary>Deletes a stored file, in the caller's transaction when it has one. A file that is already gone is not an error.</summary>
     Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default);
+
+    /// <summary>Which of these files can be read (names that aren't the store's never can).</summary>
+    Task<IReadOnlySet<string>> WhichExistAsync(IReadOnlyCollection<string> storagePaths, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -101,6 +104,9 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
             log.LogWarning(ex, "The unwanted attachment file {StoragePath} could not be deleted.", name);
         }
     }
+
+    /// <summary>Whether a file of this name is in the folder.</summary>
+    public bool Exists(string storagePath) => File.Exists(PathOf(storagePath));
 
     public Stream? OpenRead(string storagePath)
     {

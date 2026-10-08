@@ -82,6 +82,13 @@ public sealed class AttachmentMoveTests : RecordTestBase, IDisposable
         return copy.ToArray();
     }
 
+    private async Task<List<string>> ListAsync(Guid recordId)
+    {
+        await using var db = Context();
+        var service = new AttachmentService(db, new DatabaseAttachmentStore(db, Disk), Options.Create(_storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
+        return [.. (await service.ListAsync(recordId)).Value!.Select(a => $"{a.FileName} {a.Available}").Order(StringComparer.Ordinal)];
+    }
+
     [Fact]
     public async Task Files_on_disk_move_into_the_database_checked_and_stay_on_disk()
     {
@@ -129,6 +136,22 @@ public sealed class AttachmentMoveTests : RecordTestBase, IDisposable
         Assert.True(File.Exists(Path.Combine(_storage.AttachmentsPath, changed)));
         Assert.Single(_log.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("is not the file that was uploaded", StringComparison.Ordinal));
         Assert.Single(_log.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("is missing from", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_record_lists_a_file_that_could_not_be_moved_as_unavailable()
+    {
+        var system = await CreateSystemAsync();
+        await OnDiskAsync(system.Id, "changed.png", Png, recorded: [.. Png, 0]);
+        await OnDiskAsync(system.Id, "missing.png", content: null);
+        await OnDiskAsync(system.Id, "good.png", Png);
+
+        var before = await ListAsync(system.Id);
+        await RunAsync();
+        var after = await ListAsync(system.Id);
+
+        Assert.Equal(["changed.png True", "good.png True", "missing.png False"], before);
+        Assert.Equal(["changed.png False", "good.png True", "missing.png False"], after);
     }
 
     [Fact]

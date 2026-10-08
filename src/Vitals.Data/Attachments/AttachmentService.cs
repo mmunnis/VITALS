@@ -9,7 +9,11 @@ using Vitals.Data.Search;
 
 namespace Vitals.Data.Attachments;
 
-/// <summary>An attachment's metadata. <see cref="Inline"/>: browsers may show it in place (PNG, JPEG, GIF and WebP images).</summary>
+/// <summary>
+/// An attachment's metadata. <see cref="Inline"/>: browsers may show it in place (PNG, JPEG, GIF and WebP images).
+/// <see cref="Available"/>: its file can be read; false for a file the move into the database found missing or changed,
+/// until an editor uploads it again.
+/// </summary>
 public sealed record AttachmentDetails(
     Guid Id,
     Guid RecordId,
@@ -19,7 +23,8 @@ public sealed record AttachmentDetails(
     string Sha256,
     bool Inline,
     DateTime UploadedAt,
-    string UploadedBy);
+    string UploadedBy,
+    bool Available = true);
 
 /// <summary>An attachment with its content, open for reading. The caller disposes <see cref="Content"/>.</summary>
 public sealed record AttachmentContent(AttachmentDetails Attachment, Stream Content);
@@ -125,7 +130,7 @@ public sealed class AttachmentService(
         return OperationResult<AttachmentDetails>.Ok(ToDetails(attachment));
     }
 
-    /// <summary>A record's attachments, newest first.</summary>
+    /// <summary>A record's attachments, newest first, each saying whether its file can be read.</summary>
     public async Task<OperationResult<IReadOnlyList<AttachmentDetails>>> ListAsync(Guid recordId, CancellationToken cancellationToken = default)
     {
         if (!await db.Records.AnyAsync(r => r.Id == recordId, cancellationToken))
@@ -134,10 +139,11 @@ public sealed class AttachmentService(
         }
 
         var attachments = await db.Attachments.AsNoTracking().Where(a => a.RecordId == recordId).ToListAsync(cancellationToken);
+        var available = await store.WhichExistAsync([.. attachments.Select(a => a.StoragePath)], cancellationToken);
         return OperationResult<IReadOnlyList<AttachmentDetails>>.Ok(attachments
             .OrderByDescending(a => a.UploadedAt)
             .ThenBy(a => a.FileName, StringComparer.OrdinalIgnoreCase)
-            .Select(ToDetails)
+            .Select(a => ToDetails(a) with { Available = available.Contains(a.StoragePath) })
             .ToList());
     }
 

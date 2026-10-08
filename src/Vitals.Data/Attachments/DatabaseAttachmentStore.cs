@@ -75,6 +75,25 @@ public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, DiskAtta
     }
 
     /// <summary>
+    /// Which of these files can be read: those in the database and, until the move has finished, those still only on
+    /// disk. One query for the database's.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> WhichExistAsync(IReadOnlyCollection<string> storagePaths, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(storagePaths);
+        var names = storagePaths.Where(p => GeneratedName().IsMatch(p)).Distinct(StringComparer.Ordinal).ToList();
+        var ids = names.Select(p => Guid.ParseExact(p, "N")).ToList();
+        var stored = await db.AttachmentChunks.AsNoTracking().Where(c => c.ChunkIndex == 0 && ids.Contains(c.FileId)).Select(c => c.FileId).ToListAsync(cancellationToken);
+        var found = stored.Select(id => id.ToString("N")).ToHashSet(StringComparer.Ordinal);
+        if (legacy is not null && found.Count < names.Count && !await AttachmentMove.IsFinishedAsync(db, cancellationToken))
+        {
+            found.UnionWith(names.Where(p => !found.Contains(p) && legacy.Exists(p)));
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// Writes <paramref name="content"/> under <paramref name="storagePath"/> a chunk at a time, in one transaction, and
     /// keeps it only when it is no longer than <paramref name="maxBytes"/> and <paramref name="keep"/> (if given) accepts
     /// what was written. Returns what was kept, or null.

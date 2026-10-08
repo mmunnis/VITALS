@@ -22,7 +22,8 @@ export interface ShownFile {
  * A record's Attachments panel (spec 2 section 3, "2c"; the approved sample uploads.html): a drop bay with "Add files"
  * (Editors, on an active record), the files on their way in, then the record's images shown as they are and its other
  * files to download, each saying where the record uses it. Deleting asks first, and a file still in use says where
- * instead.
+ * instead. A file that couldn't be moved into the database (the multi-server spec, 3.2) is listed with the files, as
+ * unavailable, with nothing to open or download, until an editor uploads it again.
  */
 @Component({
   selector: 'app-attachments-panel',
@@ -87,7 +88,11 @@ export interface ShownFile {
                 </span>
               </span>
               <span class="file__act">
-                <a class="btn btn--sm" [href]="file.url" download><app-icon name="download" size="xs" />Download<span class="sr-only"> {{ file.attachment.fileName }}</span></a>
+                @if (file.attachment.available) {
+                  <a class="btn btn--sm" [href]="file.url" download><app-icon name="download" size="xs" />Download<span class="sr-only"> {{ file.attachment.fileName }}</span></a>
+                } @else {
+                  <span class="file__gone">File unavailable: upload it again</span>
+                }
                 @if (canEdit()) {
                   <button class="btn btn--sm btn--icon btn--quiet" type="button" [attr.aria-label]="'Delete ' + file.attachment.fileName" (click)="remove.emit(file)"><app-icon name="trash" /></button>
                 }
@@ -145,7 +150,7 @@ export class AttachmentsPanel {
     }));
   });
 
-  protected readonly images = computed(() => this.shown().filter((f) => f.attachment.inline && INLINE.has(extensionOf(f.attachment.fileName))));
+  protected readonly images = computed(() => this.shown().filter((f) => f.attachment.available && f.attachment.inline && INLINE.has(extensionOf(f.attachment.fileName))));
   protected readonly others = computed(() => this.shown().filter((f) => !this.images().includes(f)));
 
   constructor() {

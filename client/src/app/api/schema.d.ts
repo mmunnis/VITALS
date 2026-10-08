@@ -875,6 +875,7 @@ export interface components {
             /** Format: date-time */
             uploadedAt: string;
             uploadedBy: string;
+            available: boolean;
         };
         /** @enum {string} */
         AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";

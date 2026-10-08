@@ -24,6 +24,7 @@ const file = (name: string, inline: boolean): Attachment => ({
   inline,
   uploadedAt: '2026-09-02T15:00:00Z',
   uploadedBy: 'Dana Whitfield',
+  available: true,
 });
 
 @Component({

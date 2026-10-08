@@ -31,7 +31,8 @@ public class AttachmentEndpointsTests(VitalsApiFactory factory) : IClassFixture<
         Assert.Equal(("harbor-architecture.png", "image/png", 16L, true), (attachment["fileName"]!.GetValue<string>(), attachment["contentType"]!.GetValue<string>(), attachment["sizeBytes"]!.GetValue<long>(), attachment["inline"]!.GetValue<bool>()));
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(PngBytes)), attachment["sha256"]!.GetValue<string>());
         var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
-        Assert.Equal(attachment.Id(), Assert.Single((await reader.Client.GetFromJsonAsync<JsonArray>(Url(system)))!)!.Id());
+        var listed = Assert.Single((await reader.Client.GetFromJsonAsync<JsonArray>(Url(system)))!)!;
+        Assert.Equal((attachment.Id(), true, true), (listed.Id(), listed["available"]!.GetValue<bool>(), attachment["available"]!.GetValue<bool>()));
         var download = await reader.Client.GetAsync($"/api/v1/attachments/{attachment.Id()}");
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal(PngBytes, await download.Content.ReadAsByteArrayAsync());

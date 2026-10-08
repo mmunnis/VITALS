@@ -457,6 +457,9 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
 
         public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default) =>
             FailToDelete ? throw new IOException("The file is locked.") : inner.DeleteAsync(storagePath, cancellationToken);
+
+        public Task<IReadOnlySet<string>> WhichExistAsync(IReadOnlyCollection<string> storagePaths, CancellationToken cancellationToken = default) =>
+            inner.WhichExistAsync(storagePaths, cancellationToken);
     }
 
     /// <summary>Stores files, but cannot read them back, like storage that fails after the write.</summary>
@@ -467,5 +470,8 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         public Task<Stream?> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default) => throw new IOException("The disk went away.");
 
         public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default) => inner.DeleteAsync(storagePath, cancellationToken);
+
+        public Task<IReadOnlySet<string>> WhichExistAsync(IReadOnlyCollection<string> storagePaths, CancellationToken cancellationToken = default) =>
+            inner.WhichExistAsync(storagePaths, cancellationToken);
     }
 }

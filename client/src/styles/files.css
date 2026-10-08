@@ -83,6 +83,13 @@
 }
 .uses .ico { color: var(--c-steel); }
 
+/* A file that couldn't be moved into the database: nothing to open until it is uploaded again. */
+.file__gone {
+  display: inline-flex; align-items: center; padding: 0 var(--s-1);
+  border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1); background: var(--c-amber-soft);
+  color: var(--c-ink); font-size: var(--fs-xs); white-space: nowrap;
+}
+
 /* The field that holds files on the edit page */
 .attfield { display: flex; flex-direction: column; gap: var(--s-2); }
 .attfield .files > li { padding: var(--s-2) var(--s-3); }
