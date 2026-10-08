@@ -17,4 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Vitals.Api\Vitals.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The fake mail relay the email tests use: reminders never leave the machine in a test. -->
+    <Compile Include="..\Vitals.Email.Tests\Support\FakeSmtpServer.cs" Link="Support\FakeSmtpServer.cs" />
+  </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using Vitals.Api.Endpoints;
 using Vitals.Api.Exports;
 using Vitals.Api.Hosting;
 using Vitals.Api.Http;
+using Vitals.Api.Reminders;
 using Vitals.Api.Search;
 using Vitals.Api.Users;
 using Vitals.Core;
@@ -31,9 +32,11 @@ builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
 builder.Services.AddScoped<BulkExportQueue>();
 builder.Services.AddSingleton<BulkExportFiles>();
 builder.Services.AddSingleton<BulkExportWorker>();
+builder.Services.AddSingleton<ReminderJob>();
 if (!BuildTimeDocument.IsGenerating)
 {
     builder.Services.AddHostedService(services => services.GetRequiredService<BulkExportWorker>());
+    builder.Services.AddHostedService(services => services.GetRequiredService<ReminderJob>());
     builder.Services.AddHostedService<BulkExportSweeper>();
     builder.Services.AddHostedService<AttachmentMoveService>();
 }
