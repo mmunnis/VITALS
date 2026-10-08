@@ -28,6 +28,7 @@ describe('Shell', () => {
               { path: 'systems', component: Placeholder, data: { heading: 'Systems' } },
               { path: 'knowledge', component: Placeholder, data: { heading: 'Knowledge' } },
               { path: 'search', component: Placeholder, data: { heading: 'Search' } },
+              { path: 'settings/reminders', component: Placeholder, data: { heading: 'Reminder settings' } },
             ],
           },
         ], withComponentInputBinding()),
@@ -209,7 +210,7 @@ describe('Shell', () => {
       expect(page.querySelector('[role="menu"]')).toBeNull();
     });
 
-    it('opens on the Export theme page and Sign out, with the first item focused', async () => {
+    it('opens on the Administration pages and Sign out, with the first item focused', async () => {
       const { fixture, page, button } = await shell();
 
       button.click();
@@ -218,11 +219,23 @@ describe('Shell', () => {
       const menu = page.querySelector('[role="menu"]')!;
       expect(button.getAttribute('aria-expanded')).toBe('true');
       expect(menu.getAttribute('aria-labelledby')).toBe('account-button');
-      expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual(['Export theme', 'Sign out']);
-      expect(menu.querySelector('a[role="menuitem"]')?.getAttribute('href')).toBe('/settings/export-theme');
+      expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual(['Export theme', 'Reminder settings', 'Reminders log', 'Sign out']);
+      expect([...menu.querySelectorAll('a[role="menuitem"]')].map((item) => item.getAttribute('href'))).toEqual(['/settings/export-theme', '/settings/reminders', '/settings/reminders/log']);
       expect(menu.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Administration');
       expect([...menu.children].every((child) => child.matches('[role="group"], [role="menuitem"], [role="separator"]'))).toBe(true);
       expect(document.activeElement?.textContent?.trim()).toBe('Export theme');
+    });
+
+    it('marks the page it is on', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/settings/reminders');
+      await harness.fixture.whenStable();
+      const page = harness.fixture.nativeElement as HTMLElement;
+      page.querySelector<HTMLButtonElement>('.user__btn')!.click();
+      await harness.fixture.whenStable();
+
+      const items = [...page.querySelectorAll('a[role="menuitem"]')];
+      expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([null, 'page', null]);
     });
 
     it('moves through the items with the arrow keys and closes on Escape, back on the button', async () => {
