@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Api.Auth;
+using Vitals.Api.Http;
 using Vitals.Api.Search;
 using Vitals.Data;
 using Vitals.Data.Seeding;
@@ -132,11 +133,12 @@ public static class StartupWork
 
     /// <summary>
     /// Outside Development the sign-in and antiforgery cookies are HTTPS-only. Once the server is listening, warns when
-    /// none of its addresses is HTTPS (and it is not IIS in-process, where IIS holds the certificate).
+    /// none of its addresses is HTTPS (and it is not IIS in-process, where IIS holds the certificate, nor behind a listed
+    /// proxy, which says when it was reached over HTTPS).
     /// </summary>
     private static void WarnWhenNotServedOverHttps(WebApplication app, ILogger logger)
     {
-        if (app.Environment.IsDevelopment())
+        if (app.Environment.IsDevelopment() || ProxySetup.IsConfigured(app.Configuration))
         {
             return;
         }
@@ -149,7 +151,7 @@ public static class StartupWork
             {
                 logger.LogWarning(
                     "VITALS is not listening on an HTTPS address. Outside Development, sign-in and every change need HTTPS: serve it directly over HTTPS, "
-                    + "run it in-process in IIS, or put it behind a proxy that terminates TLS (forwarded headers are not supported yet, so that does not work for now).");
+                    + "run it in-process in IIS, or put it behind a proxy that terminates TLS and list that proxy in Proxy:KnownProxies or Proxy:KnownNetworks.");
             }
         });
     }

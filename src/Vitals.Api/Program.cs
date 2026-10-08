@@ -22,6 +22,7 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 builder.Services.AddVitalsOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddVitalsRequestLimits();
+builder.Services.AddVitalsProxies(builder.Configuration);
 builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
@@ -43,6 +44,8 @@ if (!BuildTimeDocument.IsGenerating)
     await app.InitializeVitalsAsync();
 }
 
+// The proxies' forwarded headers come first, so everything after sees the scheme and client address they saw.
+app.UseVitalsForwardedHeaders();
 app.UseVitalsSecurityHeaders();
 
 // Development gets the developer exception page and plain HTTP (the Angular dev server's proxy talks to the API over
