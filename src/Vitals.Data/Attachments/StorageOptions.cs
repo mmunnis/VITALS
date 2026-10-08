@@ -3,7 +3,8 @@ using System.Globalization;
 namespace Vitals.Data.Attachments;
 
 /// <summary>
-/// Storage (spec 4.5): where attachments are kept on disk, how large they may be and which file types are allowed.
+/// Storage (spec 4.5): how large attachments may be and which file types are allowed (the files themselves are kept in
+/// the database), where they were kept on disk before, and where bulk exports are made.
 /// <see cref="AllowedExtensions"/> left unset means <see cref="DefaultExtensions"/>; set, it replaces them (case and a
 /// leading dot are ignored). Every allowed extension must be one VITALS can check (<see cref="FileTypes"/>), and SVG,
 /// HTML and similar types that run scripts in a browser can never be allowed.
@@ -18,7 +19,11 @@ public sealed class StorageOptions
 
     public static readonly IReadOnlyList<string> DefaultExtensions = ["png", "jpg", "jpeg", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "txt", "csv", "vsdx", "zip"];
 
-    /// <summary>A relative path is relative to the API project folder (the content root), as for the SQLite database.</summary>
+    /// <summary>
+    /// The folder attachments were kept in before they moved into the database: read once, by the move of its files into
+    /// the database, and never written or deleted. A relative path is relative to the API project folder (the content
+    /// root), as for the SQLite database.
+    /// </summary>
     public string AttachmentsPath { get; set; } = "App_Data/attachments";
 
     /// <summary>

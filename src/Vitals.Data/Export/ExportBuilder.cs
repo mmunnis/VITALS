@@ -476,15 +476,24 @@ public sealed class ExportBuilder(
         using var copy = new MemoryStream();
         var buffer = new byte[81920];
         int read;
-        while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+        try
         {
-            if (copy.Length + read > size)
+            while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                logger.LogWarning("The file of attachment {AttachmentId} is larger than its recorded size; it was left out of an export.", id);
-                return null;
-            }
+                if (copy.Length + read > size)
+                {
+                    logger.LogWarning("The file of attachment {AttachmentId} is larger than its recorded size; it was left out of an export.", id);
+                    return null;
+                }
 
-            copy.Write(buffer, 0, read);
+                copy.Write(buffer, 0, read);
+            }
+        }
+        catch (IOException ex)
+        {
+            // Deleted while it was read: the export goes on without it.
+            logger.LogWarning(ex, "The file of attachment {AttachmentId} could not be read; it was left out of an export.", id);
+            return null;
         }
 
         if (copy.Length != size)

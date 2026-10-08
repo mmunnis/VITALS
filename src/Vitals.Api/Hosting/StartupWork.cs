@@ -23,8 +23,8 @@ public static class StartupWork
     public const string SampleDataOutsideDevelopmentKey = "Seed:SampleDataOutsideDevelopment";
 
     /// <summary>
-    /// The startup order of spec 3: the secret key (created in Development when there is none), the attachments folder,
-    /// the bulk exports folder and the search index folder (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
+    /// The startup order of spec 3: the secret key (created in Development when there is none), the bulk exports folder
+    /// and the search index folder (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
     /// migrations, the roles, the reference data, the admin account, the sample data (Seed:SampleData, which stores a
     /// secret value, so the key comes first), then a warning about stored secret values whose key is gone.
     /// </summary>
@@ -33,7 +33,6 @@ public static class StartupWork
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LoggerName);
         WarnWhenNotServedOverHttps(app, logger);
         SecretKeySetup.Resolve(app, logger);
-        StorageSetup.CheckAttachmentsFolder(app.Services, logger);
         StorageSetup.CheckBulkExportsFolder(app.Services, app.Environment.ContentRootPath, app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), logger);
         SearchSetup.CheckIndexFolder(app.Services, app.Environment.ContentRootPath, app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), logger);
 

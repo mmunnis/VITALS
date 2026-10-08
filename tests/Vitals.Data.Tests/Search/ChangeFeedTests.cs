@@ -285,5 +285,5 @@ public sealed class ChangeFeedTests : RecordTestBase, IDisposable
     }
 
     private AttachmentService Attachments(VitalsDbContext db, IOptions<StorageOptions> storage) =>
-        new(db, new DiskAttachmentStore(storage), storage, TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
+        new(db, new DatabaseAttachmentStore(db), storage, TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
 }

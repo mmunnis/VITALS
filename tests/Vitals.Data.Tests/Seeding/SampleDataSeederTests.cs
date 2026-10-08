@@ -180,8 +180,8 @@ public sealed class SampleDataSeederTests : IDisposable
 
         var attachment = Assert.Single(await _host.RunAsync<AttachmentService, IReadOnlyList<AttachmentDetails>>(async a => (await a.ListAsync(harbor.Id)).Value!));
         Assert.Equal((SampleData.ArchitectureFileName, "image/png", true), (attachment.FileName, attachment.ContentType, attachment.Inline));
-        await using var stored = File.OpenRead(Assert.Single(Directory.GetFiles(_host.AttachmentsPath)));
-        Assert.True(FileTypes.Find("png")!.Matches(stored));
+        var stored = await _host.ReadAsync(db => db.AttachmentChunks.Select(c => c.Data).SingleAsync());
+        Assert.True(FileTypes.Find("png")!.Matches(new MemoryStream(stored)));
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public sealed class SampleDataSeederTests : IDisposable
         Assert.StartsWith("The sample SAML sign-in connector could not be added:", error.Message, StringComparison.Ordinal);
         Assert.Equal(0, await _host.ReadAsync(db => db.Records.CountAsync()));
         Assert.Equal(events, await _host.ReadAsync(db => db.AuditEvents.CountAsync()));
-        Assert.Empty(Directory.Exists(_host.AttachmentsPath) ? Directory.GetFiles(_host.AttachmentsPath) : []);
+        Assert.Equal(0, await _host.ReadAsync(db => db.AttachmentChunks.CountAsync()));
     }
 
     [Fact]

@@ -241,7 +241,8 @@ public sealed class ExportBuilderTests : IAsyncLifetime
     [Fact]
     public async Task A_file_that_is_not_the_size_its_row_says_is_not_carried()
     {
-        File.WriteAllBytes(Assert.Single(Directory.GetFiles(_host.AttachmentsPath)), [0x89, 0x50, 0x4E, 0x47]);
+        byte[] shorter = [0x89, 0x50, 0x4E, 0x47];
+        await _host.ReadAsync(db => db.AttachmentChunks.ExecuteUpdateAsync(s => s.SetProperty(c => c.Data, shorter)));
 
         var section = (await BuildAsync(SampleData.HarborHr, new ExportOptions(ExportFormat.Html))).Document.Sections.Single(s => s.Anchor == ExportAnchors.Attachments);
 

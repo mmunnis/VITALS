@@ -1,11 +1,11 @@
 // Starts VITALS for the end-to-end tests the way a developer does, with `dotnet run` (the API) and `npm start` (the
 // Angular dev server, which sends /api to the API), but on data of its own: a new temporary folder holds the SQLite
-// database, the attachments, the bulk exports' files, the search index, a secret key made for this run and the home folder
-// (data-protection keys, user-secrets), so nothing touches the developer's database, user-secrets or ~/.aspnet. The
-// development environment adds the sample data and the admin account. Playwright starts this script and stops it after
-// the run; the folder is removed then. The API listens on VITALS_E2E_API_PORT (5180 unless set) and the dev server on
-// VITALS_E2E_WEB_PORT (4200 unless set, as playwright.config.ts reads it), so a run can stay clear of a VITALS already
-// running on the usual ports.
+// database (attachments included), the bulk exports' files, the search index, a secret key made for this run and the
+// home folder (data-protection keys, user-secrets), so nothing touches the developer's database, user-secrets or
+// ~/.aspnet. The development environment adds the sample data and the admin account. Playwright starts this script and
+// stops it after the run; the folder is removed then. The API listens on VITALS_E2E_API_PORT (5180 unless set) and the
+// dev server on VITALS_E2E_WEB_PORT (4200 unless set, as playwright.config.ts reads it), so a run can stay clear of a
+// VITALS already running on the usual ports.
 import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
@@ -66,7 +66,6 @@ for (const port of [apiPort, webPort]) {
 const run = mkdtempSync(join(tmpdir(), 'vitals-e2e-'));
 const home = join(run, 'home');
 mkdirSync(home);
-mkdirSync(join(run, 'attachments'));
 mkdirSync(join(run, 'bulk-exports'));
 
 // dotnet may live under the real home folder (~/.dotnet); the app host needs to find it once HOME moves.
@@ -97,6 +96,7 @@ const env = {
   Seed__SampleData: 'true',
   Seed__AdminPassword: 'Vitals-Admin-1',
   ConnectionStrings__Vitals: `Data Source=${join(run, 'vitals.db')}`,
+  // The folder attachments were kept in before they moved into the database: none here, and never the developer's.
   Storage__AttachmentsPath: join(run, 'attachments'),
   Storage__BulkExportsPath: join(run, 'bulk-exports'),
   Search__IndexPath: join(run, 'search'),

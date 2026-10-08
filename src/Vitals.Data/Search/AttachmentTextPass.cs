@@ -114,7 +114,7 @@ public sealed class AttachmentTextPass(
         Stream? opened;
         try
         {
-            opened = store.OpenRead(attachment.StoragePath);
+            opened = await store.OpenReadAsync(attachment.StoragePath, cancellationToken);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {

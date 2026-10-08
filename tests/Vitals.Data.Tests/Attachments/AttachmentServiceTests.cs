@@ -31,7 +31,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
     private AttachmentService Attachments(VitalsDbContext db)
     {
         Storage.AttachmentsPath = _root;
-        return new(db, new DiskAttachmentStore(Options.Create(Storage)), Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
+        return new(db, new DatabaseAttachmentStore(db), Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
     }
 
     private async Task<OperationResult<AttachmentDetails>> UploadAsync(Guid recordId, string? fileName, byte[] content)
@@ -47,7 +47,24 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         return result.Value;
     }
 
-    private string[] StoredFiles() => Directory.Exists(_root) ? Directory.GetFiles(_root) : [];
+    /// <summary>The names of the stored files (a file's chunks share its name).</summary>
+    private string[] StoredFiles()
+    {
+        using var db = Database.CreateContext();
+        return [.. db.AttachmentChunks.Select(c => c.FileId).Distinct().AsEnumerable().Select(id => id.ToString("N"))];
+    }
+
+    private byte[] StoredBytes(string name)
+    {
+        using var db = Database.CreateContext();
+        return [.. db.AttachmentChunks.Where(c => c.FileId == Guid.ParseExact(name, "N")).OrderBy(c => c.ChunkIndex).AsEnumerable().SelectMany(c => c.Data)];
+    }
+
+    private void DeleteStored(string name)
+    {
+        using var db = Database.CreateContext();
+        db.AttachmentChunks.Where(c => c.FileId == Guid.ParseExact(name, "N")).ExecuteDelete();
+    }
 
     [Fact]
     public async Task An_upload_is_kept_with_its_checked_type_size_and_hash()
@@ -61,8 +78,8 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
             (attachment.RecordId, attachment.FileName, attachment.ContentType, attachment.SizeBytes, attachment.Inline, attachment.UploadedAt, attachment.UploadedBy));
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(PngBytes)), attachment.Sha256);
         var file = Assert.Single(StoredFiles());
-        Assert.Equal(PngBytes, await File.ReadAllBytesAsync(file));
-        Assert.DoesNotContain("harbor", Path.GetFileName(file), StringComparison.Ordinal);
+        Assert.Equal(PngBytes, StoredBytes(file));
+        Assert.DoesNotContain("harbor", file, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -88,11 +105,29 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
     }
 
     [Fact]
+    public async Task An_attachments_row_its_text_and_its_file_are_deleted_in_one_transaction()
+    {
+        var system = await CreateSystemAsync();
+        var attachment = await UploadPngAsync(system.Id);
+        await using (var db = Context())
+        {
+            var service = new AttachmentService(db, new FlakyStore(new DatabaseAttachmentStore(db)) { FailToDelete = true }, Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
+
+            await Assert.ThrowsAsync<IOException>(() => service.DeleteAsync(attachment.Id));
+        }
+
+        await using var read = Context();
+        Assert.Equal(attachment.Id, Assert.Single((await Attachments(read).ListAsync(system.Id)).Value!).Id);
+        Assert.NotEmpty(await read.AttachmentText.Where(t => t.AttachmentId == attachment.Id).ToListAsync());
+        Assert.Single(StoredFiles());
+    }
+
+    [Fact]
     public async Task The_audit_events_never_contain_the_generated_name_of_the_stored_file()
     {
         var system = await CreateSystemAsync();
         var attachment = await UploadPngAsync(system.Id);
-        var storedName = Path.GetFileName(Assert.Single(StoredFiles()));
+        var storedName = Assert.Single(StoredFiles());
         await using (var db = Context())
         {
             Assert.True((await Attachments(db).DeleteAsync(attachment.Id)).IsOk);
@@ -137,7 +172,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         var system = await CreateSystemAsync();
         Storage.AttachmentsPath = _root;
         await using var db = Context();
-        var service = new AttachmentService(db, new UnreadableStore(new DiskAttachmentStore(Options.Create(Storage))), Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
+        var service = new AttachmentService(db, new UnreadableStore(new DatabaseAttachmentStore(db)), Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
 
         await Assert.ThrowsAsync<IOException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes)));
 
@@ -151,7 +186,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         Storage.AttachmentsPath = _root;
         var log = new TestLogger<AttachmentService>();
         await using var db = Context();
-        var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { FailToRead = true, FailToDelete = true };
+        var store = new FlakyStore(new DatabaseAttachmentStore(db)) { FailToRead = true, FailToDelete = true };
         var service = new AttachmentService(db, store, Options.Create(Storage), TextExtractor, Clock, User, log);
 
         var error = await Assert.ThrowsAsync<IOException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes)));
@@ -167,7 +202,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         Storage.AttachmentsPath = _root;
         var log = new TestLogger<AttachmentService>();
         await using var db = Context();
-        var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { FailToDelete = true };
+        var store = new FlakyStore(new DatabaseAttachmentStore(db)) { FailToDelete = true };
         var service = new AttachmentService(db, store, Options.Create(Storage), TextExtractor, Clock, User, log);
 
         var result = await service.UploadAsync(system.Id, "contract.pdf", new MemoryStream(PngBytes));
@@ -198,7 +233,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         Storage.AttachmentsPath = _root;
         using var cancel = new CancellationTokenSource();
         await using var db = Context();
-        var store = new FlakyStore(new DiskAttachmentStore(Options.Create(Storage))) { OnRead = cancel.Cancel };
+        var store = new FlakyStore(new DatabaseAttachmentStore(db)) { OnRead = cancel.Cancel };
         var service = new AttachmentService(db, store, Options.Create(Storage), TextExtractor, Clock, User, NullLogger<AttachmentService>.Instance);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.UploadAsync(system.Id, "harbor-architecture.png", new MemoryStream(PngBytes), cancel.Token));
@@ -289,7 +324,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
             Assert.Equal(attachment, opened.Attachment);
         }
 
-        File.Delete(Assert.Single(StoredFiles()));
+        DeleteStored(Assert.Single(StoredFiles()));
         Assert.Equal(AttachmentService.FileMissingMessage, (await Attachments(db).OpenAsync(attachment.Id)).Message);
         Assert.Equal(AttachmentService.AttachmentMissingMessage, (await Attachments(db).OpenAsync(Guid.NewGuid())).Message);
     }
@@ -403,7 +438,7 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
         }
     }
 
-    /// <summary>A disk store that can fail to read back what it stored, or to delete it.</summary>
+    /// <summary>A store that can fail to read back what it stored, or to delete it.</summary>
     private sealed class FlakyStore(IAttachmentStore inner) : IAttachmentStore
     {
         public bool FailToRead { get; init; }
@@ -414,30 +449,23 @@ public sealed class AttachmentServiceTests : RecordTestBase, IDisposable
 
         public Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default) => inner.SaveAsync(content, maxBytes, cancellationToken);
 
-        public Stream? OpenRead(string storagePath)
+        public Task<Stream?> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default)
         {
             OnRead?.Invoke();
-            return FailToRead ? throw new IOException("The disk went away.") : inner.OpenRead(storagePath);
+            return FailToRead ? throw new IOException("The disk went away.") : inner.OpenReadAsync(storagePath, cancellationToken);
         }
 
-        public void Delete(string storagePath)
-        {
-            if (FailToDelete)
-            {
-                throw new IOException("The file is locked.");
-            }
-
-            inner.Delete(storagePath);
-        }
+        public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default) =>
+            FailToDelete ? throw new IOException("The file is locked.") : inner.DeleteAsync(storagePath, cancellationToken);
     }
 
-    /// <summary>Stores files, but cannot read them back, like a disk that fails after the write.</summary>
+    /// <summary>Stores files, but cannot read them back, like storage that fails after the write.</summary>
     private sealed class UnreadableStore(IAttachmentStore inner) : IAttachmentStore
     {
         public Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default) => inner.SaveAsync(content, maxBytes, cancellationToken);
 
-        public Stream? OpenRead(string storagePath) => throw new IOException("The disk went away.");
+        public Task<Stream?> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default) => throw new IOException("The disk went away.");
 
-        public void Delete(string storagePath) => inner.Delete(storagePath);
+        public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default) => inner.DeleteAsync(storagePath, cancellationToken);
     }
 }

@@ -14,14 +14,13 @@ namespace Vitals.Api.Tests;
 public class StorageSetupTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
     [Fact]
-    public void Test_hosts_keep_attachments_in_the_factorys_temporary_folder_which_startup_creates()
+    public void Test_hosts_name_a_temporary_folder_for_the_old_attachments_which_startup_leaves_alone()
     {
         var options = factory.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
 
         Assert.Equal(factory.AttachmentsPath, options.AttachmentsPath);
         Assert.Equal(25 * 1024 * 1024, options.MaxAttachmentBytes);
-        Assert.True(Directory.Exists(factory.AttachmentsPath));
-        Assert.Empty(Directory.GetFileSystemEntries(factory.AttachmentsPath));
+        Assert.False(Directory.Exists(factory.AttachmentsPath));
     }
 
     [Fact]
@@ -41,9 +40,9 @@ public class StorageSetupTests(VitalsApiFactory factory) : IClassFixture<VitalsA
     }
 
     [Fact]
-    public void An_attachments_folder_that_cannot_be_written_stops_startup()
+    public async Task An_old_attachments_folder_that_cannot_be_written_no_longer_stops_startup()
     {
-        // Root can write anywhere, so a folder without write permission stops nothing.
+        // Root can write anywhere, so the folder would be writable anyway.
         if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
         {
             return;
@@ -54,14 +53,10 @@ public class StorageSetupTests(VitalsApiFactory factory) : IClassFixture<VitalsA
         File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            var logs = new LogCollector();
-            var host = factory.With(("Storage:AttachmentsPath", Path.Combine(locked, "attachments")))
-                .WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(logs)));
+            await using var host = factory.With(("Storage:AttachmentsPath", Path.Combine(locked, "attachments")));
 
-            var error = Assert.Throws<InvalidOperationException>(() => host.CreateClient());
-
-            Assert.Equal($"VITALS cannot write attachments to {Path.Combine(locked, "attachments")}. Set Storage:AttachmentsPath to a folder it can write.", error.Message);
-            Assert.Single(logs.Entries, e => e.Level == LogLevel.Critical && e.Category == StartupWork.LoggerName);
+            Assert.Equal(System.Net.HttpStatusCode.OK, (await host.CreateClient().GetAsync("/api/v1/health")).StatusCode);
+            Assert.False(Directory.Exists(Path.Combine(locked, "attachments")));
         }
         finally
         {

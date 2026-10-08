@@ -22,7 +22,7 @@ namespace Vitals.Data.Attachments;
 /// <item>Deleting removes the chunks through the caller's context, so in the caller's transaction when it has one.</item>
 /// </list>
 /// </summary>
-public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, ILogger<DatabaseAttachmentStore>? logger = null)
+public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, ILogger<DatabaseAttachmentStore>? logger = null) : IAttachmentStore
 {
     /// <summary>The size of every chunk but a file's last.</summary>
     public const int ChunkBytes = 4 * 1024 * 1024;
