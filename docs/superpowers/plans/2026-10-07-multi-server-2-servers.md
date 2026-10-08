@@ -3871,9 +3871,14 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** (the branch and the main commit it started from; whether search 4b had merged, and what was adapted)
-- **Final counts:** (the five .NET projects, warnings, the client, Playwright)
-- **Divergences:** (blocks that didn't apply as written, and why)
+- **Delivery:** `feature/deploy-multi-server`, plans 1 and 2 as one branch. Built from main `c810f73` (before search 4b), then rebased onto main `eee9c7c` once 4b had merged (PR #34). Nothing in the plans' code needed adapting to 4b: no blocks touch the search screens, `SearchContracts` or the search index, and 4b has no migration.
+- **Rebase conflicts:** one, in `docs/design-log.md` (Task 14's commit): both branches added a section at the end. Both were kept, in date order: 4b's "Sub-project 4b (search: the screens)" first, then "Running on two or more servers". The README merged without conflicts (4b's search section and Layout, and this plan's settings, deployment notes and "Two or more servers"). `client/src/app/api/schema.d.ts` merged without conflicts too. After the rebase, `npm run generate:api` from a fresh build wrote a file identical to the merged one, so no commit was needed for it. `check:api` passes. The MultiServer migration's model snapshots needed no change: `MigrationTests` checks `HasPendingModelChanges()` on both providers, and those checks pass. 4b's end-to-end tests (`search.spec.ts`, and its additions to `accessibility.spec.ts` and `screens.spec.ts`) use relative URLs, so they honour `VITALS_E2E_API_PORT` and `VITALS_E2E_WEB_PORT` as they are.
+- **Final counts** (after the rebase): Search 112, Export 191, Core 571, Data 740, Api 865, with 0 warnings. Task 13's two-server tests (`MultiServerTests`) pass, 4 of 4. The client has 738 tests, lint is clean, `check:api` is up to date, and the build checks pass: no inline scripts and no eval, with an initial bundle of 546.93 kB against the 550 kB budget. Playwright passes 103 tests on ports 5380 and 4400. The expected outputs above predate 4b. 4b adds Search 13, Core 6, Api 10, the client 72 and Playwright 24, so the counts are those outputs plus 4b's.
+- **Divergences:** Task 9's Step 5 `git add` list doesn't include the deletion of `src/Vitals.Api/Exports/BulkExports.cs`. The implementer ran `git rm` on the file, so the deletion went into the task's commit (`feat(api): bulk exports run from the line…`). Commit trailers name the model that wrote each commit.
+- **Michael's decisions (2026-10-07):**
+  - Everyone signs in again once after the upgrade, with no import of old key files (plan 1, Decision 71).
+  - "File unavailable" keeps the amber tag reused from the panel's "Used in" tag, with no new sample (plan 1, Decision 70).
+  - The extras beyond the spec stay: `Startup:LockTimeoutSeconds`, `Proxy:ForwardLimit`, the takeover cap, finished jobs remembered for a week, readiness's 503 while stopping, health probes never redirected, and the `available` flag.
 - **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
 
 ## Next

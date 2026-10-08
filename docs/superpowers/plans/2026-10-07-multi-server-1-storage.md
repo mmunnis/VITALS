@@ -5217,3 +5217,14 @@ Nothing left to commit.
 
 Plan 2 follows on the same branch. Its exit criteria run every suite, the client's checks and Playwright; at this point
 the .NET suites pass with the counts of Task 7's Step 4, and the client's with Task 6's.
+
+## Status at merge (recorded after execution)
+
+- **Delivery:** with plan 2 on `feature/deploy-multi-server`. Built from main `c810f73`, then rebased onto main `eee9c7c` after search 4b merged (PR #34). This plan's tasks needed no adapting to 4b.
+- **Rebase:** no conflicts in this plan's commits. `client/src/app/api/schema.d.ts` merged cleanly, and regenerating it after the rebase changed nothing. The MultiServer migration's snapshots needed no change: `HasPendingModelChanges()` is false on both providers. Task 1's ports reach 4b's end-to-end tests, which use relative URLs.
+- **Final counts and divergences:** see plan 2's "Status at merge" (Search 112, Export 191, Core 571, Data 740, Api 865, 0 warnings; the client 738; Playwright 103).
+- **Michael's decisions (2026-10-07):**
+  - Everyone signs in again once after the upgrade (Decision 71).
+  - "File unavailable" reuses the amber "Used in" tag (Decision 70).
+  - The `available` flag and the other extras stay.
+- **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
