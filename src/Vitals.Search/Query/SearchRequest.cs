@@ -33,9 +33,23 @@ public sealed record SearchRequest
 
     public bool IncludeArchived { get; init; }
 
+    public SearchSort Sort { get; init; } = SearchSort.Best;
+
     public int Page { get; init; } = 1;
 
     public int PageSize { get; init; } = 25;
+}
+
+/// <summary>
+/// How results are ordered (sub-project 4 spec section 9): best match first (exact matches first, then by score), the
+/// newest first (by <see cref="SearchDocument.Date"/>), or by their system's name; the last two best match first among
+/// equals.
+/// </summary>
+public enum SearchSort
+{
+    Best,
+    Newest,
+    System,
 }
 
 /// <summary>
@@ -43,7 +57,20 @@ public sealed record SearchRequest
 /// 3"), a snippet of HTML-escaped text with the matches in <c>&lt;mark&gt;</c>, whether an exact term matched, and how
 /// strong the match is next to the best one, from 1 to 4.
 /// </summary>
-public sealed record SearchHit(SearchDocument Document, string Reason, string Snippet, bool Exact, int Strength);
+public sealed record SearchHit(SearchDocument Document, string Reason, string Snippet, bool Exact, int Strength)
+{
+    /// <summary>
+    /// For an exact match on a server's or host name's host: which of its names matched, as written (the server's own
+    /// name, or one of its DNS aliases). Null for any other hit.
+    /// </summary>
+    public string? Host { get; init; }
+
+    /// <summary>How many of the query's words and phrases the hit matched (every phrase, and each word it has), of <see cref="TermsTotal"/>.</summary>
+    public int TermsMatched { get; init; } = 1;
+
+    /// <summary>How many words and phrases the query looks for.</summary>
+    public int TermsTotal { get; init; } = 1;
+}
 
 /// <summary>How many hits have a filter's value.</summary>
 public sealed record SearchCount(string Value, int Count);

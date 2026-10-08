@@ -32,7 +32,7 @@ public sealed partial class SearchIndex
                 // Expanded once for the three groups.
                 var expanded = searcher.Rewrite(built);
                 SearchResults Group(params SearchHitKind[] kinds) =>
-                    Search(searcher, expanded, exact, new SearchRequest { Kinds = kinds, PageSize = QuickPerGroup });
+                    Search(searcher, expanded, exact, parsed, new SearchRequest { Kinds = kinds, PageSize = QuickPerGroup });
 
                 var records = Group(SearchHitKind.System, SearchHitKind.Component);
                 var knowledge = Group(SearchHitKind.KnowledgeEntry);
@@ -79,7 +79,7 @@ public sealed partial class SearchIndex
             var host = term.Of ?? value;
             var escape = Snippets.HtmlEscape.Instance;
             var snippet = $"<mark>{escape.EncodeText(host[..start.Length])}</mark>{escape.EncodeText(host[start.Length..])}";
-            return new QuickHost(new SearchHit(document, term.Reason, snippet, value.Length == start.Length, 4), host);
+            return new QuickHost(new SearchHit(document, term.Reason, snippet, value.Length == start.Length, 4) { Host = HostNamed(document, term) }, host);
         })];
     }
 }

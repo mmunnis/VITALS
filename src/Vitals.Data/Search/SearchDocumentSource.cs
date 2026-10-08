@@ -166,6 +166,7 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Record = info,
             Title = record.Name,
             Parts = parts,
+            Date = record.UpdatedAt,
         };
     }
 
@@ -247,9 +248,27 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Title = itemTitle ?? field.Label,
             Parts = parts,
             Exact = exact,
-            Field = new SearchFieldInfo(field.Key, field.Label, section.Section.Title, definition.Type, itemId, itemTitle),
+            Field = new SearchFieldInfo(field.Key, field.Label, section.Section.Title, definition.Type, itemId, itemTitle, HostOf(type, value)),
+            Date = record.UpdatedAt,
         };
     }
+
+    /// <summary>
+    /// The host a server or host name value names: a server's host with its DNS aliases, environment and addresses as
+    /// written, or the host name itself. Null for any other value, and for a server with no host.
+    /// </summary>
+    private static SearchHostInfo? HostOf(IFieldType type, JsonNode? value) => type switch
+    {
+        ServerFieldType when value is JsonObject server && Text(server["host"]) is { } host =>
+            new SearchHostInfo(host, Texts(server["aliases"]), Text(server["environment"]), Texts(server["ips"])),
+        HostNameFieldType when Text(value) is { } name => new SearchHostInfo(name, [], null, []),
+        _ => null,
+    };
+
+    private static string? Text(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
+
+    private static List<string> Texts(JsonNode? node) => node is JsonArray items ? [.. items.Select(Text).OfType<string>()] : [];
 
     private static SearchDocument KnowledgeDocument(KnowledgeEntryEntity entry, SearchRecord info)
     {
@@ -277,6 +296,7 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Parts = parts,
             Exact = [ExactTerms.Knowledge(entry.Number)],
             Knowledge = new SearchKnowledgeInfo(entry.Id, entry.Number, number, entry.Title),
+            Date = entry.CreatedAt,
         };
     }
 
@@ -290,7 +310,8 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Record = info,
             Title = attachment.FileName,
             Parts = [new SearchPart(SearchPartKind.Short, "File name", attachment.FileName)],
-            Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, 0, null),
+            Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, 0, null, attachment.SizeBytes),
+            Date = attachment.UploadedAt,
         };
 
         var extension = FileTypes.ExtensionOf(attachment.FileName);
@@ -303,7 +324,8 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
                 Record = info,
                 Title = attachment.FileName,
                 Parts = [new SearchPart(SearchPartKind.Long, PageReason(attachment.FileName, extension, page), page.Text!)],
-                Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, page.Page, page.Name),
+                Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, page.Page, page.Name, attachment.SizeBytes),
+                Date = attachment.UploadedAt,
             };
         }
     }

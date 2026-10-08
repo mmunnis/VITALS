@@ -8,8 +8,8 @@ namespace Vitals.Search.Index;
 /// <summary>
 /// How a <see cref="SearchDocument"/> is held in Lucene. Its text goes into five analyzed fields, one per weight, which
 /// queries boost (a system's name or alias ×10, a component's ×5, a knowledge entry's title ×6, short values ×2, long
-/// text ×1); its exact terms into a keyword field; what filters it into doc values (kind, type, class, template, owner,
-/// environments, archived); and the whole document, as JSON, into one stored field, which results and snippets read
+/// text ×1); its exact terms into a keyword field; what filters and sorts it into doc values (kind, type, class,
+/// template, owner, environments, archived; its date and its system's name); and the whole document, as JSON, into one stored field, which results and snippets read
 /// (long texts kept to their first <see cref="StoredTextLimit"/> characters there).
 /// </summary>
 public static class IndexFields
@@ -25,6 +25,12 @@ public static class IndexFields
     public const string Archived = "archived";
     public const string Exact = "exact";
     public const string Stored = "doc";
+
+    /// <summary>The document's date in ticks, which "Newest" sorts by.</summary>
+    public const string Date = "date";
+
+    /// <summary>The system's name in lower case, which "System name" sorts by.</summary>
+    public const string SystemSort = "systemName";
 
     public const string SystemName = "name10";
     public const string ComponentName = "name5";
@@ -75,6 +81,8 @@ public static class IndexFields
             new StringField(Archived, record.IsArchived ? "true" : "false", Field.Store.NO),
             new SortedDocValuesField(Archived, new BytesRef(record.IsArchived ? "true" : "false")),
             new SortedDocValuesField(Template, new BytesRef(record.TemplateId.ToString())),
+            new NumericDocValuesField(Date, document.Date.Ticks),
+            new SortedDocValuesField(SystemSort, new BytesRef(record.SystemName.ToLowerInvariant())),
             new StoredField(Stored, JsonSerializer.Serialize(Kept(document), Json)),
         };
         AddValue(lucene, Type, record.TypeCode);
