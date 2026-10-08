@@ -141,3 +141,21 @@ export async function openEdit(page: Page, name: string): Promise<void> {
   // The editors load with the page; it is ready once each field has one.
   await expect(page.locator('app-field-editor:empty')).toHaveCount(0);
 }
+
+/** Calls the API as the signed-in person (the browser's cookies), with the antiforgery header; works from any page. */
+export async function api(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
+  const xsrf = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
+  const response = await page.request.fetch(`/api/v1${path}`, {
+    method,
+    headers: { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) },
+    data: body,
+  });
+  return { status: response.status(), json: response.headers()['content-type']?.includes('json') ? await response.json() : null };
+}
+
+/** Sets the signed-in Administrator's own email address through the users API (null clears it). */
+export async function setEmail(page: Page, email: string | null): Promise<void> {
+  const me = (await api(page, 'GET', '/me')).json as { id: string };
+  const put = await api(page, 'PUT', `/users/${me.id}`, { displayName: 'Administrator', email, roles: ['Administrator'], isActive: true });
+  expect(put.status).toBe(200);
+}

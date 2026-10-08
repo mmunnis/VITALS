@@ -1,29 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
-import { chooseTheme, expectAccessible, signIn, words } from './support';
+import { api, chooseTheme, expectAccessible, setEmail, signIn, words } from './support';
 
 /** Dana Whitfield owns Harbor HR in the sample data, and is one of its internal support contacts. */
 const DANA = 'dana.whitfield@riverton.example';
 
 /** The seeded Vended System template (spec 1, 11: seeded templates have fixed ids). */
 const VENDED_SYSTEM = '5eed0000-0000-7000-8000-000000000001';
-
-/** Calls the API as the signed-in person (the browser's cookies), with the antiforgery header; works from any page. */
-async function api(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
-  const xsrf = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
-  const response = await page.request.fetch(`/api/v1${path}`, {
-    method,
-    headers: { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) },
-    data: body,
-  });
-  return { status: response.status(), json: response.headers()['content-type']?.includes('json') ? await response.json() : null };
-}
-
-/** Sets the signed-in Administrator's own email address through the users API (null clears it). */
-async function setEmail(page: Page, email: string | null): Promise<void> {
-  const me = (await api(page, 'GET', '/me')).json as { id: string };
-  const put = await api(page, 'PUT', `/users/${me.id}`, { displayName: 'Administrator', email, roles: ['Administrator'], isActive: true });
-  expect(put.status).toBe(200);
-}
 
 /** Waits for the dashboard's next answer. */
 function answer(page: Page) {
