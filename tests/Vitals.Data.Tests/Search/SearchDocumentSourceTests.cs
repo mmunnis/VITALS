@@ -96,7 +96,7 @@ public sealed class SearchDocumentSourceTests : RecordTestBase
         Assert.Equal(("Servers", "Environments", "server"), (servers[0].Field!.Label, servers[0].Field!.Section, servers[0].Field!.Type));
         Assert.NotNull(servers[0].Field!.ItemId);
         Assert.Equal(
-            [ExactTerms.Host("hrapp01.riverton.example"), ExactTerms.Host("hr.riverton.example"), ExactTerms.Ip("10.20.30.41")],
+            [ExactTerms.Host("hrapp01.riverton.example"), ExactTerms.Host("hr.riverton.example"), ExactTerms.Ip("10.20.30.41"), new ExactTerm("host:hrapp01", "Host name", "hrapp01.riverton.example")],
             servers[0].Exact);
         Assert.Contains(new SearchPart(SearchPartKind.Short, "In Servers", "Application"), servers[0].Parts);
 

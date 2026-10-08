@@ -27,7 +27,8 @@ public enum SearchPartKind
 public sealed record SearchPart(SearchPartKind Kind, string Reason, string Text);
 
 /// <summary>An exact term (spec 4a: hosts, DNS aliases, IP addresses, KB numbers, thumbprints) made by <see cref="ExactTerms"/>, with its reason.</summary>
-public sealed record ExactTerm(string Term, string Reason);
+/// <param name="Of">For a host's first label (<c>host:hrsql-p01</c>), the whole host name it is the start of.</param>
+public sealed record ExactTerm(string Term, string Reason, string? Of = null);
 
 /// <summary>
 /// The record a document belongs to, as the Search page shows and filters it: its name and where it sits; its system's

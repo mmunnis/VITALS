@@ -220,15 +220,17 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
         var reason = $"In {field.Label}";
         var parts = texts.Select(t => new SearchPart(t.Weight == SearchWeight.Short ? SearchPartKind.Short : SearchPartKind.Long, reason, t.Text)).ToList();
         var exact = type.GetIndexTerms(value, definition)
-            .Select(t => t.Kind switch
+            .SelectMany(t => t.Kind switch
             {
-                IndexTermKind.Host => ExactTerms.Host(t.Value),
-                IndexTermKind.Ip => ExactTerms.Ip(t.Value),
-                IndexTermKind.ExternalId => ExactTerms.External(t.Value),
-                _ => null,
+                IndexTermKind.Host => ExactTerms.Hosts(t.Value),
+                IndexTermKind.Ip => [ExactTerms.Ip(t.Value)],
+                IndexTermKind.ExternalId => [ExactTerms.External(t.Value)],
+                _ => Enumerable.Empty<ExactTerm?>(),
             })
             .Concat(texts.Where(t => t.Weight == SearchWeight.Short).Select(t => ExactTerms.Thumbprint(t.Text)))
             .OfType<ExactTerm>()
+            // Whole names before first labels: a host named as one (an alias "app01") is that host, not another's start.
+            .OrderBy(t => t.Of is not null)
             .DistinctBy(t => t.Term)
             .ToList();
         if (parts.Count == 0 && exact.Count == 0)

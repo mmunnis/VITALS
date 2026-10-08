@@ -51,7 +51,11 @@ public sealed partial class SearchIndex
             QuickResults.Empty(rebuilding));
     }
 
-    /// <summary>Field values whose host names or addresses start with <paramref name="start"/>, active records only.</summary>
+    /// <summary>
+    /// Field values whose host names or addresses start with <paramref name="start"/>, active records only, each with the
+    /// whole host it matched (a first label stands for its whole name); a whole name or first label typed in full is an
+    /// exact match.
+    /// </summary>
     private static IReadOnlyList<QuickHost> Hosts(IndexSearcher searcher, string start)
     {
         var query = new BooleanQuery();
@@ -71,10 +75,11 @@ public sealed partial class SearchIndex
                 .Where(t => t.Term.StartsWith("host:" + start, StringComparison.Ordinal) || t.Term.StartsWith("ip:" + start, StringComparison.Ordinal))
                 .OrderBy(t => t.Term.Length)
                 .First();
-            var host = term.Term[(term.Term.IndexOf(':', StringComparison.Ordinal) + 1)..];
+            var value = term.Term[(term.Term.IndexOf(':', StringComparison.Ordinal) + 1)..];
+            var host = term.Of ?? value;
             var escape = Snippets.HtmlEscape.Instance;
             var snippet = $"<mark>{escape.EncodeText(host[..start.Length])}</mark>{escape.EncodeText(host[start.Length..])}";
-            return new QuickHost(new SearchHit(document, term.Reason, snippet, host.Length == start.Length, 4), host);
+            return new QuickHost(new SearchHit(document, term.Reason, snippet, value.Length == start.Length, 4), host);
         })];
     }
 }

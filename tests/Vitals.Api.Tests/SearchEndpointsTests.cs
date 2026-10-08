@@ -192,6 +192,21 @@ public class SearchEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
         Assert.Equal((3, 1, 0), (quick["recordsTotal"]!.GetValue<int>(), quick["knowledgeTotal"]!.GetValue<int>(), quick["attachmentsTotal"]!.GetValue<int>()));
     }
 
+    [Fact]
+    public async Task A_hosts_first_label_finds_it_exactly_first()
+    {
+        await using var host = factory.With();
+        var (_, reader, harbor, _) = await EstateAsync(host);
+
+        var hit = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=HRAPP01"))!["hits"]![0]!;
+        var found = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=hrapp01"))!["hosts"]![0]!;
+
+        Assert.Equal(("field", "Host name", true, 4), (hit["kind"]!.GetValue<string>(), hit["reason"]!.GetValue<string>(), hit["exact"]!.GetValue<bool>(), hit["strength"]!.GetValue<int>()));
+        Assert.Equal(
+            ("hrapp01.riverton.example", harbor.Id(), true, "<mark>hrapp01</mark>.riverton.example"),
+            (found["host"]!.GetValue<string>(), found["hit"]!["record"]!.Id(), found["hit"]!["exact"]!.GetValue<bool>(), found["hit"]!["snippet"]!.GetValue<string>()));
+    }
+
     [Theory]
     [InlineData("  Payroll   and HR\n for staff ", "Payroll and HR for staff")]
     [InlineData(" ", null)]

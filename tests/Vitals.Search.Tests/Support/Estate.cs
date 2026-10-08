@@ -28,7 +28,7 @@ internal sealed class Estate : IDisposable
             "environments",
             "Servers",
             "hrapp01.riverton.example",
-            exact: [ExactTerms.Host("sqlclus01-n1.riverton.example"), ExactTerms.Ip("10.20.30.41")]) with
+            exact: [.. ExactTerms.Hosts("sqlclus01-n1.riverton.example"), ExactTerms.Ip("10.20.30.41")]) with
         {
             Parts =
             [

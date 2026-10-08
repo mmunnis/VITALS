@@ -68,12 +68,24 @@ public sealed class QuickTests : IDisposable
     [Theory]
     [InlineData("sqlcl", "sqlclus01-n1.riverton.example", "Host name", "<mark>sqlcl</mark>us01-n1.riverton.example")]
     [InlineData("SQLCLUS01-N1.riverton.example", "sqlclus01-n1.riverton.example", "Host name", "<mark>sqlclus01-n1.riverton.example</mark>")]
+    [InlineData("sqlclus01-n", "sqlclus01-n1.riverton.example", "Host name", "<mark>sqlclus01-n</mark>1.riverton.example")]
     [InlineData("10.20", "10.20.30.41", "IP address", "<mark>10.20</mark>.30.41")]
     public void A_host_name_or_address_is_found_by_its_start(string query, string host, string reason, string snippet)
     {
         var found = Assert.Single(_estate.Index.Quick(query).Hosts);
 
         Assert.Equal((_estate.Server.Id, host, reason, snippet), (found.Hit.Document.Id, found.Host, found.Hit.Reason, found.Hit.Snippet));
+    }
+
+    [Theory]
+    [InlineData("sqlclus01-n1.riverton.example")]
+    [InlineData("SQLCLUS01-N1")]
+    public void A_whole_host_name_or_its_first_label_is_an_exact_match(string query)
+    {
+        var found = Assert.Single(_estate.Index.Quick(query).Hosts);
+
+        Assert.Equal(("sqlclus01-n1.riverton.example", true, 4), (found.Host, found.Hit.Exact, found.Hit.Strength));
+        Assert.StartsWith("<mark>sqlclus01-n1", found.Hit.Snippet, StringComparison.Ordinal);
     }
 
     [Fact]
