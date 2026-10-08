@@ -81,6 +81,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<SearchFeed>();
         services.TryAddScoped<ExportBuilder>();
         services.TryAddScoped<OnCallBuilder>();
+        services.TryAddScoped<DashboardService>();
         services.TryAddScoped<DashboardRowsPass>();
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
