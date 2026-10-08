@@ -32,6 +32,7 @@ public static class StartupWork
     {
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LoggerName);
         WarnWhenNotServedOverHttps(app, logger);
+        DataProtectionSetup.WarnWhenKeysAreUnencrypted(app.Environment, app.Configuration, logger);
         SecretKeySetup.Resolve(app, logger);
         StorageSetup.CheckBulkExportsFolder(app.Services, app.Environment.ContentRootPath, app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), logger);
         SearchSetup.CheckIndexFolder(app.Services, app.Environment.ContentRootPath, app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), logger);
