@@ -7,9 +7,14 @@ namespace Vitals.Api.Contracts;
 
 /// <summary>
 /// The record a hit belongs to (sub-project 4 spec 4a: "the record (id, name, kind, system, class)"), with its parent
-/// component for a sub-component, and whether it is archived.
+/// component for a sub-component, what the Search page shows of where it sits (its system's type, its owner, its
+/// template), and whether it is archived.
 /// </summary>
 /// <param name="ClassCode">A system's class, or a component's system's, in the lookup's spelling.</param>
+/// <param name="Type">A system's type, or a component's system's, as the lookup labels it ("Vended").</param>
+/// <param name="Owner">The record's own owner.</param>
+/// <param name="TemplateId">The record's template, for its code on the key plate ("IFC").</param>
+/// <param name="Template">The name of the record's template ("Interface").</param>
 public sealed record SearchRecordResponse(
     Guid Id,
     string Name,
@@ -19,6 +24,10 @@ public sealed record SearchRecordResponse(
     Guid? ParentComponentId,
     string? ParentComponentName,
     string? ClassCode,
+    string? Type,
+    string? Owner,
+    Guid TemplateId,
+    string? Template,
     bool IsArchived);
 
 /// <summary>Where a field hit is: the field, its section, its type (an item's own type for a list), and the item.</summary>
@@ -36,6 +45,11 @@ public sealed record SearchAttachmentResponse(Guid Id, string FileName, int? Pag
 /// </summary>
 /// <param name="Snippet">HTML: the text is escaped, and only <c>&lt;mark&gt;</c> elements are added, around the matches.</param>
 /// <param name="Reason">"Name", "Alias", "Host name", "KB title", "In Servers", "In runbook.pdf, page 3" and the like.</param>
+/// <param name="Context">
+/// Plain text that says what a system, component or knowledge entry is when the match is its name or title: a record's
+/// short description, an entry's first text (symptoms, cause or solution), at most about 180 characters. Null for
+/// fields and attachments.
+/// </param>
 public sealed record SearchHitResponse(
     string Id,
     SearchHitKind Kind,
@@ -46,9 +60,13 @@ public sealed record SearchHitResponse(
     SearchAttachmentResponse? Attachment,
     string Snippet,
     string Reason,
+    string? Context,
     bool Exact,
     int Strength)
 {
+    /// <summary>The longest context, in characters, before it is cut at a word and ends in "…".</summary>
+    public const int ContextLength = 180;
+
     public static SearchHitResponse From(SearchHit hit, SearchLabels labels)
     {
         var document = hit.Document;
@@ -66,14 +84,44 @@ public sealed record SearchHitResponse(
                 record.ParentComponentId,
                 record.ParentComponentName,
                 labels.ClassCode(record.ClassCode),
+                labels.TypeLabel(record.TypeCode),
+                record.OwnerName,
+                record.TemplateId,
+                labels.TemplateName(record.TemplateId),
                 record.IsArchived),
             document.Field is { } field ? new SearchFieldResponse(field.Key, field.Label, field.Section, field.Type, field.ItemId) : null,
             document.Knowledge is { } entry ? new SearchKnowledgeResponse(entry.Id, entry.Number, entry.DisplayNumber) : null,
             document.Attachment is { } file ? new SearchAttachmentResponse(file.Id, file.FileName, file.Page > 0 ? file.Page : null, file.PageName) : null,
             hit.Snippet,
             hit.Reason,
+            Shorten(document.Kind switch
+            {
+                SearchHitKind.System or SearchHitKind.Component => document.Parts.FirstOrDefault(p => p is { Kind: SearchPartKind.Short, Reason: "Short description" })?.Text,
+                SearchHitKind.KnowledgeEntry => document.Parts.FirstOrDefault(p => p.Kind == SearchPartKind.Long)?.Text,
+                _ => null,
+            }),
             hit.Exact,
             hit.Strength);
+    }
+
+    /// <summary>Text with its white space collapsed, cut at a word before <see cref="ContextLength"/> characters with "…".</summary>
+    internal static string? Shorten(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var collapsed = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (collapsed.Length <= ContextLength)
+        {
+            return collapsed.Length == 0 ? null : collapsed;
+        }
+
+        // At the last space before the limit, or else at the limit, never between the two halves of a character (an emoji).
+        var cut = collapsed.LastIndexOf(' ', ContextLength - 1);
+        var end = cut > 0 ? cut : char.IsHighSurrogate(collapsed[ContextLength - 2]) ? ContextLength - 2 : ContextLength - 1;
+        return string.Concat(collapsed.AsSpan(0, end).TrimEnd(), "…");
     }
 }
 
@@ -111,13 +159,20 @@ public sealed record SearchResponse(
 /// <summary>A host name or address that starts with the query, and the hit it is in.</summary>
 public sealed record QuickHostResponse(string Host, SearchHitResponse Hit);
 
-/// <summary><c>GET search/quick</c>: up to three of each group for the top bar's box.</summary>
+/// <summary>
+/// <c>GET search/quick</c>: up to three of each group for the top bar's box, how many hits the query has in all (as
+/// <c>GET search</c> would count them), and how many each group has.
+/// </summary>
 public sealed record QuickSearchResponse(
     IReadOnlyList<SearchHitResponse> Records,
     IReadOnlyList<SearchHitResponse> Knowledge,
     IReadOnlyList<QuickHostResponse> Hosts,
     IReadOnlyList<SearchHitResponse> Attachments,
-    bool Rebuilding);
+    bool Rebuilding,
+    int Total,
+    int RecordsTotal,
+    int KnowledgeTotal,
+    int AttachmentsTotal);
 
 /// <summary><c>POST search/rebuild</c>: the rebuild generation every server's index will be rebuilt to.</summary>
 public sealed record SearchRebuildResponse(long Generation);

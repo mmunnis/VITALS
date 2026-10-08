@@ -169,6 +169,47 @@ public class SearchEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
     }
 
     [Fact]
+    public async Task A_hit_says_where_its_record_sits_and_quick_results_count_their_groups()
+    {
+        await using var host = factory.With();
+        var (_, reader, _, _) = await EstateAsync(host);
+
+        var systemHit = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=hhr"))!["hits"]![0]!;
+        var system = systemHit["record"]!;
+        var entry = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=kb1"))!["hits"]![0]!;
+        var field = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=hrapp01"))!["hits"]![0]!;
+        var component = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=export&kind=component"))!["hits"]![0]!["record"]!;
+        var search = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=payroll"))!;
+        var quick = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=payroll"))!;
+
+        Assert.Equal(("Vended", "Dana Whitfield", "Vended System"), (system["type"]!.GetValue<string>(), system["owner"]!.GetValue<string>(), system["template"]!.GetValue<string>()));
+        Assert.Equal(("Vended", null, "Interface"), (component["type"]!.GetValue<string>(), component["owner"]?.GetValue<string>(), component["template"]!.GetValue<string>()));
+        Assert.Equal(component["templateId"]!.GetValue<Guid>(), (await host.ReferenceDataAsync()).Component);
+        Assert.Equal(
+            ("Payroll and HR for county staff", "Restore the RIV-HR-SFTP rule.", null),
+            (systemHit["context"]!.GetValue<string>(), entry["context"]!.GetValue<string>(), field["context"]?.GetValue<string>()));
+        Assert.Equal(search["total"]!.GetValue<int>(), quick["total"]!.GetValue<int>());
+        Assert.Equal((3, 1, 0), (quick["recordsTotal"]!.GetValue<int>(), quick["knowledgeTotal"]!.GetValue<int>(), quick["attachmentsTotal"]!.GetValue<int>()));
+    }
+
+    [Theory]
+    [InlineData("  Payroll   and HR\n for staff ", "Payroll and HR for staff")]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public void A_context_is_one_line(string? text, string? context) =>
+        Assert.Equal(context, Vitals.Api.Contracts.SearchHitResponse.Shorten(text));
+
+    [Fact]
+    public void A_long_context_is_cut_at_a_word()
+    {
+        var context = Vitals.Api.Contracts.SearchHitResponse.Shorten(string.Join(' ', Enumerable.Repeat("payroll", 40)))!;
+
+        Assert.EndsWith("payroll…", context, StringComparison.Ordinal);
+        Assert.True(context.Length <= Vitals.Api.Contracts.SearchHitResponse.ContextLength);
+        Assert.Equal(new string('a', 178) + "…", Vitals.Api.Contracts.SearchHitResponse.Shorten(new string('a', 178) + "😀😀"));
+    }
+
+    [Fact]
     public async Task While_the_index_is_rebuilt_searches_say_so()
     {
         await using var host = factory.With();

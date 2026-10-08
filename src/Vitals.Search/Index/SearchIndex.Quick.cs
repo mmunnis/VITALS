@@ -13,7 +13,8 @@ public sealed partial class SearchIndex
     /// <summary>
     /// The quick results for the top bar's box: the best few systems and components, knowledge entries and attachments
     /// for the query, as a search finds them; and, for a one-word query, the field values with a host name or address
-    /// starting with it (the whole name first), each with the host it matched.
+    /// starting with it (the whole name first), each with the host it matched. It also counts every hit (each kind's
+    /// count, which the kind filter leaves out of its own counting, summed) and each group's.
     /// </summary>
     public QuickResults Quick(string? query)
     {
@@ -30,15 +31,22 @@ public sealed partial class SearchIndex
             {
                 // Expanded once for the three groups.
                 var expanded = searcher.Rewrite(built);
-                IReadOnlyList<SearchHit> Group(params SearchHitKind[] kinds) =>
-                    Search(searcher, expanded, exact, new SearchRequest { Kinds = kinds, PageSize = QuickPerGroup }).Hits;
+                SearchResults Group(params SearchHitKind[] kinds) =>
+                    Search(searcher, expanded, exact, new SearchRequest { Kinds = kinds, PageSize = QuickPerGroup });
 
+                var records = Group(SearchHitKind.System, SearchHitKind.Component);
+                var knowledge = Group(SearchHitKind.KnowledgeEntry);
+                var attachments = Group(SearchHitKind.Attachment);
                 return new QuickResults(
-                    Group(SearchHitKind.System, SearchHitKind.Component),
-                    Group(SearchHitKind.KnowledgeEntry),
+                    records.Hits,
+                    knowledge.Hits,
                     parsed is { Words.Count: 1, Phrases.Count: 0 } ? Hosts(searcher, parsed.Words[0].Trim().ToLowerInvariant()) : [],
-                    Group(SearchHitKind.Attachment),
-                    rebuilding);
+                    attachments.Hits,
+                    rebuilding,
+                    records.Counts.Kinds.Sum(c => c.Count),
+                    records.Total,
+                    knowledge.Total,
+                    attachments.Total);
             },
             QuickResults.Empty(rebuilding));
     }

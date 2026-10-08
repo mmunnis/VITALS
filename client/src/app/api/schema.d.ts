@@ -823,7 +823,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. */
+        /** The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. total is how many hits GET search has for q, and each group's total how many it has. */
         get: operations["QuickSearch"];
         put?: never;
         post?: never;
@@ -1304,6 +1304,14 @@ export interface components {
             hosts: components["schemas"]["QuickHostResponse"][];
             attachments: components["schemas"]["SearchHitResponse"][];
             rebuilding: boolean;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            recordsTotal: number;
+            /** Format: int32 */
+            knowledgeTotal: number;
+            /** Format: int32 */
+            attachmentsTotal: number;
         };
         /** @enum {string} */
         RecordKind: "system" | "component";
@@ -1469,6 +1477,7 @@ export interface components {
             attachment: null | components["schemas"]["SearchAttachmentResponse"];
             snippet: string;
             reason: string;
+            context: null | string;
             exact: boolean;
             /** Format: int32 */
             strength: number;
@@ -1496,6 +1505,11 @@ export interface components {
             parentComponentId: null | string;
             parentComponentName: null | string;
             classCode: null | string;
+            type: null | string;
+            owner: null | string;
+            /** Format: uuid */
+            templateId: string;
+            template: null | string;
             isArchived: boolean;
         };
         SearchResponse: {

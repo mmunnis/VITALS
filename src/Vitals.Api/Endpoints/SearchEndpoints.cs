@@ -129,14 +129,18 @@ public static class SearchEndpoints
                         [.. quick.Knowledge.Select(h => SearchHitResponse.From(h, labels))],
                         [.. quick.Hosts.Select(h => new QuickHostResponse(h.Host, SearchHitResponse.From(h.Hit, labels)))],
                         [.. quick.Attachments.Select(h => SearchHitResponse.From(h, labels))],
-                        quick.Rebuilding));
+                        quick.Rebuilding,
+                        quick.Total,
+                        quick.RecordsTotal,
+                        quick.KnowledgeTotal,
+                        quick.AttachmentsTotal));
                 })
             .WithMetadata(new SearchRateLimit())
             .Produces<QuickSearchResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("QuickSearch")
-            .WithSummary("The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out.");
+            .WithSummary("The top bar's quick results: up to 3 systems and components, knowledge entries, hosts (host names and addresses starting with a one-word q) and attachments; archived records are left out. total is how many hits GET search has for q, and each group's total how many it has.");
 
         search.MapPost("/rebuild", async (SearchFeed feed, CancellationToken cancellationToken) =>
                 TypedResults.Accepted((string?)null, new SearchRebuildResponse(await feed.RaiseGenerationAsync(cancellationToken))))

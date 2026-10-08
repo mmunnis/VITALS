@@ -1,4 +1,5 @@
 using Vitals.Core.Search;
+using Vitals.Search.Query;
 using Vitals.Search.Tests.Support;
 
 namespace Vitals.Search.Tests.Query;
@@ -21,6 +22,36 @@ public sealed class QuickTests : IDisposable
         Assert.Empty(quick.Attachments);
         Assert.Empty(quick.Hosts);
         Assert.DoesNotContain(quick.Records, h => h.Document.Record.IsArchived);
+    }
+
+    [Fact]
+    public void Quick_results_count_every_hit_and_each_group()
+    {
+        var quick = _estate.Index.Quick("payroll");
+        var search = _estate.Index.Search(new SearchRequest { Query = "payroll" });
+
+        int Of(params SearchHitKind[] kinds) => _estate.Index.Search(new SearchRequest { Query = "payroll", Kinds = kinds }).Total;
+
+        Assert.Equal(search.Total, quick.Total);
+        Assert.Equal(
+            (Of(SearchHitKind.System, SearchHitKind.Component), Of(SearchHitKind.KnowledgeEntry), Of(SearchHitKind.Attachment)),
+            (quick.RecordsTotal, quick.KnowledgeTotal, quick.AttachmentsTotal));
+        Assert.Equal((2, 1, 0), (quick.RecordsTotal, quick.KnowledgeTotal, quick.AttachmentsTotal));
+        Assert.True(quick.Total > quick.RecordsTotal + quick.KnowledgeTotal);
+        Assert.Equal((0, 0, 0, 0), (QuickResults.Empty(false).Total, QuickResults.Empty(false).RecordsTotal, QuickResults.Empty(false).KnowledgeTotal, QuickResults.Empty(false).AttachmentsTotal));
+    }
+
+    [Fact]
+    public void A_group_counts_past_the_three_it_shows()
+    {
+        using var index = Vitals.Search.Index.SearchIndex.InMemory();
+        var systems = Enumerable.Range(1, 5).Select(i => Docs.System($"Payroll {i}")).ToList();
+        index.Replace([.. systems.Select(s => s.SystemId)], systems.Select(s => Docs.Record(s)));
+        index.Commit(new Vitals.Search.Index.IndexState(Vitals.Search.Index.ISearchIndex.FormatVersion, 0, 0, []));
+
+        var quick = index.Quick("payroll");
+
+        Assert.Equal((3, 5, 5), (quick.Records.Count, quick.RecordsTotal, quick.Total));
     }
 
     [Fact]

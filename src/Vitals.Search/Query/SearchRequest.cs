@@ -75,14 +75,19 @@ public sealed record QuickHost(SearchHit Hit, string Host);
 /// <summary>
 /// The top bar's quick results (sub-project 4 spec 4a, <c>GET search/quick</c>): at most a few of each group, archived
 /// records left out: systems and components, knowledge entries, hosts (host names and addresses that start with a
-/// one-word query), and attachments.
+/// one-word query), and attachments. With them, how many hits the query has (what the Search page would show) and how
+/// many each group has, for "See all 27 results" and "3 of 5".
 /// </summary>
 public sealed record QuickResults(
     IReadOnlyList<SearchHit> Records,
     IReadOnlyList<SearchHit> Knowledge,
     IReadOnlyList<QuickHost> Hosts,
     IReadOnlyList<SearchHit> Attachments,
-    bool Rebuilding)
+    bool Rebuilding,
+    int Total,
+    int RecordsTotal,
+    int KnowledgeTotal,
+    int AttachmentsTotal)
 {
-    public static QuickResults Empty(bool rebuilding) => new([], [], [], [], rebuilding);
+    public static QuickResults Empty(bool rebuilding) => new([], [], [], [], rebuilding, 0, 0, 0, 0);
 }
