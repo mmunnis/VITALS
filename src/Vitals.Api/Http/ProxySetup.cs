@@ -7,8 +7,9 @@ namespace Vitals.Api.Http;
 /// <summary>
 /// Proxy: the load balancers or reverse proxies in front of VITALS (the multi-server spec, 3.6), whose
 /// <c>X-Forwarded-For</c> and <c>X-Forwarded-Proto</c> are believed: by address (<see cref="KnownProxies"/>) or by
-/// network in CIDR form (<see cref="KnownNetworks"/>). <see cref="ForwardLimit"/> is how many proxies in a row may
-/// have added to the headers (1 unless set).
+/// network in CIDR form (<see cref="KnownNetworks"/>), or every internal address (<see cref="TrustPrivateNetworks"/>),
+/// for installers who don't know or control their load balancers' addresses. <see cref="ForwardLimit"/> is how many
+/// proxies in a row may have added to the headers (1 unless set).
 /// </summary>
 public sealed class ProxySettings
 {
@@ -17,6 +18,13 @@ public sealed class ProxySettings
     public string[] KnownProxies { get; set; } = [];
 
     public string[] KnownNetworks { get; set; } = [];
+
+    /// <summary>
+    /// Believe the headers from any private or loopback address: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16,
+    /// 127.0.0.0/8, fc00::/7 and ::1. In-house load balancers sit on those. Someone already on the internal network who
+    /// can reach a server directly could then claim another address or HTTPS; neither grants access.
+    /// </summary>
+    public bool TrustPrivateNetworks { get; set; }
 
     public int ForwardLimit { get; set; } = 1;
 }
@@ -48,6 +56,11 @@ public static class ProxySetup
         }
 
         var networks = new List<System.Net.IPNetwork>();
+        if (settings.TrustPrivateNetworks)
+        {
+            networks.AddRange(PrivateNetworks);
+        }
+
         foreach (var network in settings.KnownNetworks)
         {
             if (System.Net.IPNetwork.TryParse(network.Trim(), out var parsed))
@@ -95,8 +108,20 @@ public static class ProxySetup
         return services;
     }
 
-    /// <summary>Whether any proxy is listed.</summary>
-    public static bool IsConfigured(IConfiguration configuration) => Read(configuration) is { } settings && (settings.KnownProxies.Length > 0 || settings.KnownNetworks.Length > 0);
+    /// <summary>The networks <see cref="ProxySettings.TrustPrivateNetworks"/> trusts.</summary>
+    public static IReadOnlyList<System.Net.IPNetwork> PrivateNetworks { get; } =
+    [
+        System.Net.IPNetwork.Parse("10.0.0.0/8"),
+        System.Net.IPNetwork.Parse("172.16.0.0/12"),
+        System.Net.IPNetwork.Parse("192.168.0.0/16"),
+        System.Net.IPNetwork.Parse("127.0.0.0/8"),
+        System.Net.IPNetwork.Parse("fc00::/7"),
+        System.Net.IPNetwork.Parse("::1/128"),
+    ];
+
+    /// <summary>Whether any proxy is trusted: listed, or private networks.</summary>
+    public static bool IsConfigured(IConfiguration configuration) => Read(configuration) is { } settings
+        && (settings.KnownProxies.Length > 0 || settings.KnownNetworks.Length > 0 || settings.TrustPrivateNetworks);
 
     /// <summary>First in the pipeline, so everything after it sees what the proxy saw. Nothing when no proxy is listed.</summary>
     public static IApplicationBuilder UseVitalsForwardedHeaders(this WebApplication app)
