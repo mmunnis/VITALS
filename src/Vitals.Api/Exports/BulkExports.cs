@@ -40,6 +40,9 @@ public sealed record BulkExportJob
     /// <summary>Its place in the line of bulk exports, in the order they were handed to the worker (0 until then).</summary>
     public long Ticket { get; init; }
 
+    /// <summary>How many times a worker has taken it; only that attempt may change it or store its file.</summary>
+    public int Attempt { get; init; }
+
     /// <summary>How many systems it exports (known once it runs).</summary>
     public int Total { get; init; }
 
