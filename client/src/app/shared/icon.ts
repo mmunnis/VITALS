@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 export type IconName =
-  | 'alert' | 'archive' | 'arrow' | 'bold' | 'book' | 'cal' | 'cert' | 'check' | 'chev' | 'chevl' | 'clock' | 'code' | 'copy' | 'dash'
+  | 'ack' | 'alert' | 'archive' | 'arrow' | 'bell' | 'bold' | 'book' | 'cal' | 'cert' | 'check' | 'chev' | 'chevl' | 'clock' | 'code' | 'copy' | 'dash'
   | 'db' | 'dn' | 'down' | 'download' | 'edit' | 'export' | 'ext' | 'eye' | 'eyeoff' | 'file' | 'filter' | 'history' | 'image'
-  | 'info' | 'italic' | 'key' | 'layers' | 'link' | 'list' | 'lock' | 'logout' | 'monitor' | 'moon' | 'olist' | 'palette' | 'paper' | 'plus'
-  | 'retry' | 'search' | 'server' | 'sun' | 'systems' | 'template' | 'trash' | 'unlink' | 'up' | 'upload' | 'user' | 'x' | 'zip';
+  | 'info' | 'italic' | 'key' | 'layers' | 'link' | 'list' | 'lock' | 'log' | 'logout' | 'mail' | 'monitor' | 'moon' | 'olist' | 'palette' | 'paper' | 'plus'
+  | 'retry' | 'search' | 'send' | 'server' | 'sun' | 'systems' | 'template' | 'trash' | 'unlink' | 'up' | 'upload' | 'user' | 'x' | 'zip';
 
 /**
  * An icon from the Direction A samples' symbol set, drawn inline (no sprite file, nothing loaded from elsewhere). It is
@@ -17,9 +17,11 @@ export type IconName =
   template: `
     <svg [attr.class]="classes()" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       @switch (name()) {
+        @case ('ack') { <svg:path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><svg:path d="M9.5 11.5l2 2 3.5-3.5"/> }
         @case ('alert') { <svg:path d="M12 3.5L2.5 20h19z"/><svg:path d="M12 10v4.5M12 17.3v.2"/> }
         @case ('archive') { <svg:rect x="3" y="4" width="18" height="5" rx="1"/><svg:path d="M5 9v11h14V9M10 13h4"/> }
         @case ('arrow') { <svg:path d="M4 12h15M13 6l6 6-6 6"/> }
+        @case ('bell') { <svg:path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><svg:path d="M10 20.5a2 2 0 0 0 4 0"/> }
         @case ('bold') { <svg:path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z"/> }
         @case ('book') { <svg:path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><svg:path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><svg:path d="M9 7h6"/> }
         @case ('cal') { <svg:rect x="3.5" y="5" width="17" height="15" rx="1"/><svg:path d="M3.5 10h17M8 3v4M16 3v4"/> }
@@ -51,7 +53,9 @@ export type IconName =
         @case ('link') { <svg:path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><svg:path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/> }
         @case ('list') { <svg:path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/> }
         @case ('lock') { <svg:rect x="5" y="11" width="14" height="10" rx="1"/><svg:path d="M8 11V7a4 4 0 0 1 8 0v4"/> }
+        @case ('log') { <svg:path d="M6 3h9l4 4v14H6z"/><svg:path d="M9 11h7M9 14.5h7M9 18h4"/> }
         @case ('logout') { <svg:path d="M15 4h4v16h-4"/><svg:path d="M10 8l-4 4 4 4M6 12h11"/> }
+        @case ('mail') { <svg:rect x="3" y="5" width="18" height="14" rx="1"/><svg:path d="M3.5 6l8.5 7 8.5-7"/> }
         @case ('monitor') { <svg:rect x="3" y="4" width="18" height="12" rx="1"/><svg:path d="M8 20h8M12 16v4"/> }
         @case ('moon') { <svg:path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/> }
         @case ('olist') { <svg:path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 14h2.5L4 18h2.5"/> }
@@ -60,6 +64,7 @@ export type IconName =
         @case ('plus') { <svg:path d="M12 5v14M5 12h14"/> }
         @case ('retry') { <svg:path d="M20 12a8 8 0 1 1-2.3-5.7"/><svg:path d="M20 4v5h-5"/> }
         @case ('search') { <svg:circle cx="11" cy="11" r="6.5"/><svg:path d="M20 20l-4.2-4.2"/> }
+        @case ('send') { <svg:path d="M21 3L10 14"/><svg:path d="M21 3l-7 18-4-7-7-4z"/> }
         @case ('server') { <svg:rect x="4" y="4" width="16" height="6" rx="1"/><svg:rect x="4" y="14" width="16" height="6" rx="1"/><svg:path d="M8 7h.01M8 17h.01"/> }
         @case ('sun') { <svg:circle cx="12" cy="12" r="4"/><svg:path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/> }
         @case ('systems') { <svg:rect x="3" y="4" width="18" height="7" rx="1"/><svg:rect x="3" y="13" width="18" height="7" rx="1"/><svg:path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/> }

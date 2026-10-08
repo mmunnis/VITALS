@@ -52,6 +52,25 @@ export type DashboardReviewItem = Schemas['DashboardReviewItem'];
 export type DashboardIncompleteItem = Schemas['DashboardIncompleteItem'];
 export type DashboardGap = Schemas['DashboardGap'];
 export type DashboardRecentItem = Schemas['DashboardRecentItem'];
+export type DashboardReminder = Schemas['DashboardReminder'];
+
+/** Reminders (sub-project 5b): a record's, acknowledging one, the settings and the test email, and the log. */
+export type RecordReminders = Schemas['RecordRemindersResponse'];
+export type Reminder = Schemas['ReminderResponse'];
+export type ReminderEvent = Schemas['ReminderEventResponse'];
+export type ReminderDelivery = Schemas['ReminderDeliveryResponse'];
+export type ReminderPerson = Schemas['ReminderPersonResponse'];
+export type ReminderAcknowledgement = Schemas['ReminderAcknowledgementResponse'];
+export type AcknowledgeReminderRequest = Schemas['AcknowledgeReminderRequest'];
+export type ReminderSettings = Schemas['ReminderSettingsResponse'];
+export type ReminderSettingsRequest = Schemas['ReminderSettingsRequest'];
+export type ReminderStatus = Schemas['ReminderStatusResponse'];
+export type ReminderRun = Schemas['ReminderRunResponse'];
+export type TestEmailResult = Schemas['TestEmailResponse'];
+export type ReminderLog = Schemas['ReminderLogResponse'];
+export type ReminderLogEntry = Schemas['ReminderLogEntryResponse'];
+export type ReminderLogItem = Schemas['ReminderLogItemResponse'];
+export type SmtpSecurity = Schemas['SmtpSecurity'];
 
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';
