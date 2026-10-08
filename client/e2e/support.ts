@@ -72,11 +72,15 @@ export async function openPayrollFeed(page: Page): Promise<void> {
 
 /**
  * Checks the page with axe against WCAG 2.2 A and AA (sub-project 2 spec 7), colour contrast included, once the screen
- * has settled. Reports every violation with the elements it found.
+ * has settled. Reports every violation with the elements it found. `exclude` leaves elements out: a frame sandboxed
+ * without scripts has to be (axe runs inside each frame, and waits for good on one that can run nothing), and is
+ * checked on a page of its own instead.
  */
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(page: Page, exclude: readonly string[] = []): Promise<void> {
   await page.waitForLoadState('networkidle');
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
+  exclude.forEach((selector) => axe.exclude(selector));
+  const results = await axe.analyze();
   expect(results.passes.length, 'axe checked nothing').toBeGreaterThan(0);
   const found = results.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}: ${n.failureSummary}`).join('\n')}`);
   expect(found, found.join('\n\n')).toEqual([]);

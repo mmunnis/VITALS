@@ -127,6 +127,15 @@ public sealed record TestEmailProblem(EmailProblemKind Kind, string Title, strin
 /// <summary>How a test email went: delivered to <see cref="To"/> (the relay accepted it), or the problem in plain words.</summary>
 public sealed record TestEmailResponse(bool Delivered, string To, TestEmailProblem? Problem);
 
+/// <summary>
+/// A reminder email as a run would send it: its subject, HTML part and plain-text part. <see cref="IsExample"/>: nothing
+/// would go to the Administrator now, so it is a made-up example.
+/// </summary>
+public sealed record ReminderPreviewResponse(string Subject, string Html, string Text, bool IsExample)
+{
+    public static ReminderPreviewResponse From(ReminderPreview preview) => new(preview.Email.Subject, preview.Email.Html, preview.Email.Text, preview.IsExample);
+}
+
 /// <summary>Who acknowledged a reminder, when, what they wrote, and the day it is quiet until (null: until it closes).</summary>
 public sealed record ReminderAcknowledgementResponse(string By, DateTime At, string Note, DateOnly? QuietUntil)
 {

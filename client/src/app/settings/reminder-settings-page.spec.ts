@@ -303,6 +303,14 @@ describe('the Reminder settings page', () => {
     expect(await unsaved.canLeave()).toBe(true);
   });
 
+  it('links to what a reminder email looks like', async () => {
+    const { page } = await open();
+
+    const link = page.querySelector('.sside a[href="/settings/reminders/preview"]')!;
+    expect(words(link)).toBe('See what a reminder email looks like');
+    expect(link.parentElement!.textContent!.trim()).toBe('See what a reminder email looks like, in HTML and plain text.');
+  });
+
   it('says when the settings couldn’t be read, and tries again', async () => {
     const fixture = TestBed.createComponent(ReminderSettingsPage);
     http.expectOne(URL).flush(null, { status: 503, statusText: 'Service Unavailable' });

@@ -381,6 +381,66 @@ public sealed class ReminderRunnerTests : RecordTestBase
         Assert.Equal((3, 3), (await db.ReminderItems.CountAsync(i => i.Subject == ReminderSubject.Expiry), await db.ReminderItems.CountAsync(i => i.Subject == ReminderSubject.Review)));
     }
 
+    [Fact]
+    public async Task A_preview_is_the_digest_the_next_run_would_send_the_person_and_sends_and_records_nothing()
+    {
+        await EstateAsync();
+        ReminderPreview preview;
+        await using (var db = Context())
+        {
+            preview = await Runner(db).PreviewAsync(" Dana.Whitfield@Riverton.example ", "Dana Whitfield");
+        }
+
+        await using (var db = Context())
+        {
+            Assert.Equal((0, 0, 0), (await db.ReminderItems.CountAsync(), await db.ReminderDeliveries.CountAsync(), await db.ReminderRuns.CountAsync()));
+        }
+
+        Assert.Empty(_sender.Sent);
+        Assert.Empty(_sender.Relays);
+        Assert.False(preview.IsExample);
+
+        await RunAsync();
+        var sent = _sender.Sent.Single(m => m.To.Address == "dana.whitfield@riverton.example");
+        static string WithoutIds(string text) => System.Text.RegularExpressions.Regex.Replace(text, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "{id}");
+        Assert.Equal(sent.Subject, preview.Email.Subject);
+        Assert.Equal(WithoutIds(sent.TextBody), WithoutIds(preview.Email.Text));
+        Assert.Equal(WithoutIds(sent.HtmlBody), WithoutIds(preview.Email.Html));
+    }
+
+    [Fact]
+    public async Task With_nothing_due_for_the_person_the_preview_is_an_example_in_the_settings_in_force()
+    {
+        await EstateAsync();
+        await RunAsync();
+        var sent = _sender.Sent.Count;
+        await using var db = Context();
+
+        var afterTheRun = await Runner(db).PreviewAsync("dana.whitfield@riverton.example", "Dana Whitfield");
+        var noAddress = await Runner(db, [.. On, ("Reminders:Windows", "60,14"), ("Reminders:OverdueRepeatDays", "5")]).PreviewAsync(null, "Marcus Lee");
+
+        Assert.True(afterTheRun.IsExample);
+        Assert.True(noAddress.IsExample);
+        Assert.Equal("VITALS: 3 things need attention on Harbor HR and Permit Portal", noAddress.Email.Subject);
+        var text = System.Text.RegularExpressions.Regex.Replace(noAddress.Email.Text, "\n +", " ");
+        Assert.StartsWith("VITALS reminders · Saturday, October 3, 2026", text, StringComparison.Ordinal);
+        Assert.Contains("Hello Marcus,", text, StringComparison.Ordinal);
+        Assert.Contains("* Certificate: harbor.riverton.example (TLS)", text, StringComparison.Ordinal);
+        Assert.Contains("This is its 14-day reminder. The next is on the day it", text, StringComparison.Ordinal);
+        Assert.Contains("* Secret: svc_harbor_sftp (Payroll export feed)", text, StringComparison.Ordinal);
+        Assert.Contains("This is its 60-day reminder. The next is at 14 days", text, StringComparison.Ordinal);
+        Assert.Contains("* Review overdue: Permit Portal needs its review", text, StringComparison.Ordinal);
+        Assert.Contains("This repeats every 5 days until someone marks Permit Portal", text, StringComparison.Ordinal);
+        Assert.Contains("https://vitals.riverton.example/systems/", text, StringComparison.Ordinal);
+        Assert.Equal(sent, _sender.Sent.Count);
+        Assert.Empty(await db.ReminderDeliveries.Where(d => d.Email == "marcus.lee@riverton.example").ToListAsync());
+
+        // Without a public address yet, links start with a stand-in, never an empty link.
+        var noPublicAddress = await Runner(db, ("Reminders:Enabled", "false")).PreviewAsync(null, "Marcus Lee");
+        Assert.Contains("Open record: https://vitals.example.org/systems/", noPublicAddress.Email.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"\"", noPublicAddress.Email.Html, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Marcus Lee", "Marcus")]
     [InlineData("HRIS Team", "HRIS Team")]

@@ -67,6 +67,7 @@ export type ReminderSettingsRequest = Schemas['ReminderSettingsRequest'];
 export type ReminderStatus = Schemas['ReminderStatusResponse'];
 export type ReminderRun = Schemas['ReminderRunResponse'];
 export type TestEmailResult = Schemas['TestEmailResponse'];
+export type ReminderPreview = Schemas['ReminderPreviewResponse'];
 export type ReminderLog = Schemas['ReminderLogResponse'];
 export type ReminderLogEntry = Schemas['ReminderLogEntryResponse'];
 export type ReminderLogItem = Schemas['ReminderLogItemResponse'];

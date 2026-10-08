@@ -33,6 +33,13 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'reminder-email',
+    open: async (page) => {
+      await page.goto('/settings/reminders/preview');
+      await expect(page.locator('.mailwin__hdr dd')).toBeVisible();
+    },
+  },
+  {
     name: 'reminders-log',
     open: async (page) => {
       await page.goto('/settings/reminders/log');

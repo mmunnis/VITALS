@@ -1,0 +1,59 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Administration <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>What a reminder email looks like</h1>
+      <p class="page-sub">
+        @if (shown()?.isExample) {
+          One email a day to each system owner and internal support contact with something due, grouped by system. Nothing is sent.
+        } @else {
+          The digest the daily run would send you if it went now, from VITALS as it stands. Nothing is sent.
+        }
+      </p>
+    </div>
+    <div class="actions"><a class="btn" routerLink="/settings/reminders"><app-icon name="bell" />Reminder settings</a></div>
+  </div>
+
+  <div class="notices">
+    @if (failure(); as error) {
+      <section class="notice notice--sm notice--err" aria-labelledby="pv-failed">
+        <div class="notice__k"><app-icon name="alert" /><span class="notice__small">Not made</span></div>
+        <div class="notice__txt">
+          <h2 id="pv-failed" tabindex="-1">The preview couldn’t be made.</h2>
+          <p>{{ error }}</p>
+        </div>
+        <div class="notice__act"><button class="btn btn--sm" type="button" (click)="retry()"><app-icon name="retry" size="xs" />Try again</button></div>
+      </section>
+    }
+    @if (shown()?.isExample) {
+      <section class="notice notice--sm notice--new" aria-labelledby="pv-example">
+        <div class="notice__k"><app-icon name="info" /><span class="notice__small">Example</span></div>
+        <div class="notice__txt">
+          <h2 id="pv-example">An example: nothing is due for you</h2>
+          <p>If the run went now, nothing would go to your account’s address, so this is a made-up digest in the windows and repeat on the Reminder settings page. Its records aren’t real, and its links go nowhere.</p>
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (shown(); as email) {
+    <div class="mailgrid">
+      <section class="mailwin" aria-labelledby="pv-html">
+        <div class="mailwin__strip"><h2 id="pv-html">HTML version</h2>@if (email.isExample) {<span>Example</span>}</div>
+        <dl class="mailwin__hdr">
+          <dt class="label">Subject</dt>
+          <dd>{{ email.subject }}</dd>
+        </dl>
+        <iframe #frame class="mailframe" sandbox="" title="The HTML version of the reminder email"></iframe>
+      </section>
+
+      <section class="mailwin" aria-labelledby="pv-text">
+        <div class="mailwin__strip"><h2 id="pv-text">Plain-text version</h2>@if (email.isExample) {<span>Example</span>}</div>
+        <pre class="plain">{{ email.text }}</pre>
+      </section>
+    </div>
+    <p class="help mailfoot">The email is always light: mail apps don’t follow VITALS’s theme. Its links work from the email, not from this preview.</p>
+  } @else if (!failure()) {
+    <p class="help" role="status">Making the preview…</p>
+  }
+</section>

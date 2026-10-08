@@ -178,6 +178,31 @@ public sealed class ReminderEndpointsTests(VitalsApiFactory factory) : IClassFix
     }
 
     [Fact]
+    public async Task The_preview_is_what_the_next_run_would_send_the_administrator_or_an_example_and_sends_nothing()
+    {
+        var (host, _, _) = await EstateAsync();
+        var admin = await ApiSession.AdminAsync(host);
+        var reader = await (await ApiSession.WithRoleAsync(host, Roles.Reader)).Client.GetAsync("/api/v1/reminders/preview");
+        var editor = await (await ApiSession.WithRoleAsync(host, Roles.Editor)).Client.GetAsync("/api/v1/reminders/preview");
+
+        var example = await (await admin.Client.GetAsync("/api/v1/reminders/preview")).JsonAsync();
+        var me = await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/me");
+        await admin.Client.PutAsJsonAsync($"/api/v1/users/{me!.Id()}", new { displayName = "Dana Whitfield", email = "Dana.Whitfield@riverton.example", roles = new[] { "Administrator" }, isActive = true });
+        var mine = await (await admin.Client.GetAsync("/api/v1/reminders/preview")).JsonAsync();
+
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (reader.StatusCode, editor.StatusCode));
+        Assert.Equal(["html", "isExample", "subject", "text"], example.Select(p => p.Key).Order(StringComparer.Ordinal));
+        Assert.Equal((true, "VITALS: 3 things need attention on Harbor HR and Permit Portal"), (example["isExample"]!.GetValue<bool>(), example["subject"]!.GetValue<string>()));
+        Assert.Equal((false, "VITALS: 1 thing needs attention on Harbor HR"), (mine["isExample"]!.GetValue<bool>(), mine["subject"]!.GetValue<string>()));
+        Assert.StartsWith("VITALS reminders · ", mine["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("\n\nHello,\n", mine["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.StartsWith("<!DOCTYPE html>", mine["html"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(_relay.Messages);
+        Assert.Equal(0, (await (await admin.Client.GetAsync("/api/v1/reminders")).JsonAsync())["total"]!.GetValue<int>());
+        Assert.Null((await (await admin.Client.GetAsync("/api/v1/settings/reminders")).JsonAsync())["status"]!["lastRun"]);
+    }
+
+    [Fact]
     public async Task Editors_acknowledge_a_reminder_readers_see_it_and_it_is_audited()
     {
         var (host, harbor, _) = await EstateAsync();

@@ -214,6 +214,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reminders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a reminder email looks like: the digest a run now would send to the signed-in Administrator's address, from the data as it stands (subject, HTML and plain text), or, when nothing would go to them, a made-up example in the settings in force (isExample). Sends nothing and changes nothing. */
+        get: operations["PreviewReminderEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/antiforgery": {
         parameters: {
             query?: never;
@@ -1801,6 +1818,12 @@ export interface components {
             email: null | string;
             role: components["schemas"]["RecordContactRole"];
         };
+        ReminderPreviewResponse: {
+            subject: string;
+            html: string;
+            text: string;
+            isExample: boolean;
+        };
         ReminderResponse: {
             /** Format: uuid */
             id: null | string;
@@ -2880,6 +2903,44 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewReminderEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderPreviewResponse"];
                 };
             };
             /** @description Unauthorized */

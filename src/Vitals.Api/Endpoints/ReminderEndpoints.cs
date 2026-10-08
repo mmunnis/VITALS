@@ -12,7 +12,7 @@ namespace Vitals.Api.Endpoints;
 
 /// <summary>
 /// Reminders (sub-project 5 spec 3 "5b", 4): a record's reminders for everyone who can read; acknowledging for Editors;
-/// the settings, the test email and the log for Administrators.
+/// the settings, the test email, the log and a preview of the reminder email for Administrators.
 /// </summary>
 public static class ReminderEndpoints
 {
@@ -134,6 +134,14 @@ public static class ReminderEndpoints
             .ProducesValidationProblem()
             .WithName(GetReminderLogName)
             .WithSummary("The Reminders log, newest first: every digest (to whom, how it went, its tries and the problem), acknowledgement and closing in the last days (7, 30, 90 or 365), with the runs of those days. Filters: record (text in a record's or system's name), person (text in an address or a name), state (delivered, notDelivered, acknowledged, closed); page from 1, pageSize 1 to 100 (25 unless set).");
+
+        api.MapGet("/reminders/preview", async (ReminderRunner runner, VitalsDbContext db, ICurrentUser user, CancellationToken cancellationToken) =>
+                TypedResults.Ok(ReminderPreviewResponse.From(await runner.PreviewAsync(await EmailOfAsync(db, user, cancellationToken), user.DisplayName, cancellationToken))))
+            .RequireAuthorization(Policies.CanAdminister)
+            .WithTags("Reminders")
+            .Produces<ReminderPreviewResponse>()
+            .WithName("PreviewReminderEmail")
+            .WithSummary("What a reminder email looks like: the digest a run now would send to the signed-in Administrator's address, from the data as it stands (subject, HTML and plain text), or, when nothing would go to them, a made-up example in the settings in force (isExample). Sends nothing and changes nothing.");
 
         return api;
     }

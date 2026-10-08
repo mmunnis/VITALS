@@ -11,6 +11,9 @@ namespace Vitals.Data.Reminders;
 /// <summary>What a run did: its state, the digests it recorded, delivered and failed, the earlier ones it tried again, and why it stopped.</summary>
 public sealed record ReminderRunResult(ReminderRunState State, int Digests, int Delivered, int Failed, int Retried, string? Problem);
 
+/// <summary>A reminder email as a run would render it, and whether it is a made-up example (nothing would go to the person).</summary>
+public sealed record ReminderPreview(RenderedEmail Email, bool IsExample);
+
 /// <summary>
 /// A day's reminder run (sub-project 5 spec 3 "5b"), on whichever server claims it (<see cref="ClaimAsync"/>: the day's
 /// row in <c>ReminderRuns</c> is unique, and a run whose lease ran out is taken over). <see cref="RunAsync"/>:
@@ -151,14 +154,14 @@ public sealed class ReminderRunner(
         }
     }
 
-    private async Task<bool> RecordOnceAsync(ReminderRunEntity run, Counts counts, CancellationToken cancellationToken)
+    /// <summary>
+    /// What a run plans from and what it plans: the settings in force, the active records, the open items (tracked for a
+    /// run, which changes them; not for a preview), and the plan.
+    /// </summary>
+    private async Task<Planned> PlanAsync(DateOnly today, bool tracked, CancellationToken cancellationToken)
     {
-        counts.Digests = 0;
         var values = (await settings.GetAsync(cancellationToken)).Values;
         var rules = new ReminderRules(values.Windows, values.OverdueRepeatDays);
-        var now = Now;
-        var today = DateOnly.FromDateTime(now);
-
         var records = await db.Records.AsNoTracking()
             .Where(r => !r.IsArchived)
             .Select(r => new RecordFacts(
@@ -181,7 +184,8 @@ public sealed class ReminderRunner(
             .Where(c => active.Contains(c.RecordId))
             .Select(c => new PlannedContact(c.RecordId, c.Role, c.Name, c.Email))
             .ToList();
-        var open = await db.ReminderItems.Where(i => i.OpenKey != null).ToListAsync(cancellationToken);
+        var openItems = db.ReminderItems.Where(i => i.OpenKey != null);
+        var open = await (tracked ? openItems : openItems.AsNoTracking()).ToListAsync(cancellationToken);
         var plan = ReminderPlanner.Plan(
             today,
             rules,
@@ -189,6 +193,15 @@ public sealed class ReminderRunner(
             watches,
             contacts,
             [.. open.Select(i => new PlannedItem(i.Id, i.Subject, i.RecordId, i.FieldKey, i.ItemId, i.DueOn, i.SentWindow, i.SentCount, i.LastSentOn, i.AcknowledgedWindow, i.QuietUntil))]);
+        return new Planned(values, rules, records, open, plan);
+    }
+
+    private async Task<bool> RecordOnceAsync(ReminderRunEntity run, Counts counts, CancellationToken cancellationToken)
+    {
+        counts.Digests = 0;
+        var now = Now;
+        var today = DateOnly.FromDateTime(now);
+        var (values, rules, records, open, plan) = await PlanAsync(today, tracked: true, cancellationToken);
 
         var items = open.ToDictionary(i => i.Id);
         foreach (var closed in plan.Closed)
@@ -208,20 +221,7 @@ public sealed class ReminderRunner(
 
         foreach (var opened in plan.Opened)
         {
-            var item = new ReminderItemEntity
-            {
-                Id = opened.Id,
-                RecordId = opened.RecordId,
-                SystemId = opened.SystemId,
-                Subject = opened.Subject,
-                FieldKey = opened.FieldKey,
-                ItemId = opened.ItemId,
-                Kind = opened.Kind,
-                Name = Text.Truncate(opened.Name, ColumnLengths.ExpiryWatchName),
-                DueOn = opened.DueOn,
-                OpenKey = ReminderItemEntity.KeyOf(opened.Subject, opened.RecordId, opened.FieldKey, opened.ItemId, opened.DueOn),
-                OpenedAt = now,
-            };
+            var item = NewItem(opened, now);
             db.ReminderItems.Add(item);
             items[item.Id] = item;
         }
@@ -242,26 +242,11 @@ public sealed class ReminderRunner(
 
         // A person's earlier digest that hasn't gone yet (the relay was away, or refused it) goes into today's: its
         // reminders still open and not quieted join today's, and it is withdrawn, so nobody gets a pile of old digests.
-        var emails = people.Select(p => p.Key).ToList();
-        var held = await db.ReminderDeliveries.AsNoTracking()
-            .Where(d => (d.State == ReminderDeliveryState.Pending || d.State == ReminderDeliveryState.Failed) && emails.Contains(d.Email))
-            .Select(d => new { d.Id, d.Email })
-            .ToListAsync(cancellationToken);
-        var heldIds = held.Select(d => d.Id).ToList();
-        var heldItems = (await db.ReminderDeliveryItems.AsNoTracking().Where(i => heldIds.Contains(i.DeliveryId)).ToListAsync(cancellationToken)).ToLookup(i => i.DeliveryId);
-        var live = await LiveAsync(heldItems.SelectMany(g => g).Select(i => i.ReminderId), today, cancellationToken);
-        var closedNow = plan.Closed.Select(c => c.Id).ToHashSet();
+        var held = await HeldAsync([.. people.Select(p => p.Key)], plan, today, cancellationToken);
+        var heldIds = held.Ids;
         foreach (var person in people)
         {
-            var dues = person.Select(x => x.Due).ToList();
-            foreach (var earlier in held.Where(d => d.Email == person.Key).SelectMany(d => heldItems[d.Id]))
-            {
-                if (live.Contains(earlier.ReminderId) && !closedNow.Contains(earlier.ReminderId) && dues.All(d => d.ItemId != earlier.ReminderId))
-                {
-                    dues.Add(new DueReminder(earlier.ReminderId, earlier.Window, earlier.Ordinal, [person.First().Recipient]));
-                }
-            }
-
+            var dues = held.Join(person);
             var digest = Digest(LocalToday, today, person.Select(x => x.Recipient.Name).FirstOrDefault(n => n is not null), organization, baseUrl, values.OverdueRepeatDays, rules, cycles, dues, person.Select(x => x.Recipient).ToList(), items, byId);
             var message = DigestRenderer.Render(digest);
             var delivery = new ReminderDeliveryEntity
@@ -317,6 +302,138 @@ public sealed class ReminderRunner(
             plan.Due.Count);
         return true;
     }
+
+    /// <summary>
+    /// The digest a run now would send to <paramref name="email"/>, as it would render it (Reminder settings' "See what a
+    /// reminder email looks like"), from the data as it stands; or, when nothing would go to that address (or there is no
+    /// address), an example made up in the settings in force (<see cref="ReminderPreview.IsExample"/>). Its links start
+    /// with the public address, or <see cref="PreviewBaseUrl"/> until one is set. Changes nothing, sends nothing and
+    /// connects to no relay; whether reminders are on doesn't matter. Review dates are taken as saved (a run first
+    /// recomputes them). An item a run would open has no id yet, so its Acknowledge link names one made up for the preview.
+    /// </summary>
+    public async Task<ReminderPreview> PreviewAsync(string? email, string? name, CancellationToken cancellationToken = default)
+    {
+        var now = Now;
+        var today = DateOnly.FromDateTime(now);
+        var (values, rules, records, open, plan) = await PlanAsync(today, tracked: false, cancellationToken);
+        var cycles = await reviewSchedule.LoadCyclesAsync(cancellationToken);
+        var organization = (await theme.GetAsync(cancellationToken)).Theme.OrganizationName;
+        var baseUrl = values.PublicBaseUrl ?? PreviewBaseUrl;
+        var address = email?.Trim().ToLowerInvariant();
+        var person = plan.Due
+            .SelectMany(d => d.Recipients.Where(r => r.Email == address).Select(r => (Due: d, Recipient: r)))
+            .GroupBy(x => x.Recipient.Email, StringComparer.Ordinal)
+            .SingleOrDefault();
+        if (person is null)
+        {
+            return new ReminderPreview(DigestRenderer.Render(Example(LocalToday, today, GreetingName(name), organization, baseUrl, rules, cycles)), IsExample: true);
+        }
+
+        var items = open.ToDictionary(i => i.Id);
+        foreach (var moved in plan.Moved)
+        {
+            items[moved.Id].DueOn = moved.DueOn;
+        }
+
+        foreach (var opened in plan.Opened)
+        {
+            items[opened.Id] = NewItem(opened, now);
+        }
+
+        var held = await HeldAsync([person.Key], plan, today, cancellationToken);
+        var digest = Digest(LocalToday, today, person.Select(x => x.Recipient.Name).FirstOrDefault(n => n is not null), organization, baseUrl, values.OverdueRepeatDays, rules, cycles, held.Join(person), person.Select(x => x.Recipient).ToList(), items, records.ToDictionary(r => r.Id));
+        return new ReminderPreview(DigestRenderer.Render(digest), IsExample: false);
+    }
+
+    /// <summary>
+    /// The preview's example: an internal support contact on Harbor HR and Permit Portal (the approved sample's), with a
+    /// certificate at the smallest window, a component's secret at the largest and an overdue review, in the windows,
+    /// repeat and review cycle in force.
+    /// </summary>
+    private static Digest Example(DateOnly day, DateOnly today, string? firstName, string? organization, string baseUrl, ReminderRules rules, ReviewCycles cycles)
+    {
+        var ladder = rules.Windows.Where(w => w > 0).OrderDescending().ToList();
+        var (soon, far) = (ladder[^1], ladder[0]);
+        DigestExpiry Expiry(DigestExpiryKind kind, string name, int window)
+        {
+            var next = ReminderPlanner.NextWindow(window, rules.Windows);
+            return new DigestExpiry(kind, name, today.AddDays(window), window, window, next, next is { } n ? today.AddDays(window - n) : null);
+        }
+
+        static Guid Id(int n) => new($"00000000-0000-4000-8000-{n:D12}");
+        var cycle = cycles.DefaultCycleDays;
+        var due = today.AddDays(-9);
+        return new Digest(
+            day,
+            firstName,
+            organization,
+            baseUrl,
+            [
+                new DigestSystem("Harbor HR", null, [
+                    new DigestItem(Id(1), Id(11), "Harbor HR", false, Expiry: Expiry(DigestExpiryKind.Certificate, "harbor.riverton.example (TLS)", soon)),
+                    new DigestItem(Id(2), Id(12), "Payroll export feed", true, Expiry: Expiry(DigestExpiryKind.Secret, "svc_harbor_sftp", far)),
+                ]),
+                new DigestSystem("Permit Portal", null, [
+                    new DigestItem(Id(3), Id(13), "Permit Portal", false, Review: new DigestReview(due, 9, due.AddDays(-cycle), "Jordan Castillo", due.AddDays(-cycle - 30), null, cycle, false, rules.OverdueRepeatDays)),
+                ]),
+            ],
+            [],
+            ["Harbor HR", "Permit Portal"]);
+    }
+
+    /// <summary>Where a preview's links start until the public address is set (reminders can't be turned on without it).</summary>
+    public const string PreviewBaseUrl = "https://vitals.example.org";
+
+    private static ReminderItemEntity NewItem(OpenedItem opened, DateTime now) => new()
+    {
+        Id = opened.Id,
+        RecordId = opened.RecordId,
+        SystemId = opened.SystemId,
+        Subject = opened.Subject,
+        FieldKey = opened.FieldKey,
+        ItemId = opened.ItemId,
+        Kind = opened.Kind,
+        Name = Text.Truncate(opened.Name, ColumnLengths.ExpiryWatchName),
+        DueOn = opened.DueOn,
+        OpenKey = ReminderItemEntity.KeyOf(opened.Subject, opened.RecordId, opened.FieldKey, opened.ItemId, opened.DueOn),
+        OpenedAt = now,
+    };
+
+    /// <summary>These addresses' digests that haven't gone yet (Pending or Failed), and which of their reminders are still live.</summary>
+    private async Task<HeldDigests> HeldAsync(IReadOnlyList<string> emails, ReminderPlan plan, DateOnly today, CancellationToken cancellationToken)
+    {
+        var held = (await db.ReminderDeliveries.AsNoTracking()
+            .Where(d => (d.State == ReminderDeliveryState.Pending || d.State == ReminderDeliveryState.Failed) && emails.Contains(d.Email))
+            .Select(d => new { d.Id, d.Email })
+            .ToListAsync(cancellationToken))
+            .Select(d => (d.Id, d.Email))
+            .ToList();
+        var ids = held.Select(d => d.Id).ToList();
+        var items = (await db.ReminderDeliveryItems.AsNoTracking().Where(i => ids.Contains(i.DeliveryId)).ToListAsync(cancellationToken)).ToLookup(i => i.DeliveryId);
+        var live = await LiveAsync(items.SelectMany(g => g).Select(i => i.ReminderId), today, cancellationToken);
+        return new HeldDigests(ids, held, items, live, plan.Closed.Select(c => c.Id).ToHashSet());
+    }
+
+    /// <summary>A person's earlier digests that haven't gone yet, and which of their reminders are still live and open after the plan.</summary>
+    private sealed record HeldDigests(List<Guid> Ids, List<(Guid Id, string Email)> Deliveries, ILookup<Guid, ReminderDeliveryItemEntity> Items, HashSet<Guid> Live, HashSet<Guid> ClosedNow)
+    {
+        /// <summary>The person's reminders due today, with those of their held digests still live and not already among them.</summary>
+        public List<DueReminder> Join(IGrouping<string, (DueReminder Due, Recipient Recipient)> person)
+        {
+            var dues = person.Select(x => x.Due).ToList();
+            foreach (var earlier in Deliveries.Where(d => d.Email == person.Key).SelectMany(d => Items[d.Id]))
+            {
+                if (Live.Contains(earlier.ReminderId) && !ClosedNow.Contains(earlier.ReminderId) && dues.All(d => d.ItemId != earlier.ReminderId))
+                {
+                    dues.Add(new DueReminder(earlier.ReminderId, earlier.Window, earlier.Ordinal, [person.First().Recipient]));
+                }
+            }
+
+            return dues;
+        }
+    }
+
+    private sealed record Planned(ReminderSettingsValues Values, ReminderRules Rules, List<RecordFacts> Records, List<ReminderItemEntity> Open, ReminderPlan Plan);
 
     /// <summary>The digest one person gets: their items by system (each system's own first, then its components), and why.</summary>
     private static Digest Digest(

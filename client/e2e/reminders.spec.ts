@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 import { type SmtpSink, startSmtpSink } from './smtp-sink';
-import { api, chooseTheme, expectAccessible, setEmail, signIn } from './support';
+import { APP_POLICY, api, chooseTheme, expectAccessible, setEmail, signIn } from './support';
 
 /** The Administrator's own address for the test email (Marcus Lee, as in the samples). */
 const MARCUS = 'marcus.lee@riverton.example';
@@ -175,5 +175,70 @@ test('reminders: an Administrator sets up the relay and tests it, the run emails
     } finally {
       await sink.close();
     }
+  }
+});
+
+test('reminders: an Administrator sees what a reminder email looks like, in HTML and plain text, under the app’s Content-Security-Policy', async ({ page }) => {
+  const refused: string[] = [];
+  page.on('console', (message) => {
+    if (/Content Security Policy/i.test(message.text())) {
+      refused.push(message.text());
+    }
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => console.error(`Content Security Policy: ${event.violatedDirective} ${event.blockedURI}`));
+  });
+  // The page is served with the policy the API puts on it (the dev server sends none); the frame's document inherits it.
+  await page.route(/\/settings\/reminders\/preview$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': APP_POLICY } });
+  });
+
+  try {
+    await signIn(page);
+    await page.goto('/settings/reminders');
+    await page.getByRole('link', { name: 'See what a reminder email looks like' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'What a reminder email looks like' })).toBeVisible();
+
+    // The development administrator has no address, so nothing would go to them: an example, said so.
+    await expect(page.getByRole('heading', { name: 'An example: nothing is due for you' })).toBeVisible();
+    await expect(page.locator('.mailwin__hdr dd')).toHaveText('VITALS: 3 things need attention on Harbor HR and Permit Portal');
+
+    // The HTML version, in a frame that can run nothing, keeps its own look (inline styles, under the policy).
+    const frame = page.locator('iframe.mailframe');
+    await expect(frame).toHaveAttribute('sandbox', '');
+    const email = page.frameLocator('iframe.mailframe');
+    await expect(email.getByText('harbor.riverton.example (TLS)', { exact: true })).toBeVisible();
+    await expect(email.getByText('Hello Administrator,')).toBeVisible();
+    expect(await email.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)).toBe('rgb(230, 233, 236)');
+
+    // The plain-text version beside it.
+    const plain = page.getByRole('region', { name: 'Plain-text version' }).locator('pre');
+    await expect(plain).toContainText('VITALS reminders · ');
+    await expect(plain).toContainText('* Certificate: harbor.riverton.example (TLS)');
+    await expect(plain).toContainText('* Review overdue: Permit Portal needs its review');
+
+    // The page in both themes; the email (always light), which axe can't enter in a frame that runs nothing, on a page of its own.
+    for (const theme of ['Light', 'Dark'] as const) {
+      await chooseTheme(page, theme);
+      await expectAccessible(page, ['iframe.mailframe']);
+    }
+
+    const preview = (await api(page, 'GET', '/reminders/preview')).json as { html: string };
+    const alone = await page.context().newPage();
+    await alone.setContent(preview.html);
+    await expectAccessible(alone);
+    await alone.close();
+
+    // On a phone the two versions stack and nothing scrolls sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(email.getByText('harbor.riverton.example (TLS)', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expectAccessible(page, ['iframe.mailframe']);
+    expect(refused).toEqual([]);
+  } finally {
+    await page.goto('about:blank');
+    const preferences = (await api(page, 'GET', '/me/preferences')).json as Record<string, unknown>;
+    expect((await api(page, 'PUT', '/me/preferences', { ...preferences, theme: 'system' })).status).toBe(200);
   }
 });
