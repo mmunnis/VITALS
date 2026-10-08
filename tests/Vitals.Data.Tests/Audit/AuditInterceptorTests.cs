@@ -221,6 +221,7 @@ public sealed class AuditInterceptorTests : RecordTestBase
             typeof(RecordEntity), // the abstract base: systems and components are audited as themselves
             typeof(CounterEntity), typeof(ExpiryWatchEntity), typeof(FieldIndexEntity), typeof(UserPreferencesEntity), typeof(AuditEventEntity),
             typeof(RecordContactEntity), typeof(MissingFieldEntity), // the dashboard's projections, rebuilt from the record's audited save
+            typeof(ReminderItemEntity), typeof(ReminderDeliveryEntity), typeof(ReminderDeliveryItemEntity), typeof(ReminderRunEntity), // the reminders' own log: acknowledgements are audited
             typeof(AttachmentTextEntity), typeof(SearchChangeEntity), // search's own: the file's upload is audited, and the feed is bookkeeping
             typeof(AttachmentChunkEntity), typeof(BulkExportJobEntity), typeof(BulkExportChunkEntity), // file contents and the line: uploads and bulk exports are audited as themselves
             typeof(DataProtectionKey), // keys that must never be copied anywhere, the audit log included
@@ -258,6 +259,7 @@ public sealed class AuditInterceptorTests : RecordTestBase
                 ["LookupValueEntity"] = "category code id inverseLabel isActive label reviewCycleDays sortOrder",
                 ["AppSettingEntity"] = "key value",
                 ["VitalsUser"] = "displayName email emailConfirmed id isActive lockoutEnabled lockoutEnd password phoneNumber phoneNumberConfirmed twoFactorEnabled userName",
+                ["ReminderAcknowledgementEntity"] = "id note quietUntil recordId reminderId window",
                 ["IdentityUserRole`1"] = "roleId userId",
             },
             recorded);

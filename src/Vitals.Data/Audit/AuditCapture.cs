@@ -68,6 +68,11 @@ internal static class AuditCapture
             _ => null,
             Ignored: [nameof(VitalsUser.NormalizedUserName), nameof(VitalsUser.NormalizedEmail), nameof(VitalsUser.SecurityStamp), nameof(VitalsUser.AccessFailedCount)],
             Redacted: new Dictionary<string, string> { [nameof(VitalsUser.PasswordHash)] = "password" }),
+        [typeof(ReminderAcknowledgementEntity)] = new(
+            AuditEntityTypes.ReminderAcknowledgement,
+            e => Id(e),
+            e => RecordIdOf(e, nameof(ReminderAcknowledgementEntity.RecordId)),
+            Ignored: [nameof(ReminderAcknowledgementEntity.At), nameof(ReminderAcknowledgementEntity.UserId), nameof(ReminderAcknowledgementEntity.UserName)]),
         [typeof(IdentityUserRole<Guid>)] = new(
             AuditEntityTypes.UserRole,
             e => $"{e.Property(nameof(IdentityUserRole<Guid>.UserId)).CurrentValue}/{e.Property(nameof(IdentityUserRole<Guid>.RoleId)).CurrentValue}",

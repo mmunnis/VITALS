@@ -49,7 +49,7 @@ public sealed class AuditService(VitalsDbContext db)
         AuditEntityTypes.System, AuditEntityTypes.Component, AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion,
         AuditEntityTypes.KnowledgeEntry, AuditEntityTypes.Review, AuditEntityTypes.Link, AuditEntityTypes.Attachment,
         AuditEntityTypes.SecretValue, AuditEntityTypes.LookupValue, AuditEntityTypes.Setting, AuditEntityTypes.User,
-        AuditEntityTypes.UserRole, AuditEntityTypes.BulkExport,
+        AuditEntityTypes.UserRole, AuditEntityTypes.BulkExport, AuditEntityTypes.ReminderAcknowledgement,
     ];
 
     /// <summary>The events of one system or component (archived or not), newest first.</summary>

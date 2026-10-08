@@ -83,7 +83,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export), from (inclusive) and to (exclusive), in UTC.
+         * The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport, ReminderAcknowledgement), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export), from (inclusive) and to (exclusive), in UTC.
          * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value).
          */
         get: operations["SearchAudit"];
@@ -2044,7 +2044,7 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
-                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport";
+                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport" | "ReminderAcknowledgement";
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
