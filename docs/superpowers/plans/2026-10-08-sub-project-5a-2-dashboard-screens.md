@@ -3013,11 +3013,11 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** _(branch, base commit, who built it)_
-- **Final counts:** _(the five .NET projects, the client, Playwright; warnings; the initial bundle)_
-- **Divergences:** _(anything done differently from the plans, and why)_
-- **Michael's decisions applied:** _(from "For Michael" below)_
-- **Reviews:** _(none beyond the review while the plans were written, as Michael chose on 2026-10-05)_
+- **Delivery:** `feature/5a-dashboard` from main `89fb438` (after PR #37), built by session vitals-3d from these plans. Plans 1 and 2 are one pull request.
+- **Final counts:** Search 112, Export 191, Core 578, Data 797, Api 888, with 0 warnings. `dotnet build` and `dotnet test` pass with no Node.js on the PATH. The client has 763 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 106 tests. The initial bundle is 546.77 kB of the 550 kB budget, and the dashboard is its own chunk.
+- **Divergences:** none. Commit trailers name the model that wrote each commit, and the migration timestamps differ from the replay, as expected.
+- **Michael's decisions applied:** the spec's §2 decisions and the approved samples (2026-10-08). The items under "For Michael" below were built as the plans decided and are raised in the pull request.
+- **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
 
 ## Next: sub-project 5b (reminders)
 
