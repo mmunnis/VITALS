@@ -8602,7 +8602,11 @@ No script uses eval or new Function.
 
 ## Status at merge (recorded after execution)
 
-- **Delivery:** (filled in by the last commit: the base commit, the final counts, any divergence from this plan.)
+- **Delivery:** `feature/4b-search-screens` from main `c810f73` (after 4a merged as PR #33). The plan was written by session vitals-41, revised for Michael's §9 decisions, and built by this session.
+- **Final counts:** Search 112, Export 191, Core 571, Data 707, Api 820, with 0 warnings. The client has 737 tests, lint is clean, `check:api` is up to date, and the build checks pass within the bundle budget. Playwright passes 103 tests.
+- **Divergences:** none in the code. Commit trailers name the model that wrote each commit. Task 9's screenshot comparison was skipped under Michael's no-sign-off rule (2026-10-05).
+- **Michael's decisions applied:** a host's first label counts as exact only when it contains a digit (confirmed on 2026-10-07); generic empty-page examples; a modal phone sheet; Lucene.NET's licence accepted; the API extras.
+- **Reviews:** none, as Michael chose on 2026-10-05.
 
 ## Next: sub-project 5 (the dashboard and reminders)
 
