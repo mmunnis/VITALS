@@ -117,6 +117,20 @@ export async function addDevelopedVersion2(page: Page): Promise<void> {
   expect(status).toBe(200);
 }
 
+/**
+ * Types a query into the top bar's search box, as a person would: on a phone (700 px or less) the box opens the search
+ * sheet, a modal dialog with a box of its own, which is typed in once it has the focus.
+ */
+export async function quickSearch(page: Page, q: string): Promise<void> {
+  await page.locator('#gq').click();
+  if (page.viewportSize()!.width <= 700) {
+    await expect(page.locator('dialog.gsheet #gq-sheet')).toBeFocused();
+    await page.locator('#gq-sheet').fill(q);
+  } else {
+    await page.locator('#gq').fill(q);
+  }
+}
+
 /** Opens a system's edit page from its record page, as a person would. */
 export async function openEdit(page: Page, name: string): Promise<void> {
   await page.goto('/systems');
