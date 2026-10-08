@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- MailKit (MIT) sends reminder email over SMTP (sub-project 5 spec 3 "5b"). -->
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vitals.Email.Tests" />
+  </ItemGroup>
+</Project>

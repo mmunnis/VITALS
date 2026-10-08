@@ -5,6 +5,7 @@
     <Project Path="src/Vitals.Data.Sqlite/Vitals.Data.Sqlite.csproj" />
     <Project Path="src/Vitals.Data.SqlServer/Vitals.Data.SqlServer.csproj" />
     <Project Path="src/Vitals.Data/Vitals.Data.csproj" />
+    <Project Path="src/Vitals.Email/Vitals.Email.csproj" />
     <Project Path="src/Vitals.Export/Vitals.Export.csproj" />
     <Project Path="src/Vitals.Search/Vitals.Search.csproj" />
   </Folder>
@@ -12,6 +13,7 @@
     <Project Path="tests/Vitals.Api.Tests/Vitals.Api.Tests.csproj" />
     <Project Path="tests/Vitals.Core.Tests/Vitals.Core.Tests.csproj" />
     <Project Path="tests/Vitals.Data.Tests/Vitals.Data.Tests.csproj" />
+    <Project Path="tests/Vitals.Email.Tests/Vitals.Email.Tests.csproj" />
     <Project Path="tests/Vitals.Export.Tests/Vitals.Export.Tests.csproj" />
     <Project Path="tests/Vitals.Search.Tests/Vitals.Search.Tests.csproj" />
   </Folder>
