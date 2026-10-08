@@ -6,21 +6,24 @@ import { AuthService } from '../auth/auth.service';
 import { signInReasons } from '../auth/sign-in-reason';
 import { PreferencesService } from '../preferences/preferences.service';
 import { ThemeSwitch } from '../preferences/theme-switch';
+import { QuickSearch } from '../search/quick-search';
+import { Icon } from '../shared/icon';
 import { Toasts } from '../shared/toasts';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 
 /**
- * The signed-in frame: the rail with the main screens, the top bar with the user, and the current screen. An
+ * The signed-in frame: the rail with the main screens, the top bar with the search box (sub-project 4 spec 4b) and the
+ * user, and the current screen. An
  * Administrator's name is an account menu (sub-project 3 spec 7a, the approved sample export-theme.html) holding the
  * Export theme page and Sign out, until the admin area exists; everyone else has a Sign out button.
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
+  imports: [Icon, QuickSearch, RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'clickedOutside($event)' },
   template: `
-    <div class="app">
+    <div class="app" [class.on-search-page]="onSearchPage()">
       <a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
       <nav class="rail" aria-label="Main">
         <a class="rail__logo" routerLink="/" aria-label="VITALS home">
@@ -48,6 +51,17 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
       </nav>
       <div class="main">
         <header class="topbar">
+          <!-- The search box loads just after the frame, so the first screen's bundle stays inside its budget; until then
+               the same box is drawn, inert. -->
+          @defer (on immediate) {
+            <app-quick-search />
+          } @placeholder {
+            <div class="gsearch" aria-hidden="true">
+              <div class="gsearch__bar">
+                <div class="gsearch__field"><app-icon name="search" /><span class="gsearch__ghost">Search systems, hosts, problems…</span><span class="kbd">/</span></div>
+              </div>
+            </div>
+          }
           <div class="topbar__spacer"></div>
           <app-theme-switch />
           @if (auth.user(); as user) {
@@ -182,6 +196,9 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
     }
     @media (max-width: 520px) {
       .rail__logo .logo-word { display: none; }
+      /* On a phone the search box gets a full-width row of its own under the top bar's controls; on the Search page,
+         which has its own box, it is left out until it opens as a sheet. */
+      .topbar { height: auto; flex-wrap: wrap; row-gap: var(--s-2); padding-top: var(--s-2); padding-bottom: var(--s-3); }
     }
   `,
 })
@@ -206,6 +223,7 @@ export class Shell {
 
   private readonly url = signal(this.router.url);
   protected readonly onThemePage = computed(() => pathOf(this.url()) === '/settings/export-theme');
+  protected readonly onSearchPage = computed(() => pathOf(this.url()) === '/search');
 
   constructor() {
     // A screen change is silent for a screen reader user unless focus moves: put it on the new screen's heading

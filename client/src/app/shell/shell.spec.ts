@@ -27,6 +27,7 @@ describe('Shell', () => {
             children: [
               { path: 'systems', component: Placeholder, data: { heading: 'Systems' } },
               { path: 'knowledge', component: Placeholder, data: { heading: 'Knowledge' } },
+              { path: 'search', component: Placeholder, data: { heading: 'Search' } },
             ],
           },
         ], withComponentInputBinding()),
@@ -54,13 +55,13 @@ describe('Shell', () => {
     const fixture = TestBed.createComponent(Shell);
     await fixture.whenStable();
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar .btn')!.click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar > .btn')!.click();
     await fixture.whenStable();
 
     expect(confirmLeave).toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar .btn')!.disabled).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar > .btn')!.disabled).toBe(false);
   });
 
   it('signs out and goes to the sign-in page, which says the user is signed out', async () => {
@@ -68,7 +69,7 @@ describe('Shell', () => {
     const fixture = TestBed.createComponent(Shell);
     await fixture.whenStable();
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar .btn')!.click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar > .btn')!.click();
     await fixture.whenStable();
 
     expect(signOut).toHaveBeenCalled();
@@ -80,6 +81,23 @@ describe('Shell', () => {
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.topbar app-theme-switch [role="group"]')).not.toBeNull();
+  });
+
+  it('has the search box in the top bar, and says when the Search page is open', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/systems');
+    await harness.fixture.whenStable();
+    const page = harness.fixture.nativeElement as HTMLElement;
+
+    const box = page.querySelector<HTMLInputElement>('.topbar [role="combobox"]')!;
+    expect(page.querySelector(`label[for="${box.id}"]`)?.textContent).toBe('Search VITALS');
+    expect(box.getAttribute('aria-keyshortcuts')).toBe('/ Control+K');
+    expect(page.querySelector('.app')!.classList).not.toContain('on-search-page');
+
+    await harness.navigateByUrl('/search?q=payroll');
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('.app')!.classList).toContain('on-search-page');
   });
 
   it('has a polite region for toasts', async () => {
@@ -109,7 +127,7 @@ describe('Shell', () => {
     const page = fixture.nativeElement as HTMLElement;
 
     expect(page.querySelector('.user__txt')?.getAttribute('aria-hidden')).toBe('true');
-    expect(page.querySelector('.sr-only')?.textContent).toBe('Signed in as Marcus Lee, Editor');
+    expect(page.querySelector('.user .sr-only')?.textContent).toBe('Signed in as Marcus Lee, Editor');
   });
 
   it('starts with a link that skips the rail and moves focus to the screen', async () => {
@@ -158,7 +176,7 @@ describe('Shell', () => {
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(Shell);
     await fixture.whenStable();
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar .btn')!;
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.topbar > .btn')!;
 
     button.click();
     button.click();
