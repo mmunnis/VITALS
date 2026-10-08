@@ -66,6 +66,42 @@ describe('PreferencesService', () => {
     expect(preferences.pageSize('knowledge')).toBe(25);
   });
 
+  it('remembers the dashboard’s Only mine, review threshold and each panel’s page size', async () => {
+    await signIn(marcus, { 'dashboard.mine': true, 'dashboard.reviewThresholdDays': 180, pageSizes: { 'dashboard.review': 10 } });
+
+    expect([preferences.dashboardMine(), preferences.reviewThresholdDays()]).toEqual([true, 180]);
+    expect([preferences.pageSize('dashboard.review', 5), preferences.pageSize('dashboard.expiring', 5)]).toEqual([10, 5]);
+
+    preferences.setDashboardMine(false);
+    preferences.setReviewThresholdDays(0);
+    preferences.setPageSize('dashboard.expiring', 25);
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    const save = http.expectOne({ method: 'PUT', url: '/api/v1/me/preferences' });
+    expect(save.request.body).toEqual({ 'dashboard.mine': false, 'dashboard.reviewThresholdDays': 0, pageSizes: { 'dashboard.review': 10, 'dashboard.expiring': 25 } });
+    save.flush(save.request.body);
+  });
+
+  it('turns a review threshold it can’t use off, and Only mine that isn’t true', async () => {
+    await signIn(marcus, { 'dashboard.mine': 'yes', 'dashboard.reviewThresholdDays': 3651 });
+    expect([preferences.dashboardMine(), preferences.reviewThresholdDays()]).toEqual([false, 0]);
+  });
+
+  it('is ready once the preferences are read, or reading them failed, and not after signing out', async () => {
+    expect(preferences.ready()).toBe(false);
+    await signIn(marcus, {});
+    expect(preferences.ready()).toBe(true);
+
+    user.set(null);
+    TestBed.tick();
+    expect(preferences.ready()).toBe(false);
+
+    user.set(dana);
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url: '/api/v1/me/preferences' }).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(preferences.ready()).toBe(true);
+  });
+
   it('applies a change at once and saves it a moment later, together with the other changes and keys it doesn’t know', async () => {
     await signIn(marcus, { theme: 'system', pageSizes: { knowledge: 10 }, laterClientKey: { x: 1 } });
 

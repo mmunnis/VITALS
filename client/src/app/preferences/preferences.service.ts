@@ -7,8 +7,11 @@ import { AuthService } from '../auth/auth.service';
 
 export type Theme = 'system' | 'light' | 'dark';
 
+/** The dashboard's panels, by their key in `pageSizes` (sub-project 5 spec 3 "5a": `pageSizes.dashboard.*`). */
+export type DashboardPanelKey = 'dashboard.expiring' | 'dashboard.review' | 'dashboard.incomplete' | 'dashboard.recent';
+
 /** The lists whose page size is remembered, by their key in `pageSizes`. */
-export type ListKey = 'systems' | 'knowledge' | 'search';
+export type ListKey = 'systems' | 'knowledge' | 'search' | DashboardPanelKey;
 
 /** A user's preferences as the API stores them: `theme`, `pageSizes` and any key a later client adds. */
 export type Preferences = Record<string, unknown>;
@@ -17,6 +20,9 @@ export type Preferences = Record<string, unknown>;
 export const SAVE_DELAY_MS = 400;
 
 export const DEFAULT_PAGE_SIZE = 25;
+
+/** The longest review threshold the dashboard takes, in days (ten years). */
+export const MAX_REVIEW_THRESHOLD_DAYS = 3650;
 
 /**
  * The signed-in user's preferences (spec 4.5, sub-project 2 spec 4). They are read from `me/preferences` as soon as the
@@ -45,6 +51,12 @@ export class PreferencesService {
     const pageSizes = { ...asObject(server['pageSizes']), ...asObject(local['pageSizes']) };
     return { ...server, ...local, ...(Object.keys(pageSizes).length > 0 ? { pageSizes } : {}) };
   });
+
+  /**
+   * Whether this user's preferences have been read (or reading them failed, so the defaults apply): screens that start
+   * from a preference, such as the dashboard's Only mine, wait for it rather than ask twice.
+   */
+  readonly ready = signal(false);
 
   private loadedFor: string | null = null;
   private loaded = false;
@@ -81,10 +93,22 @@ export class PreferencesService {
     });
   }
 
-  /** The remembered page size of a list, or the default when there is none (or it isn't a usable number). */
-  pageSize(list: ListKey): number {
+  /** The dashboard's "Only mine" (`dashboard.mine`): off unless it was turned on. */
+  readonly dashboardMine = computed(() => this.stored()['dashboard.mine'] === true);
+
+  /**
+   * The dashboard's review threshold (`dashboard.reviewThresholdDays`): records not reviewed in this many days also need
+   * review. 0, off, unless it is a whole number of days from 1 to 3,650.
+   */
+  readonly reviewThresholdDays = computed(() => {
+    const days = this.stored()['dashboard.reviewThresholdDays'];
+    return typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= MAX_REVIEW_THRESHOLD_DAYS ? days : 0;
+  });
+
+  /** The remembered page size of a list, or `fallback` when there is none (or it isn't a usable number). */
+  pageSize(list: ListKey, fallback = DEFAULT_PAGE_SIZE): number {
     const size = asObject(this.stored()['pageSizes'])[list];
-    return typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= 200 ? size : DEFAULT_PAGE_SIZE;
+    return typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= 200 ? size : fallback;
   }
 
   setTheme(theme: Theme): void {
@@ -93,6 +117,15 @@ export class PreferencesService {
 
   setPageSize(list: ListKey, size: number): void {
     this.change({ pageSizes: { ...asObject(this.local()['pageSizes']), [list]: size } });
+  }
+
+  setDashboardMine(on: boolean): void {
+    this.change({ 'dashboard.mine': on });
+  }
+
+  /** 0 turns the threshold off. */
+  setReviewThresholdDays(days: number): void {
+    this.change({ 'dashboard.reviewThresholdDays': days });
   }
 
   /** Reads the signed-in user's preferences. Never fails: without them the defaults apply. */
@@ -112,6 +145,10 @@ export class PreferencesService {
       }
     } catch {
       // The defaults apply; the next save reads them again first.
+    } finally {
+      if (this.loadedFor === user.id) {
+        this.ready.set(true);
+      }
     }
   }
 
@@ -179,6 +216,7 @@ export class PreferencesService {
     this.timer = undefined;
     this.loadedFor = null;
     this.loaded = false;
+    this.ready.set(false);
     this.server.set({});
     this.local.set({});
   }

@@ -44,5 +44,14 @@ export type SearchCounts = Schemas['SearchCountsResponse'];
 export type QuickSearchResponse = Schemas['QuickSearchResponse'];
 export type QuickHost = Schemas['QuickHostResponse'];
 
+/** The dashboard (`GET dashboard`): four panels, each a page of rows with how many there are in all. */
+export type DashboardResponse = Schemas['DashboardResponse'];
+export type DashboardRecordSummary = Schemas['DashboardRecordSummary'];
+export type DashboardExpiringItem = Schemas['DashboardExpiringItem'];
+export type DashboardReviewItem = Schemas['DashboardReviewItem'];
+export type DashboardIncompleteItem = Schemas['DashboardIncompleteItem'];
+export type DashboardGap = Schemas['DashboardGap'];
+export type DashboardRecentItem = Schemas['DashboardRecentItem'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';
