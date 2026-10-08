@@ -109,6 +109,11 @@ export interface ReviewStatus {
       <div class="plate__foot">
         <span class="meta"><app-icon name="history" size="xs" />Last changed {{ changed() }} by {{ r.updatedBy }}</span>
         <span class="meta">
+          @if (reminderTag(); as tag) {
+            <a class="stag stag--link" [class.stag--warn]="!tag.acknowledged" [class.stag--ack]="tag.acknowledged" [routerLink]="[]" fragment="sec-panel-reminders" [attr.aria-label]="(tag.acknowledged ? 'Reminder acknowledged, ' : 'Reminder open, ') + tag.text">
+              <span>{{ tag.acknowledged ? 'Reminder acknowledged' : 'Reminder open' }}</span><span>{{ tag.text }}</span>
+            </a>
+          }
           @let status = review();
           <span class="stag" [class.stag--crit]="status.tone === 'crit'" [class.stag--outline-warn]="status.tone === 'warn'" [class.stag--go]="status.tone === 'go'" [class.stag--quiet]="status.tone === 'quiet'">
             <span>{{ status.label }}</span>
@@ -119,6 +124,12 @@ export interface ReviewStatus {
         </span>
       </div>
     </header>
+  `,
+  styles: `
+    .stag--link { text-decoration: none; }
+    .stag--link:hover { box-shadow: inset 0 calc(-1 * var(--line-2)) 0 currentColor; }
+    .stag--ack { background: var(--c-amber-soft); border-color: var(--c-amber-line); color: var(--c-ink); }
+    .stag--ack > span:first-child::before { content: ''; width: var(--s-2); height: var(--s-2); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); }
   `,
 })
 export class RecordPlate {
@@ -136,6 +147,9 @@ export class RecordPlate {
 
   /** A line under a pinned field, by its key ("Instance MSSQLSERVER, port 1433" under a database's name). */
   readonly pinnedNotes = input<Readonly<Record<string, string>>>({});
+
+  /** The record's soonest reminder still open (or acknowledged), as its tag: it links to the Reminders section. */
+  readonly reminderTag = input<{ readonly acknowledged: boolean; readonly text: string } | null>(null);
 
   /** A system's own class; a component takes its system's. */
   protected readonly classCode = computed(() => (this.record().kind === 'system' ? this.record().classCode : this.system()?.classCode) ?? null);

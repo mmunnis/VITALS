@@ -276,8 +276,8 @@ function deliveryError(delivery: ReminderDelivery): string | null {
   }
 }
 
-/** A reminder's history, oldest first, and (while it is open) when its next reminder goes. */
-export function historyOf(reminder: Reminder, recipients: readonly ReminderPerson[], runAt: string): HistoryRow[] {
+/** A reminder's history, oldest first, and (while it is open) when its next reminder goes, or that reminders are off. */
+export function historyOf(reminder: Reminder, recipients: readonly ReminderPerson[], runAt: string, enabled = true): HistoryRow[] {
   const rows: { at: string; row: HistoryRow }[] = [];
   const expired = reminder.days < 0;
   for (const event of reminder.events) {
@@ -321,7 +321,11 @@ export function historyOf(reminder: Reminder, recipients: readonly ReminderPerso
       tone: 'next',
       to: [],
       who: null,
-      text: n === 0 ? 'Nobody gets it: the record has no owner email or internal support contact with an address.' : `Goes to ${n === 1 ? 'the 1 address' : `the same ${n} addresses`}, unless ${what} first.`,
+      text: !enabled
+        ? 'Reminders are off, so nothing goes until an Administrator turns them on.'
+        : n === 0
+          ? 'Nobody gets it: the record has no owner email or internal support contact with an address.'
+          : `Goes to ${n === 1 ? 'the 1 address' : `the same ${n} addresses`}, unless ${what} first.`,
       note: null,
       errors: [],
     });
@@ -350,7 +354,7 @@ function closedWords(reminder: Reminder, by: string | null): string {
 
 /** The record plate's reminder tag: the soonest open reminder, or the soonest acknowledged one when every open one is. */
 export function plateTag(items: readonly Reminder[]): { readonly acknowledged: boolean; readonly text: string } | null {
-  const live = items.filter((i) => i.id && i.state !== 'closed').sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const live = items.filter((i) => i.state !== 'closed').sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const open = live.find((i) => i.state === 'open');
   const shown = open ?? live[0];
   if (!shown) {
@@ -359,4 +363,30 @@ export function plateTag(items: readonly Reminder[]): { readonly acknowledged: b
 
   const days = shown.subject === 'review' ? `${shown.days} d over` : `${shown.days} d`;
   return { acknowledged: !open, text: `${shortKind(shown)} · ${days}` };
+}
+
+/**
+ * What a certificate or secret on the record page says of its reminder (the samples' "Reminders" line): the last one
+ * sent, or who acknowledged it, and when the next goes; or that a renewal closed it. Null when it has none.
+ */
+export function fieldReminderLine(items: readonly Reminder[], itemId: string | null, today: string): string | null {
+  const mine = itemId ? items.filter((i) => i.itemId === itemId) : [];
+  const live = mine.find((i) => i.state !== 'closed');
+  if (live) {
+    const sentEvent = live.events.filter((e) => e.kind === 'sent').at(-1);
+    const acknowledged = live.state === 'acknowledged' ? live.events.filter((e) => e.kind === 'acknowledged').at(-1) : undefined;
+    const first = acknowledged
+      ? `Acknowledged by ${acknowledged.by}, ${formatShortDay(acknowledged.at.slice(0, 10))} at ${new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(acknowledged.at))}`
+      : sentEvent
+        ? `${sentEvent.window ? `${sentEvent.window}-day reminder` : 'Reminder on the day'} sent ${formatShortDay(sentEvent.at.slice(0, 10))}`
+        : null;
+    const next = live.next
+      ? `${live.next.window ? `the ${live.next.window}-day reminder` : 'the reminder on the day'} goes ${live.next.on === today ? 'today' : formatShortDay(live.next.on)}`
+      : 'its last reminder has gone';
+    const line = [first, next].filter((part): part is string => part !== null).join(' · ');
+    return line.charAt(0).toUpperCase() + line.slice(1);
+  }
+
+  const renewed = mine.filter((i) => i.closed?.reason === 'renewed').sort((a, b) => b.closed!.at.localeCompare(a.closed!.at))[0];
+  return renewed ? `Renewed ${formatShortDay(renewed.closed!.at.slice(0, 10))}, which closed its reminder.` : null;
 }

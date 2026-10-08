@@ -1,8 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { CLOCK } from '../../shared/dates';
+import { CLOCK, isoDay } from '../../shared/dates';
 import { ExpiryTag } from '../../shared/expiry-tag';
+import { fieldReminderLine } from '../../reminders/reminder-view';
 import { Icon } from '../../shared/icon';
 import type { FieldShape } from '../field-type';
+import { RecordContext } from '../record-context';
 import { SecretValue } from '../secret-value';
 import { asArray, asRecord, member, uniqueId } from '../values';
 import { expiresText } from './certificate';
@@ -17,11 +20,13 @@ interface SecretCard {
   readonly expiresOn: string | null;
   readonly expires: string | null;
   readonly hasStoredValue: boolean;
+  readonly reminder: string | null;
 }
 
 /**
  * Secrets as plates: name, used by, location, owner, expiry with its days tag, and the value. The value itself is
- * never part of the record; the plate only knows whether one is stored (SecretValue).
+ * never part of the record; the plate only knows whether one is stored (SecretValue). On a record page it says where its
+ * reminder stands (sub-project 5b).
  */
 @Component({
   selector: 'app-secret-display',
@@ -46,6 +51,9 @@ interface SecretCard {
             @if (secret.expires) {
               <div><dt class="label">Expires</dt><dd>{{ secret.expires }}</dd></div>
             }
+            @if (secret.reminder) {
+              <div class="span-3"><dt class="label">Reminders</dt><dd>{{ secret.reminder }} · <button class="linkbtn" type="button" (click)="seeReminders()">See its reminders</button></dd></div>
+            }
             <div class="span-3">
               <dt class="label">Value</dt>
               <dd>
@@ -68,6 +76,8 @@ interface SecretCard {
 })
 export class SecretDisplay {
   private readonly now = inject(CLOCK);
+  private readonly context = inject(RecordContext, { optional: true });
+  private readonly document = inject(DOCUMENT);
 
   /** One secret, or a list's secrets. */
   readonly value = input<unknown>();
@@ -90,7 +100,15 @@ export class SecretDisplay {
           expiresOn: expiresOn && /^\d{4}-\d{2}-\d{2}$/.test(expiresOn) ? expiresOn : null,
           expires: expiresOn ? expiresText(this.now(), expiresOn) : null,
           hasStoredValue: asRecord(item)?.['hasStoredValue'] === true,
+          reminder: fieldReminderLine(this.context?.reminders?.() ?? [], member(item, 'id'), isoDay(this.now())),
         };
       }),
   );
+
+  /** Goes to the record's Reminders section and its heading. */
+  protected seeReminders(): void {
+    const section = this.document.getElementById('sec-panel-reminders');
+    section?.scrollIntoView?.({ block: 'start' });
+    section?.querySelector<HTMLElement>('.rsec__title')?.focus({ preventScroll: true });
+  }
 }

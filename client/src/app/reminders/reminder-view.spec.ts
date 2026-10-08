@@ -1,5 +1,6 @@
 import {
   acknowledgeWords,
+  fieldReminderLine,
   addDays,
   historyOf,
   kindIcon,
@@ -12,7 +13,7 @@ import {
   when,
   windowAfterAcknowledging,
 } from './reminder-view';
-import { TODAY, acknowledgedEvent, delivered, harborReminders, harborTls, renewedSecret, sent } from './testing';
+import { CERT_ITEM, TODAY, acknowledgedEvent, delivered, harborReminders, harborTls, renewedSecret, sent } from './testing';
 
 const WINDOWS = [90, 30, 7];
 
@@ -167,6 +168,7 @@ describe('a reminder’s history', () => {
       'Not confirmed for ana@riverton.example: the server sending it stopped before the relay answered, so it may have arrived.',
     ]);
     expect(historyOf(reminder, [], '07:00').at(-1)!.text).toBe('Nobody gets it: the record has no owner email or internal support contact with an address.');
+    expect(historyOf(reminder, [], '07:00', false).at(-1)!.text).toBe('Reminders are off, so nothing goes until an Administrator turns them on.');
   });
 });
 
@@ -174,6 +176,20 @@ describe('the record plate’s tag', () => {
   it('shows the soonest open reminder, or an acknowledged one when every open one is', () => {
     expect(plateTag(harborReminders().items)).toEqual({ acknowledged: false, text: 'cert · 12 d' });
     expect(plateTag([harborTls({ state: 'acknowledged' })])).toEqual({ acknowledged: true, text: 'cert · 12 d' });
-    expect(plateTag([renewedSecret(), harborTls({ id: null })])).toBeNull();
+    expect(plateTag([renewedSecret(), harborTls({ id: null })])).toEqual({ acknowledged: false, text: 'cert · 12 d' });
+    expect(plateTag([renewedSecret()])).toBeNull();
+  });
+});
+
+describe('a certificate’s or secret’s reminders line', () => {
+  it('says what went last and when the next goes, who acknowledged it, or that a renewal closed it', () => {
+    const acknowledged = harborTls({ state: 'acknowledged', events: [acknowledgedEvent('2026-10-03T19:32:00Z', 'Marcus Lee', 'Renewal requested.', '2026-10-08', 30)] });
+    const at = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date('2026-10-03T19:32:00Z'));
+
+    expect(fieldReminderLine([harborTls()], CERT_ITEM, TODAY)).toBe('30-day reminder sent Sep 15 · the 7-day reminder goes Oct 8');
+    expect(fieldReminderLine([acknowledged], CERT_ITEM, TODAY)).toBe(`Acknowledged by Marcus Lee, Oct 3 at ${at} · the 7-day reminder goes Oct 8`);
+    expect(fieldReminderLine([harborTls({ id: null, events: [], next: { window: 30, on: TODAY } })], CERT_ITEM, TODAY)).toBe('The 30-day reminder goes today');
+    expect(fieldReminderLine([renewedSecret()], renewedSecret().itemId, TODAY)).toBe('Renewed Sep 22, which closed its reminder.');
+    expect(fieldReminderLine([harborTls()], 'another', TODAY)).toBeNull();
   });
 });

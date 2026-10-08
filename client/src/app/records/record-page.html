@@ -138,7 +138,22 @@
       </div>
     }
 
-    <app-record-plate [record]="r" [system]="parentSystem()" [facts]="facts()" [pinnedNotes]="pinnedNotes()" />
+    <app-acknowledge-dialog (acknowledged)="acknowledged()" />
+
+    @if (linkNotice(); as notice) {
+      <section class="notice" [class.notice--go]="notice.tone === 'go'" [class.notice--new]="notice.tone === 'new'" aria-labelledby="link-title">
+        <div class="notice__k"><span class="notice__slot" aria-hidden="true"><app-icon [name]="notice.icon" size="md" /></span><span class="notice__small">{{ notice.small }}</span></div>
+        <div class="notice__txt">
+          <h2 id="link-title" tabindex="-1">{{ notice.title }}</h2>
+          <p>{{ notice.text }}</p>
+        </div>
+        @if (notice.seeIt) {
+          <div class="notice__act"><a class="btn btn--sm" [routerLink]="[]" fragment="sec-panel-reminders">See its reminders</a></div>
+        }
+      </section>
+    }
+
+    <app-record-plate [record]="r" [system]="parentSystem()" [facts]="facts()" [pinnedNotes]="pinnedNotes()" [reminderTag]="reminderTag()" />
 
     <div class="record">
       <div class="record__main">
@@ -253,6 +268,10 @@
               }
             </div>
           </section>
+        }
+
+        @if (remindersRead(); as reminders) {
+          <app-record-reminders [reminders]="reminders" [number]="remindersNumber()" [name]="r.name" [canEdit]="canEdit() && !r.isArchived" (acknowledge)="acknowledge($event)" />
         }
       </div>
 
