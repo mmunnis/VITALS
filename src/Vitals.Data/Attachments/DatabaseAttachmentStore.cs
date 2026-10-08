@@ -20,9 +20,11 @@ namespace Vitals.Data.Attachments;
 /// stream is read before that context is used for anything else (as every caller does: an upload's checks, a download's
 /// response, an export's copy).</item>
 /// <item>Deleting removes the chunks through the caller's context, so in the caller's transaction when it has one.</item>
+/// <item>Until the one-off move of the files kept on disk before has finished (<see cref="AttachmentMove"/>), a file
+/// not in the database yet is read from that folder (<paramref name="legacy"/>), as it was before.</item>
 /// </list>
 /// </summary>
-public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, ILogger<DatabaseAttachmentStore>? logger = null) : IAttachmentStore
+public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, DiskAttachmentStore? legacy = null, ILogger<DatabaseAttachmentStore>? logger = null) : IAttachmentStore
 {
     /// <summary>The size of every chunk but a file's last.</summary>
     public const int ChunkBytes = 4 * 1024 * 1024;
@@ -33,7 +35,10 @@ public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, ILogger<
     public Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default) =>
         WriteAsync(Guid.CreateVersion7().ToString("N"), content, maxBytes, keep: null, cancellationToken);
 
-    /// <summary>The stored file, open for reading, or null when it is missing (or damaged, which is logged).</summary>
+    /// <summary>
+    /// The stored file, open for reading, or null when it is missing (or damaged, which is logged). While the move of the
+    /// files kept on disk before hasn't finished, a file not in the database yet is read from disk.
+    /// </summary>
     public async Task<Stream?> OpenReadAsync(string storagePath, CancellationToken cancellationToken = default)
     {
         var fileId = IdOf(storagePath);
@@ -45,7 +50,7 @@ public sealed partial class DatabaseAttachmentStore(VitalsDbContext db, ILogger<
             .ToListAsync(cancellationToken);
         if (chunks.Count == 0)
         {
-            return null;
+            return legacy is not null && !await AttachmentMove.IsFinishedAsync(db, cancellationToken) ? legacy.OpenRead(storagePath) : null;
         }
 
         var whole = chunks.Select((c, i) => c.ChunkIndex == i && (c.Length == ChunkBytes || i == chunks.Count - 1)).All(ok => ok);

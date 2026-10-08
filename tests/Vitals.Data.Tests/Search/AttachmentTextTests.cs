@@ -130,13 +130,22 @@ public sealed class AttachmentTextTests : RecordTestBase, IDisposable
     }
 
     [Fact]
-    public async Task The_pass_records_a_file_missing_from_storage()
+    public async Task The_pass_records_a_file_missing_from_storage_once_files_have_moved_into_the_database()
     {
         var system = await CreateSystemAsync();
         var missing = await AddWithoutTextAsync(system.Id, "notes.txt", content: null);
 
+        // Until the move from disk has finished, the file may be on another server's disk: it waits for a later start.
         await using (var db = Context())
         {
+            Assert.Equal(0, await Pass(db).RunAsync());
+        }
+
+        Assert.Empty(await TextOfAsync(missing));
+        await using (var db = Context())
+        {
+            db.Counters.Add(new CounterEntity { Name = AttachmentMove.FinishedCounter, Value = 0 });
+            await db.SaveChangesAsync();
             Assert.Equal(1, await Pass(db).RunAsync());
         }
 

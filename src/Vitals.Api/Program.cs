@@ -31,6 +31,7 @@ if (!BuildTimeDocument.IsGenerating)
 {
     builder.Services.AddHostedService<BulkExportWorker>();
     builder.Services.AddHostedService<BulkExportSweeper>();
+    builder.Services.AddHostedService<AttachmentMoveService>();
 }
 
 var app = builder.Build();

@@ -99,6 +99,14 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
         return new LoadedExportTheme(content is null ? theme with { Logo = null } : theme, content);
     }
 
+    /// <summary>The logos whose files are kept: the theme's, and those uploaded and waiting for a save.</summary>
+    public async Task<IReadOnlyList<ExportThemeLogo>> StoredLogosAsync(CancellationToken cancellationToken = default)
+    {
+        var current = Values(await ReadAsync<StoredTheme>(ThemeKey, cancellationToken)).Logo;
+        var uploads = await db.AppSettings.AsNoTracking().Where(s => s.Key.StartsWith(LogoUploadPrefix)).Select(s => s.Value).ToListAsync(cancellationToken);
+        return [.. uploads.Select(value => Parse<StoredLogo>(value)?.ToLogo()).Prepend(current).OfType<ExportThemeLogo>().DistinctBy(l => l.Id)];
+    }
+
     /// <summary>The current logo, open for reading, or NotFound (logged when the theme has a logo whose file has gone).</summary>
     public async Task<OperationResult<ExportThemeLogoContent>> OpenLogoAsync(CancellationToken cancellationToken = default)
     {

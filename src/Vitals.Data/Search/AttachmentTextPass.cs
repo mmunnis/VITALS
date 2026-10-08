@@ -14,7 +14,9 @@ namespace Vitals.Data.Search;
 /// own: another server running the same pass can't claim it too, and a file whose reading stops VITALS (or never
 /// ends) isn't read again at every start; stopping VITALS while a file is read gives the claim back. The text then
 /// replaces the claim, in one save with its change feed row, so
-/// the index picks it up. A file missing from storage is recorded as Failed with the reason. The attachment deleted
+/// the index picks it up. A file missing from storage is recorded as Failed with the reason, once the move of files
+/// from disk into the database has finished (until then the file may be on another server's disk, so it is left for a
+/// later start, and its claim given back). The attachment deleted
 /// meanwhile makes that one save fail, and the pass goes on. Once every attachment has text it finds nothing to do,
 /// so running it at every start costs one query.
 /// </summary>
@@ -53,6 +55,7 @@ public sealed class AttachmentTextPass(
 
             // A file left Busy (VITALS was reading two others when it came) is claimed by its own row.
             var busy = rows.SingleOrDefault();
+            var busyReason = busy?.Reason;
             var claim = busy ?? new AttachmentTextEntity { AttachmentId = id, Page = 0 };
             (claim.Status, claim.Reason, claim.ExtractedAt) = (ExtractionStatus.Failed, UnfinishedReason, clock.GetUtcNow().UtcDateTime);
             if (busy is null)
@@ -70,7 +73,7 @@ public sealed class AttachmentTextPass(
                 continue;
             }
 
-            ExtractedText text;
+            ExtractedText? text;
             try
             {
                 text = await ReadAsync(attachment, cancellationToken);
@@ -81,6 +84,22 @@ public sealed class AttachmentTextPass(
                 db.AttachmentText.Remove(claim);
                 await db.SaveChangesAsync(CancellationToken.None);
                 throw;
+            }
+
+            if (text is null)
+            {
+                // Not in the database yet, and not on this server's disk: give the file back for a later start.
+                if (busy is null)
+                {
+                    db.AttachmentText.Remove(claim);
+                }
+                else
+                {
+                    (claim.Status, claim.Reason) = (ExtractionStatus.Busy, busyReason);
+                }
+
+                await db.SaveChangesAsync(CancellationToken.None);
+                continue;
             }
 
             var pages = AttachmentTextRows.For(attachment.Id, text, clock.GetUtcNow().UtcDateTime).ToList();
@@ -109,7 +128,8 @@ public sealed class AttachmentTextPass(
         return stored;
     }
 
-    private async Task<ExtractedText> ReadAsync(AttachmentEntity attachment, CancellationToken cancellationToken)
+    /// <summary>The file's text, or null when its file isn't readable here yet (the move from disk hasn't finished).</summary>
+    private async Task<ExtractedText?> ReadAsync(AttachmentEntity attachment, CancellationToken cancellationToken)
     {
         Stream? opened;
         try
@@ -123,6 +143,11 @@ public sealed class AttachmentTextPass(
         }
 
         await using var content = opened;
+        if (content is null && !await AttachmentMove.IsFinishedAsync(db, cancellationToken))
+        {
+            return null;
+        }
+
         if (content is null)
         {
             logger.LogWarning("The file of attachment {AttachmentId} ({StoragePath}) is missing from storage, so its text can't be read.", attachment.Id, attachment.StoragePath);

@@ -42,6 +42,9 @@ public sealed partial class DiskAttachmentStore(IOptions<StorageOptions> options
     /// <summary>The folder, as an absolute path.</summary>
     public string Root => Path.GetFullPath(options.Value.AttachmentsPath);
 
+    /// <summary>Whether the folder is on this server and holds anything.</summary>
+    public bool HasFiles => Directory.Exists(Root) && Directory.EnumerateFileSystemEntries(Root).Any();
+
     public async Task<StoredFile?> SaveAsync(Stream content, long maxBytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);

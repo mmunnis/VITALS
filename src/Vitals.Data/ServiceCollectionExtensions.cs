@@ -70,7 +70,10 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<UserPreferencesService>();
         services.TryAddScoped<SecretValueService>();
         services.TryAddScoped<AuditService>();
-        services.TryAddScoped<IAttachmentStore, DatabaseAttachmentStore>();
+        services.TryAddSingleton<DiskAttachmentStore>();
+        services.TryAddScoped<DatabaseAttachmentStore>();
+        services.TryAddScoped<IAttachmentStore>(provider => provider.GetRequiredService<DatabaseAttachmentStore>());
+        services.TryAddScoped<AttachmentMove>();
         services.TryAddScoped<AttachmentService>();
         services.TryAddScoped<AttachmentTextPass>();
         services.TryAddScoped<SearchDocumentSource>();
