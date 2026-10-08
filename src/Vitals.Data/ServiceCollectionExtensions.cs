@@ -12,6 +12,7 @@ using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
+using Vitals.Data.Reminders;
 using Vitals.Data.Reviews;
 using Vitals.Data.Search;
 using Vitals.Data.Secrets;
@@ -83,6 +84,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<DashboardService>();
         services.TryAddScoped<DashboardRowsPass>();
+        services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<ReminderSettingsService>(provider, configuration));
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
         return services;

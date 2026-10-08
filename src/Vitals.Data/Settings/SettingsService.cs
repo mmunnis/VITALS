@@ -86,6 +86,11 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         await UpsertAsync(DefaultReviewCycleDaysKey, JsonSerializer.Serialize(values.DefaultReviewCycleDays), cancellationToken);
         await UpsertAsync(ExpiryReminderWindowsKey, JsonSerializer.Serialize(values.ExpiryReminderWindows), cancellationToken);
         Versions.Bump(db, counter);
+        if (!before.ExpiryReminderWindows.SequenceEqual(values.ExpiryReminderWindows))
+        {
+            // The Reminders settings page shows the windows too: a save from a copy read before this one is refused.
+            Versions.Bump(db, await db.Counters.SingleOrDefaultAsync(c => c.Name == Versions.Reminders, cancellationToken) ?? new CounterEntity { Name = Versions.Reminders, Value = 0 });
+        }
         if (!await Versions.SaveAsync(db, Versions.Settings, expectedVersion, cancellationToken))
         {
             return OperationResult<SettingsSnapshot>.Conflict(ChangedMessage, await Versions.ReadAsync(db, Versions.Settings, cancellationToken));
@@ -107,9 +112,10 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
             ? [new FieldError("defaultReviewCycleDays", $"Use a number of days from {LookupService.MinReviewCycleDays} to {LookupService.MaxReviewCycleDays}.")]
             : [];
 
-    private static List<FieldError> WindowErrors(IReadOnlyList<int>? windows)
+    /// <summary>The reminder windows' problems, keyed under <paramref name="name"/> (the Reminders settings page says <c>windows</c>).</summary>
+    internal static List<FieldError> WindowErrors(IReadOnlyList<int>? windows, string name = "expiryReminderWindows")
     {
-        var path = FieldPath.Root("expiryReminderWindows");
+        var path = FieldPath.Root(name);
         if (windows is null || windows.Count == 0)
         {
             return [new FieldError(path, "Add at least one reminder window.")];

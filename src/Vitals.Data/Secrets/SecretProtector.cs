@@ -36,7 +36,25 @@ public sealed class SecretProtector(SecretKeyRing keys)
         }
     }
 
-    public EncryptedSecret Encrypt(string plaintext, Guid recordId, Guid itemId)
+    public EncryptedSecret Encrypt(string plaintext, Guid recordId, Guid itemId) => Encrypt(plaintext, AssociatedData(recordId, itemId));
+
+    /// <summary>
+    /// The plaintext. Throws <see cref="InvalidOperationException"/> when the value's key is not configured, and
+    /// <see cref="CryptographicException"/> when the stored bytes fail their integrity check (changed in the database,
+    /// or copied from another secret).
+    /// </summary>
+    public string Decrypt(EncryptedSecret secret, Guid recordId, Guid itemId) => Decrypt(secret, AssociatedData(recordId, itemId));
+
+    /// <summary>
+    /// Encrypts a setting that must never be stored as it is (the mail relay's password, sub-project 5), bound to its
+    /// setting's key: it decrypts only as that setting, never as a secret value or another setting.
+    /// </summary>
+    public EncryptedSecret EncryptSetting(string plaintext, string settingKey) => Encrypt(plaintext, SettingData(settingKey));
+
+    /// <summary>A setting encrypted by <see cref="EncryptSetting"/>, failing as <see cref="Decrypt(EncryptedSecret, Guid, Guid)"/> does.</summary>
+    public string DecryptSetting(EncryptedSecret secret, string settingKey) => Decrypt(secret, SettingData(settingKey));
+
+    private EncryptedSecret Encrypt(string plaintext, byte[] associatedData)
     {
         ArgumentNullException.ThrowIfNull(plaintext);
         var nonce = RandomNumberGenerator.GetBytes(NonceBytes);
@@ -46,7 +64,7 @@ public sealed class SecretProtector(SecretKeyRing keys)
         try
         {
             using var aes = new AesGcm(keys.Key(keys.ActiveKeyId), TagBytes);
-            aes.Encrypt(nonce, plain, ciphertext, tag, AssociatedData(recordId, itemId));
+            aes.Encrypt(nonce, plain, ciphertext, tag, associatedData);
         }
         finally
         {
@@ -56,12 +74,7 @@ public sealed class SecretProtector(SecretKeyRing keys)
         return new EncryptedSecret(ciphertext, nonce, tag, keys.ActiveKeyId);
     }
 
-    /// <summary>
-    /// The plaintext. Throws <see cref="InvalidOperationException"/> when the value's key is not configured, and
-    /// <see cref="CryptographicException"/> when the stored bytes fail their integrity check (changed in the database,
-    /// or copied from another secret).
-    /// </summary>
-    public string Decrypt(EncryptedSecret secret, Guid recordId, Guid itemId)
+    private string Decrypt(EncryptedSecret secret, byte[] associatedData)
     {
         ArgumentNullException.ThrowIfNull(secret);
         if (secret.Nonce.Length != NonceBytes || secret.Tag.Length != TagBytes)
@@ -74,7 +87,7 @@ public sealed class SecretProtector(SecretKeyRing keys)
         try
         {
             using var aes = new AesGcm(keys.Key(secret.KeyId), TagBytes);
-            aes.Decrypt(secret.Nonce, secret.Ciphertext, secret.Tag, plain, AssociatedData(recordId, itemId));
+            aes.Decrypt(secret.Nonce, secret.Ciphertext, secret.Tag, plain, associatedData);
             return Encoding.UTF8.GetString(plain);
         }
         catch (AuthenticationTagMismatchException)
@@ -88,4 +101,6 @@ public sealed class SecretProtector(SecretKeyRing keys)
     }
 
     private static byte[] AssociatedData(Guid recordId, Guid itemId) => Encoding.ASCII.GetBytes($"vitals-secret-v1:{recordId:N}:{itemId:N}");
+
+    private static byte[] SettingData(string settingKey) => Encoding.UTF8.GetBytes($"vitals-setting-v1:{settingKey}");
 }

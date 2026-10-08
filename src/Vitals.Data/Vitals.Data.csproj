@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vitals.Core\Vitals.Core.csproj" />
+    <ProjectReference Include="..\Vitals.Email\Vitals.Email.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Vitals.Data.Tests" />

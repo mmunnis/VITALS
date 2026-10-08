@@ -150,4 +150,17 @@ public class SecretProtectorTests
         Assert.False(SecretProtector.CanEncode("broken \udc00"));
         Assert.True(SecretProtector.CanEncode("fine 😀 value"));
     }
+
+    [Fact]
+    public void A_setting_decrypts_only_as_the_setting_it_was_encrypted_for()
+    {
+        var protector = Protector("k1", ("k1", K1));
+
+        var encrypted = protector.EncryptSetting("relay-pass-1", "Reminders:SmtpPassword");
+
+        Assert.Equal("relay-pass-1", protector.DecryptSetting(encrypted, "Reminders:SmtpPassword"));
+        Assert.Throws<CryptographicException>(() => protector.DecryptSetting(encrypted, "Reminders:Other"));
+        Assert.Throws<CryptographicException>(() => protector.Decrypt(encrypted, RecordId, ItemId));
+        Assert.Throws<CryptographicException>(() => protector.DecryptSetting(protector.Encrypt("relay-pass-1", RecordId, ItemId), "Reminders:SmtpPassword"));
+    }
 }
