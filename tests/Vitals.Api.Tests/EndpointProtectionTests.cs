@@ -89,6 +89,7 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "GET api/v1/search", Policies.CanRead },
         { "GET api/v1/search/quick", Policies.CanRead },
         { "POST api/v1/search/rebuild", Policies.CanAdminister },
+        { "GET api/v1/dashboard", Policies.CanRead },
     };
 
     [Fact]

@@ -146,6 +146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The dashboard's four panels, each paged on its own (page from 1, pageSize from 1 to 100, 5 unless set), archived records left out, days counted from today's UTC date. Expiring soon: certificates, secrets and watched dates that expire within 90 days or have expired, soonest first. Needs review: records past their review date, most overdue first, then, with reviewThresholdDays (1 to 3,650; 0 or none is off), records not reviewed in that many days or more, oldest first. Incomplete: records with required fields left empty, systems without an owner email and systems with no knowledge entries, most gaps first. Recently updated: the records you changed, latest first, with what changed. mine=true narrows the first three to records whose owner or internal support contact has your account's email (a component counts its system's people too); an account without an email gets everything, and email is null. */
+        get: operations["GetDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/antiforgery": {
         parameters: {
             query?: never;
@@ -1046,6 +1063,112 @@ export interface components {
             roles: string[];
             isActive?: boolean;
         };
+        DashboardExpiringItem: {
+            record: components["schemas"]["DashboardRecordSummary"];
+            fieldKey: string;
+            /** Format: uuid */
+            itemId: null | string;
+            kind: components["schemas"]["WatchKind"];
+            name: string;
+            /** Format: date */
+            expiresOn: string;
+            /** Format: int32 */
+            daysLeft: number;
+            severity: components["schemas"]["ExpirySeverity"];
+            owner: null | string;
+            contact: null | string;
+        };
+        DashboardExpiringPanel: {
+            items: components["schemas"]["DashboardExpiringItem"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        DashboardGap: {
+            kind: components["schemas"]["GapKind"];
+            fieldKey: null | string;
+            label: null | string;
+        };
+        DashboardIncompleteItem: {
+            record: components["schemas"]["DashboardRecordSummary"];
+            gaps: components["schemas"]["DashboardGap"][];
+        };
+        DashboardIncompletePanel: {
+            items: components["schemas"]["DashboardIncompleteItem"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        DashboardRecentItem: {
+            record: components["schemas"]["DashboardRecordSummary"];
+            /** Format: date-time */
+            at: string;
+            change: string;
+        };
+        DashboardRecentPanel: {
+            items: components["schemas"]["DashboardRecentItem"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        DashboardRecordSummary: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: string;
+            systemName: string;
+            classCode: null | string;
+        };
+        DashboardResponse: {
+            /** Format: date */
+            today: string;
+            mine: boolean;
+            email: null | string;
+            /** Format: int32 */
+            systems: number;
+            expiring: components["schemas"]["DashboardExpiringPanel"];
+            review: components["schemas"]["DashboardReviewPanel"];
+            incomplete: components["schemas"]["DashboardIncompletePanel"];
+            recent: components["schemas"]["DashboardRecentPanel"];
+        };
+        DashboardReviewItem: {
+            record: components["schemas"]["DashboardRecordSummary"];
+            owner: null | string;
+            /** Format: date-time */
+            lastReviewedAt: null | string;
+            /** Format: date */
+            countedFrom: string;
+            /** Format: int32 */
+            ageDays: number;
+            /** Format: int32 */
+            cycleDays: number;
+            /** Format: date */
+            nextReviewDue: string;
+            /** Format: int32 */
+            overdueDays: null | number;
+            /** Format: int32 */
+            dueInDays: null | number;
+        };
+        DashboardReviewPanel: {
+            items: components["schemas"]["DashboardReviewItem"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         ExpiringItemResponse: {
             /** Format: uuid */
             recordId: string;
@@ -1058,6 +1181,8 @@ export interface components {
             /** Format: date */
             expiresOn: string;
         };
+        /** @enum {string} */
+        ExpirySeverity: "critical" | "warning" | "upcoming";
         ExportRequest: {
             format?: null | string;
             includeComponents?: boolean;
@@ -1121,6 +1246,8 @@ export interface components {
             isScalar: boolean;
             settingsSchema: components["schemas"]["JsonNode"];
         };
+        /** @enum {string} */
+        GapKind: "required" | "ownerEmail" | "knowledge";
         HealthResponse: {
             status: string;
         };
@@ -2153,6 +2280,64 @@ export interface operations {
                 };
                 content: {
                     "application/schema+json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDashboard: {
+        parameters: {
+            query?: {
+                mine?: boolean;
+                reviewThresholdDays?: number;
+                expiringPage?: number;
+                expiringPageSize?: number;
+                reviewPage?: number;
+                reviewPageSize?: number;
+                incompletePage?: number;
+                incompletePageSize?: number;
+                recentPage?: number;
+                recentPageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Unauthorized */
