@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Sub-project 5 screens</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS sub-project 5: the dashboard and reminders</h1>
+  <p class="lede">The work queue people see when they sign in, and the daily email that goes out when something is about to expire or a review is overdue. All four use Direction A’s tokens unchanged (only new size tokens), the current shell, and Direction A’s approved Dashboard as the starting point. One shape is new: the window ladder, a stepped scale of an item’s reminders (90, 30 and 7 days, then the date) with a lamp on each step. Solid when that reminder went out, amber when someone acknowledged it, dashed when it’s still to come, and a needle for today. It appears wherever someone has to decide whether to acknowledge something.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · / and /dashboard</span>
+      <h2><a href="dashboard.html">Dashboard</a></h2>
+      <p>Direction A’s Work queue, extended. The Only mine switch, and its disabled state when your account has no email. The review threshold (“not reviewed in 180+ days”, saved for you) with each record’s age drawn against its class’s cycle. Incomplete rows that name every gap. Paging and rows per page in each panel. Acknowledge on every expiring and overdue row, and what an acknowledged row looks like.</p>
+      <div class="screens">
+        <a href="dashboard.html#everything">Everything</a>
+        <a href="dashboard.html#mine">Only mine</a>
+        <a href="dashboard.html#no-email">Account with no email</a>
+        <a href="dashboard.html#empty">Nothing to do</a>
+        <a href="dashboard.html#reader">Reader</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /systems/{id}</span>
+      <h2><a href="acknowledge.html">Acknowledge, and a record’s reminders</a></h2>
+      <p>The Acknowledge dialog: the item, its ladder, what acknowledging does, and a required note. Harbor HR’s new Reminders section: who the emails go to, every reminder sent, a delivery that failed and its retry, an acknowledgement, and a reminder that closed when the secret was renewed. Also what the email’s Acknowledge link opens.</p>
+      <div class="screens">
+        <a href="acknowledge.html#record">Record page</a>
+        <a href="acknowledge.html#dialog">Dialog</a>
+        <a href="acknowledge.html#no-note">No note</a>
+        <a href="acknowledge.html#acknowledged">Acknowledged</a>
+        <a href="acknowledge.html#email-link">From the email’s link</a>
+        <a href="acknowledge.html#already">Already handled</a>
+        <a href="acknowledge.html#reader">Reader from the link</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · the email</span>
+      <h2><a href="reminder-email.html">Reminder email</a></h2>
+      <p>One digest per person per run, grouped by system, as Marcus Lee receives it: the HTML part in Direction A’s look (tables and inline styles, safe in Outlook) beside the plain-text part. Each item has its kind, name, date, days left or overdue, Acknowledge and Open record. The footer says why Marcus got it and that external contacts never do.</p>
+      <div class="screens">
+        <a href="reminder-email.html#both">Both versions</a>
+        <a href="reminder-email.html#html">HTML</a>
+        <a href="reminder-email.html#text">Plain text</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 4 · /settings/reminders and /log</span>
+      <h2><a href="reminders-admin.html">Reminder settings and the log</a></h2>
+      <p>For Administrators, from the account menu beside Export theme. Settings: on or off, the mail relay (with a password that is only ever “set” or “not set”), sender, public address, run time, windows as chips, overdue repeat, and Send a test email with its result in plain words. The read-only state when configuration sets the values. The log: digests, failed deliveries with their next try, acknowledgements, filters.</p>
+      <div class="screens">
+        <a href="reminders-admin.html#settings">On</a>
+        <a href="reminders-admin.html#off">Off</a>
+        <a href="reminders-admin.html#test-ok">Test sent</a>
+        <a href="reminders-admin.html#test-unreachable">Can’t reach relay</a>
+        <a href="reminders-admin.html#test-refused">Sign-in refused</a>
+        <a href="reminders-admin.html#config">Set by configuration</a>
+        <a href="reminders-admin.html#menu">Account menu</a>
+        <a href="reminders-admin.html#log">Log</a>
+        <a href="reminders-admin.html#log-failed">Not delivered</a>
+        <a href="reminders-admin.html#log-down">Relay down</a>
+        <a href="reminders-admin.html#log-none">Filtered to nothing</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Signing in on a Monday:</strong> on the dashboard, can you tell what’s urgent, what’s yours (try Only mine) and what someone already dealt with (the acknowledged Keystone certificate)?</li>
+      <li><strong>The ladder:</strong> in the Acknowledge dialog, is it clear which reminders went out, where today falls, and when the item will speak up again?</li>
+      <li><strong>Acknowledge:</strong> click it on a dashboard row or on Harbor HR, try saving without a note, then with one. The row and the record’s history update.</li>
+      <li><strong>The email:</strong> would Marcus know from the first screen what to do, and why Marcus got it? Compare the plain-text part.</li>
+      <li><strong>Settings:</strong> add or remove a window, press Change on the password, and switch between the test results. Look at “Set by configuration”.</li>
+      <li><strong>Phone:</strong> “See it at 390 px” in each sample’s strip. Try light and dark too.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Today in every sample is Saturday, October 3, 2026, and reminders were turned on on Thursday, September 3. Content is the seeded sample data (<code>riverton.example</code>) plus the brief’s other systems (Filestream Imaging, 311 Request Hub, Fleetwise Maintenance, Grants Tracker, GIS Map Services, Courtroom Recording) so the panels have enough rows to page. Marcus Lee is added as an internal support contact on Harbor HR and Permit Portal so Only mine has something to show.</p>
+  </section>
+</main>
+</body>
+</html>
