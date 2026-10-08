@@ -113,7 +113,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var session = await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
         var admin = await ApiSession.AdminAsync(factory);
 
-        var response = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Renamed Reader", roles = new[] { "Editor" }, isActive = true });
+        var response = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Renamed Reader", email = (string?)null, roles = new[] { "Editor" }, isActive = true });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal([Roles.Editor], (await response.Content.ReadFromJsonAsync<UserSummary>())!.Roles);
@@ -123,13 +123,63 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
     }
 
     [Fact]
+    public async Task An_administrator_sets_changes_and_clears_an_accounts_email()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var userName = FactoryExtensions.NewUserName("mail");
+
+        var created = await (await admin.Client.PostAsJsonAsync("/api/v1/users", new { userName, displayName = "Marcus Lee", email = " Marcus.Lee@Riverton.example ", password = VitalsApiFactory.UserPassword, roles = new[] { "Editor" } }))
+            .Content.ReadFromJsonAsync<UserSummary>();
+        var session = await ApiSession.SignInAsync(factory, userName, VitalsApiFactory.UserPassword);
+        var changed = await (await admin.Client.PutAsJsonAsync($"/api/v1/users/{created!.Id}", new { displayName = "Marcus Lee", email = "marcus@riverton.example", roles = new[] { "Editor" }, isActive = true }))
+            .Content.ReadFromJsonAsync<UserSummary>();
+        var cleared = await (await admin.Client.PutAsJsonAsync($"/api/v1/users/{created.Id}", new { displayName = "Marcus Lee", email = " ", roles = new[] { "Editor" }, isActive = true }))
+            .Content.ReadFromJsonAsync<UserSummary>();
+
+        Assert.Equal(("Marcus.Lee@Riverton.example", "marcus@riverton.example", null), (created.Email, changed!.Email, cleared!.Email));
+        Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{created.Id}"))!.Email);
+
+        // Changing the email address doesn't sign the person out.
+        Assert.Equal(HttpStatusCode.OK, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("marcus")]
+    [InlineData("marcus lee@riverton.example")]
+    [InlineData("Marcus <marcus@riverton.example>")]
+    public async Task An_email_that_isnt_one_address_is_refused(string email)
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("bad-mail"), Roles.Reader);
+
+        var created = await admin.Client.PostAsJsonAsync("/api/v1/users", new { userName = FactoryExtensions.NewUserName("bad-mail"), displayName = "Bad Mail", email, password = VitalsApiFactory.UserPassword, roles = new[] { "Reader" } });
+        var updated = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Bad Mail", email, roles = new[] { "Reader" }, isActive = true });
+        var tooLong = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Bad Mail", email = new string('m', 250) + "@riverton.example", roles = new[] { "Reader" }, isActive = true });
+
+        Assert.Equal(["Enter a valid email address."], (await created.ErrorsAsync())["email"]);
+        Assert.Equal(["Enter a valid email address."], (await updated.ErrorsAsync())["email"]);
+        Assert.Equal(["Use at most 256 characters."], (await tooLong.ErrorsAsync())["email"]);
+    }
+
+    [Fact]
+    public async Task An_update_must_say_the_email_even_when_there_is_none()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("no-mail"), Roles.Reader);
+
+        var response = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "No Mail", roles = new[] { "Reader" }, isActive = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task A_deactivated_user_is_signed_out_on_their_next_request()
     {
         var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("leaver"), Roles.Reader);
         var session = await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
         var admin = await ApiSession.AdminAsync(factory);
 
-        var response = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Leaver", roles = new[] { "Reader" }, isActive = false });
+        var response = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Leaver", email = (string?)null, roles = new[] { "Reader" }, isActive = false });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
@@ -142,15 +192,15 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var admin = await ApiSession.AdminAsync(fresh);
         var me = await admin.Client.GetFromJsonAsync<MeResponse>("/api/v1/me");
 
-        var demote = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me!.Id}", new { displayName = "Administrator", roles = new[] { "Editor" }, isActive = true });
-        var deactivate = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me.Id}", new { displayName = "Administrator", roles = new[] { "Administrator" }, isActive = false });
+        var demote = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me!.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Editor" }, isActive = true });
+        var deactivate = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Administrator" }, isActive = false });
 
         Assert.Equal(HttpStatusCode.Conflict, demote.StatusCode);
         Assert.Equal(UserAdministration.LastAdministratorMessage, (await demote.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
         Assert.Equal(HttpStatusCode.Conflict, deactivate.StatusCode);
 
         await fresh.CreateUserAsync("second-admin", Roles.Administrator);
-        var allowed = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me.Id}", new { displayName = "Administrator", roles = new[] { "Editor" }, isActive = true });
+        var allowed = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Editor" }, isActive = true });
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
     }
 
@@ -165,8 +215,8 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var stampBefore = await AdministratorRoleStampAsync(fresh);
 
         var responses = await Task.WhenAll(
-            Task.Run(() => firstSession.Client.PutAsJsonAsync($"/api/v1/users/{second.Id}", new { displayName = "Second", roles = new[] { "Editor" }, isActive = true })),
-            Task.Run(() => secondSession.Client.PutAsJsonAsync($"/api/v1/users/{first!.Id}", new { displayName = "Administrator", roles = new[] { "Editor" }, isActive = true })));
+            Task.Run(() => firstSession.Client.PutAsJsonAsync($"/api/v1/users/{second.Id}", new { displayName = "Second", email = (string?)null, roles = new[] { "Editor" }, isActive = true })),
+            Task.Run(() => secondSession.Client.PutAsJsonAsync($"/api/v1/users/{first!.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Editor" }, isActive = true })));
 
         // The loser is refused by the rule (409), or by its own demotion if that landed before its request began (403).
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
@@ -247,7 +297,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var id = Guid.CreateVersion7();
 
         var get = await admin.Client.GetAsync($"/api/v1/users/{id}");
-        var put = await admin.Client.PutAsJsonAsync($"/api/v1/users/{id}", new { displayName = "Nobody", roles = new[] { "Reader" }, isActive = true });
+        var put = await admin.Client.PutAsJsonAsync($"/api/v1/users/{id}", new { displayName = "Nobody", email = (string?)null, roles = new[] { "Reader" }, isActive = true });
         var reset = await admin.Client.PostAsJsonAsync($"/api/v1/users/{id}/reset-password", new { newPassword = "Brand-New-Pass2" });
 
         foreach (var response in new[] { get, put, reset })

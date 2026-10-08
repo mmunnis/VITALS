@@ -18,6 +18,9 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
 {
     public const int MaxPageSize = 200;
     public const int MaxUserNameLength = 256;
+
+    /// <summary>Identity's own column length for an email address.</summary>
+    public const int MaxEmailLength = 256;
     public const string LastAdministratorMessage = "VITALS needs at least one active administrator. Make another user an administrator first.";
     public const string NotFoundMessage = "This user does not exist.";
     public const string ChangedMessage = "Someone else changed this user. Reload and try again.";
@@ -78,8 +81,9 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         }
 
         var displayName = CheckDisplayName(request.DisplayName, errors);
+        var email = CheckEmail(request.Email, errors);
         var roles = CheckRoles(request.Roles, errors);
-        var user = new VitalsUser(userName) { DisplayName = displayName, IsActive = request.IsActive };
+        var user = new VitalsUser(userName) { DisplayName = displayName, Email = email, IsActive = request.IsActive };
         if (string.IsNullOrEmpty(request.Password))
         {
             errors.Add(new FieldError("password", "Enter a password."));
@@ -138,6 +142,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         ArgumentNullException.ThrowIfNull(request);
         var errors = new List<FieldError>();
         var displayName = CheckDisplayName(request.DisplayName, errors);
+        var email = CheckEmail(request.Email, errors);
         var roles = CheckRoles(request.Roles, errors);
         if (errors.Count > 0)
         {
@@ -168,6 +173,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
 
         var deactivated = user.IsActive && !request.IsActive;
         user.DisplayName = displayName;
+        user.Email = email;
         user.IsActive = request.IsActive;
         var updated = await users.UpdateAsync(user);
         if (!updated.Succeeded)
@@ -257,6 +263,30 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         return displayName;
     }
 
+    /// <summary>
+    /// The account's email address, trimmed, or null when it is empty. Set directly rather than with Identity's
+    /// <c>SetEmailAsync</c>, which would also change the security stamp and so sign the user out everywhere.
+    /// </summary>
+    private static string? CheckEmail(string? value, List<FieldError> errors)
+    {
+        var email = value?.Trim();
+        if (string.IsNullOrEmpty(email))
+        {
+            return null;
+        }
+
+        if (email.Length > MaxEmailLength)
+        {
+            errors.Add(new FieldError("email", $"Use at most {MaxEmailLength} characters."));
+        }
+        else if (!Validators.IsEmail(email))
+        {
+            errors.Add(new FieldError("email", "Enter a valid email address."));
+        }
+
+        return email;
+    }
+
     private static IReadOnlyList<string> CheckRoles(IReadOnlyList<string?>? values, List<FieldError> errors)
     {
         if (values is null || values.Count == 0)
@@ -319,6 +349,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         user.Id,
         user.UserName!,
         user.DisplayName,
+        user.Email,
         Roles.Ordered(roles),
         user.IsActive,
         user.LockoutEnd is { } end && end > time.GetUtcNow() ? end.UtcDateTime : null);

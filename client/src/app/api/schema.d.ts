@@ -259,7 +259,7 @@ export interface paths {
         };
         /** One user. */
         get: operations["GetUser"];
-        /** Changes a user's display name, roles and whether they can sign in. The last active administrator cannot be removed. */
+        /** Changes a user's display name, email address, roles and whether they can sign in. The last active administrator cannot be removed. */
         put: operations["UpdateUser"];
         post?: never;
         delete?: never;
@@ -1041,6 +1041,7 @@ export interface components {
         CreateUserRequest: {
             userName: string;
             displayName: string;
+            email?: null | string;
             password: string;
             roles: string[];
             isActive?: boolean;
@@ -1721,6 +1722,7 @@ export interface components {
         };
         UpdateUserRequest: {
             displayName: string;
+            email: null | string;
             roles: string[];
             isActive: boolean;
         };
@@ -1745,6 +1747,7 @@ export interface components {
             id: string;
             userName: string;
             displayName: string;
+            email: null | string;
             roles: string[];
             isActive: boolean;
             /** Format: date-time */
