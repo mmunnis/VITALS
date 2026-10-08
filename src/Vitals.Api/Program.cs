@@ -26,10 +26,12 @@ builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
-builder.Services.AddSingleton<BulkExports>();
+builder.Services.AddScoped<BulkExportQueue>();
+builder.Services.AddSingleton<BulkExportFiles>();
+builder.Services.AddSingleton<BulkExportWorker>();
 if (!BuildTimeDocument.IsGenerating)
 {
-    builder.Services.AddHostedService<BulkExportWorker>();
+    builder.Services.AddHostedService(services => services.GetRequiredService<BulkExportWorker>());
     builder.Services.AddHostedService<BulkExportSweeper>();
     builder.Services.AddHostedService<AttachmentMoveService>();
 }

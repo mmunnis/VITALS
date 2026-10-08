@@ -142,7 +142,7 @@ public sealed class BulkExportEndpointsTests(SampleDataFactory samples) : IClass
         // Sent once: the file is removed, and the job says so.
         await WaitAsync(async () => State(await JobAsync(reader, id)) == "removed");
         Assert.Equal("downloaded", (await JobAsync(reader, id))["removedBecause"]!.GetValue<string>());
-        Assert.False(File.Exists(samples.Seeded.Services.GetRequiredService<BulkExports>().PathOf(id)));
+        Assert.False(File.Exists(samples.Seeded.Services.GetRequiredService<BulkExportFiles>().PathOf(id)));
         var again = await reader.Client.GetAsync($"/api/v1/exports/bulk/{id}/file");
         Assert.Equal(BulkExportEndpoints.GoneTitle, await again.ProblemTitleAsync(HttpStatusCode.NotFound));
     }
@@ -401,8 +401,9 @@ public sealed class BulkExportEndpointsTests(SampleDataFactory samples) : IClass
         var failed = await FinishedAsync(admin, id);
 
         Assert.Equal(("failed", "system", SampleData.HarborHr), (State(failed), failed["failedBecause"]!.GetValue<string>(), failed["current"]!.GetValue<string>()));
-        var jobs = failing.Services.GetRequiredService<BulkExports>();
-        Assert.False(File.Exists(jobs.PathOf(id)) || File.Exists(jobs.PathOf(id) + ".part"));
+        var files = failing.Services.GetRequiredService<BulkExportFiles>();
+        Assert.False(File.Exists(files.PathOf(id)) || File.Exists(files.ScratchPathOf(id)));
+        Assert.Equal(0, await ChunksAsync(failing, id));
         Assert.Equal(BulkExportEndpoints.FailedTitle, await (await admin.Client.GetAsync($"/api/v1/exports/bulk/{id}/file")).ProblemTitleAsync(HttpStatusCode.NotFound));
         var again = (await StartAsync(admin, new { format = "html" })).Id();
         Assert.Equal("failed", State(await FinishedAsync(admin, again)));
@@ -431,8 +432,9 @@ public sealed class BulkExportEndpointsTests(SampleDataFactory samples) : IClass
         var failed = await FinishedAsync(reader, id);
 
         Assert.Equal(("failed", "size", SampleData.HarborHr), (State(failed), failed["failedBecause"]!.GetValue<string>(), failed["current"]!.GetValue<string>()));
-        var jobs = small.Services.GetRequiredService<BulkExports>();
-        Assert.False(File.Exists(jobs.PathOf(id)) || File.Exists(jobs.PathOf(id) + ".part") || File.Exists(jobs.ScratchPathOf(id)));
+        var files = small.Services.GetRequiredService<BulkExportFiles>();
+        Assert.False(File.Exists(files.PathOf(id)) || File.Exists(files.ScratchPathOf(id)));
+        Assert.Equal(0, await ChunksAsync(small, id));
     }
 
     [Fact]
@@ -457,9 +459,9 @@ public sealed class BulkExportEndpointsTests(SampleDataFactory samples) : IClass
 
         gate.Open();
         Assert.Equal("ready", State(await FinishedAsync(ana, first)));
-        var jobs = slow.Services.GetRequiredService<BulkExports>();
-        await WaitAsync(() => Task.FromResult(jobs.Find(waiting)!.State == BulkExportState.Failed));
-        Assert.Equal((BulkExportState.Failed, BulkExportFailure.Start, 0), (jobs.Find(waiting)!.State, jobs.Find(waiting)!.Failure, jobs.Find(waiting)!.SystemFiles));
+        await WaitAsync(async () => (await FindAsync(slow, waiting)).State == BulkExportState.Failed);
+        var failed = await FindAsync(slow, waiting);
+        Assert.Equal((BulkExportState.Failed, BulkExportFailure.Start, 0), (failed.State, failed.Failure, failed.SystemFiles));
     }
 
     [Fact]
@@ -497,7 +499,19 @@ public sealed class BulkExportEndpointsTests(SampleDataFactory samples) : IClass
         }
 
         await WaitAsync(async () => State(await JobAsync(reader, id)) == "removed");
-        Assert.False(File.Exists(samples.Seeded.Services.GetRequiredService<BulkExports>().PathOf(id)));
+        Assert.False(File.Exists(samples.Seeded.Services.GetRequiredService<BulkExportFiles>().PathOf(id)));
+    }
+
+    private static async Task<BulkExportJob> FindAsync(WebApplicationFactory<Program> host, Guid id)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<BulkExportQueue>().FindAsync(id))!;
+    }
+
+    private static async Task<int> ChunksAsync(WebApplicationFactory<Program> host, Guid id)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<VitalsDbContext>().BulkExportChunks.CountAsync(c => c.JobId == id);
     }
 
     private static async Task<Guid> TemplateOfAsync(WebApplicationFactory<Program> host, Guid record)

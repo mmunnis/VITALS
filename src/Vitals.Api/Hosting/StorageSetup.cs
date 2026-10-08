@@ -87,7 +87,7 @@ public static class StorageSetup
                     Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
                 }
 
-                var foreign = Directory.EnumerateFiles(folder).Select(Path.GetFileName).FirstOrDefault(name => !BulkExports.IsBulkFile(name!) && !IsSystemFile(Path.Combine(folder, name!)));
+                var foreign = Directory.EnumerateFiles(folder).Select(Path.GetFileName).FirstOrDefault(name => !BulkExportFiles.IsBulkFile(name!) && !IsSystemFile(Path.Combine(folder, name!)));
                 if (foreign is not null)
                 {
                     problem = $"VITALS cannot keep bulk exports in {folder}: it holds {foreign}, which isn't a bulk export. {own}";

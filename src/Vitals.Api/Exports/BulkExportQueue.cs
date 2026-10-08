@@ -7,6 +7,84 @@ using Vitals.Data.Entities;
 
 namespace Vitals.Api.Exports;
 
+/// <summary>A system chosen for a bulk export, with the name it had when it was chosen.</summary>
+public sealed record ChosenSystem(Guid Id, string Name);
+
+/// <summary>
+/// A bulk export (sub-project 3 spec 3c, 9): whose it is, when it was asked for, of which systems (the chosen ones, or
+/// every system), and how far it has got, as read from the line (<see cref="BulkExportQueue"/>).
+/// </summary>
+public sealed record BulkExportJob
+{
+    public required Guid Id { get; init; }
+
+    public required ExportFormat Format { get; init; }
+
+    /// <summary>Every system, archived ones too (only when <see cref="Chosen"/> is null).</summary>
+    public required bool IncludeArchived { get; init; }
+
+    /// <summary>The systems the person chose, by name; null for every system (Administrators only).</summary>
+    public required IReadOnlyList<ChosenSystem>? Chosen { get; init; }
+
+    /// <summary>When it was asked for.</summary>
+    public required DateTime StartedAt { get; init; }
+
+    /// <summary>Whose it is: only they see it and download its file.</summary>
+    public required Guid StartedById { get; init; }
+
+    public required string StartedBy { get; init; }
+
+    public BulkExportState State { get; init; } = BulkExportState.Waiting;
+
+    /// <summary>Its place in the line of bulk exports: the order they were asked for.</summary>
+    public long Ticket { get; init; }
+
+    /// <summary>How many times a worker has taken it; only that attempt may change it or store its file.</summary>
+    public int Attempt { get; init; }
+
+    /// <summary>How many systems it exports (known once it runs).</summary>
+    public int Total { get; init; }
+
+    /// <summary>How many systems' files are in the .zip.</summary>
+    public int Done { get; init; }
+
+    /// <summary>The system being exported now, or the one whose file couldn't be made.</summary>
+    public string? Current { get; init; }
+
+    /// <summary>Why it stopped, when it failed.</summary>
+    public BulkExportFailure? Failure { get; init; }
+
+    public DateTime? FinishedAt { get; init; }
+
+    /// <summary>When a ready file is removed if nobody has downloaded it: a day after it was finished.</summary>
+    public DateTime? ExpiresAt { get; init; }
+
+    /// <summary>"vitals-export-2026-10-03.zip".</summary>
+    public string? FileName { get; init; }
+
+    public long? SizeBytes { get; init; }
+
+    /// <summary>How many system files the .zip holds, and the sizes of vitals-export.json and README.txt.</summary>
+    public int SystemFiles { get; init; }
+
+    public long JsonBytes { get; init; }
+
+    public long ReadmeBytes { get; init; }
+
+    /// <summary>Chosen systems deleted before they could be exported, by the names they had when chosen.</summary>
+    public IReadOnlyList<string> NotExported { get; init; } = [];
+
+    public DateTime? RemovedAt { get; init; }
+
+    public BulkExportRemoval? RemovedBecause { get; init; }
+
+    /// <summary>Waiting or running: the one bulk export a person may have at a time.</summary>
+    public bool IsActive => State is BulkExportState.Waiting or BulkExportState.Running;
+}
+
+/// <summary>How a request for a bulk export went: the new job, the person's own job already under way, or a full line.</summary>
+public sealed record BulkExportStart(BulkExportJob? Started, BulkExportJob? Active, bool LineFull);
+
 /// <summary>What a finished bulk export holds, for <see cref="BulkExportQueue.FinishAsync"/>.</summary>
 public sealed record BulkExportFinished(string FileName, long SizeBytes, int SystemFiles, IReadOnlyList<string> NotExported, long JsonBytes, long ReadmeBytes);
 

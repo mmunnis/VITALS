@@ -755,7 +755,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your newest bulk export since VITALS started (waiting, running, ready, failed or removed), or null: what the Systems list shows. Only your own. */
+        /** Your newest bulk export of the last week (waiting, running, ready, failed or removed), or null: what the Systems list shows. Only your own. */
         get: operations["GetLatestBulkExport"];
         put?: never;
         post?: never;
