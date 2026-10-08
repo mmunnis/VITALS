@@ -5,8 +5,9 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Editor } from '@tiptap/core';
-import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordResponse } from '../api/types';
+import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordReminders, RecordResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
+import { TLS_REMINDER, acknowledgedEvent, harborReminders, harborTls } from '../reminders/testing';
 import { Handover } from '../shared/handover';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
@@ -34,12 +35,20 @@ describe('RecordPage: a system', () => {
   });
 
   /** Opens a system's page and answers its four requests. */
-  async function open(url: string, system: RecordResponse = harbor(), entries: KnowledgeEntry[] = HARBOR_ENTRIES, links: RecordLink[] = HARBOR_LINKS, files: Attachment[] = [diagram]): Promise<HTMLElement> {
+  async function open(
+    url: string,
+    system: RecordResponse = harbor(),
+    entries: KnowledgeEntry[] = HARBOR_ENTRIES,
+    links: RecordLink[] = HARBOR_LINKS,
+    files: Attachment[] = [diagram],
+    reminders: RecordReminders = harborReminders(),
+  ): Promise<HTMLElement> {
     void harness.navigateByUrl(url);
     await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(system), { interval: 1 });
     http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush(entries);
     http.expectOne(`/api/v1/records/${HARBOR_ID}/links?includeComponents=true`).flush(links);
     http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush(files);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(reminders);
     await harness.fixture.whenStable();
     return harness.routeNativeElement!;
   }
@@ -55,16 +64,17 @@ describe('RecordPage: a system', () => {
     expect(words(page.querySelector('.plate__grid .cell'))).toBe('ServiceNow CI CI0004127 Harbor HR Production');
     expect(words(page.querySelectorAll('.plate__grid .cell')[4]!)).toBe('Last reviewed Aug 23, 2026 41 days ago by Dana Whitfield');
     expect(words(page.querySelectorAll('.plate__grid .cell')[5]!)).toBe('Next review due Nov 21, 2026 In 49 days · class A, every 90 days');
-    expect(words(page.querySelector('.plate__foot'))).toBe('Last changed 3 days ago by Marcus Lee In cycle 49 days to review');
+    expect(words(page.querySelector('.plate__foot'))).toBe('Last changed 3 days ago by Marcus Lee Reminder open cert · 12 d In cycle 49 days to review');
+    expect(page.querySelector('.plate__foot a.stag')?.getAttribute('href')).toContain('#sec-panel-reminders');
   });
 
   it('shows every section with something in it, numbered, with empty fields offered and record-only fields marked', async () => {
     const page = await open(`/systems/${HARBOR_ID}`);
 
     expect([...page.querySelectorAll('.rsec__title')].map((h) => h.textContent?.trim())).toEqual([
-      'Overview', 'Environments', 'Support contacts', 'Vendor', 'Certificates and secrets', 'Operations', 'Components', 'Links', 'Attachments', 'Common problems and solutions',
+      'Overview', 'Environments', 'Support contacts', 'Vendor', 'Certificates and secrets', 'Operations', 'Components', 'Links', 'Attachments', 'Common problems and solutions', 'Reminders',
     ]);
-    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10']);
+    expect([...page.querySelectorAll('.rsec__no')].map((n) => n.textContent)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11']);
     expect(page.querySelector('#sec-overview .prose .rte')?.innerHTML).toBe('<p>Northwind hosts the application.</p>');
     expect(page.querySelector('#sec-overview')?.textContent).not.toContain('CI0004127');
     expect(page.querySelector('#sec-operations .field--local .local')?.textContent).toBe('This record only');
@@ -86,7 +96,7 @@ describe('RecordPage: a system', () => {
     const page = await open(`/systems/${HARBOR_ID}`);
     const links = [...page.querySelectorAll<HTMLAnchorElement>('.secnav a')];
 
-    expect(links.map((a) => words(a))).toEqual(['Overview', 'Environments 2', 'Support contacts 2', 'Vendor', 'Certificates and secrets 1', 'Operations', 'Components 1', 'Links 2', 'Attachments 1', 'Problems 4']);
+    expect(links.map((a) => words(a))).toEqual(['Overview', 'Environments 2', 'Support contacts 2', 'Vendor', 'Certificates and secrets 1', 'Operations', 'Components 1', 'Links 2', 'Attachments 1', 'Problems 4', 'Reminders 1']);
     expect(links[3]!.getAttribute('href')).toBe(`/systems/${HARBOR_ID}#sec-vendor`);
   });
 
@@ -143,6 +153,7 @@ describe('RecordPage: a system', () => {
     await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor()), { interval: 1 });
     http.expectOne(`/api/v1/records/${HARBOR_ID}/links?includeComponents=true`).flush([]);
     http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([]);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(harborReminders({ items: [] }));
     TestBed.tick();
     expect(harness.routeNativeElement?.querySelector('#sec-panel-knowledge')).toBeNull();
     http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush(HARBOR_ENTRIES);
@@ -253,6 +264,7 @@ describe('RecordPage: a component', () => {
     http.expectOne(`/api/v1/records/${FEED_ID}/knowledge-entries?includeComponents=true`).flush([HARBOR_ENTRIES[0]]);
     http.expectOne(`/api/v1/records/${FEED_ID}/links`).flush([]);
     http.expectOne(`/api/v1/records/${FEED_ID}/attachments`).flush([]);
+    http.expectOne(`/api/v1/records/${FEED_ID}/reminders`).flush(harborReminders({ items: [], components: [] }));
     await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor({ components: [...harbor().components, { ...harbor().components[0]!, id: 'sync', name: 'Nightly roster sync' }] })), { interval: 1 });
     await harness.fixture.whenStable();
     return harness.routeNativeElement!;
@@ -659,5 +671,113 @@ describe('RecordPage: database platforms', () => {
     expect(sections).toContain('Required by A Harbor HR and its Payroll export feed');
     expect(sections).toContain('Restore Restore procedure · 2 steps.');
     expect(page.querySelector('#sec-restore .prose .rte')?.innerHTML).toBe('<ol><li>Tell Payroll.</li><li>Restore.</li></ol>');
+  });
+});
+
+describe('RecordPage: reminders', () => {
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const show = vi.fn();
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    supportDialogs();
+    show.mockClear();
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    TestBed.configureTestingModule({ providers: [...recordPageProviders, { provide: AuthService, useValue: { user } }, { provide: ToastService, useValue: { show } }] });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  async function open(url = `/systems/${HARBOR_ID}`, reminders: RecordReminders = harborReminders(), system: RecordResponse = harbor()): Promise<HTMLElement> {
+    void harness.navigateByUrl(url);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(system), { interval: 1 });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(reminders);
+    http.match((r) => r.url.startsWith(`/api/v1/records/${HARBOR_ID}/`)).forEach((r) => r.flush([]));
+    await harness.fixture.whenStable();
+    return harness.routeNativeElement!;
+  }
+
+  it('lists its reminders last: who gets them, each with its ladder and history, and its components’', async () => {
+    const page = await open();
+    const section = page.querySelector<HTMLElement>('#sec-panel-reminders')!;
+
+    expect(words(section.querySelector('.rsec__head'))).toBe('11 Reminders 1 open 1 closed');
+    expect(words(section.querySelector('.rsec__intro'))).toBe(
+      'Emailed each morning at 07:00 to the owner and the internal support contacts with an email: Dana Whitfield, HRIS Team, Priya Raman and Marcus Lee. Northwind Support Desk is an external contact and never gets them.',
+    );
+    const threads = [...section.querySelectorAll('app-reminder-thread')];
+    expect(threads.map((t) => words(t.querySelector('.rthread__title')))).toEqual([
+      'Certificate harbor.riverton.example (TLS) Open 30-day window',
+      'Secret Northwind API client secret Closed renewed Sep 22',
+    ]);
+    expect(words(threads[0]!.querySelector('.rthread__sub'))).toBe('Expires Oct 15, 2026, in 12 days');
+    expect(threads[0]!.querySelectorAll('.ladder__stop')).toHaveLength(4);
+    expect([...threads[0]!.querySelectorAll('.rlog .ev')].map((e) => words(e))).toEqual(['Sent · 90 days', 'Sent · 30 days', 'Sent again', 'Next · 7 days']);
+    expect(words(threads[1]!.querySelector('.rthread__sub'))).toBe('It was due to expire Oct 31, 2026. It now expires Feb 14, 2027.');
+    expect(threads[1]!.querySelector('.ladder')).toBeNull();
+    expect(words(section.querySelector('.rsec__intro--foot'))).toBe('Components keep their own reminders. Payroll export feed has 1 open.');
+  });
+
+  it('acknowledges from its section, and reads its reminders again', async () => {
+    const page = await open();
+    page.querySelector<HTMLButtonElement>('#sec-panel-reminders .rthread__act button')!.click();
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(harborReminders());
+    await harness.fixture.whenStable();
+    const dialog = page.querySelector('app-acknowledge-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+
+    const note = dialog.querySelector<HTMLTextAreaElement>('#ack-note')!;
+    note.value = 'Renewal requested.';
+    note.dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/v1/reminders/acknowledge' }).flush(harborTls({ state: 'acknowledged' }));
+    await vi.waitFor(() => http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(harborReminders({ items: [harborTls({ state: 'acknowledged' })] })));
+    await harness.fixture.whenStable();
+
+    expect(words(page.querySelector('.plate__foot a.stag'))).toBe('Reminder acknowledged cert · 12 d');
+    expect(page.querySelector('.plate__foot a.stag')!.getAttribute('aria-label')).toBe('Reminder acknowledged, cert · 12 d');
+  });
+
+  it('opens Acknowledge from an email’s link for an Editor, and drops the link from the address', async () => {
+    const page = await open(`/systems/${HARBOR_ID}?acknowledge=${TLS_REMINDER}`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(harborReminders()));
+    await harness.fixture.whenStable();
+
+    expect(words(page.querySelector('.notice'))).toBe(
+      'From email Opened from a reminder email The dialog is open for the certificate the email named. Close it to read Harbor HR first; Acknowledge stays in the Reminders section below.',
+    );
+    expect(page.querySelector('app-acknowledge-dialog dialog')?.hasAttribute('open')).toBe(true);
+    expect(TestBed.inject(Router).url).toBe(`/systems/${HARBOR_ID}`);
+  });
+
+  it('says who already acknowledged a reminder an email’s link names', async () => {
+    const acknowledged = harborTls({ state: 'acknowledged', events: [acknowledgedEvent('2026-09-30T14:12:00Z', 'Dana Whitfield', 'PKI request RITM0041877 is in.', '2026-10-08', 30)] });
+    const page = await open(`/systems/${HARBOR_ID}?acknowledge=${TLS_REMINDER}`, harborReminders({ items: [acknowledged] }));
+
+    const at = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date('2026-09-30T14:12:00Z'));
+    expect(words(page.querySelector('.notice'))).toBe(
+      `Done Dana Whitfield already acknowledged this on Sep 30 at ${at} “PKI request RITM0041877 is in.” It stays quiet until the 7-day reminder on Oct 8. Nothing more to do unless the plan changes. See its reminders`,
+    );
+    expect(page.querySelector('app-acknowledge-dialog dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('says an archived record’s reminders close at the next run, rather than opening the dialog', async () => {
+    const page = await open(`/systems/${HARBOR_ID}?acknowledge=${TLS_REMINDER}`, harborReminders(), harbor({ isArchived: true }));
+
+    expect(words(page.querySelector('.notice .notice__txt'))).toBe('Harbor HR is archived Its reminders close at the next run. Restore it to acknowledge them.');
+    expect(page.querySelector('app-acknowledge-dialog dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('tells a Reader that only Editors acknowledge', async () => {
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    const page = await open(`/systems/${HARBOR_ID}?acknowledge=${TLS_REMINDER}`);
+
+    expect(words(page.querySelector('.notice .notice__txt'))).toBe(
+      'Only Editors can acknowledge reminders You can read Harbor HR and its reminders. To record what was done, ask Dana Whitfield, the owner, or an Editor to acknowledge it.',
+    );
+    expect(page.querySelector('#sec-panel-reminders .rthread__act')).toBeNull();
   });
 });

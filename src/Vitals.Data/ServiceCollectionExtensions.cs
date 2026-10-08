@@ -12,6 +12,7 @@ using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
+using Vitals.Data.Reminders;
 using Vitals.Data.Reviews;
 using Vitals.Data.Search;
 using Vitals.Data.Secrets;
@@ -19,6 +20,7 @@ using Vitals.Data.Seeding;
 using Vitals.Data.Settings;
 using Vitals.Data.Templates;
 using Vitals.Data.Users;
+using Vitals.Email;
 
 namespace Vitals.Data;
 
@@ -83,6 +85,11 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<OnCallBuilder>();
         services.TryAddScoped<DashboardService>();
         services.TryAddScoped<DashboardRowsPass>();
+        services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<ReminderSettingsService>(provider, configuration));
+        services.TryAddSingleton<IEmailSender>(_ => new MailKitEmailSender());
+        services.TryAddScoped<ReminderRunner>();
+        services.TryAddScoped<ReminderService>();
+        services.TryAddScoped<ReminderLog>();
         services.TryAddScoped<ReferenceDataSeeder>();
         services.TryAddScoped<SampleDataSeeder>();
         return services;

@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { addDevelopedVersion2, chooseTheme, openCluster, openEdit, openHarbor, openPayrollFeed, quickSearch, signIn } from './support';
 
 /**
- * Pictures of every 2a, 2b, 2c, 3a, 4 and 5a screen, wide and on a phone, light and dark, in e2e-screenshots/, to put
+ * Pictures of every 2a, 2b, 2c, 3a, 4, 5a and 5b screen, wide and on a phone, light and dark, in e2e-screenshots/, to put
  * beside the approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/, sub-project-2c/, sub-project-3/,
  * sub-project-4/ and sub-project-5/. Nothing is compared automatically.
  */
@@ -25,6 +25,27 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   { name: 'system-page', open: openHarbor },
+  {
+    name: 'reminder-settings',
+    open: async (page) => {
+      await page.goto('/settings/reminders');
+      await expect(page.locator('app-reminder-status h2')).toBeVisible();
+    },
+  },
+  {
+    name: 'reminder-email',
+    open: async (page) => {
+      await page.goto('/settings/reminders/preview');
+      await expect(page.locator('.mailwin__hdr dd')).toBeVisible();
+    },
+  },
+  {
+    name: 'reminders-log',
+    open: async (page) => {
+      await page.goto('/settings/reminders/log');
+      await expect(page.locator('.reg__status [role="status"]')).toContainText('last 7 days');
+    },
+  },
   { name: 'component-page', open: openPayrollFeed },
   {
     name: 'knowledge-list',

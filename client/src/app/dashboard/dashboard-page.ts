@@ -4,6 +4,7 @@ import { apiBase, type DashboardResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { type DashboardPanelKey, PreferencesService } from '../preferences/preferences.service';
 import { CreateDialog } from '../records/create-dialog';
+import { AcknowledgeDialog } from '../reminders/acknowledge-dialog';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { loadFailure } from '../shared/problems';
@@ -23,12 +24,13 @@ type Panel = 'expiring' | 'review' | 'incomplete' | 'recent';
  * page size remembered (`pageSizes.dashboard.*`); "Only mine" (remembered as `dashboard.mine`) narrows the first three
  * to the records the person owns or supports, by their account's email, and is turned off, with a note saying why, for
  * an account without one; the review threshold (`dashboard.reviewThresholdDays`) adds records not reviewed in that
- * many days. Each panel keeps showing its last page while the next one loads. Editors get New system and the ways to
- * fill gaps; Readers read.
+ * many days. Each panel keeps showing its last page while the next one loads. Editors get New system, the ways to
+ * fill gaps, and Acknowledge on expiring items and overdue reviews (sub-project 5b: the dashboard asks again once one is
+ * acknowledged); Readers read.
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [CreateDialog, ExpiringPanel, Icon, IncompletePanel, RecentPanel, ReviewPanel],
+  imports: [AcknowledgeDialog, CreateDialog, ExpiringPanel, Icon, IncompletePanel, RecentPanel, ReviewPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-page.html',
   styles: `

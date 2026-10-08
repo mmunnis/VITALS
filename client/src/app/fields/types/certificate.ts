@@ -1,8 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { CLOCK, daysFrom, formatDay } from '../../shared/dates';
+import { CLOCK, daysFrom, formatDay, isoDay } from '../../shared/dates';
 import { ExpiryTag } from '../../shared/expiry-tag';
+import { fieldReminderLine } from '../../reminders/reminder-view';
 import { Icon } from '../../shared/icon';
 import type { FieldShape } from '../field-type';
+import { RecordContext } from '../record-context';
 import { asArray, member, uniqueId } from '../values';
 
 /** "Oct 15, 2026 (12 days)", "Oct 3, 2026 (today)", "Sep 30, 2026 (expired)". A malformed date is shown as it is. */
@@ -24,9 +27,13 @@ interface CertificateCard {
   readonly expiresOn: string | null;
   readonly expires: string | null;
   readonly renewalNotes: string | null;
+  readonly reminder: string | null;
 }
 
-/** Certificates as plates: subject, issuer, thumbprint, where installed, expiry with its days tag, renewal notes. */
+/**
+ * Certificates as plates: subject, issuer, thumbprint, where installed, expiry with its days tag, renewal notes, and on a
+ * record page where its reminder stands (sub-project 5b).
+ */
 @Component({
   selector: 'app-certificate-display',
   imports: [ExpiryTag, Icon],
@@ -53,6 +60,9 @@ interface CertificateCard {
             @if (cert.renewalNotes) {
               <div class="span-3"><dt class="label">Renewal</dt><dd class="pre-line">{{ cert.renewalNotes }}</dd></div>
             }
+            @if (cert.reminder) {
+              <div class="span-3"><dt class="label">Reminders</dt><dd>{{ cert.reminder }} · <button class="linkbtn" type="button" (click)="seeReminders()">See its reminders</button></dd></div>
+            }
           </dl>
         </div>
         @if (cert.expiresOn) {
@@ -65,6 +75,8 @@ interface CertificateCard {
 })
 export class CertificateDisplay {
   private readonly now = inject(CLOCK);
+  private readonly context = inject(RecordContext, { optional: true });
+  private readonly document = inject(DOCUMENT);
 
   /** One certificate, or a list's certificates. */
   readonly value = input<unknown>();
@@ -84,7 +96,15 @@ export class CertificateDisplay {
           expiresOn: expiresOn && /^\d{4}-\d{2}-\d{2}$/.test(expiresOn) ? expiresOn : null,
           expires: expiresOn ? expiresText(this.now(), expiresOn) : null,
           renewalNotes: member(item, 'renewalNotes'),
+          reminder: fieldReminderLine(this.context?.reminders?.() ?? [], member(item, 'id'), isoDay(this.now())),
         };
       }),
   );
+
+  /** Goes to the record's Reminders section and its heading. */
+  protected seeReminders(): void {
+    const section = this.document.getElementById('sec-panel-reminders');
+    section?.scrollIntoView?.({ block: 'start' });
+    section?.querySelector<HTMLElement>('.rsec__title')?.focus({ preventScroll: true });
+  }
 }

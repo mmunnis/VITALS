@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Vitals.Data.Entities;
+using Vitals.Data.Reminders;
 
 namespace Vitals.Data.Reviews;
 
@@ -12,7 +13,7 @@ public sealed record AddedReview(ReviewDetails Review, DateTime LastReviewedAt, 
 /// "Mark as reviewed" (spec 4.5). A review sets the record's <c>LastReviewed*</c> and <c>NextReviewDue</c>, which are
 /// server-owned: the stamp is left alone, so a review never makes someone's open edit fail. A collision with an
 /// editor's save is reloaded and retried once. Archived records cannot be reviewed. The new review and the record's
-/// new dates are audited as Review.
+/// new dates are audited as Review, and the record's overdue review reminder closes with it (sub-project 5b).
 /// </summary>
 public sealed class ReviewService(VitalsDbContext db, ReviewScheduleService reviewSchedule, TimeProvider clock, ICurrentUser user)
 {
@@ -58,6 +59,7 @@ public sealed class ReviewService(VitalsDbContext db, ReviewScheduleService revi
             record.NextReviewDue = cycles.NextReviewDue(record, await reviewSchedule.SystemClassAsync(record, cancellationToken));
             var review = new ReviewEntity { RecordId = recordId, ReviewedAt = now, ReviewedBy = by, Note = trimmed };
             db.Reviews.Add(review);
+            await ReminderService.CloseForReviewAsync(db, recordId, by, now, cancellationToken);
             db.Audit.Label(review, AuditAction.Review);
             db.Audit.Label(record, AuditAction.Review);
             if (await ServerWrites.TrySaveAsync(db, cancellationToken))

@@ -19,4 +19,7 @@ public static class AuditEntityTypes
 
     /// <summary>A bulk export of every system (sub-project 3c): started, then downloaded. Its id is the job's.</summary>
     public const string BulkExport = "BulkExport";
+
+    /// <summary>Someone acknowledged a reminder (sub-project 5b): the note, the window and the day it stays quiet until.</summary>
+    public const string ReminderAcknowledgement = "ReminderAcknowledgement";
 }

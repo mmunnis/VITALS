@@ -1,0 +1,38 @@
+VITALS reminders · Thursday, October 1, 2026
+
+Hello Marcus,
+
+2 things in VITALS need attention today. Each one links to its record.
+Acknowledge says what was done and quiets it until its next reminder.
+
+HARBOR HR (class A)
+===================
+
+* Secret: svc_harbor_sftp (Payroll export feed)
+  30 days left
+  Expires Saturday, October 31, 2026.
+  This is its 30-day reminder. The next is at 7 days, on October 24.
+  Acknowledge: https://vitals.riverton.example/components/0192f3a4-71d0-7c3b-8e52-0b9d6a11f0c2?acknowledge=0192f6c9-0e44-7a18-b3f1-9c2d57e4a610
+  Open record: https://vitals.riverton.example/components/0192f3a4-71d0-7c3b-8e52-0b9d6a11f0c2
+
+PERMIT PORTAL (class A)
+=======================
+
+* Review overdue: Permit Portal needs its review
+  120 days overdue
+  Last reviewed March 5, 2026, by Jordan Castillo. Class A systems are
+  reviewed every 90 days, so it was due June 3.
+  This repeats every 7 days until someone marks Permit Portal as
+  reviewed.
+  Acknowledge: https://vitals.riverton.example/systems/0192f3a2-9b17-7d40-a6c3-3e8f1b5d2a77?acknowledge=0192f6ca-58b2-7f61-9d07-4a1e3c8b9e25
+  Open record: https://vitals.riverton.example/systems/0192f3a2-9b17-7d40-a6c3-3e8f1b5d2a77
+
+--
+Why you got this: you’re an internal support contact on Harbor HR and
+Permit Portal. VITALS emails only system owners and internal support
+contacts. External and vendor contacts never receive these reminders.
+
+To stop them, ask the system’s owner to change its contacts. The links
+open VITALS; you’ll sign in first if you aren’t already.
+
+VITALS · Riverton County IT · https://vitals.riverton.example

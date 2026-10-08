@@ -15,7 +15,8 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
  * The signed-in frame: the rail with the main screens, the top bar with the search box (sub-project 4 spec 4b) and the
  * user, and the current screen. An
  * Administrator's name is an account menu (sub-project 3 spec 7a, the approved sample export-theme.html) holding the
- * Export theme page and Sign out, until the admin area exists; everyone else has a Sign out button.
+ * Export theme page, the Reminder settings and Reminders log pages (sub-project 5b) and Sign out, until the admin area
+ * exists; everyone else has a Sign out button.
  */
 @Component({
   selector: 'app-shell',
@@ -90,9 +91,17 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
                   <div class="umenu" id="account-menu" role="menu" tabindex="-1" aria-labelledby="account-button" (keydown)="menuKey($event)">
                     <div role="group" aria-label="Administration">
                       <p class="umenu__k" aria-hidden="true">Administration</p>
-                      <a role="menuitem" routerLink="/settings/export-theme" tabindex="-1" [attr.aria-current]="onThemePage() ? 'page' : null" (click)="closeMenu(false)">
+                      <a role="menuitem" routerLink="/settings/export-theme" tabindex="-1" [attr.aria-current]="onPage('/settings/export-theme') ? 'page' : null" (click)="closeMenu(false)">
                         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.6-4-8.3-9-8.3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>
                         Export theme
+                      </a>
+                      <a role="menuitem" routerLink="/settings/reminders" tabindex="-1" [attr.aria-current]="onPage('/settings/reminders') ? 'page' : null" (click)="closeMenu(false)">
+                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+                        Reminder settings
+                      </a>
+                      <a role="menuitem" routerLink="/settings/reminders/log" tabindex="-1" [attr.aria-current]="onPage('/settings/reminders/log') ? 'page' : null" (click)="closeMenu(false)">
+                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>
+                        Reminders log
                       </a>
                     </div>
                     <hr role="separator">
@@ -222,7 +231,10 @@ export class Shell {
   protected readonly isAdmin = computed(() => this.auth.user()?.roles.includes('Administrator') ?? false);
 
   private readonly url = signal(this.router.url);
-  protected readonly onThemePage = computed(() => pathOf(this.url()) === '/settings/export-theme');
+  /** Whether the current screen is this page (the account menu marks it). */
+  protected onPage(path: string): boolean {
+    return pathOf(this.url()) === path;
+  }
   protected readonly onSearchPage = computed(() => pathOf(this.url()) === '/search');
 
   constructor() {

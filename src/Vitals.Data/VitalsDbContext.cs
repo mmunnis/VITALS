@@ -63,6 +63,16 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
 
     public DbSet<BulkExportChunkEntity> BulkExportChunks => Set<BulkExportChunkEntity>();
 
+    public DbSet<ReminderItemEntity> ReminderItems => Set<ReminderItemEntity>();
+
+    public DbSet<ReminderAcknowledgementEntity> ReminderAcknowledgements => Set<ReminderAcknowledgementEntity>();
+
+    public DbSet<ReminderDeliveryEntity> ReminderDeliveries => Set<ReminderDeliveryEntity>();
+
+    public DbSet<ReminderDeliveryItemEntity> ReminderDeliveryItems => Set<ReminderDeliveryItemEntity>();
+
+    public DbSet<ReminderRunEntity> ReminderRuns => Set<ReminderRunEntity>();
+
     /// <summary>Domain actions to record for the next save (see <see cref="AuditInterceptor"/>).</summary>
     public AuditLabels Audit { get; } = new();
 

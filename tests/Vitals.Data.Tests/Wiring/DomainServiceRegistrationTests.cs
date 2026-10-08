@@ -9,6 +9,7 @@ using Vitals.Data.Knowledge;
 using Vitals.Data.Links;
 using Vitals.Data.Lookups;
 using Vitals.Data.Records;
+using Vitals.Data.Reminders;
 using Vitals.Data.Reviews;
 using Vitals.Data.Search;
 using Vitals.Data.Secrets;
@@ -56,6 +57,19 @@ public class DomainServiceRegistrationTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<DashboardService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<DashboardRowsPass>());
+    }
+
+    [Fact]
+    public void Reminder_services_resolve_per_scope()
+    {
+        using var provider = BuildProvider(("Secrets:ActiveKeyId", "k1"), ("Secrets:Keys:k1", SecretKeyRing.NewKey()));
+        using var scope = provider.CreateScope();
+
+        var settings = scope.ServiceProvider.GetRequiredService<ReminderSettingsService>();
+
+        Assert.Same(settings, scope.ServiceProvider.GetRequiredService<ReminderSettingsService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReminderService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReminderRunner>());
     }
 
     [Fact]

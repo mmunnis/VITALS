@@ -72,11 +72,15 @@ export async function openPayrollFeed(page: Page): Promise<void> {
 
 /**
  * Checks the page with axe against WCAG 2.2 A and AA (sub-project 2 spec 7), colour contrast included, once the screen
- * has settled. Reports every violation with the elements it found.
+ * has settled. Reports every violation with the elements it found. `exclude` leaves elements out: a frame sandboxed
+ * without scripts has to be (axe runs inside each frame, and waits for good on one that can run nothing), and is
+ * checked on a page of its own instead.
  */
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(page: Page, exclude: readonly string[] = []): Promise<void> {
   await page.waitForLoadState('networkidle');
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
+  exclude.forEach((selector) => axe.exclude(selector));
+  const results = await axe.analyze();
   expect(results.passes.length, 'axe checked nothing').toBeGreaterThan(0);
   const found = results.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}: ${n.failureSummary}`).join('\n')}`);
   expect(found, found.join('\n\n')).toEqual([]);
@@ -140,4 +144,22 @@ export async function openEdit(page: Page, name: string): Promise<void> {
   await expect(page.locator('#edit-title')).toHaveText(name);
   // The editors load with the page; it is ready once each field has one.
   await expect(page.locator('app-field-editor:empty')).toHaveCount(0);
+}
+
+/** Calls the API as the signed-in person (the browser's cookies), with the antiforgery header; works from any page. */
+export async function api(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
+  const xsrf = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
+  const response = await page.request.fetch(`/api/v1${path}`, {
+    method,
+    headers: { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) },
+    data: body,
+  });
+  return { status: response.status(), json: response.headers()['content-type']?.includes('json') ? await response.json() : null };
+}
+
+/** Sets the signed-in Administrator's own email address through the users API (null clears it). */
+export async function setEmail(page: Page, email: string | null): Promise<void> {
+  const me = (await api(page, 'GET', '/me')).json as { id: string };
+  const put = await api(page, 'PUT', `/users/${me.id}`, { displayName: 'Administrator', email, roles: ['Administrator'], isActive: true });
+  expect(put.status).toBe(200);
 }

@@ -5,6 +5,7 @@ using Vitals.Core.Templates;
 using Vitals.Data.Dashboard;
 using Vitals.Data.Entities;
 using Vitals.Data.Lookups;
+using Vitals.Data.Reminders;
 using Vitals.Data.Reviews;
 using Vitals.Data.Templates;
 using Vitals.Data.Validation;
@@ -192,7 +193,8 @@ public sealed partial class RecordService(
     /// <summary>
     /// Stores a processed document and rebuilds the record's projection rows. The old rows are deleted and the new
     /// ones added through the change tracker, so they are written in the same SaveChanges (one transaction) as the record.
-    /// A stored secret value whose secret is no longer in the document is deleted with them (spec 4.4).
+    /// A stored secret value whose secret is no longer in the document is deleted with them (spec 4.4), and so is the open
+    /// reminder of a date that changed or went (sub-project 5b), closed by the person saving.
     /// </summary>
     private async Task StoreDocumentAsync(
         RecordEntity record,
@@ -211,6 +213,7 @@ public sealed partial class RecordService(
         db.ExpiryWatches.AddRange(projection.WatchedDates.Select(w => ExpiryWatchEntity.Create(record.Id, systemId, w)));
         db.FieldIndex.AddRange(projection.IndexTerms.Select(t => FieldIndexEntity.Create(record.Id, systemId, t)));
         await DashboardRows.ReplaceAsync(db, record, systemId, projection, cancellationToken);
+        await ReminderService.CloseForSaveAsync(db, record.Id, projection.WatchedDates, UserStamp.Name(user), clock.GetUtcNow().UtcDateTime, cancellationToken);
 
         var secrets = SecretSlots.Find(document, EffectiveLayout.Build(definition, document), registry).ToHashSet();
         var values = await db.SecretValues.Where(s => s.RecordId == record.Id).ToListAsync(cancellationToken);

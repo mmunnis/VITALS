@@ -39,6 +39,25 @@ export const routes: Routes = [
       },
       { path: 'search', loadComponent: () => import('./search/search-page').then((m) => m.SearchPage), data: { titleQuery: 'q' }, title: 'Search' },
       {
+        path: 'settings/reminders/preview',
+        loadComponent: () => import('./settings/reminder-preview-page').then((m) => m.ReminderPreviewPage),
+        canActivate: [adminGuard],
+        title: 'Reminder email',
+      },
+      {
+        path: 'settings/reminders/log',
+        loadComponent: () => import('./settings/reminders-log-page').then((m) => m.RemindersLogPage),
+        canActivate: [adminGuard],
+        title: 'Reminders log',
+      },
+      {
+        path: 'settings/reminders',
+        loadComponent: () => import('./settings/reminder-settings-page').then((m) => m.ReminderSettingsPage),
+        canActivate: [adminGuard],
+        canDeactivate: [unsavedChangesGuard],
+        title: 'Reminder settings',
+      },
+      {
         path: 'settings/export-theme',
         loadComponent: () => import('./settings/export-theme-page').then((m) => m.ExportThemePage),
         canActivate: [adminGuard],

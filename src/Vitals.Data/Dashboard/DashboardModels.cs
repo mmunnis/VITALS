@@ -1,5 +1,6 @@
 using Vitals.Core.Fields;
 using Vitals.Data.Records;
+using Vitals.Data.Reminders;
 
 namespace Vitals.Data.Dashboard;
 
@@ -53,7 +54,7 @@ public enum ExpirySeverity
 /// <summary>
 /// A certificate, secret or watched date that expires within 90 days or has expired, with who to contact: the
 /// record's owner and its first internal support contact other than the owner (a component without its own takes
-/// its system's).
+/// its system's). <see cref="Reminder"/> is its open reminder (sub-project 5b), when it has one.
 /// </summary>
 public sealed record ExpiringRow(
     DashboardRecord Record,
@@ -65,13 +66,15 @@ public sealed record ExpiringRow(
     int DaysLeft,
     ExpirySeverity Severity,
     string? Owner,
-    string? Contact);
+    string? Contact,
+    ReminderMark? Reminder = null);
 
 /// <summary>
 /// A record past its review date, or not reviewed within the threshold. <see cref="CountedFrom"/> is its last review's
 /// day, or the day it was added if it was never reviewed; <see cref="AgeDays"/> counts from it. <see cref="CycleDays"/>
 /// is its class's cycle (a component's system's), or the default. <see cref="OverdueDays"/> is set when it is past its
-/// review date, <see cref="DueInDays"/> otherwise (0: due today).
+/// review date, <see cref="DueInDays"/> otherwise (0: due today). <see cref="Reminder"/> is an overdue review's open
+/// reminder (sub-project 5b), when it has one.
 /// </summary>
 public sealed record ReviewRow(
     DashboardRecord Record,
@@ -82,7 +85,8 @@ public sealed record ReviewRow(
     int CycleDays,
     DateOnly NextReviewDue,
     int? OverdueDays,
-    int? DueInDays);
+    int? DueInDays,
+    ReminderMark? Reminder = null);
 
 /// <summary>What a record is missing.</summary>
 public enum GapKind

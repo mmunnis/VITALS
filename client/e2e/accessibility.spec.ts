@@ -26,6 +26,20 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   },
   { name: 'a system’s page', open: openHarbor },
   {
+    name: 'the Reminder settings page',
+    open: async (page) => {
+      await page.goto('/settings/reminders');
+      await expect(page.locator('app-reminder-status h2')).toBeVisible();
+    },
+  },
+  {
+    name: 'the Reminders log',
+    open: async (page) => {
+      await page.goto('/settings/reminders/log');
+      await expect(page.locator('.reg__status [role="status"]')).toContainText('last 7 days');
+    },
+  },
+  {
     name: 'a component’s page with a value revealed',
     open: async (page) => {
       await openPayrollFeed(page);
@@ -155,11 +169,13 @@ test('the keyboard reaches a record page’s outline, then its sections’ contr
   const names: string[] = [];
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('Tab');
-    names.push((await page.evaluate(() => document.activeElement?.textContent ?? '')).replace(/\s+/g, ' ').trim());
+    names.push((await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '')).replace(/\s+/g, ' ').trim());
   }
 
-  expect(names[0]).toBe('Overview');
-  expect(names[1]).toBe('Environments 5');
+  // Harbor HR's certificate has a reminder open, and the plate's tag leads to it first.
+  expect(names[0]).toMatch(/^Reminder open, cert · \d+ d$/);
+  expect(names[1]).toBe('Overview');
+  expect(names[2]).toBe('Environments 5');
 });
 
 test('focus stays visible in forced-colors mode', async ({ page }) => {

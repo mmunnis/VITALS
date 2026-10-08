@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { DashboardExpiringItem } from '../api/types';
+import type { AcknowledgeTarget } from '../reminders/acknowledge-dialog';
+import { AcknowledgedNote } from '../reminders/acknowledged-note';
 import { Icon } from '../shared/icon';
 import { ITEMS, expiringView, systemLink } from './dashboard-view';
 import { PanelEmpty } from './panel-empty';
@@ -17,11 +19,12 @@ export interface PanelPage<T> {
 /**
  * Expiring soon (sub-project 5 spec 3 "5a"; the sample's first panel): certificates, secrets and watched dates that
  * expire within 90 days or have expired, soonest first, each with its days tag, what and where it is (its system, and
- * its component), its date and who to contact. Acknowledge comes with reminders (5b), in a column of its own.
+ * its component), its date and who to contact. Editors acknowledge an item from its row (sub-project 5b), and an
+ * acknowledged item shows who acknowledged it, when, and their note, under its row.
  */
 @Component({
   selector: 'app-expiring-panel',
-  imports: [Icon, PanelEmpty, PanelFoot, RouterLink],
+  imports: [AcknowledgedNote, Icon, PanelEmpty, PanelFoot, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel" aria-labelledby="q-expiring" [attr.aria-busy]="busy()">
@@ -47,11 +50,16 @@ export interface PanelPage<T> {
         } @else {
           <table class="tbl tbl--stack">
             <thead>
-              <tr><th scope="col" class="col-days">Days left</th><th scope="col">What and where</th><th scope="col">Date</th><th scope="col">Contact</th></tr>
+              <tr>
+                <th scope="col" class="col-days">Days left</th><th scope="col">What and where</th><th scope="col">Date</th><th scope="col">Contact</th>
+                @if (canEdit()) {
+                  <th scope="col" class="col-act"><span class="sr-only">Acknowledge</span></th>
+                }
+              </tr>
             </thead>
             <tbody>
               @for (row of rows(); track $index) {
-                <tr>
+                <tr [class.has-ack]="row.item.reminder?.acknowledgement">
                   <td class="col-days">
                     <span class="dtag" [class.dtag--crit]="row.view.tag.tone === 'crit'" [class.dtag--warn]="row.view.tag.tone === 'warn'">
                       <span class="dtag__k">{{ row.view.tag.key }}</span><span class="dtag__v">{{ row.view.tag.days }}<small>d</small></span>
@@ -90,7 +98,22 @@ export interface PanelPage<T> {
                       }
                     </div>
                   </td>
+                  @if (canEdit()) {
+                    <td class="col-act">
+                      @if (!row.item.reminder?.acknowledgement) {
+                        <button class="btn btn--sm" type="button" (click)="acknowledge.emit(target(row.item))">
+                          <app-icon name="ack" size="xs" />Acknowledge<span class="sr-only"> {{ row.item.name }}</span>
+                        </button>
+                      }
+                    </td>
+                  }
                 </tr>
+                @if (row.item.reminder?.acknowledgement; as acknowledgement) {
+                  <tr class="ackrow">
+                    <td class="ackrow__pad"></td>
+                    <td [attr.colspan]="canEdit() ? 4 : 3"><app-acknowledged-note [acknowledgement]="acknowledgement" [reminder]="{ subject: 'expiry', dueOn: row.item.expiresOn }" /></td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -118,7 +141,17 @@ export interface PanelPage<T> {
     .q-where a:hover { color: var(--c-link); }
     .noowner { color: var(--c-steel); font-style: italic; }
     .loading { padding: var(--s-5) var(--s-4); color: var(--c-steel); }
-    @media (max-width: 700px) { .col-days { width: 100%; } }
+    .col-act { width: var(--col-act); text-align: right; white-space: nowrap; }
+    tr.has-ack td { border-bottom: 0; }
+    .ackrow td { padding-top: 0; }
+    .ackrow td.ackrow__pad { padding: 0; }
+    @media (max-width: 700px) {
+      .col-days { width: 100%; }
+      tr.has-ack { border-bottom: 0; padding-bottom: 0; }
+      tr.ackrow { padding-top: var(--s-2); }
+      td.ackrow__pad { display: none; }
+      td.col-act { width: 100%; text-align: left; padding-top: var(--s-2); }
+    }
     @media (forced-colors: active) { .sw, .sw--crit, .sw--warn { forced-color-adjust: none; } }
   `,
 })
@@ -130,10 +163,28 @@ export class ExpiringPanel {
   /** A newer page is on its way. */
   readonly busy = input(false);
 
+  /** Editors acknowledge items from their rows; everyone sees an acknowledged item's note. */
+  readonly canEdit = input(false);
+
+  readonly acknowledge = output<AcknowledgeTarget>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
 
   protected readonly noun = ITEMS;
   protected readonly systemLink = systemLink;
   protected readonly rows = computed(() => (this.panel()?.items ?? []).map((item) => ({ item, view: expiringView(item) })));
+
+  protected target(item: DashboardExpiringItem): AcknowledgeTarget {
+    return {
+      recordId: item.record.id,
+      recordName: item.record.name,
+      systemName: item.record.systemName,
+      component: item.record.kind === 'component',
+      subject: 'expiry',
+      fieldKey: item.fieldKey,
+      itemId: item.itemId,
+      dueOn: item.expiresOn,
+      reminderId: item.reminder?.id ?? null,
+    };
+  }
 }

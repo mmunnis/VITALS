@@ -56,6 +56,7 @@ public sealed record DashboardRecordSummary(Guid Id, RecordKind Kind, string Nam
 /// <param name="Severity">Critical within 7 days or past, warning within 30, upcoming within 90.</param>
 /// <param name="Owner">The record's owner (a component without one: its system's), by name or else email.</param>
 /// <param name="Contact">The first internal support contact who isn't the owner (a component without any: its system's).</param>
+/// <param name="Reminder">Its open reminder, when it has one, and the acknowledgement that quiets it.</param>
 public sealed record DashboardExpiringItem(
     DashboardRecordSummary Record,
     string FieldKey,
@@ -66,10 +67,11 @@ public sealed record DashboardExpiringItem(
     int DaysLeft,
     ExpirySeverity Severity,
     string? Owner,
-    string? Contact)
+    string? Contact,
+    DashboardReminder? Reminder)
 {
     public static DashboardExpiringItem From(ExpiringRow row) =>
-        new(DashboardRecordSummary.From(row.Record), row.FieldKey, row.ItemId, row.Kind, row.Name, row.ExpiresOn, row.DaysLeft, row.Severity, row.Owner, row.Contact);
+        new(DashboardRecordSummary.From(row.Record), row.FieldKey, row.ItemId, row.Kind, row.Name, row.ExpiresOn, row.DaysLeft, row.Severity, row.Owner, row.Contact, DashboardReminder.From(row.Reminder));
 }
 
 /// <param name="CountedFrom">The day the age counts from: the last review's, or the day the record was added.</param>
@@ -77,6 +79,7 @@ public sealed record DashboardExpiringItem(
 /// <param name="CycleDays">The record's review cycle: its class's (a component's system's), or the default.</param>
 /// <param name="OverdueDays">Days past <paramref name="NextReviewDue"/>, when it has passed.</param>
 /// <param name="DueInDays">Days until <paramref name="NextReviewDue"/> (0: today), when it hasn't passed.</param>
+/// <param name="Reminder">An overdue review's open reminder, when it has one, and the acknowledgement that quiets it.</param>
 public sealed record DashboardReviewItem(
     DashboardRecordSummary Record,
     string? Owner,
@@ -86,10 +89,11 @@ public sealed record DashboardReviewItem(
     int CycleDays,
     DateOnly NextReviewDue,
     int? OverdueDays,
-    int? DueInDays)
+    int? DueInDays,
+    DashboardReminder? Reminder)
 {
     public static DashboardReviewItem From(ReviewRow row) =>
-        new(DashboardRecordSummary.From(row.Record), row.Owner, row.LastReviewedAt, row.CountedFrom, row.AgeDays, row.CycleDays, row.NextReviewDue, row.OverdueDays, row.DueInDays);
+        new(DashboardRecordSummary.From(row.Record), row.Owner, row.LastReviewedAt, row.CountedFrom, row.AgeDays, row.CycleDays, row.NextReviewDue, row.OverdueDays, row.DueInDays, DashboardReminder.From(row.Reminder));
 }
 
 /// <param name="Gaps">Required fields left empty (in the record's order), then a system's missing owner email, then its missing knowledge entries.</param>

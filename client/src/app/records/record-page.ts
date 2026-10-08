@@ -4,16 +4,19 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, NavigationSkipped, Router, RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
-import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordResponse, type TemplateVersion } from '../api/types';
+import { filter, map } from 'rxjs';
+import { type AddedReview, apiBase, type Attachment, type KnowledgeEntry, type RecordLink, type RecordReminders, type RecordResponse, type Reminder, type TemplateVersion } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { FIELD_TYPE_REGISTRY } from '../fields/field-type';
 import { provideFieldTypes } from '../fields/field-types';
 import { RecordContext } from '../fields/record-context';
 import { member } from '../fields/values';
-import { formatDay, formatMoment } from '../shared/dates';
+import { AcknowledgeDialog } from '../reminders/acknowledge-dialog';
+import { RecordRemindersSection } from '../reminders/record-reminders';
+import { kindLabel, plateTag, quietUntil } from '../reminders/reminder-view';
+import { formatDay, formatMoment, formatShortDay, isoDay } from '../shared/dates';
 import { Handover } from '../shared/handover';
-import { Icon } from '../shared/icon';
+import { Icon, type IconName } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { isNotFound, loadFailure } from '../shared/problems';
 import { SEEDED_TEMPLATES } from '../shared/template-codes';
@@ -44,6 +47,16 @@ export type RecordKind = 'system' | 'component';
 
 const NO_NOTES: Readonly<Record<string, string>> = {};
 
+/** What the page says when it was opened from a reminder email's Acknowledge link. */
+interface LinkNotice {
+  readonly tone: 'new' | 'go';
+  readonly icon: IconName;
+  readonly small: string;
+  readonly title: string;
+  readonly text: string;
+  readonly seeIt: boolean;
+}
+
 /** An entry in the section outline. */
 interface OutlineItem {
   readonly id: string;
@@ -57,11 +70,34 @@ interface OutlineItem {
  * and the record shown by type (empty ones set aside), then components, links, attachments and knowledge entries. An
  * address ending in #kb-0031 opens that entry and scrolls to it. The field displays share the record's id and
  * attachments through RecordContext. The template's sections are `sec-<key>`; the page's own are `sec-panel-…`, which
- * no section key can produce (keys have no hyphen).
+ * no section key can produce (keys have no hyphen). Last come the record's reminders (sub-project 5b), with the plate's
+ * reminder tag; an email's Acknowledge link (`?acknowledge=<reminder>`) opens the Acknowledge dialog for an Editor, after
+ * sign-in as any page, or says why it can't (already acknowledged, closed, a Reader).
  */
 @Component({
   selector: 'app-record-page',
-  imports: [AddLinkDialog, ArchiveDialog, AttachmentsPanel, ComponentsTable, CreateDialog, DatabaseRack, DeleteFileDialog, ExportDialog, Icon, KnowledgeDialog, KnowledgeEntries, LinksList, OnCall, RecordPlate, RecordSection, RemoveLinkDialog, ReviewDialog, RouterLink],
+  imports: [
+    AcknowledgeDialog,
+    AddLinkDialog,
+    ArchiveDialog,
+    AttachmentsPanel,
+    ComponentsTable,
+    CreateDialog,
+    DatabaseRack,
+    DeleteFileDialog,
+    ExportDialog,
+    Icon,
+    KnowledgeDialog,
+    KnowledgeEntries,
+    LinksList,
+    OnCall,
+    RecordPlate,
+    RecordRemindersSection,
+    RecordSection,
+    RemoveLinkDialog,
+    ReviewDialog,
+    RouterLink,
+  ],
   // The field types (and every display) load with the record screens, not with the sign-in page.
   providers: [provideFieldTypes(), { provide: RecordContext, useExisting: forwardRef(() => RecordPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +108,8 @@ export class RecordPage implements RecordContext {
   private readonly title = inject(Title);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fragment = toSignal(inject(ActivatedRoute).fragment);
+  private readonly acknowledgeLink = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('acknowledge'))));
+  private readonly ackDialog = viewChild(AcknowledgeDialog);
   protected readonly lookups = inject(LookupsService);
   private readonly types = inject(FIELD_TYPE_REGISTRY);
   private readonly knowledge = viewChild(KnowledgeEntries);
@@ -109,8 +147,22 @@ export class RecordPage implements RecordContext {
   });
   protected readonly files = httpResource<Attachment[]>(() => `${apiBase}/records/${encodeURIComponent(this.id())}/attachments`);
 
+  /** The record's reminders (sub-project 5b). */
+  protected readonly remindersData = httpResource<RecordReminders>(() => `${apiBase}/records/${encodeURIComponent(this.id())}/reminders`);
+
   readonly recordId = computed(() => this.id());
   readonly attachments = computed(() => (this.files.hasValue() ? this.files.value() : []));
+  /** The reminders as read; anything else (a failed read) shows no section. */
+  protected readonly remindersRead = computed(() => {
+    const read = this.remindersData.hasValue() ? this.remindersData.value() : undefined;
+    return read && Array.isArray(read.items) ? read : undefined;
+  });
+
+  readonly reminders = computed(() => this.remindersRead()?.items ?? []);
+  protected readonly reminderTag = computed(() => (this.loaded()?.isArchived ? null : plateTag(this.reminders())));
+
+  /** What the page says after an email's Acknowledge link brought someone here. */
+  protected readonly linkNotice = signal<LinkNotice | null>(null);
 
   protected readonly loaded = computed(() => (this.record.hasValue() ? this.record.value() : undefined));
   protected readonly parentSystem = computed(() => (this.system.hasValue() ? this.system.value() : undefined));
@@ -278,6 +330,10 @@ export class RecordPage implements RecordContext {
       items.push({ id: 'sec-panel-knowledge', label: 'Problems', count: this.entryList().length });
     }
 
+    if (this.remindersRead()) {
+      items.push({ id: 'sec-panel-reminders', label: 'Reminders', count: this.reminders().filter((i) => i.state !== 'closed').length });
+    }
+
     return items;
   });
 
@@ -400,6 +456,19 @@ export class RecordPage implements RecordContext {
         }
       });
 
+    // An email's Acknowledge link: once the record and its reminders are here, the dialog opens (for an Editor and a
+    // reminder still open), or the page says why not; the link then leaves the address, so a reload doesn't open it again.
+    effect(() => {
+      const reminderId = this.acknowledgeLink();
+      const record = this.loaded();
+      const reminders = this.remindersRead();
+      if (!reminderId || !record || !reminders) {
+        return;
+      }
+
+      untracked(() => this.followLink(reminderId, record, reminders));
+    });
+
     // The outline marks the section in view (where the browser can tell).
     afterRenderEffect((onCleanup) => {
       this.outline();
@@ -497,6 +566,77 @@ export class RecordPage implements RecordContext {
     this.reviewedToday.set(true);
     this.toasts.show(`Marked reviewed. Next review due ${formatDay(added.nextReviewDue)}.`);
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#rec-title')?.focus(), { injector: this.injector });
+  }
+
+  /** The Reminders section's number, after the page's other panels. */
+  protected readonly remindersNumber = computed(() =>
+    this.number(1 + (this.otherComponents().length > 0 ? 1 : 0) + (this.hasLinks() ? 1 : 0) + (this.hasFiles() ? 1 : 0) + (this.hasKnowledge() ? 1 : 0)),
+  );
+
+  /** Opens the Acknowledge dialog on one of the record's reminders. */
+  protected acknowledge(reminder: Reminder): void {
+    const record = this.loaded();
+    if (!record) {
+      return;
+    }
+
+    void this.ackDialog()?.open({
+      recordId: record.id,
+      recordName: record.name,
+      systemName: record.kind === 'component' ? (record.systemName ?? record.name) : record.name,
+      component: record.kind === 'component',
+      subject: reminder.subject,
+      fieldKey: reminder.fieldKey,
+      itemId: reminder.itemId,
+      dueOn: reminder.dueOn,
+      reminderId: reminder.id,
+    });
+  }
+
+  /** A reminder was acknowledged: the reminders are read again, and the notice from an email's link has done its work. */
+  protected acknowledged(): void {
+    this.remindersData.reload();
+    if (this.linkNotice()?.tone === 'new') {
+      this.linkNotice.set(null);
+    }
+  }
+
+  private followLink(reminderId: string, record: RecordResponse, reminders: RecordReminders): void {
+    void this.router.navigate([], { queryParams: { acknowledge: null }, queryParamsHandling: 'merge', replaceUrl: true, preserveFragment: true });
+    const reminder = reminders.items.find((i) => i.id === reminderId);
+    const seeIt = (title: string, text: string, tone: 'new' | 'go' = 'new', icon: IconName = 'mail', small = 'From email'): LinkNotice => ({ tone, icon, small, title, text, seeIt: true });
+    if (!reminder) {
+      this.linkNotice.set(seeIt('This reminder isn’t on this record', `The link may be from an email about another record, or the reminder was removed. ${record.name}’s reminders are below.`));
+    } else if (reminder.state === 'closed') {
+      const closed = reminder.closed;
+      const why =
+        closed?.reason === 'renewed' ? `its date was changed${closed.by ? ` by ${closed.by}` : ''}` : closed?.reason === 'reviewed' ? `${record.name} was marked reviewed${closed.by ? ` by ${closed.by}` : ''}` : 'it closed';
+      this.linkNotice.set(seeIt('This reminder is closed', `On ${formatShortDay((closed?.at ?? '').slice(0, 10) || reminder.dueOn)} ${why}, so there is nothing to acknowledge.`, 'go', 'check', 'Done'));
+    } else if (reminder.state === 'acknowledged') {
+      const last = reminder.events.filter((e) => e.kind === 'acknowledged').at(-1)!;
+      const day = last.at.slice(0, 10) === isoDay(new Date()) ? 'today' : `on ${formatShortDay(last.at.slice(0, 10))}`;
+      const at = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(last.at));
+      const until = quietUntil(last, reminder).replace('Quiet ', '');
+      this.linkNotice.set(seeIt(`${last.by} already acknowledged this ${day} at ${at}`, `“${last.note}” It stays quiet ${until}. Nothing more to do unless the plan changes.`, 'go', 'check', 'Done'));
+    } else if (record.isArchived) {
+      this.linkNotice.set(seeIt(`${record.name} is archived`, 'Its reminders close at the next run. Restore it to acknowledge them.', 'new', 'archive', 'Archived'));
+    } else if (!this.canEdit()) {
+      const owner = record.ownerName ?? this.parentSystem()?.ownerName;
+      this.linkNotice.set(
+        seeIt('Only Editors can acknowledge reminders', `You can read ${record.name} and its reminders. To record what was done, ask ${owner ? `${owner}, the owner, or ` : ''}an Editor to acknowledge it.`, 'new', 'lock', 'Editors'),
+      );
+    } else {
+      const what = reminder.subject === 'review' ? 'overdue review' : kindLabel(reminder).toLowerCase();
+      this.linkNotice.set({
+        tone: 'new',
+        icon: 'mail',
+        small: 'From email',
+        title: 'Opened from a reminder email',
+        text: `The dialog is open for the ${what} the email named. Close it to read ${record.name} first; Acknowledge stays in the Reminders section below.`,
+        seeIt: false,
+      });
+      afterNextRender(() => this.acknowledge(reminder), { injector: this.injector });
+    }
   }
 
   /** The number of the next section after the template's (and the rack's): "07". */

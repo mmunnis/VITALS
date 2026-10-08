@@ -168,7 +168,10 @@ public sealed class SettingsServiceTests : IDisposable
 
         await using var read = _database.CreateContext();
         Assert.Equal(2, (await new SettingsService(read, TestServices.ReviewSchedule(read)).GetAsync()).Version);
-        Assert.Equal("Settings", (await read.Counters.SingleAsync()).Name);
+        Assert.Equal(2, (await read.Counters.SingleAsync(c => c.Name == "Settings")).Value);
+
+        // The windows changed twice, and the Reminders settings page shows them too.
+        Assert.Equal(2, (await read.Counters.SingleAsync(c => c.Name == "Reminders")).Value);
     }
 
     [Fact]

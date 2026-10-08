@@ -8,6 +8,7 @@ using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
 using Vitals.Data.Audit;
 using Vitals.Data.Entities;
+using Vitals.Data.Reminders;
 using Vitals.Core.Fields;
 
 namespace Vitals.Api.Http;
@@ -83,6 +84,7 @@ public static class OpenApiSetup
 
                 ListAuditFilters(operation, metadata);
                 ListSearchKinds(operation, metadata);
+                ListReminderLogStates(operation, metadata);
                 return Task.CompletedTask;
             });
         });
@@ -110,6 +112,20 @@ public static class OpenApiSetup
             {
                 parameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. names.Select(n => (JsonNode)JsonValue.Create(n)!)] };
             }
+        }
+    }
+
+    /// <summary>The Reminders log's <c>state</c> filter lists the states it accepts; it stays a string in the handler, so a wrong one gets a 400 that says what to use.</summary>
+    private static void ListReminderLogStates(OpenApiOperation operation, IEnumerable<object> metadata)
+    {
+        if (metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName != ReminderEndpoints.GetReminderLogName || operation.Parameters is null)
+        {
+            return;
+        }
+
+        foreach (var parameter in operation.Parameters.OfType<OpenApiParameter>().Where(p => p.Name == "state"))
+        {
+            parameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. Enum.GetNames<ReminderLogState>().Select(n => (JsonNode)JsonValue.Create(JsonNamingPolicy.CamelCase.ConvertName(n))!)] };
         }
     }
 

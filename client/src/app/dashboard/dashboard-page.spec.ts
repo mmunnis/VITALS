@@ -11,6 +11,7 @@ import { LookupsService } from '../shared/lookups.service';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
 import { DashboardPage } from './dashboard-page';
+import { CERT_ITEM, HARBOR, acknowledgedEvent, harborReminders, harborTls } from '../reminders/testing';
 import { ERP, KEYSTONE, NOW, dashboard, emptyDashboard } from './testing';
 
 const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
@@ -128,9 +129,9 @@ describe('DashboardPage', () => {
     const expiring = panel(page, 'Expiring soon');
     expect(words(expiring.querySelector('.count'))).toBe('3');
     expect(rows(expiring)).toEqual([
-      'Critical 6 d , 6 days left Certificate keystone-mgmt.corp.riverton.example Keystone Access › Management console Oct 9, 2026 Ana Okafor',
-      'Warning 12 d , 12 days left Certificate harbor.riverton.example (TLS) Harbor HR Oct 15, 2026 Dana Whitfield HRIS Team',
-      'Warning 28 d , 28 days left Secret svc_harbor_sftp Harbor HR › Payroll export feed Oct 31, 2026 Dana Whitfield HRIS Team',
+      'Critical 6 d , 6 days left Certificate keystone-mgmt.corp.riverton.example Keystone Access › Management console Oct 9, 2026 Ana Okafor Acknowledge keystone-mgmt.corp.riverton.example',
+      'Warning 12 d , 12 days left Certificate harbor.riverton.example (TLS) Harbor HR Oct 15, 2026 Dana Whitfield HRIS Team Acknowledge harbor.riverton.example (TLS)',
+      'Warning 28 d , 28 days left Secret svc_harbor_sftp Harbor HR › Payroll export feed Oct 31, 2026 Dana Whitfield HRIS Team Acknowledge svc_harbor_sftp',
     ]);
     expect(expiring.querySelector('.q-where a')?.getAttribute('href')).toBe(`/systems/${KEYSTONE}`);
     expect(words(expiring.querySelector('.pfoot'))).toContain('3 items');
@@ -138,7 +139,7 @@ describe('DashboardPage', () => {
     const review = panel(page, 'Needs review');
     expect(words(review.querySelector('.panel__meta'))).toBe('Review cycle by class: A 90 days · B 180 · C and D 365');
     expect(rows(review)).toEqual([
-      'Overdue 122 d , 122 days overdue A Permit Portal 122 days overdue Jordan Castillo Mar 5, 2026 212 days · cycle 90',
+      'Overdue 122 d , 122 days overdue A Permit Portal 122 days overdue Jordan Castillo Mar 5, 2026 212 days · cycle 90 Acknowledge Permit Portal’s review',
       'Age 262 d , not reviewed in 262 days C Riverton ERP Due Jan 14, 2027 · in 103 days No owner Never · added Jan 14, 2026 262 days · cycle 365',
     ]);
     expect(review.querySelector('.gauge__over')).not.toBeNull();
@@ -288,5 +289,56 @@ describe('DashboardPage', () => {
     await fixture.whenStable();
     expect(page.querySelector('[role="alert"]')).toBeNull();
     expect(page.querySelectorAll('section.panel tbody tr').length).toBeGreaterThan(0);
+  });
+
+  it('gives Editors Acknowledge on expiring items and overdue reviews, and shows an acknowledged item’s note to everyone', async () => {
+    const acknowledged = { id: 'r-1', acknowledgement: { by: 'Ana Okafor', at: '2026-10-02T21:40:00Z', note: 'New certificate requested from the internal CA.', quietUntil: '2026-10-09' } };
+    const answer = dashboard();
+    const items = [{ ...answer.expiring.items[0], reminder: acknowledged }, ...answer.expiring.items.slice(1)];
+    const { page } = await render(dashboard({ expiring: { ...answer.expiring, items } }));
+
+    const expiring = panel(page, 'Expiring soon');
+    expect([...expiring.querySelectorAll('.col-act button')].map((b) => words(b))).toEqual(['Acknowledge harbor.riverton.example (TLS)', 'Acknowledge svc_harbor_sftp']);
+    expect(words(expiring.querySelector('.ackrow'))).toBe(
+      `Acknowledged Ana Okafor , ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date('2026-10-02T21:40:00Z'))} at ${new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date('2026-10-02T21:40:00Z'))} · Quiet until it expires on Oct 9 New certificate requested from the internal CA.`,
+    );
+    expect(expiring.querySelector('tr.has-ack')).not.toBeNull();
+    expect([...panel(page, 'Needs review').querySelectorAll('.col-act button')].map((b) => words(b))).toEqual(['Acknowledge Permit Portal’s review']);
+  });
+
+  it('gives Readers no Acknowledge', async () => {
+    user.set(reader);
+    const { page } = await render();
+
+    expect(page.querySelectorAll('.col-act')).toHaveLength(0);
+  });
+
+  it('opens the Acknowledge dialog on the item, and asks again once it is acknowledged', async () => {
+    const { fixture, page } = await render();
+    panel(page, 'Expiring soon').querySelectorAll<HTMLButtonElement>('.col-act button')[1].click();
+    await fixture.whenStable();
+
+    const reminders = http.expectOne(`/api/v1/records/${HARBOR}/reminders`);
+    reminders.flush(harborReminders());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = page.querySelector('app-acknowledge-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(words(dialog.querySelector('.ackitem'))).toBe('Certificate harbor.riverton.example (TLS) Harbor HR · Expires Oct 15, 2026 Warning 12 d');
+
+    const note = dialog.querySelector<HTMLTextAreaElement>('#ack-note')!;
+    note.value = 'Renewal requested through the PKI form.';
+    note.dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    const post = http.expectOne({ method: 'POST', url: '/api/v1/reminders/acknowledge' });
+    expect(post.request.body).toEqual({ recordId: HARBOR, subject: 'expiry', fieldKey: 'certificates', itemId: CERT_ITEM, dueOn: '2026-10-15', note: 'Renewal requested through the PKI form.' });
+    post.flush(harborTls({ state: 'acknowledged', events: [acknowledgedEvent('2026-10-03T14:31:00Z', 'Marcus Lee', 'Renewal requested through the PKI form.', '2026-10-08', 30)] }));
+    await new Promise((done) => setTimeout(done));
+    TestBed.tick();
+    request().flush(dashboard());
+    await fixture.whenStable();
+
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(show).toHaveBeenCalledWith('Acknowledged. Quiet until the 7-day reminder on Oct 8.');
   });
 });

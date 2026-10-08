@@ -1,0 +1,302 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Administration <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Reminder settings</h1>
+      <p class="page-sub">The daily email about expiring certificates, secrets and dates, and overdue reviews. It goes only to system owners and internal support contacts, through the mail relay.</p>
+    </div>
+    <div class="actions"><a class="btn" routerLink="/settings/reminders/log"><app-icon name="log" />Reminders log</a></div>
+  </div>
+
+  <div class="notices">
+    @if (loadError(); as error) {
+      <section class="notice notice--sm notice--err" aria-labelledby="rn-read">
+        <div class="notice__k"><app-icon name="alert" /><span class="notice__small">Not read</span></div>
+        <div class="notice__txt">
+          <h2 id="rn-read" tabindex="-1">The reminder settings couldn’t be read.</h2>
+          <p>{{ error }}</p>
+        </div>
+        <div class="notice__act"><button class="btn btn--sm" type="button" (click)="load()"><app-icon name="retry" size="xs" />Try again</button></div>
+      </section>
+    }
+    @if (savedNote()) {
+      <section class="notice notice--sm notice--go" aria-labelledby="rn-saved">
+        <div class="notice__k"><app-icon name="check" /><span class="notice__small">Saved</span></div>
+        <div class="notice__txt">
+          <h2 id="rn-saved" tabindex="-1">Reminder settings saved.</h2>
+          <p>{{ saved()?.enabled ? 'The next run uses them.' : 'Reminders stay off until you turn them on.' }}</p>
+        </div>
+      </section>
+    }
+    @if (saveError(); as error) {
+      <section class="notice notice--sm notice--err" aria-labelledby="rn-unsaved">
+        <div class="notice__k"><app-icon name="alert" /><span class="notice__small">Not saved</span></div>
+        <div class="notice__txt">
+          <h2 id="rn-unsaved" tabindex="-1">The settings weren’t saved.</h2>
+          <p>{{ error }}</p>
+        </div>
+        @if (stale()) {
+          <div class="notice__act"><button class="btn btn--sm" type="button" (click)="load()"><app-icon name="retry" size="xs" />Load the saved settings</button></div>
+        }
+      </section>
+    }
+    @if (configuredCount() > 0) {
+      <section class="notice notice--new" aria-labelledby="rn-config">
+        <div class="notice__k"><span class="notice__slot" aria-hidden="true"><app-icon name="lock" size="md" /></span><span class="notice__small">Config</span></div>
+        <div class="notice__txt">
+          <h2 id="rn-config">Some settings come from the server’s configuration</h2>
+          <p>
+            Values under <code>Reminders</code> in appsettings.json or environment variables win over this page, so the
+            {{ configuredCount() === 1 ? 'one' : configuredCount() }} marked below {{ configuredCount() === 1 ? 'is' : 'are' }} read-only here. Change them where the server is
+            configured, then restart VITALS. The rest you can still change and save.
+          </p>
+          @for (problem of saved()?.configurationProblems ?? []; track problem) {
+            <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ problem }}</span></p>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (form(); as f) {
+    <div class="spage">
+      <form class="sform" novalidate (submit)="save($event)">
+        <section class="fset" aria-labelledby="s1">
+          <div class="fset__head"><span class="rsec__no">01</span><h2 class="rsec__title" id="s1">Sending</h2></div>
+          <div class="fset__body">
+            <div class="field" [class.is-cfg]="locked('enabled')">
+              <button class="switch" type="button" role="switch" id="on-sw" [attr.aria-checked]="f.enabled" [attr.aria-disabled]="locked('enabled') ? 'true' : null" aria-describedby="on-help" (click)="toggle()">
+                <span class="switch__track" aria-hidden="true"></span>Send reminder emails
+              </button>
+              @if (locked('enabled')) {
+                <span class="cfgkey">{{ configKey('enabled') }}</span>
+              }
+              <p class="help" id="on-help">Off when VITALS is installed. Turn it on once a test email arrives. The dashboard shows the same items either way.</p>
+              @if (errors()['enabled']; as message) {
+                <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s2">
+          <div class="fset__head">
+            <span class="rsec__no">02</span><h2 class="rsec__title" id="s2">Mail relay</h2>
+            <span class="fset__desc">The SMTP server VITALS hands its email to. Usually an internal relay that accepts mail from application servers.</span>
+          </div>
+          <div class="fset__body">
+            <div class="fgrid fgrid--port">
+              <div class="field" [class.is-cfg]="locked('smtp.host')">
+                <label class="flabel" for="host">Host <span class="req" aria-hidden="true">*</span>@if (locked('smtp.host')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--sm mono" id="host" spellcheck="false" autocomplete="off" [value]="f.host" [readOnly]="locked('smtp.host')" (input)="set('host', value($event))" [attr.aria-invalid]="errors()['smtp.host'] ? 'true' : null" aria-describedby="host-err" />
+                @if (locked('smtp.host')) {
+                  <span class="cfgkey">{{ configKey('smtp.host') }}</span>
+                }
+                @if (errors()['smtp.host']; as message) {
+                  <p class="ferror" id="host-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+              <div class="field" [class.is-cfg]="locked('smtp.port')">
+                <label class="flabel" for="port">Port <span class="req" aria-hidden="true">*</span>@if (locked('smtp.port')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--sm mono" id="port" inputmode="numeric" [value]="f.port" [readOnly]="locked('smtp.port')" (input)="set('port', value($event))" [attr.aria-invalid]="errors()['smtp.port'] ? 'true' : null" aria-describedby="port-err" />
+                @if (errors()['smtp.port']; as message) {
+                  <p class="ferror" id="port-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+            </div>
+            <fieldset class="field" [class.is-cfg]="locked('smtp.security')">
+              <legend class="flabel">Security@if (locked('smtp.security')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</legend>
+              <div class="rplates">
+                @for (option of securities; track option.value) {
+                  <label class="rplate">
+                    <input type="radio" name="security" [value]="option.value" [checked]="f.security === option.value" [disabled]="locked('smtp.security')" (change)="set('security', option.value)" />
+                    <b>{{ option.label }}</b><small>{{ option.help }}</small>
+                  </label>
+                }
+              </div>
+              @if (errors()['smtp.security']; as message) {
+                <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+            </fieldset>
+            <div class="fgrid">
+              <div class="field" [class.is-cfg]="locked('smtp.userName')">
+                <label class="flabel" for="user">User name <small>Optional</small>@if (locked('smtp.userName')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--sm mono" id="user" spellcheck="false" autocomplete="off" [value]="f.userName" [readOnly]="locked('smtp.userName')" (input)="set('userName', value($event))" aria-describedby="user-help user-err" [attr.aria-invalid]="errors()['smtp.userName'] ? 'true' : null" />
+                <p class="help" id="user-help">Leave empty if the relay accepts mail from this server without signing in. Signing in needs STARTTLS or TLS.</p>
+                @if (errors()['smtp.userName']; as message) {
+                  <p class="ferror" id="user-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+              <div class="field" [class.is-cfg]="locked('smtp.password')">
+                <span class="flabel" id="pw-k">Password <small>Optional</small>@if (locked('smtp.password')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</span>
+                <div class="pwset" role="group" aria-labelledby="pw-k">
+                  @if (locked('smtp.password')) {
+                    <span class="pw__state"><app-icon name="lock" size="xs" />Password set</span>
+                  } @else if (f.password.kind === 'set' || (f.password.kind === 'keep' && !saved()?.smtp?.passwordSet)) {
+                    <input class="input input--sm mono" id="pw-new" type="password" autocomplete="new-password" aria-labelledby="pw-k" aria-describedby="pw-help pw-err" [value]="f.password.kind === 'set' ? f.password.value : ''" (input)="set('password', { kind: 'set', value: value($event) })" />
+                    @if (saved()?.smtp?.passwordSet) {
+                      <button class="btn btn--sm btn--quiet" type="button" (click)="set('password', { kind: 'keep' })">Keep the saved one</button>
+                    }
+                  } @else if (f.password.kind === 'remove') {
+                    <span class="pw__state is-none">Removed when you save</span>
+                    <button class="btn btn--sm btn--quiet" type="button" (click)="set('password', { kind: 'keep' })">Undo</button>
+                  } @else {
+                    <span class="pw__state"><app-icon name="lock" size="xs" />Password set</span>
+                    <button class="btn btn--sm" type="button" (click)="changePassword()">Change</button>
+                    <button class="btn btn--sm btn--quiet" type="button" (click)="set('password', { kind: 'remove' })">Remove</button>
+                  }
+                </div>
+                <p class="help" id="pw-help">Stored encrypted. VITALS never shows it again, and the audit log records only that it changed.</p>
+                @if (errors()['smtp.password']; as message) {
+                  <p class="ferror" id="pw-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s3">
+          <div class="fset__head"><span class="rsec__no">03</span><h2 class="rsec__title" id="s3">Sender and links</h2></div>
+          <div class="fset__body">
+            <div class="fgrid">
+              <div class="field" [class.is-cfg]="locked('senderName')">
+                <label class="flabel" for="fname">Sender name <span class="req" aria-hidden="true">*</span>@if (locked('senderName')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--sm" id="fname" [value]="f.senderName" [readOnly]="locked('senderName')" (input)="set('senderName', value($event))" [attr.aria-invalid]="errors()['senderName'] ? 'true' : null" aria-describedby="fname-err" />
+                @if (errors()['senderName']; as message) {
+                  <p class="ferror" id="fname-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+              <div class="field" [class.is-cfg]="locked('senderAddress')">
+                <label class="flabel" for="faddr">Sender address <span class="req" aria-hidden="true">*</span>@if (locked('senderAddress')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--sm mono" id="faddr" spellcheck="false" [value]="f.senderAddress" [readOnly]="locked('senderAddress')" (input)="set('senderAddress', value($event))" aria-describedby="faddr-help faddr-err" [attr.aria-invalid]="errors()['senderAddress'] ? 'true' : null" />
+                <p class="help" id="faddr-help">Replies go here, so use a mailbox someone reads.</p>
+                @if (errors()['senderAddress']; as message) {
+                  <p class="ferror" id="faddr-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+              <div class="field span-2" [class.is-cfg]="locked('publicBaseUrl')">
+                <label class="flabel" for="base">Public address of VITALS <span class="req" aria-hidden="true">*</span>@if (locked('publicBaseUrl')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--sm mono" id="base" spellcheck="false" [value]="f.publicBaseUrl" [readOnly]="locked('publicBaseUrl')" (input)="set('publicBaseUrl', value($event))" aria-describedby="base-help base-err" [attr.aria-invalid]="errors()['publicBaseUrl'] ? 'true' : null" />
+                @if (locked('publicBaseUrl')) {
+                  <span class="cfgkey">{{ configKey('publicBaseUrl') }}</span>
+                }
+                <p class="help" id="base-help">The address people type to reach VITALS. Every link in an email starts with it. Needed before reminders can be turned on.</p>
+                @if (errors()['publicBaseUrl']; as message) {
+                  <p class="ferror" id="base-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s4">
+          <div class="fset__head"><span class="rsec__no">04</span><h2 class="rsec__title" id="s4">When</h2></div>
+          <div class="fset__body">
+            <div class="field" [class.is-cfg]="locked('runAt')">
+              <label class="flabel" for="runat">Send each day at@if (locked('runAt')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+              <input class="input input--sm mono input--time" id="runat" type="time" [value]="f.runAt" [readOnly]="locked('runAt')" (input)="set('runAt', value($event))" aria-describedby="runat-help runat-err" [attr.aria-invalid]="errors()['runAt'] ? 'true' : null" />
+              <p class="help" id="runat-help">The server’s time ({{ saved()?.timeZone }}). One server sends. If every server was down at that time, the run happens when one starts, and never twice in a day.</p>
+              @if (errors()['runAt']; as message) {
+                <p class="ferror" id="runat-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+            </div>
+            <fieldset class="field" [class.is-cfg]="locked('windows')" aria-describedby="win-help">
+              <legend class="flabel">Remind this many days before a date@if (locked('windows')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</legend>
+              <app-reminder-windows [windows]="f.windows" [locked]="locked('windows')" (windowsChange)="set('windows', $event)">
+                <p class="help" id="win-help">Each certificate, secret and watched date gets one reminder per window, plus one on the day it passes. Acknowledging quiets it until the next.</p>
+                @if (errors()['windows']; as message) {
+                  <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+              </app-reminder-windows>
+            </fieldset>
+            <div class="field" [class.is-cfg]="locked('overdueRepeatDays')">
+              <label class="flabel" for="rep">Overdue reviews@if (locked('overdueRepeatDays')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+              <span class="inline-num">
+                Remind when a record passes its review date, then every
+                <input class="input input--sm mono" id="rep" inputmode="numeric" [value]="f.repeat" [readOnly]="locked('overdueRepeatDays')" (input)="set('repeat', value($event))" aria-describedby="rep-help rep-err" [attr.aria-invalid]="errors()['overdueRepeatDays'] ? 'true' : null" />
+                days until it’s reviewed.
+              </span>
+              <p class="help" id="rep-help">From 1 to 90 days.</p>
+              @if (errors()['overdueRepeatDays']; as message) {
+                <p class="ferror" id="rep-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s5">
+          <div class="fset__head"><span class="rsec__no">05</span><h2 class="rsec__title" id="s5">Test</h2></div>
+          <div class="fset__body">
+            <div class="field">
+              <div class="actions">
+                <button class="btn" type="button" aria-describedby="test-help" [attr.aria-disabled]="testing() || !saved()?.yourEmail ? 'true' : null" (click)="saved()?.yourEmail && sendTest()">
+                  @if (testing()) {
+                    <span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Sending…
+                  } @else {
+                    <app-icon name="send" />Send a test email
+                  }
+                </button>
+              </div>
+              @if (saved()?.yourEmail; as email) {
+                <p class="help" id="test-help">Sends a short message to <b>{{ email }}</b>, your account’s address, through the relay above. It uses what’s on this page, saved or not.</p>
+              } @else {
+                <p class="help" id="test-help">Your account has no email address, so there is nowhere to send a test. An Administrator can add one with the users API.</p>
+              }
+            </div>
+            <div role="status" aria-live="polite">
+              @if (test(); as result) {
+                @if (result.delivered) {
+                  <div class="testres is-ok">
+                    <app-icon name="check" />
+                    <div>
+                      <p><strong>Test email sent to {{ result.to }} at {{ testedAt() }}</strong></p>
+                      <p>The relay accepted it. If it isn’t in your inbox in a few minutes, check your junk folder, then ask whoever runs the relay to look for it in its log.</p>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="testres is-fail">
+                    <app-icon name="alert" />
+                    <div>
+                      <p><strong>{{ result.problem?.title }}</strong></p>
+                      <p>{{ result.problem?.advice }}</p>
+                      <p class="said">{{ result.problem?.technical }}</p>
+                    </div>
+                  </div>
+                }
+              }
+              @if (testError(); as error) {
+                <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ error }}</span></p>
+              }
+            </div>
+          </div>
+        </section>
+
+        <div class="savebar">
+          <div class="savebar__status" role="status">
+            @if (dirty()) {
+              <span class="dirty">Unsaved changes</span>
+            } @else {
+              <span class="clean">No unsaved changes</span>
+            }
+          </div>
+          <div class="actions">
+            <button class="btn" type="button" [disabled]="!dirty() || saving()" (click)="discard()">Discard changes</button>
+            <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving() ? 'true' : null">
+              @if (saving()) {
+                <span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Saving…
+              } @else {
+                <app-icon name="check" />Save settings
+              }
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <aside class="sside" aria-label="Reminder status">
+        <app-reminder-status [settings]="saved()!" />
+        <p class="help"><a routerLink="/settings/reminders/preview">See what a reminder email looks like</a>, in HTML and plain text.</p>
+      </aside>
+    </div>
+  }
+  <app-leave-dialog name="the reminder settings" [changes]="changes()" />
+</section>

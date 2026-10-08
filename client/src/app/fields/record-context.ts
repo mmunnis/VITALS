@@ -1,5 +1,5 @@
 import type { Signal } from '@angular/core';
-import type { Attachment } from '../api/types';
+import type { Attachment, Reminder } from '../api/types';
 
 /**
  * What the field displays on one record page share, provided by that page: the record's id (secret values are
@@ -9,4 +9,7 @@ import type { Attachment } from '../api/types';
 export abstract class RecordContext {
   abstract readonly recordId: Signal<string>;
   abstract readonly attachments: Signal<readonly Attachment[]>;
+
+  /** The record's reminders (sub-project 5b), when the page has read them: a certificate or secret says where its reminder stands. */
+  readonly reminders?: Signal<readonly Reminder[]>;
 }

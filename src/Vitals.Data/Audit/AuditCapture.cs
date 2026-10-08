@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Vitals.Core;
 using Vitals.Data.Entities;
+using Vitals.Data.Reminders;
 using Vitals.Data.Settings;
 
 namespace Vitals.Data.Audit;
@@ -17,8 +18,8 @@ namespace Vitals.Data.Audit;
 /// <list type="bullet">
 /// <item>bookkeeping that the event itself already says (who and when) or that changes on every save (stamps), and
 /// storage details (a secret's key id, nonce and tag, an attachment's file name on disk), which are left out;</item>
-/// <item>values that must never be stored twice (a password hash, a secret's ciphertext), which appear only as
-/// <c>{ "redacted": true }</c> under a plain name;</item>
+/// <item>values that must never be stored twice (a password hash, a secret's ciphertext, the mail relay's encrypted
+/// password), which appear only as <c>{ "redacted": true }</c> under a plain name;</item>
 /// <item>a record's document, which is reduced to the field keys whose values changed (<see cref="DocumentDiff"/>).</item>
 /// </list>
 /// A logo uploaded for the export theme isn't audited until a save uses it (the save is a setting change).
@@ -59,13 +60,19 @@ internal static class AuditCapture
             AuditEntityTypes.Setting,
             e => (string)e.Property(nameof(AppSettingEntity.Key)).CurrentValue!,
             _ => null,
-            Skip: e => ExportThemeService.IsUploadKey((string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue)),
+            Skip: e => ExportThemeService.IsUploadKey((string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue),
+            RedactedRow: e => ReminderSettingsService.IsPasswordKey((string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue) ? "password" : null),
         [typeof(VitalsUser)] = new(
             AuditEntityTypes.User,
             e => Id(e),
             _ => null,
             Ignored: [nameof(VitalsUser.NormalizedUserName), nameof(VitalsUser.NormalizedEmail), nameof(VitalsUser.SecurityStamp), nameof(VitalsUser.AccessFailedCount)],
             Redacted: new Dictionary<string, string> { [nameof(VitalsUser.PasswordHash)] = "password" }),
+        [typeof(ReminderAcknowledgementEntity)] = new(
+            AuditEntityTypes.ReminderAcknowledgement,
+            e => Id(e),
+            e => RecordIdOf(e, nameof(ReminderAcknowledgementEntity.RecordId)),
+            Ignored: [nameof(ReminderAcknowledgementEntity.At), nameof(ReminderAcknowledgementEntity.UserId), nameof(ReminderAcknowledgementEntity.UserName)]),
         [typeof(IdentityUserRole<Guid>)] = new(
             AuditEntityTypes.UserRole,
             e => $"{e.Property(nameof(IdentityUserRole<Guid>.UserId)).CurrentValue}/{e.Property(nameof(IdentityUserRole<Guid>.RoleId)).CurrentValue}",
@@ -166,11 +173,22 @@ internal static class AuditCapture
         var changes = new JsonObject();
         var added = entry.State == EntityState.Added;
         var deleted = entry.State == EntityState.Deleted;
+        var redactedRow = rule.RedactedRow?.Invoke(entry);
         foreach (var property in entry.Properties)
         {
             var name = property.Metadata.Name;
             if (Bookkeeping.Contains(name) || rule.Ignored.Contains(name))
             {
+                continue;
+            }
+
+            if (redactedRow is not null && !property.Metadata.IsPrimaryKey())
+            {
+                if (added || deleted || !property.Metadata.GetValueComparer().Equals(property.OriginalValue, property.CurrentValue))
+                {
+                    changes[redactedRow] = new JsonObject { ["redacted"] = true };
+                }
+
                 continue;
             }
 
@@ -221,13 +239,17 @@ internal static class AuditCapture
     /// <param name="Ignored">Properties never recorded.</param>
     /// <param name="Redacted">Properties recorded only as changed, under the given name, never with their values.</param>
     /// <param name="Skip">Rows of the type that are not audited at all (a logo waiting for the export theme's next save).</param>
+    /// <param name="RedactedRow">
+    /// For rows whose every value is secret (the mail relay's password setting), the name they are recorded as changed under, never with their values.
+    /// </param>
     private sealed record AuditRule(
         string EntityType,
         Func<EntityEntry, string> EntityId,
         Func<EntityEntry, Guid?> RecordId,
         string[]? Ignored = null,
         IReadOnlyDictionary<string, string>? Redacted = null,
-        Func<EntityEntry, bool>? Skip = null)
+        Func<EntityEntry, bool>? Skip = null,
+        Func<EntityEntry, string?>? RedactedRow = null)
     {
         public string[] Ignored { get; } = Ignored ?? [];
 
