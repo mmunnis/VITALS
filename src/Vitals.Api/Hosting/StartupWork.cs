@@ -26,7 +26,8 @@ public static class StartupWork
     /// The startup order of spec 3: the secret key (created in Development when there is none), the bulk exports folder
     /// and the search index folder (created and checked), the database (kept alive when in memory, its folder created when it is a SQLite file),
     /// migrations, the roles, the reference data, the admin account, the sample data (Seed:SampleData, which stores a
-    /// secret value, so the key comes first), then a warning about stored secret values whose key is gone.
+    /// secret value, so the key comes first), all under the startup lock (<see cref="IStartupLock"/>: one server at a
+    /// time on SQL Server), then a warning about stored secret values whose key is gone.
     /// </summary>
     public static async Task InitializeVitalsAsync(this WebApplication app)
     {
@@ -45,6 +46,30 @@ public static class StartupWork
 
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
+
+        // One server at a time (the multi-server spec, 3.5); the seeders also cope with another doing the same work.
+        IAsyncDisposable held;
+        try
+        {
+            held = await app.Services.GetRequiredService<IStartupLock>().AcquireAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "{Problem} VITALS cannot start.", ex is InvalidOperationException ? ex.Message : "The startup lock could not be taken.");
+            throw;
+        }
+
+        await using (held)
+        {
+            await RunUnderLockAsync(app, services, logger);
+        }
+
+        await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
+    }
+
+    /// <summary>The work only one server may do at a time: migrations, the roles, reference data, the admin account and sample data.</summary>
+    private static async Task RunUnderLockAsync(WebApplication app, IServiceProvider services, ILogger logger)
+    {
         try
         {
             await services.GetRequiredService<VitalsDbContext>().Database.MigrateAsync();
@@ -89,8 +114,6 @@ public static class StartupWork
                     development ? " To start again, stop the API and delete the development database under App_Data, or set Seed:SampleData=false." : "");
             }
         }
-
-        await SecretKeySetup.WarnAboutUnreadableValuesAsync(services, logger);
     }
 
     /// <summary>A seeding step that fails stops startup, logged as Critical: the app must not run on half its reference data.</summary>
