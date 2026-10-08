@@ -38,7 +38,7 @@ export const routes: Routes = [
         loadComponent: () => import('./knowledge/knowledge-entry-link').then((m) => m.KnowledgeEntryLink),
         title: 'Knowledge entry',
       },
-      { path: 'search', component: Placeholder, data: { heading: 'Search' }, title: 'Search' },
+      { path: 'search', loadComponent: () => import('./search/search-page').then((m) => m.SearchPage), data: { titleQuery: 'q' }, title: 'Search' },
       {
         path: 'settings/export-theme',
         loadComponent: () => import('./settings/export-theme-page').then((m) => m.ExportThemePage),

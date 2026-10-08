@@ -48,6 +48,7 @@ public sealed class RankingTests : IDisposable
     [Theory]
     [InlineData("sqlclus01-n1.riverton.example", "Host name")]
     [InlineData("SQLCLUS01-N1.riverton.example", "Host name")]
+    [InlineData("sqlclus01-n1", "Host name")]
     [InlineData("10.20.30.41", "IP address")]
     public void An_exact_host_or_address_ranks_first(string query, string reason)
     {

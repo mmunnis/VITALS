@@ -35,5 +35,14 @@ export type FieldTypeSummary = Schemas['FieldTypeSummary'];
 /** One result of the record picker (`GET records/lookup`): a system or component, and what matched. */
 export type RecordLookupItem = Schemas['RecordLookupItemResponse'];
 
+/** Search (`GET search`, `GET search/quick`): a page of hits with the counts per filter value, and quick results. */
+export type SearchResponse = Schemas['SearchResponse'];
+export type SearchHit = Schemas['SearchHitResponse'];
+export type SearchHitKind = Schemas['SearchHitKind'];
+export type SearchCount = Schemas['SearchCountResponse'];
+export type SearchCounts = Schemas['SearchCountsResponse'];
+export type QuickSearchResponse = Schemas['QuickSearchResponse'];
+export type QuickHost = Schemas['QuickHostResponse'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';

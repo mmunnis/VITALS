@@ -155,3 +155,19 @@ Each phase is one pull request, done when its plan's own checks pass (no review 
 - Whether counts per filter use Lucene facets or a grouped count.
 - The indexer's polling interval and batch size. Sequence numbers must be gap-safe across both providers.
 - Index folder permissions and its place in the README's deployment notes.
+
+## 9. Decisions for 4b (Michael, 2026-10-07)
+
+These answer the questions left open by the 4a-2 and 4b plans.
+- **Exact host names:** a host's first label counts as an exact host name. For example, `hrsql-p01` matches `hrsql-p01.corp.riverton.example` exactly, with the "Exact · Host name" stamp, as the sample shows. This changes 4a's exact terms.
+- **Empty-page examples:** the empty Search page words its examples generically ("a system's name", "an alias", "a host name", "a KB number") rather than using the sample data's names.
+- **The phone's search sheet** is a true modal dialog.
+- **Lucene.NET's licence is accepted:** Apache 2.0, plus one helper class under the Microsoft Limited Public License, which is limited to .NET. It is recorded in the design log and the README.
+- **The API gives what the samples show.** `GET search` and `GET search/quick` add, and the screens show:
+  - the time a search took;
+  - sorting: best match, newest, system name, with a Sort menu on the Search page;
+  - attachment file sizes;
+  - how many of the query's terms a hit matched ("Both terms" / "2 of 3 terms");
+  - dates on quick results' knowledge entries;
+  - for host hits, the host's environment, address and, for a DNS alias, what it points at.
+

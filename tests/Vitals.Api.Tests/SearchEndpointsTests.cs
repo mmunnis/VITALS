@@ -23,7 +23,10 @@ namespace Vitals.Api.Tests;
 /// </summary>
 public class SearchEndpointsTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
-    /// <summary>A host with Harbor HR (alias HHR, class A, Production), its payroll export feed and KB-0001, Riverton ERP (class B), and a runbook.</summary>
+    /// <summary>
+    /// A host with Harbor HR (alias HHR, class A, Production, a server with a DNS alias), its payroll export feed and
+    /// KB-0001, Riverton ERP (class B), and a runbook.
+    /// </summary>
     private static async Task<(WebApplicationFactory<Program> Host, ApiSession Reader, JsonObject Harbor, JsonObject Erp)> EstateAsync(WebApplicationFactory<Program> host)
     {
         var templates = await host.ReferenceDataAsync();
@@ -32,7 +35,7 @@ public class SearchEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
         harbor["aliases"] = new JsonArray("HHR");
         harbor["shortDescription"] = "Payroll and HR for county staff";
         harbor["ownerName"] = "Dana Whitfield";
-        harbor["values"] = JsonNode.Parse("""{ "environments": [ { "host": "hrapp01.riverton.example", "ips": ["10.20.30.41"], "environment": "Production" } ] }""");
+        harbor["values"] = JsonNode.Parse("""{ "environments": [ { "host": "hrapp01.riverton.example", "aliases": ["hrsql-p02.riverton.example"], "ips": ["10.20.30.41"], "environment": "Production" } ] }""");
         var created = await editor.Client.PostAsJsonAsync("/api/v1/systems", harbor);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var system = await created.JsonAsync();
@@ -140,6 +143,7 @@ public class SearchEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
     [InlineData("page", "?q=harbor&page=41", "Only the first 1,000 results can be paged through. Narrow the search.")]
     [InlineData("kind", "?q=harbor&kind=secret", "Use system, component, field, knowledgeEntry or attachment.")]
     [InlineData("template", "?q=harbor&template=vended", "Use the ids of templates.")]
+    [InlineData("sort", "?q=harbor&sort=oldest", "Use best, newest or system.")]
     public async Task A_search_out_of_bounds_is_a_validation_problem(string path, string query, string message)
     {
         var reader = await ApiSession.WithRoleAsync(factory, Roles.Reader);
@@ -166,6 +170,119 @@ public class SearchEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vita
         Assert.Single(words["knowledge"]!.AsArray());
         Assert.False(words["rebuilding"]!.GetValue<bool>());
         Assert.Equal(["q"], (await (await reader.Client.GetAsync($"/api/v1/search/quick?q={new string('a', 201)}")).ErrorsAsync()).Keys);
+    }
+
+    [Fact]
+    public async Task A_hit_says_where_its_record_sits_and_quick_results_count_their_groups()
+    {
+        await using var host = factory.With();
+        var (_, reader, _, _) = await EstateAsync(host);
+
+        var systemHit = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=hhr"))!["hits"]![0]!;
+        var system = systemHit["record"]!;
+        var entry = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=kb1"))!["hits"]![0]!;
+        var field = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=hrapp01"))!["hits"]![0]!;
+        var component = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=export&kind=component"))!["hits"]![0]!["record"]!;
+        var search = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=payroll"))!;
+        var quick = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=payroll"))!;
+
+        Assert.Equal(("Vended", "Dana Whitfield", "Vended System"), (system["type"]!.GetValue<string>(), system["owner"]!.GetValue<string>(), system["template"]!.GetValue<string>()));
+        Assert.Equal(("Vended", null, "Interface"), (component["type"]!.GetValue<string>(), component["owner"]?.GetValue<string>(), component["template"]!.GetValue<string>()));
+        Assert.Equal(component["templateId"]!.GetValue<Guid>(), (await host.ReferenceDataAsync()).Component);
+        Assert.Equal(
+            ("Payroll and HR for county staff", "Restore the RIV-HR-SFTP rule.", null),
+            (systemHit["context"]!.GetValue<string>(), entry["context"]!.GetValue<string>(), field["context"]?.GetValue<string>()));
+        Assert.Equal(search["total"]!.GetValue<int>(), quick["total"]!.GetValue<int>());
+        Assert.Equal((3, 1, 0), (quick["recordsTotal"]!.GetValue<int>(), quick["knowledgeTotal"]!.GetValue<int>(), quick["attachmentsTotal"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public async Task A_hosts_first_label_finds_it_exactly_first()
+    {
+        await using var host = factory.With();
+        var (_, reader, harbor, _) = await EstateAsync(host);
+
+        var hit = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=HRAPP01"))!["hits"]![0]!;
+        var found = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=hrapp01"))!["hosts"]![0]!;
+
+        Assert.Equal(("field", "Host name", true, 4), (hit["kind"]!.GetValue<string>(), hit["reason"]!.GetValue<string>(), hit["exact"]!.GetValue<bool>(), hit["strength"]!.GetValue<int>()));
+        Assert.Equal(
+            ("hrapp01.riverton.example", harbor.Id(), true, "<mark>hrapp01</mark>.riverton.example"),
+            (found["host"]!.GetValue<string>(), found["hit"]!["record"]!.Id(), found["hit"]!["exact"]!.GetValue<bool>(), found["hit"]!["snippet"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Results_come_best_first_newest_first_or_by_system_and_say_how_long_they_took()
+    {
+        await using var host = factory.With();
+        var (_, reader, _, _) = await EstateAsync(host);
+
+        async Task<JsonObject> Search(string sort) => (await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/search?q=payroll{sort}&pageSize=100"))!;
+        var best = await Search(string.Empty);
+        var newest = (await Search("&sort=newest"))["hits"]!.AsArray();
+        var bySystem = (await Search("&sort=SYSTEM"))["hits"]!.AsArray();
+        var quick = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=payroll"))!;
+
+        Assert.Equal(Ids(best["hits"]!.AsArray()), Ids((await Search("&sort=best"))["hits"]!.AsArray()));
+        Assert.Equal(Ids(best["hits"]!.AsArray()).Order(), Ids(newest).Order());
+        var dates = newest.Select(h => h!["date"]!.GetValue<DateTime>()).ToList();
+        Assert.Equal(dates.OrderDescending(), dates);
+        Assert.All(dates, d => Assert.Equal(DateTimeKind.Utc, d.Kind));
+        var systems = bySystem.Select(h => h!["record"]!["systemName"]!.GetValue<string>()).ToList();
+        Assert.Equal(systems.Order(StringComparer.OrdinalIgnoreCase), systems);
+        Assert.True(best["tookMs"]!.GetValue<int>() >= 0 && quick["tookMs"]!.GetValue<int>() >= 0);
+
+        static IEnumerable<string> Ids(JsonArray hits) => hits.Select(h => h!["id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_hit_says_how_many_terms_it_matched_its_date_and_a_files_size()
+    {
+        await using var host = factory.With();
+        var (_, reader, _, _) = await EstateAsync(host);
+
+        var hits = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=payroll%20timeout&pageSize=100"))!["hits"]!.AsArray();
+        var file = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search?q=runbook.txt"))!["hits"]![0]!;
+
+        (int, int) Terms(string title) => hits.Where(h => h!["title"]!.GetValue<string>() == title).Select(h => (h!["termsMatched"]!.GetValue<int>(), h["termsTotal"]!.GetValue<int>())).First();
+        Assert.Equal((2, 2), Terms("Payroll export fails with SFTP timeout"));
+        Assert.Equal((1, 2), Terms("Riverton ERP"));
+        Assert.Equal(("File name", "Escalate the SFTP timeout to Northwind Bank."u8.Length), (file["reason"]!.GetValue<string>(), file["attachment"]!["sizeBytes"]!.GetValue<int>()));
+        Assert.InRange(file["date"]!.GetValue<DateTime>(), DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddMinutes(1));
+    }
+
+    [Fact]
+    public async Task A_hit_on_a_host_says_its_environment_its_address_and_what_an_alias_points_at()
+    {
+        await using var host = factory.With();
+        var (_, reader, _, _) = await EstateAsync(host);
+
+        async Task<JsonNode> First(string q) => (await reader.Client.GetFromJsonAsync<JsonObject>($"/api/v1/search?q={q}"))!["hits"]![0]!;
+        (string?, string?, string?, string?) Host(JsonNode hit) => (hit["host"]!["name"]!.GetValue<string>(), hit["host"]!["environment"]?.GetValue<string>(), hit["host"]!["address"]?.GetValue<string>(), hit["host"]!["aliasOf"]?.GetValue<string>());
+        var quick = (await reader.Client.GetFromJsonAsync<JsonObject>("/api/v1/search/quick?q=hrsql"))!["hosts"]![0]!;
+
+        Assert.Equal(("hrapp01.riverton.example", "Production", "10.20.30.41", null), Host(await First("hrapp01")));
+        Assert.Equal(("hrsql-p02.riverton.example", "Production", "10.20.30.41", "hrapp01.riverton.example"), Host(await First("hrsql-p02")));
+        Assert.Equal(("hrapp01.riverton.example", "Production", "10.20.30.41", null), Host(await First("10.20.30.41")));
+        Assert.Equal(("hrsql-p02.riverton.example", "hrapp01.riverton.example"), (quick["host"]!.GetValue<string>(), quick["hit"]!["host"]!["aliasOf"]!.GetValue<string>()));
+        Assert.Null((await First("KB-0001"))["host"]);
+    }
+
+    [Theory]
+    [InlineData("  Payroll   and HR\n for staff ", "Payroll and HR for staff")]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public void A_context_is_one_line(string? text, string? context) =>
+        Assert.Equal(context, Vitals.Api.Contracts.SearchHitResponse.Shorten(text));
+
+    [Fact]
+    public void A_long_context_is_cut_at_a_word()
+    {
+        var context = Vitals.Api.Contracts.SearchHitResponse.Shorten(string.Join(' ', Enumerable.Repeat("payroll", 40)))!;
+
+        Assert.EndsWith("payroll…", context, StringComparison.Ordinal);
+        Assert.True(context.Length <= Vitals.Api.Contracts.SearchHitResponse.ContextLength);
+        Assert.Equal(new string('a', 178) + "…", Vitals.Api.Contracts.SearchHitResponse.Shorten(new string('a', 178) + "😀😀"));
     }
 
     [Fact]

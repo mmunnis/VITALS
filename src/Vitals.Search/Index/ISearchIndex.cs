@@ -22,8 +22,12 @@ public enum IndexOpening
 /// </summary>
 public interface ISearchIndex
 {
-    /// <summary>The document format this build writes; an index committed with another is rebuilt.</summary>
-    const int FormatVersion = 1;
+    /// <summary>
+    /// The document format this build writes; an index committed with another is rebuilt. 2 (sub-project 4b): hosts'
+    /// first labels are exact terms; documents keep their date, a file its size and a server its names, environment
+    /// and addresses; dates and systems' names are sort keys.
+    /// </summary>
+    const int FormatVersion = 2;
 
     bool IsOpen { get; }
 

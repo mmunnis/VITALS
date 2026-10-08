@@ -33,9 +33,23 @@ public sealed record SearchRequest
 
     public bool IncludeArchived { get; init; }
 
+    public SearchSort Sort { get; init; } = SearchSort.Best;
+
     public int Page { get; init; } = 1;
 
     public int PageSize { get; init; } = 25;
+}
+
+/// <summary>
+/// How results are ordered (sub-project 4 spec section 9): best match first (exact matches first, then by score), the
+/// newest first (by <see cref="SearchDocument.Date"/>), or by their system's name; the last two best match first among
+/// equals.
+/// </summary>
+public enum SearchSort
+{
+    Best,
+    Newest,
+    System,
 }
 
 /// <summary>
@@ -43,7 +57,20 @@ public sealed record SearchRequest
 /// 3"), a snippet of HTML-escaped text with the matches in <c>&lt;mark&gt;</c>, whether an exact term matched, and how
 /// strong the match is next to the best one, from 1 to 4.
 /// </summary>
-public sealed record SearchHit(SearchDocument Document, string Reason, string Snippet, bool Exact, int Strength);
+public sealed record SearchHit(SearchDocument Document, string Reason, string Snippet, bool Exact, int Strength)
+{
+    /// <summary>
+    /// For an exact match on a server's or host name's host: which of its names matched, as written (the server's own
+    /// name, or one of its DNS aliases). Null for any other hit.
+    /// </summary>
+    public string? Host { get; init; }
+
+    /// <summary>How many of the query's words and phrases the hit matched (every phrase, and each word it has), of <see cref="TermsTotal"/>.</summary>
+    public int TermsMatched { get; init; } = 1;
+
+    /// <summary>How many words and phrases the query looks for.</summary>
+    public int TermsTotal { get; init; } = 1;
+}
 
 /// <summary>How many hits have a filter's value.</summary>
 public sealed record SearchCount(string Value, int Count);
@@ -75,14 +102,19 @@ public sealed record QuickHost(SearchHit Hit, string Host);
 /// <summary>
 /// The top bar's quick results (sub-project 4 spec 4a, <c>GET search/quick</c>): at most a few of each group, archived
 /// records left out: systems and components, knowledge entries, hosts (host names and addresses that start with a
-/// one-word query), and attachments.
+/// one-word query), and attachments. With them, how many hits the query has (what the Search page would show) and how
+/// many each group has, for "See all 27 results" and "3 of 5".
 /// </summary>
 public sealed record QuickResults(
     IReadOnlyList<SearchHit> Records,
     IReadOnlyList<SearchHit> Knowledge,
     IReadOnlyList<QuickHost> Hosts,
     IReadOnlyList<SearchHit> Attachments,
-    bool Rebuilding)
+    bool Rebuilding,
+    int Total,
+    int RecordsTotal,
+    int KnowledgeTotal,
+    int AttachmentsTotal)
 {
-    public static QuickResults Empty(bool rebuilding) => new([], [], [], [], rebuilding);
+    public static QuickResults Empty(bool rebuilding) => new([], [], [], [], rebuilding, 0, 0, 0, 0);
 }

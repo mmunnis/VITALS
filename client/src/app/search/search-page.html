@@ -1,0 +1,394 @@
+<section class="screen search" aria-labelledby="search-title">
+  <h1 class="sr-only" id="search-title" tabindex="-1" data-focus>Search</h1>
+  <form class="qbar" role="search" aria-label="Search page" (submit)="submit($event)">
+    <div class="qbar__input">
+      <app-icon name="search" />
+      <label class="sr-only" for="q">Search for</label>
+      <input
+        #box
+        id="q"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        [placeholder]="placeholder()"
+        [attr.maxlength]="maxQuery"
+        [attr.aria-describedby]="q() ? 'q-said' : null"
+        [value]="draft()"
+        (input)="typed($event)"
+      />
+      @if (draft()) {
+        <button class="qbar__clear" type="button" aria-label="Clear the search" (click)="clear()"><app-icon name="x" /></button>
+      }
+    </div>
+    @if (q()) {
+      <div class="qbar__meta">
+        <span class="qbar__said" id="q-said" aria-live="polite">
+          @if (said(); as said) {
+            @for (part of said.parts; track $index) {@if (part.strong) {<strong [class.tok]="part.mono">{{ part.text }}</strong>} @else {{{ part.text }}}}
+            @if (said.exactly; as exactly) {
+              {{ ' ' }}<button class="linkbtn" type="button" (click)="tryQuery('&quot;' + exactly + '&quot;')">Search for exactly “{{ exactly }}”</button>
+            }
+          }
+        </span>
+        <span class="end">
+          <span class="mono muted">{{ total() }} {{ total() === 1 ? 'result' : 'results' }}@if (shown(); as answer) { · {{ answer.tookMs }} ms}</span>
+          <label class="rpp">Sort
+            <span class="select select--sm">
+              <select aria-label="Sort results" (change)="changeSort($event)">
+                @for (sort of sorts; track sort.key) {
+                  <option [value]="sort.key" [selected]="sort.key === state().sort">{{ sort.label }}</option>
+                }
+              </select>
+              <app-icon name="down" size="xs" />
+            </span>
+          </label>
+          <label class="rpp">Show
+            <span class="select select--sm">
+              <select aria-label="Results per page" (change)="changeSize($event)">
+                @for (size of sizeChoices(); track size) {
+                  <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+                }
+              </select>
+              <app-icon name="down" size="xs" />
+            </span>
+          </label>
+        </span>
+      </div>
+    }
+  </form>
+
+  @if (!q()) {
+    <section class="legend" aria-labelledby="legend-h">
+      <div class="legend__head">
+        <h2 id="legend-h">What you can search for</h2>
+        <p>Every system, component, knowledge entry and attached file. Archived records only when you ask.</p>
+      </div>
+      <!-- What to type, in general words: no record of this estate is named. -->
+      <ul class="legend__rows">
+        <li>
+          <span class="legend__k">Names and aliases</span>
+          <span class="legend__ex"><span class="tryq tryq--what">a system’s name</span><span class="tryq tryq--what">an alias</span></span>
+          <span class="legend__note">Systems and components, by name or by what people call them.</span>
+        </li>
+        <li>
+          <span class="legend__k">Host names and IP addresses</span>
+          <span class="legend__ex"><span class="tryq tryq--what">a host name</span><span class="tryq tryq--what">an IP address</span></span>
+          <span class="legend__note">Found exactly and listed first, DNS aliases included. A server’s short name is enough.</span>
+        </li>
+        <li>
+          <span class="legend__k">KB numbers</span>
+          <span class="legend__ex"><span class="tryq tryq--what">a KB number</span></span>
+          <span class="legend__note">With or without the dash and the zeros: KB-0042 and kb42 are the same.</span>
+        </li>
+        <li>
+          <span class="legend__k">Words from a problem</span>
+          <span class="legend__ex"><span class="tryq tryq--what">words from an error message</span></span>
+          <span class="legend__note">Knowledge entries’ titles, symptoms, causes and solutions, and every field.</span>
+        </li>
+        <li>
+          <span class="legend__k">Text inside attached files</span>
+          <span class="legend__ex"><span class="tryq tryq--what">words in a runbook</span></span>
+          <span class="legend__note">PDF, Word, Excel, PowerPoint, text, CSV and Markdown. Not pictures or scans.</span>
+        </li>
+      </ul>
+      <p class="legend__foot">
+        <span><span class="tryq">"two words"</span> finds the words together</span>
+        <span><span class="tryq">word -other</span> leaves out other</span>
+        <span>A spelling mistake or the start of a word is enough.</span>
+      </p>
+    </section>
+  } @else {
+    @if (shown()?.rebuilding) {
+      <div class="notice notice--warn" role="status">
+        <div class="notice__k" aria-hidden="true"><app-icon name="retry" size="md" /><span class="notice__small">Rebuilding</span></div>
+        <div class="notice__txt">
+          <h2>Search is being rebuilt; results may be incomplete</h2>
+          <p>VITALS is reading every record, knowledge entry and attached file into this server’s search index again. Results fill in as it goes, usually within a few minutes. Saving and editing work as usual.</p>
+        </div>
+        <div class="notice__act"><button class="btn" type="button" (click)="results.reload()"><app-icon name="retry" />Search again</button></div>
+      </div>
+    }
+
+    <div class="search-layout" [class.is-solo]="!showFilters()">
+      @if (showFilters()) {
+        <details class="filters" [open]="filtersOpen()" (toggle)="toggleFilters($event)">
+          <summary #summary>
+            <span><app-icon name="filter" size="xs" /> Filters <span class="muted">· {{ applied() > 0 ? applied() + ' applied' : 'none applied' }}</span></span>
+            <app-icon name="down" size="xs" />
+          </summary>
+          <div class="filters__head"><h2 class="panel__title">Filters</h2><button class="linkbtn" type="button" (click)="clearFilters()">Clear all</button></div>
+          <div class="filters__body">
+            @for (group of groups(); track group.key) {
+              <fieldset class="fgroup">
+                <legend class="label">{{ group.title }}</legend>
+                @switch (group.kind) {
+                  @case ('plates') {
+                    <div class="clsfilter">
+                      @for (value of group.values; track value.value) {
+                        <button
+                          type="button"
+                          [attr.aria-pressed]="isOn(group, value.value)"
+                          [disabled]="value.count === 0 && !isOn(group, value.value)"
+                          [attr.aria-label]="'Class ' + value.label + ', ' + (value.count === 0 ? 'no results' : value.count + (value.count === 1 ? ' result' : ' results'))"
+                          (click)="toggle(group.key, value.value)"
+                        >
+                          {{ value.label }}<small>{{ value.count }}</small>
+                        </button>
+                      }
+                    </div>
+                  }
+                  @case ('select') {
+                    <span class="select select--block select--sm">
+                      <select [attr.aria-label]="group.title" (change)="choose(group.key, $event)">
+                        <option value="" [selected]="group.selected.length === 0">{{ group.any }}</option>
+                        @for (value of group.values; track value.value) {
+                          <option [value]="value.value" [selected]="isOn(group, value.value)">{{ value.label }} ({{ value.count }})</option>
+                        }
+                      </select>
+                      <app-icon name="down" size="xs" />
+                    </span>
+                  }
+                  @default {
+                    @for (value of group.values; track value.value) {
+                      <label class="fopt" [class.fopt--zero]="value.count === 0">
+                        <input type="checkbox" [checked]="isOn(group, value.value)" (change)="toggle(group.key, value.value)" />{{ value.label }}<span class="n">{{ value.count }}</span>
+                      </label>
+                    }
+                  }
+                }
+              </fieldset>
+            }
+            <fieldset class="fgroup">
+              <legend class="label">Archived</legend>
+              <button class="switch" type="button" role="switch" [attr.aria-checked]="state().archived" (click)="setArchived(!state().archived)">
+                <span class="switch__track" aria-hidden="true"></span>
+                <span class="switch__txt">
+                  Include archived
+                  <small>{{ state().archived ? 'Archived records are shown, hatched' : archivedCount() > 0 ? archivedCount() + (archivedCount() === 1 ? ' more result' : ' more results') : 'No archived matches' }}</small>
+                </span>
+              </button>
+            </fieldset>
+          </div>
+          <div class="filters__foot">
+            <button class="linkbtn" type="button" (click)="clearFilters()">Clear all</button>
+            <button class="btn btn--sm btn--primary" type="button" (click)="doneWithFilters(summary)">Show results</button>
+          </div>
+        </details>
+      }
+
+      <div class="search-main">
+        @if (chips().length > 0) {
+          <div class="applied">
+            <span>Filtered by</span>
+            @for (chip of chips(); track chip.key + ':' + chip.value) {
+              <button class="fchip" type="button" [attr.aria-label]="'Remove filter ' + chip.title + ': ' + chip.label" (click)="remove(chip, true)">
+                <span class="fchip__k">{{ chip.title }}</span><span class="fchip__v">{{ chip.label }}</span><span class="fchip__x"><app-icon name="x" size="xs" /></span>
+              </button>
+            }
+            <button class="linkbtn" type="button" (click)="clearFilters()">Clear all</button>
+          </div>
+        }
+        <section class="panel" aria-labelledby="res-h">
+          <h2 class="sr-only" id="res-h" tabindex="-1" #resultsHeading>Results</h2>
+          @if (failure(); as failure) {
+            <div class="regmsg">
+              <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+              <div class="regmsg__body" role="alert">
+                <h3>The search didn’t work</h3>
+                <p>{{ failure }} Your search is kept.</p>
+                <div class="actions"><button class="btn" type="button" (click)="results.reload()"><app-icon name="retry" />Try again</button></div>
+              </div>
+            </div>
+          } @else if (!shown()) {
+            <ol class="hits" aria-busy="true">
+              @for (width of ['62%', '48%', '70%']; track $index) {
+                <li aria-hidden="true"><span class="skel" [style.width]="width"></span><span class="skel skel--sm" style="width: 40%"></span></li>
+              }
+            </ol>
+            <p class="sr-only" role="status">Searching…</p>
+          } @else if (total() === 0) {
+            <div class="nores">
+              <span class="slot" aria-hidden="true">?</span>
+              <div class="nores__body">
+                <h3>Nothing matches “{{ q() }}”{{ applied() > 0 ? ' with these filters' : '' }}</h3>
+                <p>Search looked at names and aliases, host names, IP addresses, KB numbers, every field, knowledge entries and the text inside attached files.</p>
+                <ul class="tries">
+                  @if (applied() > 0) {
+                    @if (!helped()) {
+                      <li><span class="tries__n" aria-hidden="true"></span><div class="tries__body"><strong>Remove a filter</strong><span class="hint">Counting what each filter leaves out…</span></div></li>
+                    } @else if (removable().length > 0) {
+                      <li>
+                        <span class="tries__n" aria-hidden="true"></span>
+                        <div class="tries__body">
+                          <strong>Remove a filter</strong>
+                          <span class="applied">
+                            @for (help of removable(); track help.chip.key + ':' + help.chip.value) {
+                              <button
+                                class="fchip"
+                                type="button"
+                                [attr.aria-label]="'Remove filter ' + help.chip.title + ': ' + help.chip.label + ', ' + help.total + (help.total === 1 ? ' result' : ' results') + ' without it'"
+                                (click)="remove(help.chip, true)"
+                              >
+                                <span class="fchip__k">{{ help.chip.title }}</span><span class="fchip__v">{{ help.chip.label }}</span><span class="fchip__x"><app-icon name="x" size="xs" /></span>
+                              </button>
+                              <span class="hint" aria-hidden="true">{{ help.total }} {{ help.total === 1 ? 'result' : 'results' }} without it</span>
+                            }
+                          </span>
+                        </div>
+                      </li>
+                    } @else {
+                      <li>
+                        <span class="tries__n" aria-hidden="true"></span>
+                        <div class="tries__body">
+                          <strong>Clear the filters</strong>
+                          <span class="hint">
+                            @if (uncounted()) {
+                              VITALS couldn’t count what each filter leaves out.
+                            } @else {
+                              {{ helped()!.every ? 'No single filter is the reason.' : 'None of the first 8 filters is the reason.' }}
+                            }
+                            @if (helped()!.all !== null) {
+                              Without any, {{ helped()!.all }} {{ helped()!.all === 1 ? 'result matches' : 'results match' }}.
+                            }
+                          </span>
+                          <button class="btn btn--sm" type="button" (click)="clearFilters()">Clear all filters</button>
+                        </div>
+                      </li>
+                    }
+                  }
+                  @if (!state().archived) {
+                    <li>
+                      <span class="tries__n" aria-hidden="true"></span>
+                      <div class="tries__body">
+                        <strong>Include archived records</strong>
+                        @if (archivedCount() > 0) {
+                          <span class="hint">{{ archivedCount() }} archived {{ archivedCount() === 1 ? 'record matches' : 'records match' }}.</span>
+                          <button class="btn btn--sm" type="button" (click)="setArchived(true, true)"><app-icon name="archive" size="xs" />Show archived results</button>
+                        } @else {
+                          <span class="hint">None of them match either.</span>
+                        }
+                      </div>
+                    </li>
+                  }
+                  @if (fewerWords().length > 0) {
+                    <li>
+                      <span class="tries__n" aria-hidden="true"></span>
+                      <div class="tries__body">
+                        <strong>Use fewer words</strong>
+                        <span class="hint">
+                          A search of three words or more needs half of them to match, so fewer words find more. Try
+                          @for (word of fewerWords(); track $index) {
+                            @if (!$first) {
+                              or
+                            }
+                            <button class="linkbtn" type="button" (click)="tryQuery(word)">{{ word }}</button>
+                          }.
+                        </span>
+                      </div>
+                    </li>
+                  }
+                  <li>
+                    <span class="tries__n" aria-hidden="true"></span>
+                    <div class="tries__body">
+                      <strong>Check the spelling</strong>
+                      <span class="hint">Close spellings are already included, and the start of a word is enough.</span>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          } @else {
+            <ol class="hits" [class.is-close-all]="closeOnly()" [attr.start]="(state().page - 1) * pageSize() + 1" [attr.aria-busy]="results.isLoading()">
+              @for (row of rows(); track row.view.hit.id) {
+                @let view = row.view;
+                <li [class.is-archived]="view.hit.record.isArchived">
+                  <div class="result__kind">
+                    <span class="ktag"><app-icon [name]="view.tag.icon" size="xs" />{{ view.tag.label }}</span>
+                    @if (view.number; as number) {
+                      <span class="kbtag" aria-hidden="true"><span>KB</span><span>{{ number }}</span></span>
+                    }
+                    @if (view.part; as part) {
+                      <span class="ptag"><span>{{ part.key }}</span><span>{{ part.value }}</span></span>
+                    }
+                    @if (view.hit.record.isArchived) {
+                      <span class="arch-tag"><app-icon name="archive" size="xs" />Archived</span>
+                    }
+                  </div>
+                  <h3 class="result__title">
+                    <!-- The entry's number is said after the title: a hidden span first would be the link's first box, empty. -->
+                    <a [routerLink]="view.link.commands" [fragment]="view.link.fragment"
+                      ><span [class.mono]="view.mono">@for (run of view.title; track $index) {@if (run.mark) {<mark [class.is-close]="run.close">{{ run.text }}</mark>} @else {{{ run.text }}}}</span
+                      >@if (view.hit.knowledge; as entry) {<span class="sr-only">, {{ entry.displayNumber }}</span>}</a
+                    >
+                  </h3>
+                  <p class="result__loc">
+                    @for (place of view.where; track $index) {
+                      @if (!$first) {
+                        <app-icon name="chev" size="xs" />
+                      }
+                      <span>{{ place }}</span>
+                    }
+                  </p>
+                  <p class="result__snip">
+                    @if (view.lead) {
+                      {{ view.lead }}{{ ' ' }}
+                    }
+                    @for (run of view.snippet; track $index) {@if (run.mark) {<mark [class.is-close]="run.close">{{ run.text }}</mark>} @else {{{ run.text }}}}
+                  </p>
+                  @if (row.also; as also) {
+                    <p class="result__also">{{ also }}</p>
+                  }
+                  <div class="result__why">
+                    <span class="rank" aria-hidden="true">
+                      @for (n of [1, 2, 3, 4]; track n) {
+                        <i [class.on]="n <= view.hit.strength"></i>
+                      }
+                    </span>
+                    <span class="sr-only">Matched: </span>
+                    <span class="why" [class.why--close]="view.close">
+                      @if (view.hit.exact) {
+                        <span class="why__x">Exact</span>
+                      }
+                      <span class="why__v">{{ view.why }}</span>
+                    </span>
+                    @if (view.hit.exact && shownSort() === 'best') {
+                      <span>Listed first</span>
+                    } @else if (view.terms) {
+                      <span>{{ view.terms }}</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+            <div class="panel__foot sfoot">
+              <span>
+                @if (total() > maxResults) {
+                  Showing the first {{ maxResults.toLocaleString('en-US') }} of {{ total().toLocaleString('en-US') }}. Narrow the search to see the rest.
+                } @else if (closeOnly()) {
+                  Close spellings shown with a dashed line
+                } @else if (shownSort() === 'newest') {
+                  Newest first
+                } @else if (shownSort() === 'system') {
+                  By system name, best match first within each
+                } @else if (anyExact()) {
+                  Exact matches first, then by relevance
+                } @else {
+                  Best match first
+                }
+              </span>
+              <app-pager
+                label="Result pages"
+                [sizeChoice]="false"
+                [keepFocus]="false"
+                [page]="state().page"
+                [pageSize]="pageSize()"
+                [total]="pagedTotal()"
+                (pageChange)="goToPage($event)"
+              />
+            </div>
+          }
+        </section>
+      </div>
+    </div>
+  }
+</section>

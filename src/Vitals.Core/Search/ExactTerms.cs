@@ -14,12 +14,33 @@ namespace Vitals.Core.Search;
 public static partial class ExactTerms
 {
     public const string HostReason = "Host name";
+
+    /// <summary>What a host name's terms start with.</summary>
+    public const string HostPrefix = "host:";
     public const string IpReason = "IP address";
     public const string KnowledgeReason = "KB number";
     public const string ThumbprintReason = "Thumbprint";
     public const string ExternalReason = "External ID";
 
-    public static ExactTerm Host(string host) => new($"host:{host.Trim().TrimEnd('.').ToLowerInvariant()}", HostReason);
+    public static ExactTerm Host(string host) => new($"{HostPrefix}{host.Trim().TrimEnd('.').ToLowerInvariant()}", HostReason);
+
+    /// <summary>
+    /// A host name's exact terms as an index holds them: the whole name and, when there is more than one label and the
+    /// first has a digit, the first label too, which names the whole host (sub-project 4 spec section 9: <c>hrsql-p01</c>
+    /// finds <c>hrsql-p01.corp.riverton.example</c> exactly). A first label with no digit is a word (<c>harbor</c> of
+    /// <c>harbor.riverton.example</c>, <c>sqlprod</c>), so a search for that word isn't put behind every host it starts.
+    /// </summary>
+    public static IEnumerable<ExactTerm> Hosts(string host)
+    {
+        var whole = Host(host);
+        yield return whole;
+        var name = whole.Term[HostPrefix.Length..];
+        var dot = name.IndexOf('.', StringComparison.Ordinal);
+        if (dot > 0 && name.AsSpan(0, dot).ContainsAnyInRange('0', '9'))
+        {
+            yield return new ExactTerm(HostPrefix + name[..dot], HostReason, name);
+        }
+    }
 
     public static ExactTerm Ip(string ip) => new($"ip:{Validators.CanonicalIp(ip)}", IpReason);
 

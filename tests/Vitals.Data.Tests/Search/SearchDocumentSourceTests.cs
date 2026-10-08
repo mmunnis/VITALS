@@ -96,9 +96,12 @@ public sealed class SearchDocumentSourceTests : RecordTestBase
         Assert.Equal(("Servers", "Environments", "server"), (servers[0].Field!.Label, servers[0].Field!.Section, servers[0].Field!.Type));
         Assert.NotNull(servers[0].Field!.ItemId);
         Assert.Equal(
-            [ExactTerms.Host("hrapp01.riverton.example"), ExactTerms.Host("hr.riverton.example"), ExactTerms.Ip("10.20.30.41")],
+            [ExactTerms.Host("hrapp01.riverton.example"), ExactTerms.Host("hr.riverton.example"), ExactTerms.Ip("10.20.30.41"), new ExactTerm("host:hrapp01", "Host name", "hrapp01.riverton.example")],
             servers[0].Exact);
         Assert.Contains(new SearchPart(SearchPartKind.Short, "In Servers", "Application"), servers[0].Parts);
+        Assert.Equivalent(new SearchHostInfo("hrapp01.riverton.example", ["hr.riverton.example"], "Production", ["10.20.30.41"]), servers[0].Field!.Host, strict: true);
+        Assert.Equivalent(new SearchHostInfo("hrapp-dev.riverton.example", [], "Development", []), servers[1].Field!.Host, strict: true);
+        Assert.All(documents, d => Assert.Equal(TestData.Now, d.Date));
 
         var certificate = Assert.Single(documents, d => d.Field!.Key == "certificates");
         Assert.Equal("CN=hr.riverton.example", certificate.Title);
@@ -144,6 +147,7 @@ public sealed class SearchDocumentSourceTests : RecordTestBase
     {
         var system = await CreateSystemAsync();
         KnowledgeEntryDetails entry;
+        Clock.Advance(TimeSpan.FromDays(2));
         await using (var db = Context())
         {
             entry = (await new KnowledgeEntryService(db, Registry, Clock, User).CreateAsync(system.Id, new()
@@ -156,9 +160,11 @@ public sealed class SearchDocumentSourceTests : RecordTestBase
             })).Value!;
         }
 
-        var document = Assert.Single(await DocumentsAsync(system.Id), d => d.Kind == SearchHitKind.KnowledgeEntry);
+        var documents = await DocumentsAsync(system.Id);
+        var document = Assert.Single(documents, d => d.Kind == SearchHitKind.KnowledgeEntry);
 
         Assert.Equal(($"kb:{entry.Id}", "Payroll export fails with SFTP timeout"), (document.Id, document.Title));
+        Assert.Equal((TestData.Now.AddDays(2), TestData.Now), (document.Date, documents.Single(d => d.Kind == SearchHitKind.System).Date));
         Assert.Equal(new SearchKnowledgeInfo(entry.Id, entry.Number, entry.DisplayNumber, entry.Title), document.Knowledge);
         Assert.Equal([ExactTerms.Knowledge(entry.Number)], document.Exact);
         Assert.Equal(
@@ -193,6 +199,7 @@ public sealed class SearchDocumentSourceTests : RecordTestBase
             ],
             documents.Select(d => (d.Id, Assert.Single(d.Parts).Reason, d.Parts[0].Text, d.Attachment!.Page)));
         Assert.All(documents, d => Assert.Equal(d.Attachment!.FileName, d.Title));
+        Assert.All(documents, d => Assert.Equal((TestData.Now.AddHours(1), 2048L), (d.Date, d.Attachment!.SizeBytes)));
     }
 
     [Fact]
@@ -241,10 +248,10 @@ public sealed class SearchDocumentSourceTests : RecordTestBase
             RecordId = recordId,
             FileName = fileName,
             ContentType = "application/octet-stream",
-            SizeBytes = 1,
+            SizeBytes = 2048,
             Sha256 = new string('0', 64),
             StoragePath = Guid.CreateVersion7().ToString("N"),
-            UploadedAt = TestData.Now,
+            UploadedAt = TestData.Now.AddHours(1),
             UploadedBy = "Test",
         };
         db.Attachments.Add(attachment);

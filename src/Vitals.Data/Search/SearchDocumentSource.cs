@@ -166,6 +166,7 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Record = info,
             Title = record.Name,
             Parts = parts,
+            Date = record.UpdatedAt,
         };
     }
 
@@ -220,15 +221,17 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
         var reason = $"In {field.Label}";
         var parts = texts.Select(t => new SearchPart(t.Weight == SearchWeight.Short ? SearchPartKind.Short : SearchPartKind.Long, reason, t.Text)).ToList();
         var exact = type.GetIndexTerms(value, definition)
-            .Select(t => t.Kind switch
+            .SelectMany(t => t.Kind switch
             {
-                IndexTermKind.Host => ExactTerms.Host(t.Value),
-                IndexTermKind.Ip => ExactTerms.Ip(t.Value),
-                IndexTermKind.ExternalId => ExactTerms.External(t.Value),
-                _ => null,
+                IndexTermKind.Host => ExactTerms.Hosts(t.Value),
+                IndexTermKind.Ip => [ExactTerms.Ip(t.Value)],
+                IndexTermKind.ExternalId => [ExactTerms.External(t.Value)],
+                _ => Enumerable.Empty<ExactTerm?>(),
             })
             .Concat(texts.Where(t => t.Weight == SearchWeight.Short).Select(t => ExactTerms.Thumbprint(t.Text)))
             .OfType<ExactTerm>()
+            // Whole names before first labels: a host named as one (an alias "app01") is that host, not another's start.
+            .OrderBy(t => t.Of is not null)
             .DistinctBy(t => t.Term)
             .ToList();
         if (parts.Count == 0 && exact.Count == 0)
@@ -245,9 +248,27 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Title = itemTitle ?? field.Label,
             Parts = parts,
             Exact = exact,
-            Field = new SearchFieldInfo(field.Key, field.Label, section.Section.Title, definition.Type, itemId, itemTitle),
+            Field = new SearchFieldInfo(field.Key, field.Label, section.Section.Title, definition.Type, itemId, itemTitle, HostOf(type, value)),
+            Date = record.UpdatedAt,
         };
     }
+
+    /// <summary>
+    /// The host a server or host name value names: a server's host with its DNS aliases, environment and addresses as
+    /// written, or the host name itself. Null for any other value, and for a server with no host.
+    /// </summary>
+    private static SearchHostInfo? HostOf(IFieldType type, JsonNode? value) => type switch
+    {
+        ServerFieldType when value is JsonObject server && Text(server["host"]) is { } host =>
+            new SearchHostInfo(host, Texts(server["aliases"]), Text(server["environment"]), Texts(server["ips"])),
+        HostNameFieldType when Text(value) is { } name => new SearchHostInfo(name, [], null, []),
+        _ => null,
+    };
+
+    private static string? Text(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
+
+    private static List<string> Texts(JsonNode? node) => node is JsonArray items ? [.. items.Select(Text).OfType<string>()] : [];
 
     private static SearchDocument KnowledgeDocument(KnowledgeEntryEntity entry, SearchRecord info)
     {
@@ -275,6 +296,7 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Parts = parts,
             Exact = [ExactTerms.Knowledge(entry.Number)],
             Knowledge = new SearchKnowledgeInfo(entry.Id, entry.Number, number, entry.Title),
+            Date = entry.CreatedAt,
         };
     }
 
@@ -288,7 +310,8 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
             Record = info,
             Title = attachment.FileName,
             Parts = [new SearchPart(SearchPartKind.Short, "File name", attachment.FileName)],
-            Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, 0, null),
+            Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, 0, null, attachment.SizeBytes),
+            Date = attachment.UploadedAt,
         };
 
         var extension = FileTypes.ExtensionOf(attachment.FileName);
@@ -301,7 +324,8 @@ public sealed class SearchDocumentSource(VitalsDbContext db, FieldTypeRegistry r
                 Record = info,
                 Title = attachment.FileName,
                 Parts = [new SearchPart(SearchPartKind.Long, PageReason(attachment.FileName, extension, page), page.Text!)],
-                Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, page.Page, page.Name),
+                Attachment = new SearchAttachmentInfo(attachment.Id, attachment.FileName, page.Page, page.Name, attachment.SizeBytes),
+                Date = attachment.UploadedAt,
             };
         }
     }

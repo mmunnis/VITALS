@@ -50,6 +50,18 @@ public sealed class SearchLabels
     public string? ClassCode(string? code) =>
         code is null ? null : Find(LookupCategories.SystemClass, code)?.Code ?? code;
 
+    /// <summary>A system type's label ("vended" is "Vended"), or the code when the lookups don't have it.</summary>
+    public string? TypeLabel(string? code) =>
+        code is null ? null : Find(LookupCategories.SystemType, code)?.Label ?? code;
+
+    /// <summary>An environment as the lookup labels it, or as written when the lookups don't have it.</summary>
+    public string? EnvironmentLabel(string? code) =>
+        code is null ? null : Find(LookupCategories.Environment, code)?.Label ?? code;
+
+    /// <summary>A template's name, or null for one VITALS doesn't have.</summary>
+    public string? TemplateName(Guid id) =>
+        _templates.FirstOrDefault(t => t.Id == id).Name;
+
     public SearchCountsResponse Counts(SearchCounts counts) => new(
         [.. counts.Kinds.Select(c => new SearchCountResponse(c.Value, KindLabels[Enum.GetValues<SearchHitKind>().First(k => IndexFields.KindName(k) == c.Value)], c.Count))],
         Coded(LookupCategories.SystemType, counts.Types),

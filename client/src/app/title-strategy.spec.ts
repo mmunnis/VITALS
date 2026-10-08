@@ -15,6 +15,7 @@ describe('VitalsTitleStrategy', () => {
         provideRouter([
           { path: 'systems', component: Blank, title: 'Systems' },
           { path: 'untitled', component: Blank },
+          { path: 'search', component: Blank, title: 'Search', data: { titleQuery: 'q' } },
         ]),
         { provide: TitleStrategy, useClass: VitalsTitleStrategy },
       ],
@@ -26,6 +27,19 @@ describe('VitalsTitleStrategy', () => {
 
     await harness.navigateByUrl('/systems');
 
+    expect(TestBed.inject(Title).getTitle()).toBe('Systems · VITALS');
+  });
+
+  it('puts what was searched for first on the Search page', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/search?q=%20payroll%20%20-sftp%20');
+    expect(TestBed.inject(Title).getTitle()).toBe('payroll -sftp · Search · VITALS');
+
+    await harness.navigateByUrl('/search');
+    expect(TestBed.inject(Title).getTitle()).toBe('Search · VITALS');
+
+    await harness.navigateByUrl('/systems?q=payroll');
     expect(TestBed.inject(Title).getTitle()).toBe('Systems · VITALS');
   });
 

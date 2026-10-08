@@ -32,6 +32,27 @@ public class ExactTermsTests
         Assert.Contains(new ExactTerm("thumb:3a7f00112233445566778899aabbccddeeff0102", "Thumbprint"), ExactTerms.Of(written));
     }
 
+    [Theory]
+    [InlineData("HRSQL-P01.corp.riverton.example.", "host:hrsql-p01")]
+    [InlineData("sqlclus01-n1.riverton.example", "host:sqlclus01-n1")]
+    [InlineData("web01.riverton.example", "host:web01")]
+    public void A_hosts_first_label_with_a_digit_is_a_host_name_too(string host, string label)
+    {
+        var whole = ExactTerms.Host(host);
+
+        Assert.Equal([whole, new ExactTerm(label, "Host name", whole.Term["host:".Length..])], ExactTerms.Hosts(host));
+        Assert.Contains(new ExactTerm(label, "Host name"), ExactTerms.Of(label["host:".Length..]));
+    }
+
+    [Theory]
+    [InlineData("harbor.riverton.example")]
+    [InlineData("payroll-db.corp.riverton.example")]
+    [InlineData("hrsql-p01")]
+    public void A_first_label_that_is_a_word_or_the_whole_name_adds_nothing(string host)
+    {
+        Assert.Equal([ExactTerms.Host(host)], ExactTerms.Hosts(host));
+    }
+
     [Fact]
     public void A_plain_word_is_only_a_host_name_and_an_external_id()
     {

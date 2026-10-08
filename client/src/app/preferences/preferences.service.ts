@@ -8,7 +8,7 @@ import { AuthService } from '../auth/auth.service';
 export type Theme = 'system' | 'light' | 'dark';
 
 /** The lists whose page size is remembered, by their key in `pageSizes`. */
-export type ListKey = 'systems' | 'knowledge';
+export type ListKey = 'systems' | 'knowledge' | 'search';
 
 /** A user's preferences as the API stores them: `theme`, `pageSizes` and any key a later client adds. */
 export type Preferences = Record<string, unknown>;

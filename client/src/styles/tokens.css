@@ -318,3 +318,10 @@
   --queue-slot-w: 52px;
   --queue-slot-h: 30px;
 }
+
+/* Sub-project 4 sizes, from the 4 samples (docs/design-samples/sub-project-4/, approved 2026-10-07): the quick results'
+   width and the empty Search page's legend column. */
+:root {
+  --qr-w: 640px;
+  --legend-k: 232px;
+}

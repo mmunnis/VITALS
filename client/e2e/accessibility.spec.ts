@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { chooseTheme, expectAccessible, openHarbor, openPayrollFeed, signIn } from './support';
+import { chooseTheme, expectAccessible, openHarbor, openPayrollFeed, quickSearch, signIn } from './support';
 
 /** Each 2a screen, and the states that add something to look at. */
 const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
@@ -39,6 +39,66 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     open: async (page) => {
       await page.goto('/knowledge?q=31');
       await expect(page.locator('tr.krow').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Search page before a search',
+    open: async (page) => {
+      await page.goto('/search');
+      await expect(page.locator('.legend')).toBeVisible();
+    },
+  },
+  {
+    name: 'the Search page with results, a filter applied',
+    open: async (page) => {
+      await page.goto('/search?q=payroll&kind=knowledgeEntry');
+      await expect(page.locator('.hits > li').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Search page with close spellings',
+    open: async (page) => {
+      await page.goto('/search?q=harbr');
+      await expect(page.locator('.hits > li').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Search page filtered to nothing',
+    open: async (page) => {
+      await page.goto('/search?q=payroll&kind=knowledgeEntry&class=B');
+      await expect(page.locator('.tries .fchip, .tries .btn').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Search page with no results',
+    open: async (page) => {
+      await page.goto('/search?q=kronos');
+      await expect(page.locator('.nores')).toBeVisible();
+    },
+  },
+  {
+    name: 'the Search page sorted newest first',
+    open: async (page) => {
+      await page.goto('/search?q=sftp%20timeout&sort=newest');
+      await expect(page.locator('.hits > li').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the top bar’s quick results',
+    open: async (page) => {
+      await page.goto('/systems');
+      await quickSearch(page, 'harb');
+      await expect(page.getByRole('listbox', { name: 'Quick results for harb' })).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+    },
+  },
+  {
+    name: 'the top bar’s quick results on a phone, in the modal sheet',
+    open: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/systems');
+      await quickSearch(page, 'hrsql');
+      await expect(page.locator('dialog.gsheet').getByRole('listbox', { name: 'Quick results for hrsql' })).toBeVisible();
     },
   },
 ];
