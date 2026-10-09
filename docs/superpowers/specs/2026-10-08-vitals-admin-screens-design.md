@@ -169,6 +169,14 @@ Direction A samples in `docs/design-samples/admin-6b/`, approved before the plan
 
 Michael approved the samples in `docs/design-samples/admin-6b/` on 2026-10-09: the templates list, the editor and the publish step.
 
+He also accepted the six choices the samples proposed beyond the spec:
+1. **New templates start as a draft:** a new template is a draft, not version 1, so nobody can choose it until it is published. A draft saves even with problems; only publishing is refused, and "Review and publish" takes you to the problems.
+2. **Someone else publishes first:** Publish refuses and offers "Bring version N into my draft". Their changes are merged in, and where both changed the same setting, the draft's wins. The draft then publishes as the next version.
+3. **Link to a system:** it gets a setting for the link types it allows. Unticked types aren't offered on the edit page. This is a new field-type setting in `Vitals.Core`.
+4. **Fixed once published:** a list's item type is fixed once published, like a field's type. A new field's type can still change in the draft ("Choose another type").
+5. **Core sections:** Overview, Environments and Support contacts can be renamed and moved, not removed. Section keys are generated and not shown. A removed field stays in place, hatched, with "Put back", until publishing.
+6. **Each template has three views:** Fields, Preview and Records. Records lists the records by version, oldest first, filtered to older versions. It shows after a publish and is linked from the register's version counts. A template's name and description save at once and aren't versioned. Template codes are the existing create-dialog codes; a new template's code is the first three letters of its name.
+
 ### 4.7 Testing
 - **API:** drafts (save, version conflict, discard), publish (diff, version conflict), key and type rules, core-field rules, records on older versions, roles.
 - **Client:** unit tests for every part.
