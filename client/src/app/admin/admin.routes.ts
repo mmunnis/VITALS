@@ -22,6 +22,12 @@ export const adminRoutes: Routes = [
   },
   { path: 'templates', loadComponent: () => import('./templates/templates-page').then((m) => m.TemplatesPage), canActivate: [adminGuard], title: 'Templates' },
   {
+    path: 'templates/:id/publish',
+    loadComponent: () => import('./templates/publish-page').then((m) => m.PublishPage),
+    canActivate: [adminGuard],
+    title: 'Review and publish',
+  },
+  {
     path: 'templates/:id',
     loadComponent: () => import('./templates/template-page').then((m) => m.TemplatePage),
     canActivate: [adminGuard],

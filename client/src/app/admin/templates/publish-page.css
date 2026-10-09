@@ -1,0 +1,21 @@
+:host { display: block; }
+.ecn__v--draft { display: inline-grid; place-items: center; min-width: calc(var(--fs-plate) * 0.7); padding: var(--s-2) var(--s-1) 0; border: var(--line-2) dashed var(--c-amber); border-radius: var(--r-1); }
+.ecn__rev-k b { color: var(--c-on-block); }
+.pubwhat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--line); background: var(--c-hairline); border: var(--line) solid var(--c-hairline); border-radius: var(--r-1); margin: 0; overflow: hidden; }
+.pubwhat > div { background: var(--c-raised); padding: var(--s-3) var(--s-4); }
+.pubwhat dt { display: flex; align-items: center; gap: var(--s-1); margin-bottom: var(--s-1); }
+.pubwhat dd { margin: 0; font-size: var(--fs-sm); }
+.pubwhat dd b { font-weight: 600; }
+.notice__rev .new { display: inline-grid; place-items: center; min-width: var(--s-7); padding: var(--s-1) var(--s-1) 0; border: var(--line-2) dashed currentColor; border-radius: var(--r-1); }
+.notice--err .notice__rev .new { text-decoration: line-through; text-decoration-thickness: var(--line-2); }
+.notice:focus, .callout:focus { outline-offset: var(--s-1); }
+.savebar { position: sticky; bottom: var(--s-4); z-index: 2; }
+.savebar__status { flex: 1 1 360px; }
+.draftst { display: inline-flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; }
+.draftst__t { color: var(--c-steel); }
+.saving { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--c-ink); font-weight: 600; }
+.notsaved { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--c-red); font-weight: 600; }
+.notsaved::before { content: ''; width: var(--s-3); height: var(--s-3); flex: none; background: var(--c-red); border: var(--line) solid var(--c-red); }
+@media (max-width: 1100px) { .pubwhat { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .actions .btn { flex: 1 1 auto; } }
+@media (forced-colors: active) { .notsaved::before { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; } }

@@ -21,7 +21,10 @@
       </div>
     </div>
   } @else if (loaded() && editor(); as e) {
-    <app-template-head [editor]="e" [view]="current()" (viewChange)="setView($event)" (rename)="renaming.set(true)" />
+    @if (published(); as p) {
+      <app-published-notice [published]="p" [template]="e.template" [canStart]="!e.draft && !e.template.isArchived" (start)="startAfterPublish()" />
+    }
+    <app-template-head [editor]="e" [view]="current()" [filled]="!!published()" (viewChange)="setView($event)" (rename)="renaming.set(true)" />
 
     <app-draft-notices [showProblems]="showProblems()" (reload)="reload()" />
 

@@ -9,6 +9,7 @@ import { provideFieldTypes } from '../../fields/field-types';
 import { PreferencesService } from '../../preferences/preferences.service';
 import { FIXED_UPLOAD_LIMITS } from '../../records/testing';
 import { CLOCK } from '../../shared/dates';
+import { Handover } from '../../shared/handover';
 import { LookupsService } from '../../shared/lookups.service';
 import { ToastService } from '../../shared/toast.service';
 import { supportDialogs, words } from '../../testing';
@@ -484,6 +485,24 @@ describe('TemplatePage', () => {
       expect(rows(page, 'license').at(-1)).toBe('License entitlements List of contacts , key licenseEntitlements New');
       await saves(fixture);
     });
+  });
+
+  it('says a version was just published, and starts a new draft from the notice', async () => {
+    TestBed.inject(Handover).give(id, 'published', { from: 3, to: 4 });
+    const { fixture, page } = await render(editorOf({ draft: null, template: { currentVersion: 4, records: [{ version: 3, records: 5 }, { version: 2, records: 2 }] } }));
+
+    expect(words(page.querySelector('#published-n'))).toBe(
+      '3 4 Published Version 4 of Vended System is published New Vended Systems start from it. The 7 systems below are on older versions; each shows “Review template update” until its editor accepts it. Nothing on them has changed yet. Start a new draft',
+    );
+    expect(document.activeElement).toBe(page.querySelector('#published-n'));
+    expect(page.querySelector('app-template-head .rev__v.is-filled')).not.toBeNull();
+
+    page.querySelector<HTMLButtonElement>('#published-n .btn')!.click();
+    TestBed.tick();
+    http.expectOne({ method: 'PUT', url }).flush(editorOf());
+    await settle(fixture);
+    expect(page.querySelector('#published-n')).toBeNull();
+    expect(show).toHaveBeenCalledWith('Draft started. It saves itself as you go; only Administrators see it.');
   });
 
   it('lists the records made with the template on Records', async () => {

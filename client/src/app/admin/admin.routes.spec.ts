@@ -47,4 +47,10 @@ describe('the admin pages', () => {
   it('open Settings for Administrators, asking before unsaved changes are left', () => {
     expect(adminRoutes.find((route) => route.path === 'settings')).toMatchObject({ canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard] });
   });
+
+  it('open Templates, a template and its review for Administrators, the template asking before unsaved changes are left', () => {
+    expect(adminRoutes.find((route) => route.path === 'templates')).toMatchObject({ canActivate: [adminGuard] });
+    expect(adminRoutes.find((route) => route.path === 'templates/:id')).toMatchObject({ canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard] });
+    expect(adminRoutes.find((route) => route.path === 'templates/:id/publish')).toMatchObject({ canActivate: [adminGuard], title: 'Review and publish' });
+  });
 });

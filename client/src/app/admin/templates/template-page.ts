@@ -22,6 +22,9 @@ import { FieldPreview } from './field-preview';
 import { PreviewContext } from './preview-form';
 import { TemplatePreview } from './template-preview';
 import { TemplateRecords } from './template-records';
+import type { PublishedVersion } from './publish-page';
+import { PublishedNotice } from './published-notice';
+import { Handover } from '../../shared/handover';
 import { EditContext } from '../../fields/edit-context';
 import { provideFieldTypes } from '../../fields/field-types';
 import { TemplateHead, type TemplateView } from './template-head';
@@ -39,7 +42,7 @@ type FieldDefinition = Schemas['FieldDefinitionResponse'];
  */
 @Component({
   selector: 'app-template-page',
-  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, FieldPreview, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplatePreview, TemplateRecords, TemplateSection, TypeSettings],
+  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, FieldPreview, Icon, NgTemplateOutlet, NoFieldPanel, PublishedNotice, RouterLink, TemplateHead, TemplatePreview, TemplateRecords, TemplateSection, TypeSettings],
   providers: [DraftStore, provideFieldTypes(), { provide: EditContext, useClass: PreviewContext }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-page.html',
@@ -55,6 +58,7 @@ export class TemplatePage implements UnsavedWork {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly leave = viewChild(DraftLeaveDialog);
   private readonly sectionViews = viewChildren(TemplateSection);
+  private readonly handover = inject(Handover);
 
   /** The template's id, from the route. */
   readonly id = input.required<string>();
@@ -72,6 +76,8 @@ export class TemplatePage implements UnsavedWork {
   protected readonly starting = signal(false);
   protected readonly showProblems = signal(false);
   protected readonly announcement = signal('');
+  /** The version just published on the review page (the notice above the head). */
+  protected readonly published = signal<PublishedVersion | null>(null);
   protected readonly dragging = signal<string | null>(null);
 
   /** Add field (into a section), or Choose another type (for a field). */
@@ -132,9 +138,17 @@ export class TemplatePage implements UnsavedWork {
     this.loaded.set(false);
     this.failure.set(null);
     this.missing.set(false);
+    const published = this.handover.take<PublishedVersion>(id, 'published');
+    if (published) {
+      this.published.set(published);
+    }
+
     try {
       await this.store.load(id);
       this.loaded.set(true);
+      if (published) {
+        this.focus('#published-n');
+      }
     } catch (error) {
       this.missing.set(isNotFound(error));
       this.failure.set(loadFailure(error));
@@ -310,6 +324,12 @@ export class TemplatePage implements UnsavedWork {
     } finally {
       this.starting.set(false);
     }
+  }
+
+  /** "Start a new draft" on the published notice: the notice goes, and a draft starts. */
+  protected async startAfterPublish(): Promise<void> {
+    this.published.set(null);
+    await this.edit();
   }
 
   /** Try again after a failed load, Reload the template when the draft went, or Reload the draft after a conflict. */
