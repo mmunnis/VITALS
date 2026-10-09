@@ -322,7 +322,7 @@ public sealed class DashboardService(VitalsDbContext db, ReviewScheduleService r
                 .ToListAsync(cancellationToken))
             .ToLookup(e => (e.RecordId!.Value, e.At));
         await records.LoadAsync(shown.Select(c => c.RecordId), cancellationToken);
-        var layouts = await LayoutsAsync(shown.Select(c => c.RecordId), cancellationToken);
+        var layouts = await DashboardChanges.LayoutsAsync(db, shown.Select(c => c.RecordId), cancellationToken);
         var entryIds = events.SelectMany(g => g).Where(e => e.EntityType == Audit.AuditEntityTypes.KnowledgeEntry && Guid.TryParse(e.EntityId, out _)).Select(e => Guid.Parse(e.EntityId)).ToList();
         var numbers = await db.KnowledgeEntries.AsNoTracking().Where(k => entryIds.Contains(k.Id)).ToDictionaryAsync(k => k.Id, k => k.Number, cancellationToken);
 
@@ -331,44 +331,6 @@ public sealed class DashboardService(VitalsDbContext db, ReviewScheduleService r
             c.At,
             DashboardChanges.Describe([.. events[(c.RecordId, c.At)]], layouts.GetValueOrDefault(c.RecordId), numbers)));
         return new DashboardPanel<RecentRow>([.. items], total, page.Page, page.PageSize);
-    }
-
-    /// <summary>Each record's layout, so a change to its fields can be told by their sections' titles; none for a record that can't be read.</summary>
-    private async Task<Dictionary<Guid, EffectiveLayout>> LayoutsAsync(IEnumerable<Guid> recordIds, CancellationToken cancellationToken)
-    {
-        var ids = recordIds.Distinct().ToList();
-        var documents = await db.Records
-            .AsNoTracking()
-            .Where(r => ids.Contains(r.Id))
-            .Select(r => new { r.Id, r.TemplateId, r.TemplateVersion, r.Document })
-            .ToListAsync(cancellationToken);
-        var definitions = new Dictionary<(Guid, int), string?>();
-        foreach (var (templateId, version) in documents.Select(d => (d.TemplateId, d.TemplateVersion)).Distinct())
-        {
-            definitions[(templateId, version)] = await db.TemplateVersions
-                .AsNoTracking()
-                .Where(v => v.TemplateId == templateId && v.Version == version)
-                .Select(v => v.Definition)
-                .SingleOrDefaultAsync(cancellationToken);
-        }
-
-        var layouts = new Dictionary<Guid, EffectiveLayout>();
-        foreach (var d in documents)
-        {
-            try
-            {
-                if (definitions[(d.TemplateId, d.TemplateVersion)] is { } definition)
-                {
-                    layouts[d.Id] = EffectiveLayout.Build(TemplateDefinitionJson.Deserialize(definition), RecordDocument.FromJson(d.Document));
-                }
-            }
-            catch (System.Text.Json.JsonException)
-            {
-                // Said without its sections' titles.
-            }
-        }
-
-        return layouts;
     }
 
     /// <summary>The internal support contacts of these records, in each list's order.</summary>

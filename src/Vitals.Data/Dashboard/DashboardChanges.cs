@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Records;
 using Vitals.Data.Audit;
 using Vitals.Data.Entities;
 using Vitals.Data.Knowledge;
+using Vitals.Data.Templates;
 
 namespace Vitals.Data.Dashboard;
 
@@ -55,6 +57,44 @@ public static class DashboardChanges
             (AuditEntityTypes.SecretValue, _) => "Stored a secret’s value",
             _ => "Changed",
         };
+    }
+
+    /// <summary>Each record's layout, so a change to its fields can be told by their sections' titles; none for a record that can't be read.</summary>
+    public static async Task<Dictionary<Guid, EffectiveLayout>> LayoutsAsync(VitalsDbContext db, IEnumerable<Guid> recordIds, CancellationToken cancellationToken)
+    {
+        var ids = recordIds.Distinct().ToList();
+        var documents = await db.Records
+            .AsNoTracking()
+            .Where(r => ids.Contains(r.Id))
+            .Select(r => new { r.Id, r.TemplateId, r.TemplateVersion, r.Document })
+            .ToListAsync(cancellationToken);
+        var definitions = new Dictionary<(Guid, int), string?>();
+        foreach (var (templateId, version) in documents.Select(d => (d.TemplateId, d.TemplateVersion)).Distinct())
+        {
+            definitions[(templateId, version)] = await db.TemplateVersions
+                .AsNoTracking()
+                .Where(v => v.TemplateId == templateId && v.Version == version)
+                .Select(v => v.Definition)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
+        var layouts = new Dictionary<Guid, EffectiveLayout>();
+        foreach (var d in documents)
+        {
+            try
+            {
+                if (definitions[(d.TemplateId, d.TemplateVersion)] is { } definition)
+                {
+                    layouts[d.Id] = EffectiveLayout.Build(TemplateDefinitionJson.Deserialize(definition), RecordDocument.FromJson(d.Document));
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Said without its sections' titles.
+            }
+        }
+
+        return layouts;
     }
 
     private static string Verb(AuditAction action, string created, string deleted, string updated) => action switch

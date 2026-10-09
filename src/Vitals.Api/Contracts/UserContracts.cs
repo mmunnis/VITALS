@@ -74,3 +74,22 @@ public sealed record AdministratorResponse(Guid Id, string DisplayName, string? 
 /// <c>with</c> or <c>without</c> an email address.
 /// </summary>
 public sealed record UserQuery(int Page, int PageSize, string? Q, IReadOnlyList<string>? Role, string? Status, string? Email);
+
+/// <summary>The record a change was about. A component carries its system's id and name; an archived record says so.</summary>
+public sealed record UserActivityRecordResponse(Guid Id, RecordKind Kind, string Name, Guid SystemId, string SystemName, bool IsArchived);
+
+/// <summary>
+/// One change an account made, newest first (the events one save wrote are one change). <see cref="EntityType"/> is the
+/// audit log's (an account's roles count as <c>User</c>, a template's versions as <c>Template</c>).
+/// </summary>
+/// <param name="Record">The system or component it was about, when it was about one.</param>
+/// <param name="Subject">What it was about, in words: a knowledge entry ("KB-0047 Payroll export fails"), a file's name, a link ("Harbor HR depends on Riverton ERP"), a secret's name, an account's or a template's name, a setting ("Organization name"), a lookup list ("System classes").</param>
+/// <param name="SubjectKey">What the screens link with: a knowledge entry's id, an account's user name, a setting's key, a lookup category, a template's id.</param>
+/// <param name="Detail">More about it: the sections a record's change touched ("Identity and Environments"), an export's format, a review's note, a new account's role, a setting's new value.</param>
+public sealed record UserActivityResponse(DateTime At, AuditAction Action, string EntityType, UserActivityRecordResponse? Record, string? Subject, string? SubjectKey, string? Detail);
+
+/// <summary>A record that gives the suggested address for the account's name, as its owner or an internal support contact.</summary>
+public sealed record SuggestedEmailRecordResponse(Guid Id, RecordKind Kind, string Name, string SystemName, RecordContactRole Role);
+
+/// <summary>The address the account's active records give for its name, and those records (at most 50); nothing when there is none, another account has it, or the account has an address.</summary>
+public sealed record SuggestedEmailResponse(string? Email, IReadOnlyList<SuggestedEmailRecordResponse> Records);

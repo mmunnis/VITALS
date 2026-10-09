@@ -26,6 +26,7 @@ builder.Services.AddVitalsRequestLimits();
 builder.Services.AddVitalsProxies(builder.Configuration);
 builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
+builder.Services.AddScoped<UserActivity>();
 builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();

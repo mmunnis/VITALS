@@ -41,6 +41,21 @@ public static class UserEndpoints
             .WithName("GetUser")
             .WithSummary("One user.");
 
+        users.MapGet("/{id:guid}/activity", async (Guid id, UserActivity activity, CancellationToken cancellationToken, int take = 20) =>
+                ApiResults.Ok(await activity.RecentAsync(id, take, cancellationToken)))
+            .Produces<IReadOnlyList<UserActivityResponse>>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetUserActivity")
+            .WithSummary("The account's last changes (take: 1 to 100, 20 unless set), newest first, from the audit log: each with what it was about. The events one save wrote are one change.");
+
+        users.MapGet("/{id:guid}/suggested-email", async (Guid id, UserActivity activity, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await activity.SuggestedEmailAsync(id, cancellationToken)))
+            .Produces<SuggestedEmailResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetSuggestedEmail")
+            .WithSummary("For an account without an email address: the address its active records give for its name (as owner or internal support contact), and those records. Nothing when no record gives one, another account has it, or the account has an address.");
+
         users.MapPost("", async (CreateUserRequest request, UserAdministration admin, HttpResponse response, CancellationToken cancellationToken) =>
             {
                 NeverKept(response);
