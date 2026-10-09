@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vitals.Core.Fields;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
+using Vitals.Data.Templates;
 using Vitals.Data.Tests.Support;
 
 namespace Vitals.Data.Tests.Records;
@@ -210,6 +211,21 @@ public sealed class RecordServiceCreateTests : RecordTestBase
         Assert.Equal(new FieldError("templateId", "Choose a template."), Assert.Single(unknown.Errors));
         Assert.Equal(new FieldError("templateId", "This template is for components. Choose a system template."), Assert.Single(forComponents.Errors));
         Assert.Equal((OperationStatus.Conflict, "This template is archived. Choose another template."), (archived.Status, archived.Message));
+    }
+
+    [Fact]
+    public async Task A_template_not_yet_published_offers_nothing_to_make_a_record_from()
+    {
+        Guid draftId;
+        await using (var db = Database.CreateContext())
+        {
+            draftId = (await Templates(db).CreateDraftTemplateAsync(new NewDraftTemplate("Cloud Service", TemplateAppliesTo.System, null))).Value!.Template.Id;
+        }
+
+        await using var context = Database.CreateContext();
+        var result = await Records(context).CreateSystemAsync(SystemInput() with { TemplateId = draftId });
+
+        Assert.Equal((OperationStatus.Conflict, "This template isn't published yet. Choose another template."), (result.Status, result.Message));
     }
 
     [Fact]

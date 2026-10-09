@@ -14,7 +14,7 @@ public class MigrationTests
         "AppSettings", "AttachmentChunks", "AttachmentText", "Attachments", "AuditEvents", "BulkExportChunks", "BulkExportJobs", "Counters",
         "DataProtectionKeys", "ExpiryWatches", "FieldIndex", "KnowledgeEntries", "LookupValues", "MissingFields", "RecordContacts", "RecordLinks", "Records", "Reviews",
         "ReminderAcknowledgements", "ReminderDeliveries", "ReminderDeliveryItems", "ReminderItems", "ReminderRuns",
-        "SearchChanges", "TemplateVersions", "Templates",
+        "SearchChanges", "TemplateDrafts", "TemplateVersions", "Templates",
         "AspNetRoleClaims", "AspNetRoles", "AspNetUserClaims", "AspNetUserLogins", "AspNetUserRoles", "AspNetUserTokens",
         "AspNetUsers", "SecretValues", "UserPreferences",
     ];
@@ -41,7 +41,7 @@ public class MigrationTests
         await using var connection = new SqliteConnection("DataSource=:memory:");
         await using var db = SqliteContext(connection);
 
-        Assert.Equal(["Initial", "ArchiveBatch", "Identity", "SecretsAndAudit", "Search", "MultiServer", "Dashboard", "Reminders", "LastSignIn"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
+        Assert.Equal(["Initial", "ArchiveBatch", "Identity", "SecretsAndAudit", "Search", "MultiServer", "Dashboard", "Reminders", "LastSignIn", "TemplateDrafts"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
@@ -51,7 +51,7 @@ public class MigrationTests
         var guard = new NoConnectionInterceptor();
         using var db = SqlServerContext(guard);
 
-        Assert.Equal(["Initial", "ArchiveBatch", "Identity", "SecretsAndAudit", "Search", "MultiServer", "Dashboard", "Reminders", "LastSignIn"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
+        Assert.Equal(["Initial", "ArchiveBatch", "Identity", "SecretsAndAudit", "Search", "MultiServer", "Dashboard", "Reminders", "LastSignIn", "TemplateDrafts"], db.Database.GetMigrations().Select(m => m[(m.IndexOf('_', StringComparison.Ordinal) + 1)..]));
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.False(guard.Attempted);
     }

@@ -164,9 +164,9 @@ public sealed record UpdateTemplateRequest
 public sealed record VersionCountResponse(int Version, int Records);
 
 /// <summary>
-/// A template in the Templates register: its current version with who published it and when (<c>publishedBy</c> is
-/// <c>System</c> for the templates VITALS installs), whether it is archived (by whom, when), and how many active records
-/// use each version, newest first.
+/// A template in the Templates register: its current version (0 for a new template not yet published) with who published
+/// it and when (<c>publishedBy</c> is <c>System</c> for the templates VITALS installs), whether it is archived (by whom,
+/// when), how many active records use each version, newest first, and its draft if it has one.
 /// </summary>
 public sealed record TemplateRegisterItemResponse(
     Guid Id,
@@ -179,7 +179,8 @@ public sealed record TemplateRegisterItemResponse(
     bool IsArchived,
     DateTime? ArchivedAt,
     string? ArchivedBy,
-    IReadOnlyList<VersionCountResponse> Records)
+    IReadOnlyList<VersionCountResponse> Records,
+    TemplateDraftSummaryResponse? Draft)
 {
     public static TemplateRegisterItemResponse From(TemplateRegisterItem t) =>
         new(
@@ -193,8 +194,12 @@ public sealed record TemplateRegisterItemResponse(
             t.IsArchived,
             t.ArchivedAt,
             t.ArchivedBy,
-            t.Records.Select(r => new VersionCountResponse(r.Version, r.Records)).ToList());
+            t.Records.Select(r => new VersionCountResponse(r.Version, r.Records)).ToList(),
+            t.Draft is { } d ? new TemplateDraftSummaryResponse(d.BaseVersion, d.CreatedAt, d.CreatedBy, d.UpdatedAt, d.UpdatedBy) : null);
 }
+
+/// <summary>A template's draft as the register mentions it: the version it starts from (0 for a new template), who started it and who saved it last.</summary>
+public sealed record TemplateDraftSummaryResponse(int BaseVersion, DateTime CreatedAt, string CreatedBy, DateTime UpdatedAt, string UpdatedBy);
 
 /// <summary>The Templates register: systems' templates first, then components', each by name; and how many are active and archived.</summary>
 public sealed record TemplateRegisterResponse(IReadOnlyList<TemplateRegisterItemResponse> Items, int Active, int Archived)

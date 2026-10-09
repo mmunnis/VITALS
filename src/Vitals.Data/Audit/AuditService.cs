@@ -46,7 +46,7 @@ public sealed class AuditService(VitalsDbContext db)
     /// <summary>The entity type names audit events use, and the audit log can be filtered by.</summary>
     public static IReadOnlyList<string> EntityTypes { get; } =
     [
-        AuditEntityTypes.System, AuditEntityTypes.Component, AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion,
+        AuditEntityTypes.System, AuditEntityTypes.Component, AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion, AuditEntityTypes.TemplateDraft,
         AuditEntityTypes.KnowledgeEntry, AuditEntityTypes.Review, AuditEntityTypes.Link, AuditEntityTypes.Attachment,
         AuditEntityTypes.SecretValue, AuditEntityTypes.LookupValue, AuditEntityTypes.Setting, AuditEntityTypes.User,
         AuditEntityTypes.UserRole, AuditEntityTypes.BulkExport, AuditEntityTypes.ReminderAcknowledgement,

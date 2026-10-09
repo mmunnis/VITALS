@@ -41,6 +41,11 @@ internal static class AuditCapture
             AuditEntityTypes.TemplateVersion,
             e => $"{e.Property(nameof(TemplateVersionEntity.TemplateId)).CurrentValue}/{e.Property(nameof(TemplateVersionEntity.Version)).CurrentValue}",
             _ => null),
+        [typeof(TemplateDraftEntity)] = new(
+            AuditEntityTypes.TemplateDraft,
+            e => $"{e.Property(nameof(TemplateDraftEntity.TemplateId)).CurrentValue}",
+            _ => null,
+            Skip: e => e.State != EntityState.Deleted),
         [typeof(KnowledgeEntryEntity)] = new(AuditEntityTypes.KnowledgeEntry, e => Id(e), e => RecordIdOf(e, nameof(KnowledgeEntryEntity.RecordId))),
         [typeof(ReviewEntity)] = new(AuditEntityTypes.Review, e => Id(e), e => RecordIdOf(e, nameof(ReviewEntity.RecordId))),
         [typeof(RecordLinkEntity)] = new(AuditEntityTypes.Link, e => Id(e), e => RecordIdOf(e, nameof(RecordLinkEntity.FromRecordId))),

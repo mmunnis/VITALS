@@ -86,9 +86,9 @@ public sealed class AdminOverview(
         var templates = await db.Templates.AsNoTracking().Select(t => new { t.Id, t.Name, t.CurrentVersion, t.IsArchived }).ToListAsync(cancellationToken);
         var current = templates.ToDictionary(t => t.Id, t => t.CurrentVersion);
         var versions = await db.Records.AsNoTracking().Where(r => !r.IsArchived).Select(r => new { r.TemplateId, r.TemplateVersion }).ToListAsync(cancellationToken);
-        var templateChange = await LastAsync([AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion], null, cancellationToken);
+        var templateChange = await LastAsync([AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion, AuditEntityTypes.TemplateDraft], null, cancellationToken);
         var templatesResponse = new OverviewTemplatesResponse(
-            templates.Count(t => !t.IsArchived),
+            templates.Count(t => !t.IsArchived && t.CurrentVersion > 0),
             versions.Count(v => current.TryGetValue(v.TemplateId, out var newest) && v.TemplateVersion < newest),
             templateChange is null ? null : Change(templateChange, TemplateWhat(templateChange, templates.ToDictionary(t => t.Id.ToString(), t => t.Name))));
 
@@ -187,13 +187,19 @@ public sealed class AdminOverview(
         return category is null ? "A lookup list" : CategoryNames.GetValueOrDefault(category, category);
     }
 
+    /// <summary>"Interface v2" for a version published, "Interface’s draft was discarded", or the template's name.</summary>
     private static string TemplateWhat(List<AuditEventEntity> save, Dictionary<string, string> names)
     {
         var version = save.FirstOrDefault(e => e.EntityType == AuditEntityTypes.TemplateVersion);
         var e = version ?? save[0];
         var id = e.EntityId.Split('/')[0];
         var name = names.GetValueOrDefault(id) ?? "A template";
-        return version is null ? name : $"{name} v{version.EntityId.Split('/')[1]}";
+        if (version is not null)
+        {
+            return $"{name} v{version.EntityId.Split('/')[1]}";
+        }
+
+        return save.Any(x => x.EntityType == AuditEntityTypes.TemplateDraft) ? $"{name}’s draft was discarded" : name;
     }
 
     private static string ReminderWhat(List<AuditEventEntity> save)

@@ -77,6 +77,43 @@ public static class TemplateEndpoints
             .WithName("UpdateTemplate")
             .WithSummary("Saves the definition as the template's next version. expectedVersion must be the current version, or the save is a 409 carrying currentVersion.");
 
+        templates.MapPost("/drafts", async (NewTemplateDraftRequest request, TemplateService service, CancellationToken cancellationToken) =>
+                ApiResults.Created(await service.CreateDraftTemplateAsync(request.ToNew(), cancellationToken), TemplateEditorResponse.From, t => $"/api/v1/templates/{t.Template.Id}/draft"))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<TemplateEditorResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .WithName("CreateTemplateDraft")
+            .WithSummary("Creates a template that starts as a draft: nothing is published, so nobody can choose it until version 1 is. The draft holds the core fields and a Certificates and secrets section. The name is unique among active templates.");
+
+        templates.MapGet("/{id:guid}/draft", async (Guid id, TemplateService service, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.GetDraftAsync(id, cancellationToken), TemplateEditorResponse.From))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<TemplateEditorResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetTemplateDraft")
+            .WithSummary("What the template editor reads: the template, its draft (null when it has none) with the problems that keep it from being published, the version it starts from with that version's definition, and the fields published versions fixed.");
+
+        templates.MapPut("/{id:guid}/draft", async (Guid id, SaveTemplateDraftRequest request, TemplateService service, CancellationToken cancellationToken) =>
+                request.Problems() is { Count: > 0 } problems
+                    ? ApiResults.ValidationProblem(problems)
+                    : ApiResults.Ok(await service.SaveDraftAsync(id, request.ConcurrencyStamp, request.ToDefinition(), request.BaseVersion, cancellationToken), TemplateEditorResponse.From))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<TemplateEditorResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("SaveTemplateDraft")
+            .WithSummary("Saves the draft's whole definition as it is, problems and all; concurrencyStamp null starts a draft from baseVersion, the version the editor read. Someone else's save in between is a 409 carrying currentConcurrencyStamp, and nothing is written.");
+
+        templates.MapDelete("/{id:guid}/draft", async (Guid id, Guid concurrencyStamp, TemplateService service, CancellationToken cancellationToken) =>
+                ApiResults.NoContent(await service.DiscardDraftAsync(id, concurrencyStamp, cancellationToken)))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("DiscardTemplateDraft")
+            .WithSummary("Discards the draft whose stamp is concurrencyStamp (audited, with what it held); a template never published goes with it. A 409 when someone saved the draft since.");
+
         templates.MapPut("/{id:guid}/details", async (Guid id, ChangeTemplateDetailsRequest request, TemplateService service, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await service.ChangeDetailsAsync(id, request.ToChange(), cancellationToken), TemplateSummaryResponse.From))
             .RequireAuthorization(Policies.CanAdminister)

@@ -251,6 +251,7 @@ public sealed class AuditInterceptorTests : RecordTestBase
                 ["ComponentRecord"] = "aliases archiveBatchId document id isArchived kind lastReviewedAt lastReviewedBy name nextReviewDue ownerEmail ownerName parentComponentId shortDescription sortOrder systemId templateId templateVersion typeCode",
                 ["TemplateEntity"] = "appliesTo currentVersion description id isArchived name",
                 ["TemplateVersionEntity"] = "definition templateId version",
+                ["TemplateDraftEntity"] = "baseVersion definition templateId",
                 ["KnowledgeEntryEntity"] = "cause id number recordId solution symptoms tags title",
                 ["ReviewEntity"] = "id note recordId reviewedAt reviewedBy",
                 ["RecordLinkEntity"] = "fromRecordId id linkTypeCode note toRecordId",

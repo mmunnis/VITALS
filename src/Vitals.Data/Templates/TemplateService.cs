@@ -39,9 +39,13 @@ public sealed partial class TemplateService(VitalsDbContext db, TemplateDefiniti
 {
     private const string MissingMessage = "This template does not exist.";
 
+    /// <summary>What a template not yet published (version 0) answers where a published version is needed.</summary>
+    public const string UnpublishedMessage = "This template isn't published yet.";
+
+    /// <summary>Templates by name, for everyone: a template not yet published (version 0, a draft) isn't listed.</summary>
     public async Task<IReadOnlyList<TemplateSummary>> ListAsync(bool includeArchived = false, CancellationToken cancellationToken = default)
     {
-        var query = db.Templates.AsNoTracking();
+        var query = db.Templates.AsNoTracking().Where(t => t.CurrentVersion > 0);
         if (!includeArchived)
         {
             query = query.Where(t => !t.IsArchived);
@@ -57,6 +61,11 @@ public sealed partial class TemplateService(VitalsDbContext db, TemplateDefiniti
         if (template is null)
         {
             return OperationResult<TemplateDetails>.NotFound(MissingMessage);
+        }
+
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<TemplateDetails>.NotFound(UnpublishedMessage);
         }
 
         var version = await db.TemplateVersions
@@ -192,6 +201,12 @@ public sealed partial class TemplateService(VitalsDbContext db, TemplateDefiniti
             return OperationResult<TemplateDetails>.Conflict("This template is archived, so it can't be changed.");
         }
 
+        // A new template's first version comes only from its draft (admin 6b).
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<TemplateDetails>.Conflict($"{UnpublishedMessage} Publish its draft instead.");
+        }
+
         if (template.CurrentVersion != expectedVersion)
         {
             return OperationResult<TemplateDetails>.Conflict(StaleMessage(template.CurrentVersion), template.CurrentVersion);
@@ -259,6 +274,11 @@ public sealed partial class TemplateService(VitalsDbContext db, TemplateDefiniti
         if (template is null)
         {
             return OperationResult<TemplateSummary>.NotFound(MissingMessage);
+        }
+
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<TemplateSummary>.Conflict("This template isn't published yet, so there is nothing to archive. Discard its draft instead.");
         }
 
         if (!template.IsArchived)

@@ -131,7 +131,7 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
         var categories = await db.LookupValues.AsNoTracking().Where(l => lookupIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Category, cancellationToken);
         var accountIds = changes.SelectMany(c => c).Where(e => e.EntityType == AuditEntityTypes.User).Select(e => Guid.TryParse(e.EntityId, out var id) ? id : Guid.Empty).ToList();
         var accounts = await db.Users.AsNoTracking().Where(u => accountIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => (u.DisplayName, u.UserName), cancellationToken);
-        var templateIds = changes.SelectMany(c => c).Where(e => e.EntityType is AuditEntityTypes.Template or AuditEntityTypes.TemplateVersion).Select(e => Guid.TryParse(e.EntityId.Split('/')[0], out var id) ? id : Guid.Empty).ToList();
+        var templateIds = changes.SelectMany(c => c).Where(e => e.EntityType is AuditEntityTypes.Template or AuditEntityTypes.TemplateVersion or AuditEntityTypes.TemplateDraft).Select(e => Guid.TryParse(e.EntityId.Split('/')[0], out var id) ? id : Guid.Empty).ToList();
         var templates = await db.Templates.AsNoTracking().Where(t => templateIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken);
         var numbers = entries.ToDictionary(e => e.Key, e => e.Value.Number);
 
@@ -196,10 +196,14 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
                     return new(e.At, group.All(x => x.Action == e.Action) ? e.Action : AuditAction.Update, e.EntityType, null, category is null ? "A lookup list" : CategoryNames.GetValueOrDefault(category, category), category, null);
                 }
 
-                case AuditEntityTypes.Template or AuditEntityTypes.TemplateVersion:
+                case AuditEntityTypes.Template or AuditEntityTypes.TemplateVersion or AuditEntityTypes.TemplateDraft:
                 {
+                    // A template's own event speaks for its save; a draft alone was discarded, and says so as itself.
                     var templateId = Guid.TryParse(e.EntityId.Split('/')[0], out var id) ? id : Guid.Empty;
-                    return new(e.At, e.Action, AuditEntityTypes.Template, null, templates.GetValueOrDefault(templateId) ?? Text(json, "name") ?? "A template", templateId.ToString(), null);
+                    var name = templates.GetValueOrDefault(templateId) ?? Text(json, "name") ?? "A template";
+                    var version = group.FirstOrDefault(x => x.EntityType == AuditEntityTypes.TemplateVersion);
+                    var kind = e.EntityType == AuditEntityTypes.TemplateDraft ? AuditEntityTypes.TemplateDraft : AuditEntityTypes.Template;
+                    return new(e.At, e.Action, kind, null, name, templateId.ToString(), version is null ? null : $"Version {version.EntityId.Split('/')[1]}");
                 }
 
                 case AuditEntityTypes.BulkExport:
@@ -265,7 +269,7 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
     private static string Family(string entityType) => entityType switch
     {
         AuditEntityTypes.UserRole => AuditEntityTypes.User,
-        AuditEntityTypes.TemplateVersion => AuditEntityTypes.Template,
+        AuditEntityTypes.TemplateVersion or AuditEntityTypes.TemplateDraft => AuditEntityTypes.Template,
         _ => entityType,
     };
 

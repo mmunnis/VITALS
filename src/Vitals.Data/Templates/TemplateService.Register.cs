@@ -8,9 +8,13 @@ namespace Vitals.Data.Templates;
 /// <summary>How many active records use one version of a template.</summary>
 public sealed record VersionCount(int Version, int Records);
 
+/// <summary>A template's draft as the register mentions it: the version it starts from, who started it and who saved it last.</summary>
+public sealed record TemplateDraftSummary(int BaseVersion, DateTime CreatedAt, string CreatedBy, DateTime UpdatedAt, string UpdatedBy);
+
 /// <summary>
-/// A template as the Templates register shows it (the admin screens spec 4.2): its current version and who published it
-/// when, whether it is archived (and by whom, when), and how many active records use each version, newest first.
+/// A template as the Templates register shows it (the admin screens spec 4.2): its current version (0 while nothing is
+/// published) and who published it when, whether it is archived (and by whom, when), how many active records use each
+/// version, newest first, and its draft, if it has one.
 /// </summary>
 public sealed record TemplateRegisterItem(
     Guid Id,
@@ -23,7 +27,8 @@ public sealed record TemplateRegisterItem(
     bool IsArchived,
     DateTime? ArchivedAt,
     string? ArchivedBy,
-    IReadOnlyList<VersionCount> Records);
+    IReadOnlyList<VersionCount> Records,
+    TemplateDraftSummary? Draft);
 
 /// <summary>The register: every template (archived ones on request), systems first, then by name; and the counts.</summary>
 public sealed record TemplateRegister(IReadOnlyList<TemplateRegisterItem> Items, int Active, int Archived);
@@ -61,20 +66,35 @@ public sealed partial class TemplateService
     /// <summary>The Templates register (Administrators): active templates, and archived ones when asked.</summary>
     public async Task<TemplateRegister> RegisterAsync(bool includeArchived = false, CancellationToken cancellationToken = default)
     {
-        var templates = await db.Templates.AsNoTracking().ToListAsync(cancellationToken);
+        var items = await RegisterItemsAsync(null, cancellationToken);
+        return new TemplateRegister(
+            items.Where(t => includeArchived || !t.IsArchived).ToList(),
+            items.Count(t => !t.IsArchived),
+            items.Count(t => t.IsArchived));
+    }
+
+    /// <summary>Every template as the register shows it, or only <paramref name="only"/>: systems' first, then by name.</summary>
+    private async Task<List<TemplateRegisterItem>> RegisterItemsAsync(Guid? only, CancellationToken cancellationToken)
+    {
+        var templates = await db.Templates.AsNoTracking().Where(t => only == null || t.Id == only).ToListAsync(cancellationToken);
         var published = await db.TemplateVersions
             .AsNoTracking()
+            .Where(v => only == null || v.TemplateId == only)
             .Select(v => new { v.TemplateId, v.Version, v.CreatedAt, v.CreatedBy })
             .ToListAsync(cancellationToken);
         var counts = await db.Records
             .AsNoTracking()
-            .Where(r => !r.IsArchived)
+            .Where(r => !r.IsArchived && (only == null || r.TemplateId == only))
             .GroupBy(r => new { r.TemplateId, r.TemplateVersion })
             .Select(g => new { g.Key.TemplateId, g.Key.TemplateVersion, Count = g.Count() })
             .ToListAsync(cancellationToken);
+        var drafts = await db.TemplateDrafts
+            .AsNoTracking()
+            .Where(d => only == null || d.TemplateId == only)
+            .Select(d => new { d.TemplateId, Summary = new TemplateDraftSummary(d.BaseVersion, d.CreatedAt, d.CreatedBy, d.UpdatedAt, d.UpdatedBy) })
+            .ToDictionaryAsync(d => d.TemplateId, d => d.Summary, cancellationToken);
 
-        var items = templates
-            .Where(t => includeArchived || !t.IsArchived)
+        return templates
             .OrderBy(t => t.AppliesTo)
             .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
             .Select(t =>
@@ -91,10 +111,10 @@ public sealed partial class TemplateService
                     t.IsArchived,
                     t.IsArchived ? t.UpdatedAt : null,
                     t.IsArchived ? t.UpdatedBy : null,
-                    counts.Where(c => c.TemplateId == t.Id).OrderByDescending(c => c.TemplateVersion).Select(c => new VersionCount(c.TemplateVersion, c.Count)).ToList());
+                    counts.Where(c => c.TemplateId == t.Id).OrderByDescending(c => c.TemplateVersion).Select(c => new VersionCount(c.TemplateVersion, c.Count)).ToList(),
+                    drafts.GetValueOrDefault(t.Id));
             })
             .ToList();
-        return new TemplateRegister(items, templates.Count(t => !t.IsArchived), templates.Count(t => t.IsArchived));
     }
 
     /// <summary>

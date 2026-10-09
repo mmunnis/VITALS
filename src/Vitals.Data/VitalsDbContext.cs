@@ -23,6 +23,8 @@ public sealed class VitalsDbContext(DbContextOptions<VitalsDbContext> options)
 
     public DbSet<TemplateVersionEntity> TemplateVersions => Set<TemplateVersionEntity>();
 
+    public DbSet<TemplateDraftEntity> TemplateDrafts => Set<TemplateDraftEntity>();
+
     public DbSet<KnowledgeEntryEntity> KnowledgeEntries => Set<KnowledgeEntryEntity>();
 
     public DbSet<ReviewEntity> Reviews => Set<ReviewEntity>();
