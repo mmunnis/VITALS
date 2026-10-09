@@ -50,7 +50,8 @@ public class BuildTimeDocumentTests
     }
 
     [Theory]
-    [InlineData("/api/v1/users", "get", "#/components/schemas/PagedResultOfUserSummary")]
+    [InlineData("/api/v1/users", "get", "#/components/schemas/UserListResponse")]
+    [InlineData("/api/v1/users/by-name/{userName}", "get", "#/components/schemas/UserDetail")]
     [InlineData("/api/v1/users/{id}", "get", "#/components/schemas/UserSummary")]
     [InlineData("/api/v1/users/{id}", "put", "#/components/schemas/UserSummary")]
     [InlineData("/api/v1/me", "get", "#/components/schemas/MeResponse")]
@@ -381,7 +382,7 @@ public class BuildTimeDocumentTests
     [Fact]
     public void Integers_in_bodies_are_plain_integers()
     {
-        var total = Schema("PagedResultOfUserSummary")["properties"]!["total"]!;
+        var total = Schema("UserListResponse")["properties"]!["total"]!;
 
         Assert.Equal("integer", total["type"]!.GetValue<string>());
         Assert.Null(total["pattern"]);

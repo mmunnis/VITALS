@@ -1,9 +1,11 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Core.Fields;
 using Vitals.Data;
+using Vitals.Data.Audit;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
 
@@ -21,6 +23,10 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
 {
     public const int MaxPageSize = 200;
     public const int MaxUserNameLength = 256;
+    public const int MaxFilterLength = 100;
+
+    /// <summary>The most records an account's page lists with its email.</summary>
+    public const int MaxRecords = 50;
 
     /// <summary>Identity's own column length for an email address.</summary>
     public const int MaxEmailLength = 256;
@@ -34,37 +40,104 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
     public const string SamePasswordMessage = "Choose a password different from your current one.";
     public const string LockedOutMessage = "Too many wrong passwords. Try again in 15 minutes, or ask an Administrator to reset your password.";
 
-    public async Task<OperationResult<PagedResult<UserSummary>>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The accounts register: every account by display name, filtered by <see cref="UserQuery"/>'s text (in the name, the
+    /// user name or the email, ignoring case), highest roles, status and whether there is an email, a page at a time,
+    /// with counts over every account.
+    /// </summary>
+    public async Task<OperationResult<UserListResponse>> ListAsync(UserQuery query, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(query);
         var errors = new List<FieldError>();
-        if (page < 1)
+        if (query.Page < 1)
         {
             errors.Add(new FieldError("page", "Use a page number of 1 or more."));
         }
 
-        if (pageSize is < 1 or > MaxPageSize)
+        if (query.PageSize is < 1 or > MaxPageSize)
         {
             errors.Add(new FieldError("pageSize", $"Use a page size from 1 to {MaxPageSize}."));
         }
 
-        if (errors.Count > 0)
+        var text = query.Q?.Trim() ?? string.Empty;
+        if (text.Length > MaxFilterLength)
         {
-            return OperationResult<PagedResult<UserSummary>>.Invalid(errors);
+            errors.Add(new FieldError("q", $"Use at most {MaxFilterLength} characters."));
         }
 
-        // A few dozen accounts: read them all and sort in memory, so text compares the same way on every database.
+        var wanted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var role in query.Role ?? [])
+        {
+            if (Roles.Canonical(role) is { } canonical)
+            {
+                wanted.Add(canonical);
+            }
+            else
+            {
+                errors.Add(new FieldError("role", "Use Reader, Editor or Administrator."));
+                break;
+            }
+        }
+
+        if (query.Status is not (null or "" or "active" or "deactivated" or "lockedOut"))
+        {
+            errors.Add(new FieldError("status", "Use active, deactivated or lockedOut."));
+        }
+
+        if (query.Email is not (null or "" or "with" or "without"))
+        {
+            errors.Add(new FieldError("email", "Use with or without."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<UserListResponse>.Invalid(errors);
+        }
+
+        // A few dozen accounts: read them all and filter and sort in memory, so text compares the same way on every database.
+        var now = time.GetUtcNow();
         var all = await db.Users.AsNoTracking().ToListAsync(cancellationToken);
         var roles = await RolesByUserAsync(cancellationToken);
-        var ordered = all
+        string? Highest(VitalsUser u) => Roles.Ordered(roles.GetValueOrDefault(u.Id, [])).LastOrDefault();
+        bool LockedOut(VitalsUser u) => u.LockoutEnd is { } end && end > now;
+        var counts = new UserCounts(
+            all.Count,
+            all.Count(u => u.IsActive),
+            all.Count(u => !u.IsActive),
+            all.Count(LockedOut),
+            all.Count(u => string.IsNullOrEmpty(u.Email)),
+            all.Count(u => Highest(u) == Roles.Reader),
+            all.Count(u => Highest(u) == Roles.Editor),
+            all.Count(u => Highest(u) == Roles.Administrator));
+        var matching = all
+            .Where(u => text.Length == 0
+                || u.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || u.UserName!.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || (u.Email?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false))
+            .Where(u => wanted.Count == 0 || (Highest(u) is { } highest && wanted.Contains(highest)))
+            .Where(u => query.Status switch
+            {
+                "active" => u.IsActive,
+                "deactivated" => !u.IsActive,
+                "lockedOut" => LockedOut(u),
+                _ => true,
+            })
+            .Where(u => query.Email switch
+            {
+                "with" => !string.IsNullOrEmpty(u.Email),
+                "without" => string.IsNullOrEmpty(u.Email),
+                _ => true,
+            })
             .OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(u => u.UserName, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var items = ordered
-            .Skip((int)Math.Min((long)(page - 1) * pageSize, int.MaxValue))
-            .Take(pageSize)
-            .Select(u => Summary(u, roles.GetValueOrDefault(u.Id, [])))
+        var shown = matching
+            .Skip((int)Math.Min((long)(query.Page - 1) * query.PageSize, int.MaxValue))
+            .Take(query.PageSize)
             .ToList();
-        return OperationResult<PagedResult<UserSummary>>.Ok(new PagedResult<UserSummary>(items, ordered.Count, page, pageSize));
+        var facts = await FactsAsync(shown.Select(u => u.Id).ToList(), cancellationToken);
+        var items = shown.Select(u => Summary(u, roles.GetValueOrDefault(u.Id, []), facts.GetValueOrDefault(u.Id))).ToList();
+        return OperationResult<UserListResponse>.Ok(new UserListResponse(items, matching.Count, query.Page, query.PageSize, counts));
     }
 
     public async Task<OperationResult<UserSummary>> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -72,7 +145,24 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
         return user is null
             ? OperationResult<UserSummary>.NotFound(NotFoundMessage)
-            : OperationResult<UserSummary>.Ok(Summary(user, await users.GetRolesAsync(user)));
+            : OperationResult<UserSummary>.Ok(await SummaryAsync(user, await users.GetRolesAsync(user), cancellationToken));
+    }
+
+    /// <summary>
+    /// An account's page, by its user name (ignoring case): the account, how its password last changed, and the active
+    /// records whose owner or internal support contact has its email address, as "Only mine" matches them.
+    /// </summary>
+    public async Task<OperationResult<UserDetail>> GetDetailAsync(string userName, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userName) || await users.FindByNameAsync(userName.Trim()) is not { } user)
+        {
+            return OperationResult<UserDetail>.NotFound(NotFoundMessage);
+        }
+
+        var facts = (await FactsAsync([user.Id], cancellationToken)).GetValueOrDefault(user.Id) ?? new Facts();
+        var summary = Summary(user, await users.GetRolesAsync(user), facts);
+        var password = facts.Password ?? new UserPasswordResponse(PasswordEvent.Created, facts.Created?.At, facts.Created?.ById, facts.Created?.ByName);
+        return OperationResult<UserDetail>.Ok(new UserDetail(summary, password, await RecordsWithEmailAsync(user.Email, cancellationToken)));
     }
 
     /// <summary>Creates an account. Without a password in the request, VITALS makes one: the result's second part, shown once.</summary>
@@ -148,7 +238,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return OperationResult<(UserSummary, string?)>.Ok((Summary(user, roles), made));
+        return OperationResult<(UserSummary, string?)>.Ok((await SummaryAsync(user, roles, cancellationToken), made));
     }
 
     public async Task<OperationResult<UserSummary>> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken cancellationToken = default)
@@ -223,7 +313,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return OperationResult<UserSummary>.Ok(Summary(user, roles));
+        return OperationResult<UserSummary>.Ok(await SummaryAsync(user, roles, cancellationToken));
     }
 
     /// <summary>
@@ -476,7 +566,10 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         return pairs.GroupBy(p => p.UserId).ToDictionary(g => g.Key, g => g.Select(p => p.Name!).ToList());
     }
 
-    private UserSummary Summary(VitalsUser user, IEnumerable<string> roles) => new(
+    private async Task<UserSummary> SummaryAsync(VitalsUser user, IEnumerable<string> roles, CancellationToken cancellationToken) =>
+        Summary(user, roles, (await FactsAsync([user.Id], cancellationToken)).GetValueOrDefault(user.Id));
+
+    private UserSummary Summary(VitalsUser user, IEnumerable<string> roles, Facts? facts) => new(
         user.Id,
         user.UserName!,
         user.DisplayName,
@@ -484,7 +577,99 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         Roles.Ordered(roles),
         user.IsActive,
         user.LockoutEnd is { } end && end > time.GetUtcNow() ? end.UtcDateTime : null,
-        user.LastSignInAt);
+        user.LastSignInAt,
+        facts?.Created,
+        user.IsActive ? null : facts?.Deactivated);
+
+    /// <summary>
+    /// What the audit log says about these accounts: when each was created and by whom, its last deactivation, and its
+    /// password's last change (a reset by an Administrator, or a change by its owner; a change at sign-in, when Identity
+    /// re-hashes a password, is no one's and isn't counted). One query for the page.
+    /// </summary>
+    private async Task<Dictionary<Guid, Facts>> FactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        var keys = ids.Select(id => id.ToString()).ToList();
+        var events = await db.AuditEvents
+            .AsNoTracking()
+            .Where(e => e.EntityType == AuditEntityTypes.User && keys.Contains(e.EntityId)
+                && (e.Action == AuditAction.Create || e.Action == AuditAction.PasswordReset
+                    || (e.Action == AuditAction.Update && (e.Changes.Contains("\"isActive\"") || e.Changes.Contains("\"password\"")))))
+            .Select(e => new { e.EntityId, e.At, e.UserId, e.UserName, e.Action, e.Changes })
+            .ToListAsync(cancellationToken);
+        var facts = new Dictionary<Guid, Facts>();
+        foreach (var e in events.OrderBy(e => e.At))
+        {
+            var id = Guid.Parse(e.EntityId);
+            var fact = facts.TryGetValue(id, out var found) ? found : facts[id] = new Facts();
+            var change = new UserChange(e.At, e.UserId, e.UserName);
+            if (e.Action == AuditAction.Create)
+            {
+                fact.Created = change;
+                continue;
+            }
+
+            if (e.Action == AuditAction.PasswordReset)
+            {
+                fact.Password = new UserPasswordResponse(PasswordEvent.Reset, e.At, e.UserId, e.UserName);
+                continue;
+            }
+
+            var changes = JsonNode.Parse(e.Changes) as JsonObject;
+            if (changes?["isActive"]?["new"] is JsonValue active && active.TryGetValue<bool>(out var isActive) && !isActive)
+            {
+                fact.Deactivated = change;
+            }
+
+            if (changes?.ContainsKey("password") == true && e.UserId == id)
+            {
+                fact.Password = new UserPasswordResponse(PasswordEvent.Changed, e.At, e.UserId, e.UserName);
+            }
+        }
+
+        return facts;
+    }
+
+    /// <summary>The active records whose owner or internal support contact has <paramref name="email"/>, ignoring case: what "Only mine" matches.</summary>
+    private async Task<IReadOnlyList<UserRecordResponse>> RecordsWithEmailAsync(string? email, CancellationToken cancellationToken)
+    {
+        var address = email?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(address))
+        {
+            return [];
+        }
+
+        var rows = await (
+                from contact in db.RecordContacts.AsNoTracking()
+                join record in db.Records on contact.RecordId equals record.Id
+                join system in db.Records on contact.SystemId equals system.Id
+                where contact.Email == address && contact.Role != RecordContactRole.External && !record.IsArchived
+                select new { record.Id, IsSystem = record.Id == system.Id, record.Name, SystemId = system.Id, SystemName = system.Name, contact.Role })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(r => r.Id)
+            .Select(g => new UserRecordResponse(
+                g.Key,
+                g.First().IsSystem ? RecordKind.System : RecordKind.Component,
+                g.First().Name,
+                g.First().SystemId,
+                g.First().SystemName,
+                g.Select(r => r.Role).Distinct().Order().ToList()))
+            .OrderBy(r => r.SystemName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.Kind)
+            .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(MaxRecords)
+            .ToList();
+    }
+
+    /// <summary>What the audit log says about one account (see <see cref="FactsAsync"/>).</summary>
+    private sealed class Facts
+    {
+        public UserChange? Created { get; set; }
+
+        public UserChange? Deactivated { get; set; }
+
+        public UserPasswordResponse? Password { get; set; }
+    }
 
     /// <summary>Identity's own refusals: a duplicate name or a concurrent change is a conflict; anything else is invalid at <paramref name="path"/>.</summary>
     private static OperationResult<T> Failure<T>(IdentityResult result, string path, string userName)

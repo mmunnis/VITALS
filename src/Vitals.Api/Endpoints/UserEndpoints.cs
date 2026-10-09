@@ -3,7 +3,6 @@ using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
 using Vitals.Api.Users;
-using Vitals.Data.Records;
 
 namespace Vitals.Api.Endpoints;
 
@@ -13,12 +12,27 @@ public static class UserEndpoints
     {
         var users = api.MapGroup("/users").WithTags("Users").RequireAuthorization(Policies.CanAdminister);
 
-        users.MapGet("", async (UserAdministration admin, CancellationToken cancellationToken, int page = 1, int pageSize = 25) =>
-                ApiResults.Ok(await admin.ListAsync(page, pageSize, cancellationToken)))
-            .Produces<PagedResult<UserSummary>>()
+        users.MapGet("", async (
+                    UserAdministration admin,
+                    CancellationToken cancellationToken,
+                    int page = 1,
+                    int pageSize = 25,
+                    string? q = null,
+                    string[]? role = null,
+                    string? status = null,
+                    string? email = null) =>
+                ApiResults.Ok(await admin.ListAsync(new UserQuery(page, pageSize, q, role, status, email), cancellationToken)))
+            .Produces<UserListResponse>()
             .ProducesValidationProblem()
             .WithName("ListUsers")
-            .WithSummary("Lists users by display name, one page at a time.");
+            .WithSummary("Lists users by display name, one page at a time, with how many there are in all. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut) and email (with or without).");
+
+        users.MapGet("/by-name/{userName}", async (string userName, UserAdministration admin, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await admin.GetDetailAsync(userName, cancellationToken)))
+            .Produces<UserDetail>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetUserByName")
+            .WithSummary("An account's page, by user name (ignoring case): the account, its password's last change, and the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50).");
 
         users.MapGet("/{id:guid}", async (Guid id, UserAdministration admin, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await admin.GetAsync(id, cancellationToken)))

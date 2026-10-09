@@ -358,11 +358,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists users by display name, one page at a time. */
+        /** Lists users by display name, one page at a time, with how many there are in all. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut) and email (with or without). */
         get: operations["ListUsers"];
         put?: never;
         /** Creates a local account. Without a password, VITALS makes one and returns it in password, once. No other account may have the same email address, whatever its capitals. */
         post: operations["CreateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/by-name/{userName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's page, by user name (ignoring case): the account, its password's last change, and the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50). */
+        get: operations["GetUserByName"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1610,15 +1627,8 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
-        PagedResultOfUserSummary: {
-            items: components["schemas"]["UserSummary"][];
-            /** Format: int32 */
-            total: number;
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            pageSize: number;
-        };
+        /** @enum {string} */
+        PasswordEvent: "created" | "reset" | "changed";
         PasswordResetResponse: {
             password: null | string;
         };
@@ -2315,6 +2325,64 @@ export interface components {
             maxSizeText: string;
             extensions: string[];
         };
+        UserChange: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            byId: null | string;
+            byName: string;
+        };
+        UserCounts: {
+            /** Format: int32 */
+            accounts: number;
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            deactivated: number;
+            /** Format: int32 */
+            lockedOut: number;
+            /** Format: int32 */
+            withoutEmail: number;
+            /** Format: int32 */
+            readers: number;
+            /** Format: int32 */
+            editors: number;
+            /** Format: int32 */
+            administrators: number;
+        };
+        UserDetail: {
+            user: components["schemas"]["UserSummary"];
+            password: components["schemas"]["UserPasswordResponse"];
+            records: components["schemas"]["UserRecordResponse"][];
+        };
+        UserListResponse: {
+            items: components["schemas"]["UserSummary"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            counts: components["schemas"]["UserCounts"];
+        };
+        UserPasswordResponse: {
+            event: components["schemas"]["PasswordEvent"];
+            /** Format: date-time */
+            at: null | string;
+            /** Format: uuid */
+            byId: null | string;
+            byName: null | string;
+        };
+        UserRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: string;
+            systemName: string;
+            roles: components["schemas"]["RecordContactRole"][];
+        };
         UserSummary: {
             /** Format: uuid */
             id: string;
@@ -2327,6 +2395,8 @@ export interface components {
             lockedOutUntil: null | string;
             /** Format: date-time */
             lastSignInAt: null | string;
+            created: null | components["schemas"]["UserChange"];
+            deactivated: null | components["schemas"]["UserChange"];
         };
         /** @enum {string} */
         WatchKind: "certificate" | "secret" | "date";
@@ -3405,6 +3475,10 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
+                q?: string;
+                role?: string[];
+                status?: string;
+                email?: string;
             };
             header?: never;
             path?: never;
@@ -3418,7 +3492,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PagedResultOfUserSummary"];
+                    "application/json": components["schemas"]["UserListResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3510,6 +3584,55 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUserByName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

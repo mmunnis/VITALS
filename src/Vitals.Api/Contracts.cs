@@ -22,7 +22,19 @@ public sealed record MeResponse(Guid Id, string UserName, string DisplayName, st
 /// <param name="Roles">The roles assigned to the user, lowest first.</param>
 /// <param name="LockedOutUntil">Set while too many failed sign-ins keep the user out (UTC).</param>
 /// <param name="LastSignInAt">When the user last signed in (UTC), or null if they never have.</param>
-public sealed record UserSummary(Guid Id, string UserName, string DisplayName, string? Email, IReadOnlyList<string> Roles, bool IsActive, DateTime? LockedOutUntil, DateTime? LastSignInAt);
+/// <param name="Created">When the account was created and by whom (by no one when VITALS made it at installation), from the audit log; null if it isn't there.</param>
+/// <param name="Deactivated">For a deactivated account, when and by whom, from the audit log; null otherwise.</param>
+public sealed record UserSummary(
+    Guid Id,
+    string UserName,
+    string DisplayName,
+    string? Email,
+    IReadOnlyList<string> Roles,
+    bool IsActive,
+    DateTime? LockedOutUntil,
+    DateTime? LastSignInAt,
+    UserChange? Created,
+    UserChange? Deactivated);
 
 public sealed record CreateUserRequest
 {
