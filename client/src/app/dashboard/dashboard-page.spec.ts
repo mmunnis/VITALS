@@ -14,8 +14,8 @@ import { DashboardPage } from './dashboard-page';
 import { CERT_ITEM, HARBOR, acknowledgedEvent, harborReminders, harborTls } from '../reminders/testing';
 import { ERP, KEYSTONE, NOW, dashboard, emptyDashboard } from './testing';
 
-const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
-const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] };
+const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] };
+const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] };
 const lookup = (code: string, reviewCycleDays: number): LookupValue => ({ code, label: code, sortOrder: 10, isActive: true, reviewCycleDays, inverseLabel: null });
 const classes = [lookup('A', 90), lookup('B', 180), lookup('C', 365), lookup('D', 365)];
 

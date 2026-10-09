@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -176,6 +177,47 @@ public class AuthTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
         Assert.Equal(HttpStatusCode.NoContent, (await session.Client.PostAsync("/api/v1/auth/logout", content: null)).StatusCode);
         Assert.NotEqual(signedInToken, session.XsrfToken);
         Assert.Equal(HttpStatusCode.OK, (await session.LoginAsync("admin", VitalsApiFactory.AdminPassword)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_sign_in_is_recorded_on_the_account_without_an_audit_event()
+    {
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("seen"), Roles.Reader);
+        var admin = await ApiSession.AdminAsync(factory);
+        var before = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}");
+        var refused = await (await ApiSession.StartAsync(factory)).LoginAsync(user.UserName!, "wrong-password");
+        var afterRefused = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}");
+        var started = DateTime.UtcNow;
+
+        await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
+
+        var after = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}");
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.Null(before!.LastSignInAt);
+        Assert.Null(afterRefused!.LastSignInAt);
+        Assert.InRange(after!.LastSignInAt!.Value, started.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
+        var audit = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/audit?entityType=User&entityId={user.Id}");
+        Assert.Equal(["create"], audit!["items"]!.AsArray().Select(e => (string?)e!["action"]));
+    }
+
+    [Fact]
+    public async Task Me_says_the_accounts_email_address()
+    {
+        var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("mailed"), Roles.Reader);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<VitalsUser>>();
+            var stored = await users.FindByIdAsync(user.Id.ToString());
+            stored!.Email = "Grace.Liu@riverton.example";
+            Assert.True((await users.UpdateAsync(stored)).Succeeded);
+        }
+
+        var session = await ApiSession.StartAsync(factory);
+        var login = await session.LoginAsync(user.UserName!, VitalsApiFactory.UserPassword);
+
+        Assert.Equal("Grace.Liu@riverton.example", (await login.Content.ReadFromJsonAsync<MeResponse>())!.Email);
+        Assert.Equal("Grace.Liu@riverton.example", (await session.Client.GetFromJsonAsync<MeResponse>("/api/v1/me"))!.Email);
+        Assert.Null((await (await ApiSession.AdminAsync(factory)).Client.GetFromJsonAsync<MeResponse>("/api/v1/me"))!.Email);
     }
 
     [Fact]

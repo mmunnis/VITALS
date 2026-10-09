@@ -14,13 +14,15 @@ public sealed record LoginRequest
     public required string Password { get; init; }
 }
 
+/// <param name="Email">The account's email address, or null: "Only mine" and the test email use it.</param>
 /// <param name="Roles">Every role the user has, including the ones their highest role implies (an Administrator is also an Editor and a Reader), lowest first.</param>
-public sealed record MeResponse(Guid Id, string UserName, string DisplayName, IReadOnlyList<string> Roles);
+public sealed record MeResponse(Guid Id, string UserName, string DisplayName, string? Email, IReadOnlyList<string> Roles);
 
 /// <param name="Email">The account's email address, or null: the dashboard's "Only mine" matches it against owners and internal contacts.</param>
 /// <param name="Roles">The roles assigned to the user, lowest first.</param>
 /// <param name="LockedOutUntil">Set while too many failed sign-ins keep the user out (UTC).</param>
-public sealed record UserSummary(Guid Id, string UserName, string DisplayName, string? Email, IReadOnlyList<string> Roles, bool IsActive, DateTime? LockedOutUntil);
+/// <param name="LastSignInAt">When the user last signed in (UTC), or null if they never have.</param>
+public sealed record UserSummary(Guid Id, string UserName, string DisplayName, string? Email, IReadOnlyList<string> Roles, bool IsActive, DateTime? LockedOutUntil, DateTime? LastSignInAt);
 
 public sealed record CreateUserRequest
 {

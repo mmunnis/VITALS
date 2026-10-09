@@ -311,7 +311,7 @@ describe('RecordPage: a component', () => {
 });
 
 describe('RecordPage: Mark reviewed', () => {
-  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
   const show = vi.fn();
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
@@ -319,7 +319,7 @@ describe('RecordPage: Mark reviewed', () => {
   beforeEach(async () => {
     supportDialogs();
     show.mockClear();
-    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
     TestBed.configureTestingModule({ providers: [...recordPageProviders, { provide: AuthService, useValue: { user } }, { provide: ToastService, useValue: { show } }] });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
@@ -342,7 +342,7 @@ describe('RecordPage: Mark reviewed', () => {
   });
 
   it('is not offered to Readers', async () => {
-    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] });
     expect(markButton(await open())).toBeUndefined();
   });
 
@@ -522,12 +522,12 @@ describe('RecordPage: Mark reviewed', () => {
   });
 
   it('keeps “Edit” from Readers', async () => {
-    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] });
     expect(editLink(await open())).toBeUndefined();
   });
 
   it('offers “Export” to Readers too, which opens the export dialog for the record', async () => {
-    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] });
     const page = await open();
 
     const exportButton = [...page.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((b) => b.textContent?.trim() === 'Export')!;
@@ -600,7 +600,7 @@ describe('RecordPage: Mark reviewed', () => {
 });
 
 describe('RecordPage: database platforms', () => {
-  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
 
@@ -675,7 +675,7 @@ describe('RecordPage: database platforms', () => {
 });
 
 describe('RecordPage: reminders', () => {
-  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
   const show = vi.fn();
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
@@ -683,7 +683,7 @@ describe('RecordPage: reminders', () => {
   beforeEach(async () => {
     supportDialogs();
     show.mockClear();
-    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
     TestBed.configureTestingModule({ providers: [...recordPageProviders, { provide: AuthService, useValue: { user } }, { provide: ToastService, useValue: { show } }] });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
@@ -772,7 +772,7 @@ describe('RecordPage: reminders', () => {
   });
 
   it('tells a Reader that only Editors acknowledge', async () => {
-    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] });
     const page = await open(`/systems/${HARBOR_ID}?acknowledge=${TLS_REMINDER}`);
 
     expect(words(page.querySelector('.notice .notice__txt'))).toBe(

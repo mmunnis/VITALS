@@ -129,20 +129,20 @@ describe('SystemsList', () => {
 
   it('offers “New system” to Editors only', async () => {
     const button = (page: HTMLElement) => [...page.querySelectorAll('.page-head button')].find((b) => words(b) === 'New system');
-    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
     const fixture = render();
     http.expectOne('/api/v1/exports/bulk/latest').flush({ job: null });
     const page = await answer(fixture, [harbor]);
     expect(button(page)).toBeDefined();
 
-    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    user.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] });
     await fixture.whenStable();
     expect(button(page)).toBeUndefined();
     user.set(null);
   });
 
   describe('choosing systems for a bulk export', () => {
-    const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] };
+    const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] };
     const tick = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="Select ${name}"]`)!;
     const pageTick = (page: HTMLElement) => page.querySelector<HTMLInputElement>('thead .tick')!;
     const bar = (page: HTMLElement) => page.querySelector('.selbar');
@@ -281,7 +281,7 @@ describe('SystemsList', () => {
 
   it('offers “Bulk export” of every system to Administrators, with how their newest one is going', async () => {
     const bulkButton = (page: HTMLElement) => [...page.querySelectorAll('.page-head button')].find((b) => words(b).startsWith('Bulk export'));
-    user.set({ id: 'u-3', userName: 'admin', displayName: 'Marcus Lee', roles: ['Reader', 'Editor', 'Administrator'] });
+    user.set({ id: 'u-3', userName: 'admin', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor', 'Administrator'] });
     const fixture = render();
     http.expectOne('/api/v1/exports/bulk/latest').flush({ job: bulkJob() });
     const page = await answer(fixture, [harbor]);
@@ -295,7 +295,7 @@ describe('SystemsList', () => {
     expect(words(bulkButton(page))).toBe('Bulk export , Ready');
     expect(page.querySelector('.jobchip')?.classList.contains('is-ready')).toBe(true);
 
-    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
     await fixture.whenStable();
     expect(bulkButton(page)).toBeUndefined();
     user.set(null);

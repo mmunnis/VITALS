@@ -1505,6 +1505,7 @@ export interface components {
             id: string;
             userName: string;
             displayName: string;
+            email: null | string;
             roles: string[];
         };
         MoveComponentRequest: {
@@ -2263,6 +2264,8 @@ export interface components {
             isActive: boolean;
             /** Format: date-time */
             lockedOutUntil: null | string;
+            /** Format: date-time */
+            lastSignInAt: null | string;
         };
         /** @enum {string} */
         WatchKind: "certificate" | "secret" | "date";

@@ -37,7 +37,7 @@ describe('the Export theme page', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CLOCK, useValue: () => new Date('2026-10-03T14:32:00Z') },
-        { provide: AuthService, useValue: { user: signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor', 'Administrator'] }) } },
+        { provide: AuthService, useValue: { user: signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor', 'Administrator'] }) } },
         { provide: ToastService, useValue: { show: (text: string) => toasts.push(text) } },
       ],
     });

@@ -14,10 +14,10 @@ const attachment = (name: string): Attachment => ({ id: `a-${name}`, recordId: R
 describe('the upload queue', () => {
   let http: HttpTestingController;
   let queue: UploadQueue;
-  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const user = signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
 
   beforeEach(() => {
-    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+    user.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), FIXED_UPLOAD_LIMITS, { provide: AuthService, useValue: { user } }],
     });

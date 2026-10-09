@@ -7,7 +7,7 @@ import { AuthService } from '../auth/auth.service';
 import { RecordNames } from './record-names.service';
 
 const id = '0199b1a0-0000-7000-8000-000000000a01';
-const marcus: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader'] };
+const marcus: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader'] };
 
 describe('RecordNames', () => {
   const user = signal<MeResponse | null>(marcus);

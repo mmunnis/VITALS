@@ -13,7 +13,7 @@ describe('BulkExports', () => {
   let http: HttpTestingController;
   const toasts: string[] = [];
   const saved: ExportedFile[] = [];
-  const reader: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader'] };
+  const reader: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader'] };
   const user = signal<MeResponse | null>(reader);
 
   beforeEach(() => {

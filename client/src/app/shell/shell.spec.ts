@@ -10,7 +10,7 @@ import { Placeholder } from './placeholder';
 import { Shell } from './shell';
 
 describe('Shell', () => {
-  const user = signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  const user = signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
   const signOut = vi.fn().mockResolvedValue(undefined);
   const flush = vi.fn().mockResolvedValue(undefined);
 
@@ -190,8 +190,8 @@ describe('Shell', () => {
   });
 
   describe('for an Administrator', () => {
-    beforeEach(() => user.set({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor', 'Administrator'] }));
-    afterEach(() => user.set({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] }));
+    beforeEach(() => user.set({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor', 'Administrator'] }));
+    afterEach(() => user.set({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] }));
 
     async function shell() {
       const fixture = TestBed.createComponent(Shell);

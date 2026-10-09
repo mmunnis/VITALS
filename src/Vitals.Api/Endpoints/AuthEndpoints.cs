@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
@@ -72,7 +73,9 @@ public static class AuthEndpoints
         HttpContext context,
         UserManager<VitalsUser> users,
         SignInManager<VitalsUser> signIn,
-        DummyPasswordCheck dummy)
+        DummyPasswordCheck dummy,
+        VitalsDbContext db,
+        TimeProvider time)
     {
         var user = string.IsNullOrWhiteSpace(request.UserName) ? null : await users.FindByNameAsync(request.UserName.Trim());
         if (user is null || string.IsNullOrEmpty(request.Password))
@@ -105,6 +108,11 @@ public static class AuthEndpoints
 
         await signIn.SignInAsync(user, isPersistent: false);
 
+        // Written straight to the row: it neither changes the account's concurrency stamp (an Administrator's edit at
+        // the same moment still succeeds) nor writes an audit event.
+        var now = time.GetUtcNow().UtcDateTime;
+        await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(setters => setters.SetProperty(u => u.LastSignInAt, now));
+
         // The antiforgery token is bound to the user, so issue one for the user who just signed in.
         context.User = await signIn.CreateUserPrincipalAsync(user);
         AntiforgeryTokens.Issue(context);
@@ -132,7 +140,7 @@ public static class AuthEndpoints
             : TypedResults.Unauthorized();
 
     private static async Task<MeResponse> MeAsync(UserManager<VitalsUser> users, VitalsUser user) =>
-        new(user.Id, user.UserName!, user.DisplayName, Roles.Effective(await users.GetRolesAsync(user)));
+        new(user.Id, user.UserName!, user.DisplayName, user.Email, Roles.Effective(await users.GetRolesAsync(user)));
 
     private static ProblemHttpResult Refused(string title) => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: title);
 }

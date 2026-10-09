@@ -352,7 +352,8 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, VitalsDbCo
         user.Email,
         Roles.Ordered(roles),
         user.IsActive,
-        user.LockoutEnd is { } end && end > time.GetUtcNow() ? end.UtcDateTime : null);
+        user.LockoutEnd is { } end && end > time.GetUtcNow() ? end.UtcDateTime : null,
+        user.LastSignInAt);
 
     /// <summary>Identity's own refusals: a duplicate name or a concurrent change is a conflict; anything else is invalid at <paramref name="path"/>.</summary>
     private static OperationResult<T> Failure<T>(IdentityResult result, string path, string userName)

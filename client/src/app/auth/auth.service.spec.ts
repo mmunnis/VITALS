@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { apiHttpProviders } from '../app.config';
 import { AuthService, problemTitle } from './auth.service';
 
-const marcus = { id: '0199b1a0-0000-7000-8000-000000000001', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
+const marcus = { id: '0199b1a0-0000-7000-8000-000000000001', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] };
 
 describe('AuthService', () => {
   let auth: AuthService;
