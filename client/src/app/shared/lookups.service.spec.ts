@@ -82,4 +82,16 @@ describe('LookupsService', () => {
     expect(lookups.failed()).toBe(false);
     http.expectNone(() => true);
   });
+
+  it('reads one list again when told it changed', async () => {
+    await answer(environments);
+
+    lookups.refresh('Environment');
+    TestBed.tick();
+    http.expectOne('/api/v1/lookups/Environment').flush({ ...environments, values: [{ ...environments.values[0]!, label: 'Live' }], version: 2 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    http.expectNone(() => true);
+    expect(lookups.label('Environment', 'Production')).toBe('Live');
+  });
 });

@@ -1,7 +1,9 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { movedRoutes } from './admin.routes';
+import { adminGuard } from '../auth/auth.guard';
+import { unsavedChangesGuard } from '../shared/unsaved-changes';
+import { adminRoutes, movedRoutes } from './admin.routes';
 
 @Component({ selector: 'app-target', template: '' })
 class Target {}
@@ -33,5 +35,12 @@ describe('the admin pages’ old addresses', () => {
     await router.navigateByUrl(from);
 
     expect(router.url).toBe(to);
+  });
+});
+
+describe('the admin pages', () => {
+  it('open Lookups at the system classes, for Administrators, asking before unsaved changes are left', () => {
+    expect(adminRoutes.find((route) => route.path === 'lookups')).toMatchObject({ pathMatch: 'full', redirectTo: 'lookups/system-classes' });
+    expect(adminRoutes.find((route) => route.path === 'lookups/:list')).toMatchObject({ canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard] });
   });
 });

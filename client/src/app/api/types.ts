@@ -94,6 +94,7 @@ export type PasswordReset = Schemas['PasswordResetResponse'];
 export type Settings = Schemas['SettingsResponse'];
 export type UpdateSettingsRequest = Schemas['UpdateSettingsRequest'];
 export type LookupUsage = Schemas['LookupUsageResponse'];
+export type LookupUsageValue = Schemas['LookupUsageValueResponse'];
 export type LookupClassReview = Schemas['LookupClassReviewResponse'];
 export type ReplaceLookupsRequest = Schemas['ReplaceLookupsRequest'];
 export type LookupValueRequest = Schemas['LookupValueRequest'];
