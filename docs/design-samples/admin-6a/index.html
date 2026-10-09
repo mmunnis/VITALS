@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Admin screens (6a)</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS 6a: the admin screens</h1>
+  <p class="lede">An Administration area for Administrators: an Admin item on the rail, an overview of every admin page, Users, Lookups and Settings. All four use Direction A’s tokens unchanged (only new size tokens), the current shell, and the shapes of the approved samples: the register with its dark spine, the record plate, notice plates, the settings form and its save bar. One shape is new: the role ladder, three cells R E A filled from the left up to a person’s role, because each role includes the ones before it. It sits in each account’s spine, on an account’s plate, in the account menu, and in the role picker, where choosing Editor marks Reader as included.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · /admin and the rail</span>
+      <h2><a href="admin-overview.html">Administration overview</a></h2>
+      <p>The rail’s fifth item, Admin, set apart by a hairline and shown only to Administrators. It opens a directory of the seven admin pages in four groups, each row with what the page is for, who changed it last, and live readouts: accounts and the one without an email, lists and values, the organization name, whether reminders are on, deliveries that failed. The account menu now holds only your own things. Switch to Editor or Reader to see the Admin item go, and what /admin says to them.</p>
+      <div class="screens">
+        <a href="admin-overview.html#overview">Administrator</a>
+        <a href="admin-overview.html#editor">Editor</a>
+        <a href="admin-overview.html#reader">Reader</a>
+        <a href="admin-overview.html#menu">Account menu</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /admin/users</span>
+      <h2><a href="users.html">Users</a></h2>
+      <p>The accounts register: role letter and ladder in the spine, name and user name, email, status (active, locked out, deactivated and hatched) and last sign-in, with filters by role, status and email, a text box, and paging. Rob Tanaka has no email, and the page says what that costs him. One account’s page: its plate and the last 20 changes, each linking to its record. New user, Edit, Reset password (shown once, with Copy), Deactivate and Reactivate, and the two refusals.</p>
+      <div class="screens">
+        <a href="users.html#list">List</a>
+        <a href="users.html#no-email">No email</a>
+        <a href="users.html#user-dana">Dana’s account</a>
+        <a href="users.html#user-rob">Rob (no email)</a>
+        <a href="users.html#user-self">Your own</a>
+        <a href="users.html#user-alan">Deactivated</a>
+        <a href="users.html#create">New user</a>
+        <a href="users.html#create-done">Created</a>
+        <a href="users.html#create-taken">Email in use</a>
+        <a href="users.html#edit-self">Edit yourself</a>
+        <a href="users.html#add-email">Add Rob’s email</a>
+        <a href="users.html#reset-done">New password</a>
+        <a href="users.html#deactivate">Deactivate</a>
+        <a href="users.html#refuse-last">Last Administrator</a>
+        <a href="users.html#reactivate">Reactivate</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · /admin/lookups/{list}</span>
+      <h2><a href="lookups.html">Lookups</a></h2>
+      <p>One list at a time, chosen from four plates: system types, system classes with their review cycles, environments, and link types with their inverse labels. Codes are locked; labels, order (with Move up and Move down, or by dragging), and whether a value is offered can change. A value in use shows how many records use it and can’t be deleted. A changed cycle says which review dates move and what becomes overdue. Unsaved changes, someone else’s save, and leaving with changes unsaved.</p>
+      <div class="screens">
+        <a href="lookups.html#system-classes">System classes</a>
+        <a href="lookups.html#system-types">System types</a>
+        <a href="lookups.html#environments">Environments</a>
+        <a href="lookups.html#link-types">Link types</a>
+        <a href="lookups.html#cycle-changed">Cycle changed</a>
+        <a href="lookups.html#env-edited">Added, renamed, moved</a>
+        <a href="lookups.html#conflict">Someone else saved</a>
+        <a href="lookups.html#leave">Leave unsaved</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 4 · /admin/settings</span>
+      <h2><a href="settings.html">Settings</a></h2>
+      <p>The organization’s name, with three small scenes from the approved screens showing where it will read: the sign-in page, the dashboard’s date line and a record plate’s top strip, updated as you type. The default review cycle, with the classes’ own cycles beside it. The public address, moved here from Reminder settings, checked as you leave the field, with the link it makes. The save bar, saved, and someone else’s save.</p>
+      <div class="screens">
+        <a href="settings.html#settings">As saved</a>
+        <a href="settings.html#dirty">Name changed</a>
+        <a href="settings.html#no-name">No name</a>
+        <a href="settings.html#invalid">Address not valid</a>
+        <a href="settings.html#saved">Saved</a>
+        <a href="settings.html#conflict">Someone else saved</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>The role ladder:</strong> in the Users list and in the New user dialog, is it clear at a glance what each person can do, and that each role includes the ones before it?</li>
+      <li><strong>The overview:</strong> could you tell from it alone what needs you today (Rob’s email, one delivery that failed)?</li>
+      <li><strong>Passwords:</strong> create an account or reset Dana’s password. Is it clear the password is shown once and how to pass it on?</li>
+      <li><strong>Lookups:</strong> change class B’s cycle to 120 days and read what it says; move Production to the top with the keyboard; add a value; try to switch lists with changes unsaved.</li>
+      <li><strong>Settings:</strong> type a new organization name and watch the three scenes; type an address with a path.</li>
+      <li><strong>Phone:</strong> “See it at 390 px” in each sample’s strip. Try light and dark too.</li>
+    </ul>
+  </section>
+
+  <section class="notes">
+    <h2>Proposed beyond the spec (please confirm)</h2>
+    <ul>
+      <li><strong>Change your password</strong> in the account menu, for everyone. VITALS has no way today for people to change their own password, so “ask them to change it” after a reset needs one. It is the account menu’s one new item, and it would need a small API endpoint.</li>
+      <li><strong>One role, not three ticks.</strong> The picker chooses the highest role; VITALS stores it with the roles below it, as the API expects.</li>
+      <li><strong>Generated passwords</strong> (four parts, easy to read out) for new accounts and resets, rather than the Administrator typing one.</li>
+      <li><strong>A user name suggested</strong> from the name (first initial and surname), which you can change before creating.</li>
+      <li><strong>“Records with this email”</strong> on an account’s page, and the suggestion of the address a record already has for someone with no email: both need the API to look up records by an address or a name.</li>
+      <li><strong>Reactivate can set a new password too</strong> (ticked by default).</li>
+      <li>The theme switch stays in the top bar for everyone, where it is today; the account menu holds who you are, Change your password and Sign out.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Today in every sample is Saturday, October 3, 2026, at 14:32, and Marcus Lee is signed in as an Administrator. The accounts are invented for Riverton County IT; the lookups are the seeded reference data, with one environment (Training) no longer offered. Content uses <code>riverton.example</code>.</p>
+  </section>
+</main>
+</body>
+</html>
