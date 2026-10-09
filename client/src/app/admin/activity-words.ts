@@ -73,6 +73,8 @@ function event(item: UserActivity): { readonly event: string; readonly tone: Act
       return { event: 'Reset password', tone: 'update' };
     case 'export':
       return { event: 'Exported', tone: 'export' };
+    case 'publish':
+      return { event: 'Published', tone: 'create' };
     default:
       return { event: item.entityType === 'ReminderAcknowledgement' ? 'Acknowledged' : 'Changed', tone: 'update' };
   }
@@ -101,6 +103,10 @@ export function activityRow(item: UserActivity): ActivityRow {
       const page = SETTING_PAGES[item.subjectKey ?? ''] ?? { kind: 'Settings', link: '/admin/settings' };
       return { ...base, kind: page.kind, subject: item.subject ?? page.kind, link: [page.link], path: null };
     }
+    case 'Template':
+      return { ...base, kind: KINDS['Template']!, subject: item.subject ?? 'A template', link: item.subjectKey ? ['/admin/templates', item.subjectKey] : null, path: null };
+    case 'TemplateDraft':
+      return { ...base, event: 'Discarded the draft', kind: KINDS['Template']!, subject: item.subject ?? 'A template', link: item.subjectKey ? ['/admin/templates', item.subjectKey] : null, path: null };
     case 'LookupValue':
       return { ...base, kind: KINDS['LookupValue']!, subject: item.subject ?? 'A lookup list', link: item.subjectKey && LIST_SLUGS[item.subjectKey] ? ['/admin/lookups', LIST_SLUGS[item.subjectKey]!] : null, path: null };
     default:

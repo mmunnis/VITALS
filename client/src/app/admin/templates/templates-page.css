@@ -1,0 +1,51 @@
+:host { display: block; --col-tver: 268px; --col-trecs: 236px; --col-tact: 112px; }
+.treg .reg__status { min-height: calc(var(--control-h) + var(--s-3)); }
+.treg .reg__status .switch { height: var(--control-h-sm); font-size: var(--fs-sm); }
+.treg__loading { padding: var(--s-5); }
+.ttab col.c-ver { width: var(--col-tver); }
+.ttab col.c-recs { width: var(--col-trecs); }
+.ttab col.c-act { width: var(--col-tact); }
+.spine__code { display: block; font: 700 var(--fs-xl)/1 var(--f-label); letter-spacing: var(--tracking-label); }
+.spine--new { background: var(--c-raised); color: var(--c-ink); }
+.spine--new .spine__code { display: inline-grid; place-items: center; padding: var(--s-1) var(--s-1) 0; border: var(--line-2) dashed var(--c-amber-line); border-radius: var(--r-1); }
+.tdesc { display: block; margin-top: var(--s-1); font-size: var(--fs-sm); color: var(--c-steel); line-height: 1.4; max-width: var(--prose-w); }
+.tver { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+.tver__sub { font-size: var(--fs-xs); color: var(--c-steel); line-height: 1.35; }
+.tver__sub b { color: var(--c-ink); font-weight: 600; }
+.draft { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; font: 700 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-ink); }
+.draft::before { content: ""; width: var(--s-2); height: var(--s-2); flex: none; background: var(--c-amber); border: var(--line) solid var(--c-amber-line); }
+.vtags { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.t-act .btn { position: relative; z-index: 1; }
+.vtag { text-decoration: none; }
+.vtag:hover { box-shadow: inset 0 calc(-1 * var(--line-2)) 0 currentColor; }
+.vtag > span:first-child { min-width: var(--s-6); justify-content: center; text-transform: none; }
+.vtag--old { background: var(--c-amber-soft); border-color: var(--c-amber-line); color: var(--c-ink); }
+.vtag--old > span + span { border-left-color: var(--c-amber-line); }
+.vtags__note { flex-basis: 100%; font-size: var(--fs-xs); color: var(--c-steel); }
+.tnone { font-size: var(--fs-sm); color: var(--c-steel); }
+.rrow.is-off .tdesc { color: var(--c-steel); }
+.t-act .btn--quiet { color: var(--c-steel); }
+.t-act .btn--quiet:hover { color: var(--c-ink); background: var(--c-row-hover); }
+.archtag { display: inline-flex; align-items: center; margin-left: var(--s-2); padding: 0 var(--s-1); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-panel); color: var(--c-steel); font: 700 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; vertical-align: middle; }
+.grp th { padding: var(--s-2) var(--s-4) !important; background: var(--c-panel); border-bottom: var(--line) solid var(--c-hairline); border-top: var(--line-2) solid var(--c-plate-edge); text-align: left; font: 700 var(--fs-sm)/1.2 var(--f-label) !important; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-ink); }
+tbody:first-of-type .grp th { border-top: 0; }
+.grp th span { margin-left: var(--s-2); font: 400 var(--fs-xs)/1.2 var(--f-body); text-transform: none; letter-spacing: 0; color: var(--c-steel); }
+@media (max-width: 1280px) { :host { --col-trecs: 200px; --col-tver: 208px; } }
+@media (max-width: 760px) {
+  .ttab .rrow { grid-template-columns: var(--spine-w-sm) minmax(0, 1fr); }
+  .ttab .grp { display: block; border-bottom: var(--line) solid var(--c-hairline); }
+  .ttab .grp th { display: block; white-space: normal; }
+  .ttab .grp th span { display: block; margin: var(--s-0) 0 0; }
+  .ttab .rrow > .spine { grid-row: 1 / span 4; }
+  .ttab .rrow > td { grid-column: 2; }
+  .ttab .rrow .col-name { padding-top: var(--s-3) !important; }
+  .ttab .rrow .t-act { padding-bottom: var(--s-3) !important; text-align: left; }
+  .ttab .rrow .t-act:empty { display: none; }
+  .ttab td[data-label]::before { content: attr(data-label); display: block; margin-bottom: var(--s-1); font: 600 var(--fs-2xs)/1.2 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel); }
+  .spine__code { font-size: var(--fs-md); }
+  .archtag { margin: var(--s-1) 0 0; }
+}
+@media (forced-colors: active) {
+  .draft::before { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; }
+  .spine--new .spine__code { border-color: CanvasText; }
+}

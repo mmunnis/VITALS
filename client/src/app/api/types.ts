@@ -101,5 +101,22 @@ export type LookupValueRequest = Schemas['LookupValueRequest'];
 export type AdminOverview = Schemas['AdminOverviewResponse'];
 export type OverviewChange = Schemas['OverviewChangeResponse'];
 
+/** Templates (6b): the register, the records made with a template, drafts, the publish review. */
+export type TemplateRegister = Schemas['TemplateRegisterResponse'];
+export type TemplateRegisterItem = Schemas['TemplateRegisterItemResponse'];
+export type TemplateRecords = Schemas['TemplateRecordsResponse'];
+export type TemplateRecord = Schemas['TemplateRecordResponse'];
+export type TemplateEditor = Schemas['TemplateEditorResponse'];
+export type TemplateDraft = Schemas['TemplateDraftResponse'];
+export type TemplateDefinition = Schemas['TemplateDefinitionResponse'];
+export type PublishedField = Schemas['PublishedFieldResponse'];
+export type DraftProblem = Schemas['DraftProblemResponse'];
+export type SaveTemplateDraftRequest = Schemas['SaveTemplateDraftRequest'];
+export type TemplateReview = Schemas['TemplateReviewResponse'];
+export type FieldImpact = Schemas['FieldImpactResponse'];
+export type MergeNote = Schemas['MergeNoteResponse'];
+export type NewerVersion = Schemas['NewerVersionResponse'];
+export type TemplateAppliesTo = Schemas['TemplateAppliesTo'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';

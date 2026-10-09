@@ -20,6 +20,7 @@ export const adminRoutes: Routes = [
     canDeactivate: [unsavedChangesGuard],
     title: 'Lookups',
   },
+  { path: 'templates', loadComponent: () => import('./templates/templates-page').then((m) => m.TemplatesPage), canActivate: [adminGuard], title: 'Templates' },
   {
     path: 'settings',
     loadComponent: () => import('./settings-page').then((m) => m.SettingsPage),

@@ -21,7 +21,9 @@ describe('Recent activity’s words', () => {
     expect(activityRow({ ...base, action: 'update', entityType: 'Setting', subject: 'Organization name', subjectKey: 'OrganizationName' })).toMatchObject({ kind: 'Settings', link: ['/admin/settings'] });
     expect(activityRow({ ...base, action: 'update', entityType: 'Setting', subject: 'Reminder settings', subjectKey: 'Reminders' })).toMatchObject({ kind: 'Reminder settings', link: ['/admin/reminders'] });
     expect(activityRow({ ...base, action: 'update', entityType: 'LookupValue', subject: 'System classes', subjectKey: 'SystemClass' })).toMatchObject({ kind: 'Lookups', link: ['/admin/lookups', 'system-classes'] });
-    expect(activityRow({ ...base, action: 'create', entityType: 'Template', subject: 'Vended System', subjectKey: 't-1' })).toMatchObject({ kind: 'Template', link: null });
+    expect(activityRow({ ...base, action: 'create', entityType: 'Template', subject: 'Vended System', subjectKey: 't-1' })).toMatchObject({ kind: 'Template', link: ['/admin/templates', 't-1'] });
+    expect(activityRow({ ...base, action: 'publish', entityType: 'Template', subject: 'Vended System', subjectKey: 't-1', detail: 'Version 4' })).toMatchObject({ event: 'Published', tone: 'create', subject: 'Vended System', note: 'Version 4' });
+    expect(activityRow({ ...base, action: 'delete', entityType: 'TemplateDraft', subject: 'Vended System', subjectKey: 't-1' })).toMatchObject({ event: 'Discarded the draft', kind: 'Template', link: ['/admin/templates', 't-1'] });
   });
 
   it('puts the changes under the reader’s days', () => {
