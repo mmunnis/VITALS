@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Admin screens (6b): templates</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS 6b: the template editor</h1>
+  <p class="lede">Templates, edited as drafts and published as versions. All three samples use Direction A’s tokens unchanged (only new size tokens), the 6a shell with its Admin rail item, and the shapes of the approved samples: the register with its dark spine, notice plates, the edit page’s field sets, the type tiles of “Add field”, the save bar and the template change notice from 2b. One shape is new: the revision pair. A published version is a solid block; the draft is the next number drawn as an empty dashed slot, there but not real yet. It sits in the Templates register, the editor’s head and save bar, and the change notice, and publishing fills it in.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · /admin/templates</span>
+      <h2><a href="templates-list.html">Templates</a></h2>
+      <p>The seven templates in two groups, systems and components, each with its code in the spine, its version as a revision pair (with the draft and who has it), and how many records use each version, older versions in amber. Archived templates sit behind a switch, hatched. New template asks for a name and a kind and shows what it starts with: the core fields and Certificates and secrets. Archive and restore say what changes and what doesn’t.</p>
+      <div class="screens">
+        <a href="templates-list.html#list">Templates</a>
+        <a href="templates-list.html#archived">Show archived</a>
+        <a href="templates-list.html#new">New template</a>
+        <a href="templates-list.html#new-taken">Name in use</a>
+        <a href="templates-list.html#created">After New template</a>
+        <a href="templates-list.html#archive">Archive</a>
+        <a href="templates-list.html#restore">Restore</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /admin/templates/{id}</span>
+      <h2><a href="template-editor.html">Template editor</a></h2>
+      <p>A draft of Vended System, v3 to v4. Sections and fields in edit-page order, with Move up and Move down (or dragging), New and Changed marks, the core-field lock, and a removed field held in place until you publish. Choosing a field opens its settings: label, a key that follows the label until it’s published, help, required and pinned, the section, the type’s own settings, and how it will look on the edit page. Problems show on their field as you go. The draft saves itself. Preview shows the whole edit page; Records lists the systems by version.</p>
+      <div class="screens">
+        <a href="template-editor.html#editing">Text</a>
+        <a href="template-editor.html#f-number">Number</a>
+        <a href="template-editor.html#f-list">List</a>
+        <a href="template-editor.html#f-table">Table</a>
+        <a href="template-editor.html#f-server">Server columns</a>
+        <a href="template-editor.html#f-link">Link to a system</a>
+        <a href="template-editor.html#add">Add field</a>
+        <a href="template-editor.html#add-list">Add field: a list</a>
+        <a href="template-editor.html#errors">Errors</a>
+        <a href="template-editor.html#conflict">Draft changed elsewhere</a>
+        <a href="template-editor.html#discard">Discard draft</a>
+        <a href="template-editor.html#preview">Preview</a>
+        <a href="template-editor.html#records">Records</a>
+        <a href="template-editor.html#new">New template</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · /admin/templates/{id}/publish</span>
+      <h2><a href="publish.html">Review and publish</a></h2>
+      <p>The template change notice from 2b, for the whole template: fields added, removed and changed (renamed, moved, new settings) and what each means for the 7 systems, with the names of those affected. What publishing does. Sam Whitaker publishing v4 first, and bringing his changes into the draft. Then the template’s page after publishing, with its systems on older versions, each linking to its “Review template update”, and the same list for a component template.</p>
+      <div class="screens">
+        <a href="publish.html#review">Review</a>
+        <a href="publish.html#conflict">Someone else published v4</a>
+        <a href="publish.html#rebased">After bringing in v4</a>
+        <a href="publish.html#published">Published</a>
+        <a href="publish.html#older-interface">A component template</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>The revision pair:</strong> in the list and the editor’s head, is “v3 published, v4 in draft” clear at a glance, and does the filled-in 4 after publishing read as the moment it becomes real?</li>
+      <li><strong>Editing a field:</strong> rename Escalation contacts and watch the key follow; rename Escalation path and see the key stay. Try each type in the sample strip.</li>
+      <li><strong>Moving things:</strong> with the keyboard, move a field up and down, a section, a table’s column and a server column; move a field to another section from its settings.</li>
+      <li><strong>Problems:</strong> in Errors, follow each link to its field; set License count’s smallest above its largest and see it appear as you type.</li>
+      <li><strong>Publishing:</strong> is it clear what happens to the 7 systems, and that nothing changes on them until each is accepted?</li>
+      <li><strong>Phone:</strong> “See it at 390 px” in each sample’s strip; a field’s settings open under its row. Try light and dark too.</li>
+    </ul>
+  </section>
+
+  <section class="notes">
+    <h2>Proposed beyond the spec (please confirm)</h2>
+    <ul>
+      <li><strong>New template opens a draft,</strong> not version 1, so nobody can choose a template until you publish it. It starts with the core fields and Certificates and secrets, as agreed.</li>
+      <li><strong>The draft saves even with problems;</strong> only publishing is refused until they are fixed. “Review and publish” takes you to the problems rather than being greyed out.</li>
+      <li><strong>Someone else publishes first:</strong> publishing your draft as it is would undo their changes, so Publish refuses and offers “Bring version 4 into my draft”. Their changes are added; where you both changed a field, each keeps its own part (yours wins on the same setting). The draft then publishes as version 5.</li>
+      <li><strong>Link to a system gets a setting</strong> for the link types it allows (Vitals.Core’s type has no settings today). Unticked types aren’t offered on the edit page.</li>
+      <li><strong>A list’s item type is fixed once published,</strong> like a field’s type. A new field’s type can still change in the draft (“Choose another type”).</li>
+      <li><strong>Core sections</strong> (Overview, Environments, Support contacts) can be renamed and moved, not removed. Section keys are generated and not shown.</li>
+      <li><strong>A removed field stays in place, hatched,</strong> with “Put back”, until you publish.</li>
+      <li><strong>The template’s page has three views,</strong> Fields, Preview and Records. Records is the list of records by version (oldest first, filtered to older versions), shown after a publish and linked from the Templates register’s version counts. For a system template the record is the system, so there’s no separate System column; for components it shows “Part of”.</li>
+      <li><strong>Name and description</strong> save at once and aren’t versioned. Template codes (VND, DEV, DBS, IFC, INT, JOB, DB) are the ones the create dialog already uses; a new template’s is the first three letters of its name.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Today in every sample is Saturday, October 3, 2026, and Marcus Lee is signed in as an Administrator. Vended System’s version 3 is the seeded template plus a Vendor status page; Sam Whitaker is the other Administrator. Content uses <code>riverton.example</code>.</p>
+  </section>
+</main>
+</body>
+</html>
