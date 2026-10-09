@@ -187,4 +187,59 @@ public sealed class TemplatePublishTests : IDisposable
         Assert.Contains((await Service(read).GetAsync(id)).Value!.Definition.Fields, f => f.Key == "rival");
         Assert.True(await read.TemplateDrafts.AnyAsync());
     }
+
+    [Fact]
+    public async Task Their_version_is_brought_into_the_draft_which_then_publishes_as_the_next()
+    {
+        var (id, stamp) = await DraftAsync(Vendor(Field("vendorName", "text", """{"maxLength":100}"""), Field("escalationPath")));
+        await using (var other = Context())
+        {
+            var theirs = Vendor(Field("vendorName", "text") with { Help = "As on the contract." }, Field("dataClassification"));
+            Assert.True((await Service(other, new TestUser("Sam Whitaker")).SaveNewVersionAsync(id, 1, theirs)).IsOk);
+        }
+
+        await using var db = Context();
+        var brought = await Service(db).BringInVersionAsync(id, stamp, 2);
+        var published = await Service(db).PublishDraftAsync(id, brought.Value!.Draft!.ConcurrencyStamp);
+
+        var draft = brought.Value.Draft!;
+        Assert.Equal((2, 2, "Marcus Lee"), (draft.BaseVersion, brought.Value.BaseVersion, draft.UpdatedBy));
+        Assert.Equal(["vendorName", "escalationPath", "longDescription", "environments", "supportContacts", "dataClassification"], draft.Definition.Fields.Select(f => f.Key));
+        var vendorName = draft.Definition.Fields[0];
+        Assert.Equal(("As on the contract.", 100), (vendorName.Help, vendorName.Settings!["maxLength"]!.GetValue<int>()));
+        Assert.Equal(3, published.Value!.CurrentVersion);
+    }
+
+    [Fact]
+    public async Task Bringing_in_checks_the_version_reviewed_and_the_drafts_stamp()
+    {
+        var (id, stamp) = await DraftAsync(Vendor(Field("vendorName")));
+        await using var db = Context();
+
+        var nothingNew = await Service(db).BringInVersionAsync(id, stamp, 1);
+        Assert.True((await Service(db, new TestUser("Sam Whitaker")).SaveNewVersionAsync(id, 1, Vendor(Field("vendorName"), Field("a")))).IsOk);
+        Assert.True((await Service(db, new TestUser("Sam Whitaker")).SaveNewVersionAsync(id, 2, Vendor(Field("vendorName"), Field("a"), Field("b")))).IsOk);
+        var older = await Service(db).BringInVersionAsync(id, stamp, 2);
+        var stale = await Service(db).BringInVersionAsync(id, Guid.NewGuid(), 3);
+        var missing = await Service(db).BringInVersionAsync(Guid.NewGuid(), stamp, 3);
+
+        Assert.Equal((1, stamp), (nothingNew.Value!.Draft!.BaseVersion, nothingNew.Value.Draft.ConcurrencyStamp));
+        Assert.Equal((OperationStatus.Conflict, "Version 3 is the newest now. Review what it changed, then bring it into the draft.", 3L), (older.Status, older.Message, older.CurrentVersion));
+        Assert.Equal((OperationStatus.Conflict, (Guid?)stamp), (stale.Status, stale.CurrentStamp));
+        Assert.Equal(OperationStatus.NotFound, missing.Status);
+    }
+
+    [Fact]
+    public async Task A_draft_whose_keys_clash_is_fixed_before_a_version_is_brought_in()
+    {
+        var (id, stamp) = await DraftAsync(Vendor(Field("vendorName"), Field("escalation"), Field("escalation")));
+        await using var db = Context();
+        Assert.True((await Service(db, new TestUser("Sam Whitaker")).SaveNewVersionAsync(id, 1, Vendor(Field("vendorName"), Field("theirs")))).IsOk);
+
+        var result = await Service(db).BringInVersionAsync(id, stamp, 2);
+
+        Assert.Equal((OperationStatus.Invalid, "Fix the draft’s keys before bringing version 2 in, so nothing in it is lost."), (result.Status, result.Message));
+        Assert.Equal([new FieldError("fields[2].key", "Two fields share this key.")], result.Errors);
+        Assert.Equal(1, (await db.TemplateDrafts.SingleAsync()).BaseVersion);
+    }
 }

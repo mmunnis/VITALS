@@ -11,7 +11,7 @@ public sealed partial class TemplateService
     /// is the stamp of the draft that was reviewed, so what is published is what was reviewed. Refused while the draft has
     /// problems (Invalid, at their paths), when someone saved the draft since (Conflict with its stamp), and when someone
     /// published a version since the draft started (Conflict with that version: the draft is brought up to it first,
-    /// <c>POST templates/{id}/draft/bring-in</c>). The draft goes, and records stay on their versions until each one's editor
+    /// <see cref="BringInVersionAsync"/>). The draft goes, and records stay on their versions until each one's editor
     /// accepts the update. Audited as Publish.
     /// </summary>
     public async Task<OperationResult<TemplateDetails>> PublishDraftAsync(Guid templateId, Guid concurrencyStamp, CancellationToken cancellationToken = default)

@@ -153,6 +153,30 @@ public class TemplateDraftEndpointsTests(VitalsApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task The_version_someone_published_meanwhile_is_brought_in_and_the_draft_publishes_after_it()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var created = await (await admin.Client.PostAsJsonAsync("/api/v1/templates", new { name = RecordApi.UniqueName("Vended System"), appliesTo = "system" })).JsonAsync();
+        var id = created.Id();
+        var opened = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft");
+        var body = Draft(opened!, null, fromBase: true);
+        body["fields"]!.AsArray().Add(new JsonObject { ["key"] = "escalationPath", ["section"] = "overview", ["label"] = "Escalation path", ["type"] = "text", ["order"] = 20 });
+        var draft = (await (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{id}/draft", body)).JsonAsync())["draft"]!;
+        var theirs = new { expectedVersion = 1, sections = Array.Empty<object>(), fields = new[] { new { key = "dataClassification", section = "overview", label = "Data classification", type = "text", order = 30 } } };
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{id}", theirs)).StatusCode);
+
+        var reviewedOlder = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/bring-in", new { concurrencyStamp = draft.Stamp(), version = 1 });
+        var brought = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/bring-in", new { concurrencyStamp = draft.Stamp(), version = 2 });
+        var editor = await brought.JsonAsync();
+        var published = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = editor["draft"]!.Stamp() });
+
+        Assert.Equal(2, (await reviewedOlder.ProblemAsync(HttpStatusCode.Conflict))["currentVersion"]!.GetValue<int>());
+        Assert.Equal(2, editor["draft"]!["baseVersion"]!.GetValue<int>());
+        Assert.Equal(["escalationPath", "dataClassification"], editor["draft"]!["fields"]!.AsArray().Select(f => f!["key"]!.GetValue<string>()).Where(k => k is "escalationPath" or "dataClassification"));
+        Assert.Equal(3, (await published.JsonAsync())["currentVersion"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Only_administrators_see_and_change_drafts()
     {
         var admin = await ApiSession.AdminAsync(factory);
@@ -164,6 +188,7 @@ public class TemplateDraftEndpointsTests(VitalsApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.DeleteAsync($"/api/v1/templates/{id}/draft?concurrencyStamp={Guid.NewGuid()}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsJsonAsync("/api/v1/templates/drafts", new { name = "Mine", appliesTo = "system" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/bring-in", new { concurrencyStamp = Guid.NewGuid(), version = 1 })).StatusCode);
     }
 
     [Fact]

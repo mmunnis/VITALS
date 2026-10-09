@@ -125,3 +125,14 @@ public sealed record PublishTemplateDraftRequest
 {
     public required Guid ConcurrencyStamp { get; init; }
 }
+
+/// <summary>
+/// Bringing the version published since the draft was started into the draft: the draft's stamp, and the version that
+/// was reviewed (a 409 carrying <c>currentVersion</c> when a newer one was published since).
+/// </summary>
+public sealed record BringInVersionRequest
+{
+    public required Guid ConcurrencyStamp { get; init; }
+
+    public required int Version { get; init; }
+}

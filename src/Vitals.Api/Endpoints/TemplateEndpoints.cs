@@ -124,6 +124,15 @@ public static class TemplateEndpoints
             .WithName("PublishTemplateDraft")
             .WithSummary("Publishes the draft as the template's next version and returns it; records stay on their versions until each one's editor accepts the update. A 400 lists the draft's problems; a 409 carries currentConcurrencyStamp when someone saved the draft since, or currentVersion when someone published a version since the draft started.");
 
+        templates.MapPost("/{id:guid}/draft/bring-in", async (Guid id, BringInVersionRequest request, TemplateService service, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.BringInVersionAsync(id, request.ConcurrencyStamp, request.Version, cancellationToken), TemplateEditorResponse.From))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<TemplateEditorResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("BringVersionIntoTemplateDraft")
+            .WithSummary("Brings the version published since the draft was started into the draft: their changes come in, and where both changed the same part (a label, a setting) the draft's stays. The draft then starts from that version. A 409 carries currentConcurrencyStamp when someone saved the draft since, or currentVersion when version isn't the newest.");
+
         templates.MapPut("/{id:guid}/details", async (Guid id, ChangeTemplateDetailsRequest request, TemplateService service, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await service.ChangeDetailsAsync(id, request.ToChange(), cancellationToken), TemplateSummaryResponse.From))
             .RequireAuthorization(Policies.CanAdminister)
