@@ -11,12 +11,13 @@ import { DetailsDialog } from './details-dialog';
 import { DiscardDialog } from './discard-dialog';
 import { DraftBar } from './draft-bar';
 import { DraftLeaveDialog } from './draft-leave-dialog';
-import { type DraftField, type Settings, addField, addSection, allFields, findField, fixedField, goneFields, isCoreField, keyFromLabel, keysBut, moveField, moveFieldTo, moveSection, putBack, removeField, removeSection, renameSection, updateField } from './draft-model';
+import { type DraftField, type Settings, addField, addSection, allFields, baseField, findField, fixedField, goneFields, isCoreField, keyFromLabel, keysBut, moveField, moveFieldTo, moveSection, putBack, removeField, removeSection, renameSection, updateField } from './draft-model';
 import { DraftNotices } from './draft-notices';
 import { DraftStore } from './draft-store';
 import { type AddedField, FieldDialog } from './field-dialog';
 import { type FieldChange, FieldPanel } from './field-panel';
 import { NoFieldPanel } from './no-field-panel';
+import { TypeSettings } from './type-settings';
 import { TemplateHead, type TemplateView } from './template-head';
 import { TemplateSection } from './template-section';
 
@@ -32,7 +33,7 @@ type FieldDefinition = Schemas['FieldDefinitionResponse'];
  */
 @Component({
   selector: 'app-template-page',
-  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplateSection],
+  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplateSection, TypeSettings],
   providers: [DraftStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-page.html',
@@ -81,6 +82,15 @@ export class TemplatePage implements UnsavedWork {
     const chosen = this.chosen();
     return chosen ? keyFromLabel(this.store.model(), chosen.field.id, chosen.field.label, this.editor()?.publishedFields) : '';
   });
+
+  /** The chosen field is a published one: its key, type and a list's item type are fixed. */
+  protected readonly isFixed = computed(() => {
+    const chosen = this.chosen();
+    return !!chosen && !!fixedField(chosen.field, this.editor()?.publishedFields ?? []);
+  });
+
+  /** The chosen field as the version the draft started from has it, when it is a published field. */
+  protected readonly before = computed(() => (this.isFixed() ? baseField(this.editor()?.base ?? null, this.chosen()!.field.key) : null));
 
   protected readonly fieldProblems = computed(() => this.store.problems().filter((p) => p.field !== null && p.field === this.selected()));
 

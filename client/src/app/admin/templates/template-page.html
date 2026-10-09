@@ -108,7 +108,9 @@
           (retype)="adding.set({ section: c.section.key, retyping: c.field })"
           (remove)="removeField(c.field.id)"
           (dismiss)="closePanel()"
-        />
+        >
+          <app-type-settings [field]="c.field" [before]="before()" [published]="isFixed()" [problems]="fieldProblems()" (changed)="changeField(c.field.id, { settings: $event })" />
+        </app-field-panel>
       } @else if (!narrow()) {
         <app-no-field-panel id="fpanel" [name]="e.template.name" [unpublished]="e.template.currentVersion === 0" />
       }
