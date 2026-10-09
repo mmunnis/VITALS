@@ -35,7 +35,7 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'the Reminders log',
     open: async (page) => {
-      await page.goto('/settings/reminders/log');
+      await page.goto('/admin/reminders/log');
       await expect(page.locator('.reg__status [role="status"]')).toContainText('last 7 days');
     },
   },

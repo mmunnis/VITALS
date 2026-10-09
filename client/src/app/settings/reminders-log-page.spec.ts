@@ -170,7 +170,7 @@ describe('the Reminders log page', () => {
     expect(words(page.querySelector('.notice--err'))).toMatch(
       /^4 Waiting Today’s run couldn’t send through the mail relay Couldn’t reach smtp-relay\.corp\.riverton\.example on port 587: Connection timed out\. 4 digests weren’t sent\. They’ll be tried again at the next run, tomorrow at \d\d:\d\d\. Nothing is lost, and nobody gets a digest twice\. Test the relay$/,
     );
-    expect(page.querySelector('.notice--err a')!.getAttribute('href')).toBe('/settings/reminders#s5');
+    expect(page.querySelector('.notice--err a')!.getAttribute('href')).toBe('/admin/reminders#s5');
   });
 
   it('says when the log couldn’t be read, keeping the filters, and tries again', async () => {

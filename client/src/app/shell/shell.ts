@@ -10,17 +10,17 @@ import { QuickSearch } from '../search/quick-search';
 import { Icon } from '../shared/icon';
 import { Toasts } from '../shared/toasts';
 import { UnsavedChanges } from '../shared/unsaved-changes';
+import { ChangePasswordDialog } from './change-password-dialog';
 
 /**
- * The signed-in frame: the rail with the main screens, the top bar with the search box (sub-project 4 spec 4b) and the
- * user, and the current screen. An
- * Administrator's name is an account menu (sub-project 3 spec 7a, the approved sample export-theme.html) holding the
- * Export theme page, the Reminder settings and Reminders log pages (sub-project 5b) and Sign out, until the admin area
- * exists; everyone else has a Sign out button.
+ * The signed-in frame: the rail with the main screens (and, for Administrators, Admin, the admin screens spec 3.1), the
+ * top bar with the search box (sub-project 4 spec 4b) and the user, and the current screen. The user's name is an account
+ * menu with only the person's own things (the approved sample admin-overview.html): who they are and their role ladder,
+ * Change your password (a dialog loaded when first asked for) and Sign out.
  */
 @Component({
   selector: 'app-shell',
-  imports: [Icon, QuickSearch, RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
+  imports: [ChangePasswordDialog, Icon, QuickSearch, RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitch, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'clickedOutside($event)' },
   template: `
@@ -48,6 +48,13 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
             Search
           </a>
+          @if (isAdmin()) {
+            <span class="rail__sep" aria-hidden="true"></span>
+            <a class="rail__link" routerLink="/admin" routerLinkActive ariaCurrentWhenActive="page">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+              Admin
+            </a>
+          }
         </div>
       </nav>
       <div class="main">
@@ -66,66 +73,53 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
           <div class="topbar__spacer"></div>
           <app-theme-switch />
           @if (auth.user(); as user) {
-            @if (isAdmin()) {
-              <div class="user usermenu" #userMenu>
-                <button
-                  class="user__btn"
-                  type="button"
-                  id="account-button"
-                  #accountButton
-                  aria-haspopup="menu"
-                  aria-controls="account-menu"
-                  [attr.aria-label]="user.displayName + ', ' + role() + ', account menu'"
-                  [attr.aria-expanded]="menuOpen()"
-                  (click)="toggleMenu()"
-                  (keydown)="buttonKey($event)"
-                >
-                  <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-                  <span class="user__txt">
-                    <span class="user__name">{{ user.displayName }}</span>
-                    <span class="user__role">{{ role() }}</span>
-                  </span>
-                  <svg class="ico ico--xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                @if (menuOpen()) {
-                  <div class="umenu" id="account-menu" role="menu" tabindex="-1" aria-labelledby="account-button" (keydown)="menuKey($event)">
-                    <div role="group" aria-label="Administration">
-                      <p class="umenu__k" aria-hidden="true">Administration</p>
-                      <a role="menuitem" routerLink="/settings/export-theme" tabindex="-1" [attr.aria-current]="onPage('/settings/export-theme') ? 'page' : null" (click)="closeMenu(false)">
-                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.6-4-8.3-9-8.3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>
-                        Export theme
-                      </a>
-                      <a role="menuitem" routerLink="/settings/reminders" tabindex="-1" [attr.aria-current]="onPage('/settings/reminders') ? 'page' : null" (click)="closeMenu(false)">
-                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
-                        Reminder settings
-                      </a>
-                      <a role="menuitem" routerLink="/settings/reminders/log" tabindex="-1" [attr.aria-current]="onPage('/settings/reminders/log') ? 'page' : null" (click)="closeMenu(false)">
-                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>
-                        Reminders log
-                      </a>
-                    </div>
-                    <hr role="separator">
-                    <!-- While signing out the item stays focusable (aria-disabled), so the arrow keys still reach it. -->
-                    <button role="menuitem" type="button" tabindex="-1" [attr.aria-disabled]="signingOut() ? 'true' : null" (click)="closeMenu(false); signOut()">
-                      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg>
-                      Sign out
-                    </button>
-                  </div>
-                }
-              </div>
-            } @else {
-              <div class="user">
+            <div class="user usermenu" #userMenu>
+              <button
+                class="user__btn"
+                type="button"
+                id="account-button"
+                #accountButton
+                aria-haspopup="menu"
+                aria-controls="account-menu"
+                [attr.aria-label]="user.displayName + ', ' + role() + ', account menu'"
+                [attr.aria-expanded]="menuOpen()"
+                (click)="toggleMenu()"
+                (keydown)="buttonKey($event)"
+              >
                 <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-                <span class="user__txt" aria-hidden="true">
+                <span class="user__txt">
                   <span class="user__name">{{ user.displayName }}</span>
                   <span class="user__role">{{ role() }}</span>
                 </span>
-                <span class="sr-only">Signed in as {{ user.displayName }}, {{ role() }}</span>
-              </div>
-            }
-          }
-          @if (!isAdmin()) {
-            <button class="btn btn--sm" type="button" [disabled]="signingOut()" (click)="signOut()">Sign out</button>
+                <svg class="ico ico--xs" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              @if (menuOpen()) {
+                <div class="umenu" id="account-menu" role="menu" tabindex="-1" aria-labelledby="account-button" (keydown)="menuKey($event)">
+                  <div class="umenu__me" aria-hidden="true">
+                    <span class="avatar">{{ initials() }}</span>
+                    <span>
+                      <span class="umenu__name">{{ user.displayName }}</span>
+                      <span class="umenu__sub">{{ user.userName }}</span>
+                      @if (user.email) {
+                        <span class="umenu__sub">{{ user.email }}</span>
+                      }
+                    </span>
+                    <span class="umenu__role"><span class="rl">@for (cell of ladder(); track cell.letter) {<i [class.on]="cell.on">{{ cell.letter }}</i>}</span>{{ role() }}</span>
+                  </div>
+                  <hr role="separator">
+                  <button role="menuitem" type="button" tabindex="-1" (click)="changePassword()">
+                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/></svg>
+                    Change your password
+                  </button>
+                  <hr role="separator">
+                  <!-- While signing out the item stays focusable (aria-disabled), so the arrow keys still reach it. -->
+                  <button role="menuitem" type="button" tabindex="-1" [attr.aria-disabled]="signingOut() ? 'true' : null" (click)="closeMenu(false); signOut()">
+                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg>
+                    Sign out
+                  </button>
+                </div>
+              }
+            </div>
           }
         </header>
         <main class="content" id="main" tabindex="-1" #main>
@@ -134,6 +128,12 @@ import { UnsavedChanges } from '../shared/unsaved-changes';
       </div>
     </div>
     <app-toasts />
+    <!-- Change your password: the dialog loads the first time it is asked for. -->
+    @if (passwordOpen()) {
+      @defer (on immediate) {
+        <app-change-password-dialog (closed)="passwordClosed()" />
+      }
+    }
   `,
   styles: `
     .skip-link {
@@ -225,16 +225,21 @@ export class Shell {
 
   protected readonly signingOut = signal(false);
 
-  /** Administrators' account menu, open or not. */
+  /** The account menu, open or not. */
   protected readonly menuOpen = signal(false);
 
   protected readonly isAdmin = computed(() => this.auth.user()?.roles.includes('Administrator') ?? false);
 
+  /** The Change your password dialog, asked for from the account menu. */
+  protected readonly passwordOpen = signal(false);
+
+  /** The role ladder (R E A), filled up to the person's role: each role includes the ones before it. */
+  protected readonly ladder = computed(() => {
+    const held = this.auth.user()?.roles.length ?? 0;
+    return ['R', 'E', 'A'].map((letter, i) => ({ letter, on: i < held }));
+  });
+
   private readonly url = signal(this.router.url);
-  /** Whether the current screen is this page (the account menu marks it). */
-  protected onPage(path: string): boolean {
-    return pathOf(this.url()) === path;
-  }
   protected readonly onSearchPage = computed(() => pathOf(this.url()) === '/search');
 
   constructor() {
@@ -321,6 +326,17 @@ export class Shell {
     } else if (event.key === 'Tab') {
       this.closeMenu(false);
     }
+  }
+
+  protected changePassword(): void {
+    this.closeMenu(false);
+    this.passwordOpen.set(true);
+  }
+
+  /** The dialog closed: the focus goes back to the account button, which opened it. */
+  protected passwordClosed(): void {
+    this.passwordOpen.set(false);
+    this.accountButton()?.nativeElement.focus();
   }
 
   protected clickedOutside(event: MouseEvent): void {

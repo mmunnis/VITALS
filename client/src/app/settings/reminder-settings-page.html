@@ -5,7 +5,7 @@
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Reminder settings</h1>
       <p class="page-sub">The daily email about expiring certificates, secrets and dates, and overdue reviews. It goes only to system owners and internal support contacts, through the mail relay.</p>
     </div>
-    <div class="actions"><a class="btn" routerLink="/settings/reminders/log"><app-icon name="log" />Reminders log</a></div>
+    <div class="actions"><a class="btn" routerLink="/admin/reminders/log"><app-icon name="log" />Reminders log</a></div>
   </div>
 
   <div class="notices">
@@ -177,7 +177,7 @@
               <div class="field span-2">
                 <span class="flabel" id="base-k">Public address of VITALS</span>
                 <p class="mono" id="base" aria-labelledby="base-k" aria-describedby="base-help base-err">{{ saved()?.publicBaseUrl ?? 'Not set yet' }}</p>
-                <p class="help" id="base-help">Every link in an email starts with it, so reminders need it. It is set on the Settings page, under Administration.</p>
+                <p class="help" id="base-help">Every link in an email starts with it, so reminders need it. It is set on the <a routerLink="/admin/settings">Settings</a> page.</p>
                 @if (errors()['publicBaseUrl']; as message) {
                   <p class="ferror" id="base-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
                 }
@@ -291,7 +291,7 @@
 
       <aside class="sside" aria-label="Reminder status">
         <app-reminder-status [settings]="saved()!" />
-        <p class="help"><a routerLink="/settings/reminders/preview">See what a reminder email looks like</a>, in HTML and plain text.</p>
+        <p class="help"><a routerLink="/admin/reminders/preview">See what a reminder email looks like</a>, in HTML and plain text.</p>
       </aside>
     </div>
   }

@@ -52,7 +52,7 @@ describe('the reminder email preview', () => {
     expect(frame.srcdoc).toBe(preview().html);
 
     expect(page.querySelector('pre.plain')!.textContent).toBe(preview().text);
-    expect(page.querySelector('a[href="/settings/reminders"]')).not.toBeNull();
+    expect(page.querySelector('a[href="/admin/reminders"]')).not.toBeNull();
   });
 
   it('labels a made-up example as one', async () => {

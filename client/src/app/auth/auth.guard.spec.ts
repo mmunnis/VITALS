@@ -42,10 +42,10 @@ describe('auth guards', () => {
     expect(run(signedOutGuard)).toBe(true);
   });
 
-  it('lets Administrators into their screens and sends anyone else to the start page', () => {
-    expect(serialized(run(adminGuard, '/settings/export-theme'))).toBe('/');
+  it('lets Administrators into their screens and sends anyone else to the Administration overview, which says why', () => {
+    expect(serialized(run(adminGuard, '/admin/users'))).toBe('/admin');
     roles = ['Reader', 'Editor', 'Administrator'];
-    expect(run(adminGuard, '/settings/export-theme')).toBe(true);
+    expect(run(adminGuard, '/admin/users')).toBe(true);
   });
 
   it('only returns to paths inside the app', () => {

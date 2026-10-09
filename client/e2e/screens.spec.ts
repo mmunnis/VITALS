@@ -35,14 +35,14 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'reminder-email',
     open: async (page) => {
-      await page.goto('/settings/reminders/preview');
+      await page.goto('/admin/reminders/preview');
       await expect(page.locator('.mailwin__hdr dd')).toBeVisible();
     },
   },
   {
     name: 'reminders-log',
     open: async (page) => {
-      await page.goto('/settings/reminders/log');
+      await page.goto('/admin/reminders/log');
       await expect(page.locator('.reg__status [role="status"]')).toContainText('last 7 days');
     },
   },

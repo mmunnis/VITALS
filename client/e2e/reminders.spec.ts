@@ -92,10 +92,10 @@ test('reminders: an Administrator sets up the relay and tests it, the run emails
     const origin = new URL(page.url()).origin;
     await setPublicAddress(page, origin);
 
-    // 1. The account menu leads to the Reminder settings, off as installed.
+    // 1. The Administration area leads to the Reminder settings, off as installed.
     await page.goto('/dashboard');
-    await page.locator('.user__btn').click();
-    await page.getByRole('menuitem', { name: 'Reminder settings' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Admin' }).click();
+    await page.getByRole('link', { name: 'Reminder settings' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Reminder settings' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Send reminder emails' })).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('app-reminder-status h2')).toHaveText('Reminders are off');
@@ -177,7 +177,7 @@ test('reminders: an Administrator sets up the relay and tests it, the run emails
     }
 
     // 8. The log has both acknowledgements, with who and the note.
-    await page.goto('/settings/reminders/log?state=acknowledged');
+    await page.goto('/admin/reminders/log?state=acknowledged');
     await expect(page.locator('.reg__status [role="status"]')).toHaveText('2 entries · last 7 days');
     await expect(page.locator('.logtbl')).toContainText('Rotation booked with the bank for Monday.');
     await expect(page.locator('.logtbl')).toContainText('Administrator');

@@ -54,7 +54,7 @@ export function statusMoment(moment: string, now: Date): string {
             <dt class="label">Waiting</dt>
             <dd>
               <span class="stag stag--outline-crit"><span>{{ settings().status.waiting }} not delivered</span></span>
-              <small>{{ settings().status.firstWaiting }}{{ settings().status.waiting > 1 ? ' and others' : '' }}, tried {{ tries() }}. <a routerLink="/settings/reminders/log" [queryParams]="{ state: 'notDelivered' }">See it in the log</a></small>
+              <small>{{ settings().status.firstWaiting }}{{ settings().status.waiting > 1 ? ' and others' : '' }}, tried {{ tries() }}. <a routerLink="/admin/reminders/log" [queryParams]="{ state: 'notDelivered' }">See it in the log</a></small>
             </dd>
           </div>
         }
@@ -65,7 +65,7 @@ export function statusMoment(moment: string, now: Date): string {
           </div>
         }
       </dl>
-      <div class="splate__foot"><a routerLink="/settings/reminders/log">Open the reminders log</a></div>
+      <div class="splate__foot"><a routerLink="/admin/reminders/log">Open the reminders log</a></div>
     </section>
   `,
   styles: `

@@ -76,5 +76,29 @@ export type SmtpSecurity = Schemas['SmtpSecurity'];
 /** The organization's name from Settings, for everyone (the sign-in page included). */
 export type Organization = Schemas['OrganizationResponse'];
 
+/** Administration (6a): accounts, your own password, the Administrators, settings, lookup usage and the overview. */
+export type ChangePasswordRequest = Schemas['ChangePasswordRequest'];
+export type Administrator = Schemas['AdministratorResponse'];
+export type UserSummary = Schemas['UserSummary'];
+export type UserChange = Schemas['UserChange'];
+export type UserList = Schemas['UserListResponse'];
+export type UserCounts = Schemas['UserCounts'];
+export type UserDetail = Schemas['UserDetail'];
+export type UserRecord = Schemas['UserRecordResponse'];
+export type UserActivity = Schemas['UserActivityResponse'];
+export type SuggestedEmail = Schemas['SuggestedEmailResponse'];
+export type CreateUserRequest = Schemas['CreateUserRequest'];
+export type CreatedUser = Schemas['CreatedUserResponse'];
+export type UpdateUserRequest = Schemas['UpdateUserRequest'];
+export type PasswordReset = Schemas['PasswordResetResponse'];
+export type Settings = Schemas['SettingsResponse'];
+export type UpdateSettingsRequest = Schemas['UpdateSettingsRequest'];
+export type LookupUsage = Schemas['LookupUsageResponse'];
+export type LookupClassReview = Schemas['LookupClassReviewResponse'];
+export type ReplaceLookupsRequest = Schemas['ReplaceLookupsRequest'];
+export type LookupValueRequest = Schemas['LookupValueRequest'];
+export type AdminOverview = Schemas['AdminOverviewResponse'];
+export type OverviewChange = Schemas['OverviewChangeResponse'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';
