@@ -42,7 +42,10 @@ export function messagesOf(control: FieldTree<unknown> | undefined): string[] {
   return control ? control().errors().map((error) => error.message ?? 'Check this value.') : [];
 }
 
-/** The marks next to a field's label: *, "This record only", "Edited", and "Empty" for a required field still empty. */
+/**
+ * The marks next to a field's label: *, "This record only", "Edited", "Empty" for a required field still empty, and the
+ * template editor's preview marks ("New in v4", "Changed").
+ */
 @Component({
   selector: 'app-field-marks',
   imports: [Icon],
@@ -60,6 +63,9 @@ export function messagesOf(control: FieldTree<unknown> | undefined): string[] {
       }
       @if (marks.todo) {
         <span class="todo">Empty</span>
+      }
+      @if (marks.draft; as draft) {
+        <span [class]="draft.kind === 'new' ? 'addmark' : 'edited'">{{ draft.text }}</span>
       }
     }
   `,

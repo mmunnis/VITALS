@@ -18,6 +18,11 @@ import { type AddedField, FieldDialog } from './field-dialog';
 import { type FieldChange, FieldPanel } from './field-panel';
 import { NoFieldPanel } from './no-field-panel';
 import { TypeSettings } from './type-settings';
+import { FieldPreview } from './field-preview';
+import { PreviewContext } from './preview-form';
+import { TemplatePreview } from './template-preview';
+import { EditContext } from '../../fields/edit-context';
+import { provideFieldTypes } from '../../fields/field-types';
 import { TemplateHead, type TemplateView } from './template-head';
 import { TemplateSection } from './template-section';
 
@@ -33,8 +38,8 @@ type FieldDefinition = Schemas['FieldDefinitionResponse'];
  */
 @Component({
   selector: 'app-template-page',
-  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplateSection, TypeSettings],
-  providers: [DraftStore],
+  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, FieldPreview, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplatePreview, TemplateSection, TypeSettings],
+  providers: [DraftStore, provideFieldTypes(), { provide: EditContext, useClass: PreviewContext }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-page.html',
   styleUrl: './template-page.css',

@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import type { MeResponse, TemplateEditor } from '../../api/types';
 import { AuthService } from '../../auth/auth.service';
 import { provideFieldTypes } from '../../fields/field-types';
+import { FIXED_UPLOAD_LIMITS } from '../../records/testing';
 import { CLOCK } from '../../shared/dates';
 import { LookupsService } from '../../shared/lookups.service';
 import { ToastService } from '../../shared/toast.service';
@@ -35,6 +36,7 @@ describe('TemplatePage', () => {
         { provide: AuthService, useValue: { user } },
         { provide: ToastService, useValue: { show } },
         { provide: LookupsService, useValue: { values: () => [], label: () => null } },
+        FIXED_UPLOAD_LIMITS,
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -479,6 +481,48 @@ describe('TemplatePage', () => {
       expect(show).toHaveBeenCalledWith('License entitlements is now a list.');
       expect(rows(page, 'license').at(-1)).toBe('License entitlements List of contacts , key licenseEntitlements New');
       await saves(fixture);
+    });
+  });
+
+  describe('Preview', () => {
+    it('shows the edit page of a new record made with the draft, its new and changed fields marked', async () => {
+      const { page } = await render(editorOf(), 'preview');
+      const preview = page.querySelector<HTMLElement>('app-template-preview')!;
+
+      expect(words(preview.querySelector('.pframe__strip'))).toBe('Preview · the edit page of a new Vended System New in v4 Changed Built from the draft');
+      expect(words(preview.querySelector('.phead'))).toBe('? New Vended System Vended System v4 (draft) · nothing typed here is saved');
+      expect(preview.querySelector('.pframe__body')!.hasAttribute('inert')).toBe(true);
+      expect([...preview.querySelectorAll('app-edit-section')].map((s) => words(s.querySelector('.fset__head')))).toEqual([
+        '01 Overview', '02 Environments', '03 Support contacts', '04 Vendor', '05 License and contract',
+      ]);
+      expect(words(preview.querySelector('#w-escalationNotes app-field-marks'))).toBe('Changed');
+      expect(words(preview.querySelector('#w-escalationContacts app-field-marks'))).toBe('New in v4');
+      expect(preview.querySelector('#w-vendorName app-field-marks .addmark, #w-vendorName app-field-marks .edited')).toBeNull();
+      expect([...preview.querySelectorAll('.poutline li')].map((l) => words(l))).toEqual([
+        '01 Overview 1', '02 Environments 1', '03 Support contacts 1', '04 Vendor 3 · 1 new', '05 License and contract 1',
+      ]);
+    });
+
+    it('draws the chosen field as the edit page will, live as it changes, and outlines it in Preview', async () => {
+      const { fixture, page } = await render();
+      page.querySelector<HTMLButtonElement>('[data-id="f:licenseCount"] .frow__btn')!.click();
+      await settle(fixture);
+      const preview = page.querySelector<HTMLElement>('app-field-preview')!;
+      expect(words(preview.querySelector('.k'))).toBe('On the edit page Live');
+      expect(preview.querySelector('.win')!.getAttribute('aria-hidden')).toBe('true');
+      expect(words(preview.querySelector('app-field-editor label'))).toBe('License count');
+      expect(preview.querySelector('app-field-editor input')).not.toBeNull();
+
+      const label = page.querySelector<HTMLInputElement>('app-field-panel #p-label')!;
+      label.value = 'Seats';
+      label.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      expect(words(preview.querySelector('app-field-editor label'))).toBe('Seats');
+      await saves(fixture);
+
+      fixture.componentRef.setInput('view', 'preview');
+      await settle(fixture);
+      expect([...page.querySelectorAll('app-template-preview .is-previewed')].map((f) => f.id)).toEqual(['w-licenseCount']);
     });
   });
 });

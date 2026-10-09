@@ -25,13 +25,16 @@ export interface EditField extends FieldShape {
 
 /**
  * The marks next to a field's label on the edit page: required, added to this record only, changed since it was
- * loaded, and required but still empty (on a record that was just created).
+ * loaded, and required but still empty (on a record that was just created); and, in the template editor's preview,
+ * whether the draft adds or changes it.
  */
 export interface FieldMarks {
   readonly required: boolean;
   readonly local: boolean;
   readonly edited: boolean;
   readonly todo: boolean;
+  /** The template editor's preview: the field is new in the draft ("New in v4") or changed in it. */
+  readonly draft?: { readonly kind: 'new' | 'changed'; readonly text: string } | null;
 }
 
 /**

@@ -76,7 +76,7 @@
           </div>
         }
         @case ('preview') {
-          <p class="muted">The preview arrives with the editor’s next part.</p>
+          <app-template-preview [model]="store.model()" [base]="e.base" [name]="e.template.name" [next]="next()" [selected]="chosen()?.field.key ?? null" />
         }
         @case ('records') {
           <p class="muted">The records arrive with the editor’s next part.</p>
@@ -110,6 +110,7 @@
           (dismiss)="closePanel()"
         >
           <app-type-settings [field]="c.field" [before]="before()" [published]="isFixed()" [problems]="fieldProblems()" (changed)="changeField(c.field.id, { settings: $event })" />
+          <app-field-preview [field]="c.field" />
         </app-field-panel>
       } @else if (!narrow()) {
         <app-no-field-panel id="fpanel" [name]="e.template.name" [unpublished]="e.template.currentVersion === 0" />
