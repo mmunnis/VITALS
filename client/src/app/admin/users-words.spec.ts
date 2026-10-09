@@ -1,5 +1,5 @@
-import { ACCOUNTS, NOW, account, at } from './testing';
-import { firstName, roleOf, roleText, rolesFor, seenWords, statusWords, suggestionWords } from './users-words';
+import { ACCOUNTS, NOW, account, at, danaDetail } from './testing';
+import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText, rolesFor, seenWords, statusWords, suggestionWords } from './users-words';
 
 describe('the accounts’ words', () => {
   it('says a role and what it includes, and saves it with the roles below it', () => {
@@ -28,5 +28,24 @@ describe('the accounts’ words', () => {
     expect(suggestionWords({ email: 'rob.tanaka@riverton.example', records: [fleetwise] }, 'Rob Tanaka')).toEqual({ lead: 'Fleetwise Maintenance lists ', email: 'rob.tanaka@riverton.example', tail: ' for its owner, Rob Tanaka' });
     expect(suggestionWords({ email: 'rob.tanaka@riverton.example', records: [fleetwise, { ...fleetwise, id: 'r-2', name: 'Motor Pool', role: 'internal' }] }, 'Rob Tanaka')?.lead).toBe('Fleetwise Maintenance and 1 more record list ');
     expect(suggestionWords({ email: null, records: [] }, 'Rob Tanaka')).toBeNull();
+  });
+});
+
+describe('an account page’s words', () => {
+  it('says which records have the email, by role', () => {
+    expect(recordsWords(danaDetail().records)).toBe('Owner of Harbor HR · internal contact on 2 of Harbor HR’s components');
+    expect(recordsWords([{ id: 'r-1', kind: 'system', name: 'Harbor HR', systemId: 'r-1', systemName: 'Harbor HR', roles: ['internal'] }, { id: 'r-2', kind: 'system', name: 'Permit Portal', systemId: 'r-2', systemName: 'Permit Portal', roles: ['internal'] }])).toBe('Internal contact on Harbor HR and Permit Portal');
+    expect(recordsWords([{ id: 'r-3', kind: 'component', name: 'Payroll export feed', systemId: 'r-1', systemName: 'Harbor HR', roles: ['owner'] }])).toBe('Owner on Payroll export feed');
+    expect(recordsWords([])).toBeNull();
+  });
+
+  it('says how the password came to be, and when the account was created', () => {
+    expect(passwordWords(danaDetail(), 'u-marcus')).toBe('Reset Mar 9, 2026 by you');
+    expect(passwordWords(danaDetail({ password: { event: 'changed', at: at(6, 3), byId: 'u-dana', byName: 'Dana Whitfield' } }), 'u-marcus')).toBe('Changed by Dana, Jun 3, 2026');
+    expect(passwordWords(danaDetail({ password: { event: 'changed', at: at(6, 3), byId: 'u-dana', byName: 'Dana Whitfield' } }), 'u-dana')).toBe('Changed by you, Jun 3, 2026');
+    expect(passwordWords(danaDetail({ password: { event: 'created', at: null, byId: null, byName: null } }), 'u-marcus')).toBe('Set when the account was created');
+    expect(createdWords({ at: at(1, 14, 9, 0, 2025), byId: 'u-marcus', byName: 'Marcus Lee' }, 'u-marcus')).toBe('Jan 14, 2025 by you');
+    expect(createdWords({ at: at(1, 14, 9, 0, 2025), byId: null, byName: 'System' }, 'u-marcus')).toBe('Jan 14, 2025, when VITALS was installed');
+    expect(createdWords(null, 'u-marcus')).toBe('Before VITALS kept a history');
   });
 });

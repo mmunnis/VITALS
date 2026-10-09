@@ -1,5 +1,5 @@
-import type { SuggestedEmail, UserSummary } from '../api/types';
-import { type Role, daysBefore, dayWords, highestRole, longDate, timeOf, who } from './admin-words';
+import type { SuggestedEmail, UserChange, UserDetail, UserRecord, UserSummary } from '../api/types';
+import { type Role, daysBefore, dayWords, highestRole, listed, longDate, timeOf, who } from './admin-words';
 
 /** The first name, as the samples address people ("Rob", "Dana"). */
 export function firstName(name: string): string {
@@ -64,4 +64,61 @@ export function suggestionWords(suggestion: SuggestedEmail | undefined, name: st
   const more = suggestion.records.length - 1;
   const lead = more === 0 ? `${first.name} lists ` : `${first.name} and ${more === 1 ? '1 more record' : `${more} more records`} list `;
   return { lead, email: suggestion.email, tail: ` for ${more === 0 ? 'its' : 'their'} ${first.role === 'owner' ? 'owner' : 'internal contact'}, ${name}` };
+}
+
+/**
+ * The records with the account's email, in a line: "Owner of Harbor HR · internal contact on 2 of Harbor HR’s
+ * components". Null when there are none.
+ */
+export function recordsWords(records: readonly UserRecord[]): string | null {
+  const systems = records.filter((r) => r.kind === 'system');
+  const owned = systems.filter((r) => r.roles.includes('owner')).map((r) => r.name);
+  const contact = systems.filter((r) => !r.roles.includes('owner')).map((r) => r.name);
+  const parts: string[] = [];
+  if (owned.length > 0) {
+    parts.push(`owner of ${listed(owned)}`);
+  }
+
+  if (contact.length > 0) {
+    parts.push(`internal contact on ${listed(contact)}`);
+  }
+
+  const bySystem = new Map<string, UserRecord[]>();
+  for (const component of records.filter((r) => r.kind === 'component')) {
+    bySystem.set(component.systemName, [...(bySystem.get(component.systemName) ?? []), component]);
+  }
+
+  for (const [system, components] of bySystem) {
+    const roles = new Set(components.flatMap((c) => c.roles));
+    const role = roles.size === 1 && roles.has('owner') ? 'owner' : roles.has('owner') ? 'owner or internal contact' : 'internal contact';
+    parts.push(`${role} on ${components.length === 1 ? components[0]!.name : `${components.length} of ${system}’s components`}`);
+  }
+
+  const line = parts.join(' · ');
+  return line ? `${line[0]!.toUpperCase()}${line.slice(1)}` : null;
+}
+
+/** How the password came to be: "Set when the account was created", "Reset Mar 9, 2026 by you", "Changed by Ana, Jun 3, 2026". */
+export function passwordWords(detail: UserDetail, meId: string | undefined): string {
+  const { password, user } = detail;
+  if (password.event === 'created' || !password.at) {
+    return 'Set when the account was created';
+  }
+
+  const day = longDate(new Date(password.at));
+  if (password.event === 'reset') {
+    return `Reset ${day} by ${who({ byId: password.byId, byName: password.byName ?? '' }, meId)}`;
+  }
+
+  return `Changed by ${user.id === meId ? 'you' : firstName(user.displayName)}, ${day}`;
+}
+
+/** When the account was created and by whom: "Jan 14, 2025 by you", "Jan 14, 2025, when VITALS was installed". */
+export function createdWords(created: UserChange | null, meId: string | undefined): string {
+  if (!created) {
+    return 'Before VITALS kept a history';
+  }
+
+  const day = longDate(new Date(created.at));
+  return created.byId === null ? `${day}, when VITALS was installed` : `${day} by ${who(created, meId)}`;
 }

@@ -1,4 +1,4 @@
-import type { AdminOverview, MeResponse, UserList, UserSummary } from '../api/types';
+import type { AdminOverview, MeResponse, UserActivity, UserDetail, UserList, UserSummary } from '../api/types';
 
 /** Saturday, October 3, 2026, at 14:32 where the tests run: the 6a samples' today. */
 export const NOW = new Date(2026, 9, 3, 14, 32);
@@ -90,4 +90,32 @@ export function userList(items: UserSummary[] = ACCOUNTS, overrides: Partial<Use
     counts: { accounts: 12, active: 11, deactivated: 1, lockedOut: 1, withoutEmail: 1, readers: 4, editors: 6, administrators: 2 },
     ...overrides,
   };
+}
+
+/** Dana's page: her account, a reset password, and the records with her email. */
+export function danaDetail(overrides: Partial<UserDetail> = {}): UserDetail {
+  return {
+    user: account(),
+    password: { event: 'reset', at: at(3, 9), byId: 'u-marcus', byName: 'Marcus Lee' },
+    records: [
+      { id: 'r-harbor', kind: 'system', name: 'Harbor HR', systemId: 'r-harbor', systemName: 'Harbor HR', roles: ['owner'] },
+      { id: 'r-feed', kind: 'component', name: 'Payroll export feed', systemId: 'r-harbor', systemName: 'Harbor HR', roles: ['internal'] },
+      { id: 'r-sso', kind: 'component', name: 'SAML sign-in connector', systemId: 'r-harbor', systemName: 'Harbor HR', roles: ['internal'] },
+    ],
+    ...overrides,
+  };
+}
+
+/** Some of Dana's changes, as the sample's Recent activity has them. */
+export function danaActivity(): UserActivity[] {
+  const harbor = { id: 'r-harbor', kind: 'system' as const, name: 'Harbor HR', systemId: 'r-harbor', systemName: 'Harbor HR', isArchived: false };
+  const feed = { id: 'r-feed', kind: 'component' as const, name: 'Payroll export feed', systemId: 'r-harbor', systemName: 'Harbor HR', isArchived: false };
+  return [
+    { at: at(10, 2, 16, 5), action: 'update', entityType: 'System', record: harbor, subject: null, subjectKey: null, detail: 'Identity and Long description' },
+    { at: at(10, 2, 15, 52), action: 'reveal', entityType: 'SecretValue', record: feed, subject: 'svc_harbor_sftp', subjectKey: null, detail: null },
+    { at: at(10, 2, 11, 20), action: 'create', entityType: 'KnowledgeEntry', record: feed, subject: 'KB-0047 Payroll export rejected for a blank routing number', subjectKey: 'kb-47', detail: null },
+    { at: at(10, 2, 9, 31), action: 'export', entityType: 'System', record: harbor, subject: null, subjectKey: null, detail: 'PDF' },
+    { at: at(10, 1, 13, 57), action: 'create', entityType: 'Attachment', record: harbor, subject: 'harbor-sso-flow.png', subjectKey: null, detail: null },
+    { at: at(9, 14, 9, 58), action: 'review', entityType: 'Review', record: feed, subject: null, subjectKey: null, detail: null },
+  ];
 }

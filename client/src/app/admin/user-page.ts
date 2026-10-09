@@ -1,0 +1,133 @@
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import { type Administrator, type SuggestedEmail, type UserActivity, type UserDetail, apiBase } from '../api/types';
+import { AuthService } from '../auth/auth.service';
+import { CLOCK } from '../shared/dates';
+import { Icon } from '../shared/icon';
+import { OrganizationService } from '../shared/organization.service';
+import { isNotFound, loadFailure } from '../shared/problems';
+import { AccountActivity } from './account-activity';
+import { AdminIcon } from './admin-icon';
+import { initials, ladder, listed, longDate, timeOf } from './admin-words';
+import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
+
+/**
+ * An account's page (`/admin/users/{userName}`, the admin screens spec 3.2 and 3.7, and the users sample): a record plate
+ * with the role in its class block (letter and ladder, hatched when deactivated), who it is and how it signs in, its
+ * email (and what it is used for), status, last sign-in, the records with its email, its password's last change and
+ * when it was created; notices for a deactivated account, one without an email (with the address its records suggest)
+ * and your own; then its Recent activity.
+ */
+@Component({
+  selector: 'app-user-page',
+  imports: [AccountActivity, AdminIcon, Icon, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './user-page.html',
+  styles: `
+    :host { display: flex; flex-direction: column; gap: var(--s-5); }
+    .plate__class { align-items: center; }
+    .plate__class-v { font-size: var(--fs-plate-sm); padding: var(--s-2) 0; }
+    .plate__class-f { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); }
+    .plate__class .rl i { border-color: var(--c-rail-ink); color: var(--c-rail-ink); }
+    .plate__class .rl i.on { border-color: var(--c-rail-ink-strong); background: var(--c-rail-ink-strong); color: var(--c-rail); }
+    .alias { font-family: var(--f-mono); font-size: var(--fs-mono-sm); }
+    .youtag { display: inline-flex; padding: 0 var(--s-1); border: var(--line) solid var(--c-plate-edge); border-radius: var(--r-1); background: var(--c-panel); font: 700 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-ink); }
+    .uemail { font: 400 var(--fs-mono-sm)/1.5 var(--f-mono); overflow-wrap: anywhere; }
+    .stag--nomail { background: var(--c-amber-soft); border-color: var(--c-amber-line); color: var(--c-ink); }
+    .stag--nomail > span::before { content: ''; width: var(--s-2); height: var(--s-2); background: var(--c-amber); border: var(--line) solid var(--c-amber-line); }
+    .live { display: inline-flex; align-items: center; gap: var(--s-2); }
+    .live::before { content: ''; width: var(--lamp); height: var(--lamp); border-radius: var(--r-1); background: var(--c-go); }
+    .muted { color: var(--c-steel); font-weight: 400; }
+    .is-off .plate__class { background-color: var(--c-raised); background-image: repeating-linear-gradient(-45deg, var(--c-hairline-strong) 0 var(--line-2), transparent var(--line-2) var(--hatch)); color: var(--c-ink); }
+    .is-off .plate__class-k, .is-off .plate__class-f span { color: var(--c-ink); background: var(--c-raised); padding: 0 var(--s-1); }
+    .is-off .plate__class .rl i { border-color: var(--c-steel); color: var(--c-steel); background: var(--c-raised); }
+    .is-off .plate__class .rl i.on { background: var(--c-steel); color: var(--c-raised); }
+    .is-off .plate__title h1 { color: var(--c-steel); }
+    .plate__foot .actions { margin-left: auto; }
+    .selfnote { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--c-steel); }
+    .notice__who { font: 700 var(--fs-xl)/1 var(--f-label); }
+    @media (max-width: 700px) { .plate__grid { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 520px) {
+      .plate__class, .plate__class-f { flex-direction: row; }
+      .plate__foot .actions { width: 100%; margin-left: 0; }
+      .plate__foot .actions .btn { flex: 1 1 auto; }
+    }
+    @media (forced-colors: active) { .live::before, .stag--nomail > span::before { forced-color-adjust: none; background: CanvasText; } }
+  `,
+})
+export class UserPage {
+  protected readonly auth = inject(AuthService);
+  private readonly now = inject(CLOCK);
+  private readonly title = inject(Title);
+  protected readonly organization = inject(OrganizationService);
+
+  /** The account's user name, from the address. */
+  readonly userName = input.required<string>();
+
+  protected readonly detail = httpResource<UserDetail>(() => `${apiBase}/users/by-name/${encodeURIComponent(this.userName())}`);
+  protected readonly account = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
+  private readonly id = computed(() => this.account()?.user.id);
+
+  protected readonly activity = httpResource<UserActivity[]>(() => (this.id() ? { url: `${apiBase}/users/${this.id()}/activity`, params: { take: 20 } } : undefined));
+
+  private readonly needsSuggestion = computed(() => !!this.account() && !this.account()!.user.email && this.account()!.user.isActive);
+  protected readonly suggestion = httpResource<SuggestedEmail>(() => (this.needsSuggestion() ? `${apiBase}/users/${this.id()}/suggested-email` : undefined));
+
+  protected readonly you = computed(() => this.id() !== undefined && this.id() === this.auth.user()?.id);
+  protected readonly administrators = httpResource<Administrator[]>(() => (this.you() ? `${apiBase}/administrators` : undefined));
+
+  protected readonly notFound = computed(() => isNotFound(this.detail.error()));
+  protected readonly failure = computed(() => (this.detail.error() && !this.notFound() ? loadFailure(this.detail.error()) : null));
+  protected readonly activityFailure = computed(() => (this.activity.error() ? loadFailure(this.activity.error()) : null));
+
+  protected readonly view = computed(() => {
+    const account = this.account();
+    if (!account) {
+      return null;
+    }
+
+    const me = this.auth.user()?.id;
+    const now = this.now();
+    const user = account.user;
+    const role = roleOf(user);
+    return {
+      user,
+      role,
+      ladder: ladder(role),
+      roleText: roleText(role),
+      first: firstName(user.displayName),
+      status: statusWords(user, me, now),
+      seen: seenWords(user, now),
+      records: recordsWords(account.records),
+      password: passwordWords(account, me),
+      created: createdWords(user.created, me),
+      since: user.deactivated ? longDate(new Date(user.deactivated.at)) : null,
+      lockedUntil: user.lockedOutUntil ? timeOf(new Date(user.lockedOutUntil)) : null,
+    };
+  });
+
+  protected readonly suggested = computed(() => {
+    const account = this.account();
+    return account && this.suggestion.hasValue() ? suggestionWords(this.suggestion.value(), account.user.displayName) : null;
+  });
+
+  /** The other active Administrators, who can do what you can't to your own account. */
+  protected readonly others = computed(() => {
+    const me = this.auth.user()?.id;
+    return this.administrators.hasValue() ? this.administrators.value().filter((a) => a.id !== me).map((a) => a.displayName) : [];
+  });
+
+  protected readonly initials = computed(() => initials(this.account()?.user.displayName ?? ''));
+  protected readonly listed = listed;
+
+  constructor() {
+    effect(() => {
+      const name = this.account()?.user.displayName;
+      if (name) {
+        this.title.setTitle(`${name} · Users · VITALS`);
+      }
+    });
+  }
+}

@@ -11,6 +11,7 @@ import { unsavedChangesGuard } from '../shared/unsaved-changes';
 export const adminRoutes: Routes = [
   { path: '', loadComponent: () => import('./admin-overview-page').then((m) => m.AdminOverviewPage), title: 'Administration' },
   { path: 'users', loadComponent: () => import('./users-page').then((m) => m.UsersPage), canActivate: [adminGuard], title: 'Users' },
+  { path: 'users/:userName', loadComponent: () => import('./user-page').then((m) => m.UserPage), canActivate: [adminGuard], title: 'Account' },
   {
     path: 'export-theme',
     loadComponent: () => import('../settings/export-theme-page').then((m) => m.ExportThemePage),
