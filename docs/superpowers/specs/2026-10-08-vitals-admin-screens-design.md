@@ -93,6 +93,22 @@ Done when its plan's own checks pass (no review rounds, no screenshot sign-off; 
   - the organization name shown on sign-in;
   - axe in light and dark.
 
+### 3.7 Samples approved (2026-10-08)
+
+Michael approved the samples in `docs/design-samples/admin-6a/`. They include these choices beyond §3.1–3.5:
+- **Change your password:** "Change your password" is in the account menu for every role. A small new endpoint, `POST me/password` (current and new password, audited), backs it. A reset says "ask them to change it", and this is how they do it.
+- **One role choice:** the role picker chooses one role (Reader, Editor or Administrator). VITALS saves it with the roles it includes. Accounts show a role ladder (R E A cells, filled up to the role).
+- **Generated passwords:** new accounts and resets get a generated four-part password, such as `tidal-ferry-cobalt-47`, shown once. The user name is suggested from the name (first initial and surname).
+- **Suggested email:** for an account without one, the address records already use for that person (owner or contact with the same name) is offered. This needs a small lookup, `GET users/{id}/suggested-email`, for Administrators.
+- **What a missing account email means:** reminders go to the addresses on records, so a missing account email only turns off "Only mine" (and the Administrator's own test email). The page says exactly that.
+- **Smaller choices:**
+  - Reactivating can also set a new password (ticked by default).
+  - A non-admin opening `/admin` gets an explanation naming an Administrator.
+  - Account pages are at `/admin/users/{userName}`.
+  - The public address must be a bare origin. A path is refused, and `http://` gets a warning.
+  - The default review cycle is 1–3,650 days.
+  - The theme switch stays in the top bar.
+
 ## 4. 6b: the template editor (to be designed)
 
 6b covers creating and editing templates:
