@@ -167,6 +167,8 @@ Direction A samples in `docs/design-samples/admin-6b/`, approved before the plan
 - the publish review;
 - the "records on older versions" list.
 
+Michael approved the samples in `docs/design-samples/admin-6b/` on 2026-10-09: the templates list, the editor and the publish step.
+
 ### 4.7 Testing
 - **API:** drafts (save, version conflict, discard), publish (diff, version conflict), key and type rules, core-field rules, records on older versions, roles.
 - **Client:** unit tests for every part.
