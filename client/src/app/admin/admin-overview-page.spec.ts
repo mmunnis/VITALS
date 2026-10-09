@@ -52,8 +52,8 @@ describe('AdminOverviewPage', () => {
     expect(words(page.querySelector('h1'))).toBe('Administration');
     expect(words(page.querySelector('.reg__strip'))).toBe('VITALS · Administration 2 Administrators: Marcus Lee and Sam Whitaker 7 pages');
     expect([...page.querySelectorAll('.dir__grp h2')].map((h) => words(h))).toEqual(['People', 'Records', 'Organization', 'Reminders']);
-    expect([...page.querySelectorAll('.dir__title')].map((t) => words(t))).toEqual(['Users', 'Lookups', 'Templates Read only for now', 'Settings', 'Export theme', 'Reminder settings', 'Reminders log']);
-    expect([...page.querySelectorAll('.dir__title a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/users', '/admin/lookups', '/admin/settings', '/admin/export-theme', '/admin/reminders', '/admin/reminders/log']);
+    expect([...page.querySelectorAll('.dir__title')].map((t) => words(t))).toEqual(['Users', 'Lookups', 'Templates', 'Settings', 'Export theme', 'Reminder settings', 'Reminders log']);
+    expect([...page.querySelectorAll('.dir__title a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/users', '/admin/lookups', '/admin/templates', '/admin/settings', '/admin/export-theme', '/admin/reminders', '/admin/reminders/log']);
 
     const users = row(page, 'Users');
     expect(words(users.querySelector('.dir__changed'))).toBe('Last change Oct 1 by you: Grace Liu’s account was created');
@@ -61,7 +61,7 @@ describe('AdminOverviewPage', () => {
     expect(users.querySelector('.dtag--owarn')).not.toBeNull();
     expect(words(row(page, 'Lookups').querySelector('.dir__changed'))).toBe('Last change Sep 28 by Sam Whitaker: System classes');
     expect([...row(page, 'Lookups').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Lists 4', 'Values 14 1 not offered']);
-    expect(row(page, 'Templates').querySelector('a')).toBeNull();
+    expect([...row(page, 'Templates').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Templates 7', 'Records on an older version 2']);
     expect([...row(page, 'Settings').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Organization Riverton County IT', 'Default review 365 days']);
     expect([...row(page, 'Export theme').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Accent #111B27', 'Paper Letter']);
     expect(row(page, 'Export theme').querySelector<HTMLElement>('.swatch')!.style.background).toBe('rgb(17, 27, 39)');

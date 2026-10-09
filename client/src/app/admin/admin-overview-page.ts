@@ -136,10 +136,9 @@ export class AdminOverviewPage {
           },
           {
             title: 'Templates',
-            link: null,
-            tag: 'Read only for now',
+            link: '/admin/templates',
             icon: { shared: 'template' },
-            purpose: 'The sections and fields each kind of record starts with, and every version of each. Editing them comes next.',
+            purpose: 'The sections and fields each kind of record starts with: edited as a draft, published as the next version.',
             changed: line(o?.templates.lastChange ?? null),
             facts: o ? [{ label: 'Templates', value: String(o.templates.templates) }, { label: 'Records on an older version', value: String(o.templates.recordsOnOlderVersion) }] : [],
           },

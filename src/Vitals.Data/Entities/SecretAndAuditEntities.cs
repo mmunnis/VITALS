@@ -48,6 +48,9 @@ public enum AuditAction
 
     /// <summary>A record was exported (sub-project 3): the format, the options and the file name are in the event.</summary>
     Export,
+
+    /// <summary>A template's draft was published as its next version (admin 6b): the template's and the draft's events.</summary>
+    Publish,
 }
 
 /// <summary>

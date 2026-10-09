@@ -44,3 +44,31 @@ public sealed class TemplateVersionEntity
 
     public required string CreatedBy { get; set; }
 }
+
+/// <summary>
+/// A template's draft (the admin screens spec 4.4): the next version as Administrators edit it, saved as they go. A
+/// template has at most one. It holds the whole definition, the version it was started from (0 for a template not yet
+/// published) and who changed it last. Publishing makes it the next version and deletes it; so does discarding it.
+/// </summary>
+public sealed class TemplateDraftEntity
+{
+    /// <summary>The key, and the template's id.</summary>
+    public Guid TemplateId { get; set; }
+
+    /// <summary>The version the draft was started from, or brought up to; 0 for a template not yet published.</summary>
+    public int BaseVersion { get; set; }
+
+    /// <summary>The draft's definition as JSON text, problems and all: a draft saves whatever it holds.</summary>
+    public required string Definition { get; set; }
+
+    /// <summary>Changes at every save, so two Administrators can't overwrite each other's draft without knowing.</summary>
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
+
+    public DateTime CreatedAt { get; set; }
+
+    public required string CreatedBy { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+
+    public required string UpdatedBy { get; set; }
+}

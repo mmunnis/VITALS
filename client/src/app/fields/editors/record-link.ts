@@ -7,7 +7,7 @@ import { RecordNames } from '../../shared/record-names.service';
 import { RecordPicker } from '../../shared/record-picker';
 import { templateCode } from '../../shared/template-codes';
 import { EditContext } from '../edit-context';
-import { member } from '../values';
+import { member, settingsOf } from '../values';
 import { FieldEditorBase, FieldErrorsView, FieldMarksView, as, describedBy, messagesOf, part } from './editor-base';
 
 /** The record a link field points at, as the field shows it. */
@@ -22,7 +22,7 @@ interface Target {
 /**
  * A reference to another record (`{ recordId, linkType }`, a "Link to a system" field): how it is related, and the record
  * it points at, found with the record picker (spec 2 section 3, "2c": systems, components and databases by name or
- * alias, records by host name). A field links one way: only this record shows it. The chosen record shows as a card
+ * alias, records by host name). The link types offered are the ones the template's field allows (6b). A field links one way: only this record shows it. The chosen record shows as a card
  * with "Change"; one that no longer exists says so.
  */
 @Component({
@@ -110,9 +110,15 @@ export class RecordLinkEditor extends FieldEditorBase {
     return known && known.id.toLowerCase() === this.current()?.toLowerCase() ? known : null;
   });
 
+  /**
+   * The link types on offer: the active ones the field allows (its `linkTypes` setting; all when it has none), and the
+   * value's own, whatever it is, so the select shows it.
+   */
   protected readonly linkTypes = computed(() => {
     const current = member(this.control()().value(), 'linkType');
-    return this.lookups.values('LinkType').filter((type) => type.isActive || type.code === current);
+    const allowed = settingsOf(this.field())['linkTypes'];
+    const allows = (code: string) => !Array.isArray(allowed) || allowed.some((a) => typeof a === 'string' && a.toLowerCase() === code.toLowerCase());
+    return this.lookups.values('LinkType').filter((type) => (type.isActive && allows(type.code)) || type.code === current);
   });
 
   constructor() {

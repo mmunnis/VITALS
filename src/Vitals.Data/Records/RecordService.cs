@@ -80,6 +80,12 @@ public sealed partial class RecordService(
                 : "This template is for systems. Choose a component template.");
         }
 
+        // A template that starts as a draft has no version until its first is published (admin 6b).
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<RecordDetails>.Conflict($"{TemplateService.UnpublishedMessage} Choose another template.");
+        }
+
         // Checked at save time: archiving a template can race with creating a record that uses it.
         if (template.IsArchived)
         {

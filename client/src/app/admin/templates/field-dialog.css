@@ -1,0 +1,5 @@
+.keyfield .affix .input { font-family: var(--f-mono); font-size: var(--fs-mono); }
+.keyfield .affix__end { gap: var(--s-1); font-size: var(--fs-xs); }
+.keyfield .affix__end .ico { color: var(--c-go); }
+.chosen-type p { color: var(--c-steel); }
+@media (max-width: 760px) { .types { grid-template-columns: minmax(0, 1fr); } }

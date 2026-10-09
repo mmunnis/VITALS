@@ -33,3 +33,20 @@ internal sealed class TemplateVersionConfiguration : IEntityTypeConfiguration<Te
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class TemplateDraftConfiguration : IEntityTypeConfiguration<TemplateDraftEntity>
+{
+    public void Configure(EntityTypeBuilder<TemplateDraftEntity> builder)
+    {
+        builder.ToTable("TemplateDrafts");
+        builder.HasKey(d => d.TemplateId);
+        builder.Property(d => d.TemplateId).ValueGeneratedNever();
+        builder.Property(d => d.ConcurrencyStamp).IsConcurrencyToken();
+        builder.Property(d => d.CreatedBy).HasMaxLength(ColumnLengths.UserName);
+        builder.Property(d => d.UpdatedBy).HasMaxLength(ColumnLengths.UserName);
+        builder.HasOne<TemplateEntity>()
+            .WithOne()
+            .HasForeignKey<TemplateDraftEntity>(d => d.TemplateId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

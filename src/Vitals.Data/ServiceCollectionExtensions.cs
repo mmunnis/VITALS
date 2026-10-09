@@ -66,6 +66,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<SettingsService>(provider, configuration));
         services.TryAddScoped<ExportThemeService>();
         services.TryAddScoped<TemplateService>();
+        services.TryAddScoped<TemplateReviewService>();
         services.TryAddScoped<RecordService>();
         services.TryAddScoped<KnowledgeEntryService>();
         services.TryAddScoped<ReviewService>();

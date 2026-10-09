@@ -40,7 +40,8 @@ public sealed class SearchLabels
             .OrderBy(l => l.SortOrder)
             .Select(l => new { l.Category, l.Code, l.Label })
             .ToListAsync(cancellationToken);
-        var templates = await db.Templates.AsNoTracking().Select(t => new { t.Id, t.Name, t.IsArchived }).ToListAsync(cancellationToken);
+        // A template not yet published (admin 6b's drafts) has no records, and only Administrators know of it.
+        var templates = await db.Templates.AsNoTracking().Where(t => t.CurrentVersion > 0).Select(t => new { t.Id, t.Name, t.IsArchived }).ToListAsync(cancellationToken);
         return new SearchLabels(
             lookups.GroupBy(l => l.Category).ToDictionary(g => g.Key, g => g.Select(l => (l.Code, l.Label)).ToList()),
             [.. templates.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).Select(t => (t.Id, t.Name, t.IsArchived))]);

@@ -1,0 +1,139 @@
+@let t = template();
+<section class="reg" aria-labelledby="recs-t">
+  <div class="reg__strip" aria-hidden="true">
+    <span>VITALS · {{ t.name }} · Records by version</span>
+    @if (t.currentVersion > 0) {
+      <span>Each record moves to v{{ t.currentVersion }} when its editor accepts the update</span>
+    }
+    <span>{{ shown()?.allRecords ?? 0 }} {{ unit()[1] }}</span>
+  </div>
+  <h2 class="sr-only" id="recs-t">{{ components() ? 'Components' : 'Systems' }} made with {{ t.name }}</h2>
+
+  @if (t.currentVersion === 0) {
+    <div class="regmsg">
+      <span class="slot" aria-hidden="true">0</span>
+      <div class="regmsg__body">
+        <h3>No records yet</h3>
+        <p>Nobody can choose {{ t.name }} until you publish version 1.</p>
+      </div>
+    </div>
+  } @else if (failure(); as failure) {
+    <div class="regmsg">
+      <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+      <div class="regmsg__body" role="alert">
+        <h3>The records didn’t load</h3>
+        <p>{{ failure }}</p>
+        <div class="actions"><button class="btn" type="button" (click)="list.reload()"><app-icon name="retry" />Try again</button></div>
+      </div>
+    </div>
+  } @else if (shown(); as p) {
+    <div class="reg__status">
+      @if (status(); as s) {
+        <p role="status"><strong>{{ s.count }}</strong> · {{ s.rest }}</p>
+      }
+      <div class="vfilter" role="group" aria-label="Which records">
+        <button type="button" [attr.aria-pressed]="filter() === 'older'" (click)="show('older')">On older versions <small>{{ p.onOlderVersions }}</small></button>
+        <button type="button" [attr.aria-pressed]="filter() === 'all'" (click)="show('all')">All <small>{{ p.allRecords }}</small></button>
+      </div>
+    </div>
+
+    @if (rows().length === 0) {
+      <div class="regmsg">
+        @if (p.allRecords === 0) {
+          <span class="slot" aria-hidden="true">0</span>
+          <div class="regmsg__body">
+            <h3>No {{ unit()[0] }} uses {{ t.name }} yet</h3>
+            <p>New {{ unit()[1] }} made with it are listed here, with the version each is on.</p>
+          </div>
+        } @else {
+          <span class="slot" aria-hidden="true"><app-icon name="check" size="md" /></span>
+          <div class="regmsg__body">
+            <h3>Every {{ unit()[0] }} is on version {{ p.currentVersion }}</h3>
+            <p>Nothing is waiting for an update.</p>
+          </div>
+        }
+      </div>
+    } @else {
+      <table class="rtab otab">
+        <caption class="sr-only">{{ components() ? 'Components' : 'Systems' }} made with {{ t.name }}</caption>
+        <colgroup>
+          <col class="c-cls" /><col />
+          @if (components()) {
+            <col class="c-osys" />
+          }
+          <col class="c-over" /><col class="c-owhen" /><col class="c-oopen" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col" class="th-cls">{{ components() ? 'Kind' : 'Class' }}</th>
+            <th scope="col">{{ components() ? 'Component' : 'System' }}</th>
+            @if (components()) {
+              <th scope="col">Part of</th>
+            }
+            <th scope="col">On version</th>
+            <th scope="col">Last changed</th>
+            <th scope="col"><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.record.id) {
+            <tr class="rrow">
+              <td class="spine" aria-hidden="true">
+                @if (components()) {
+                  <span class="spine__code">{{ code() }}</span>
+                } @else {
+                  <span class="spine__v">{{ row.record.classCode ?? '–' }}</span>
+                }
+              </td>
+              <th scope="row" class="col-name">
+                <span class="rrow__name"><a [routerLink]="row.link">{{ row.record.name }}</a></span>
+                <span class="uname uname__role">{{ row.sub }}</span>
+              </th>
+              @if (components()) {
+                <td class="col-osys" data-label="Part of">
+                  @if (row.record.system; as system) {
+                    <span class="syslink"><span class="cls" aria-hidden="true">{{ system.classCode ?? '–' }}</span><a [routerLink]="['/systems', system.id]">{{ system.name }}</a></span>
+                  }
+                </td>
+              }
+              <td class="col-over" data-label="On version">
+                <span class="stag vtag" [class.vtag--old]="row.behind > 0"><span>v{{ row.record.templateVersion }}</span><span>{{ row.behind > 0 ? row.behind + ' behind' : 'current' }}</span></span>
+              </td>
+              <td class="col-owhen seen" data-label="Last changed">{{ row.when }}<small>by {{ row.record.updatedBy }}</small></td>
+              <td class="t-act">
+                @if (row.behind > 0) {
+                  <a [routerLink]="row.link">Review update<span class="sr-only"> on {{ row.record.name }}</span></a>
+                } @else {
+                  <a [routerLink]="row.link">Open<span class="sr-only"> {{ row.record.name }}</span></a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    <div class="reg__foot">
+      <span>There’s no bulk upgrade. Each record shows “Review template update” until its editor accepts it.</span>
+      <div class="pfoot__end">
+        @if (p.total > pageSize()) {
+          <span class="pager__pos">{{ position() }}</span>
+          <app-pager [page]="page()" [pageSize]="pageSize()" [total]="p.total" [sizeChoice]="false" label="Record pages" (pageChange)="page.set($event)" />
+        }
+        <label class="rpp">Show
+          <span class="select select--sm">
+            <select aria-label="Records per page" (change)="setPageSize($event)">
+              @for (size of sizes; track size) {
+                <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+              }
+            </select>
+            <app-icon name="down" size="xs" />
+          </span>
+        </label>
+        <span class="saved" title="Remembered for you">Saved</span>
+      </div>
+    </div>
+  } @else {
+    <p class="muted recs__loading" role="status">Loading the records…</p>
+  }
+</section>

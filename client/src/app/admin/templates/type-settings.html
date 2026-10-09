@@ -1,0 +1,88 @@
+@let f = field();
+<h3 class="k" id="fpk-t">
+  @if (f.type === 'list') {
+    List settings
+  } @else if (f.type === 'recordLink') {
+    Link settings
+  } @else {
+    <span class="tcode">{{ kind().code }}</span>{{ kind().name }} settings
+  }
+</h3>
+@switch (f.type) {
+  @case ('text') {
+    <app-text-settings [settings]="settings()" [problems]="problems()" (changed)="changed.emit($event)" />
+  }
+  @case ('number') {
+    <app-number-settings [settings]="settings()" [problems]="problems()" (changed)="changed.emit($event)" />
+  }
+  @case ('date') {
+    <label class="check">
+      <input type="checkbox" id="p-watch" [checked]="settings()?.['watch'] === true" (change)="set('watch', checked($event))" />
+      <span>Watched<small>Shown on the dashboard and in reminders as it gets close, like certificates and secrets.</small></span>
+    </label>
+  }
+  @case ('externalReference') {
+    <div class="field">
+      <label class="flabel" for="p-source">The other system</label>
+      <input class="input" id="p-source" autocomplete="off" maxlength="200" aria-describedby="p-source-h" [value]="settings()?.['source'] ?? ''" (input)="set('source', text($event))" />
+      <p class="help" id="p-source-h">Filled in for each new value, such as “ServiceNow CI”.</p>
+    </div>
+  }
+  @case ('table') {
+    <app-table-columns [settings]="settings()" [published]="publishedColumns()" [problems]="problems()" (changed)="changed.emit($event)" />
+  }
+  @case ('recordLink') {
+    <app-link-types [settings]="settings()" [problems]="problems()" (changed)="changed.emit($event)" />
+  }
+  @case ('server') {
+    <app-server-columns [settings]="settings()" [before]="columnsBefore()" [problems]="problems()" (changed)="changed.emit($event)" />
+  }
+  @case ('list') {
+    <div class="field">
+      @if (itemFixed() && item()) {
+        <span class="flabel" id="p-item-l">Each item is</span>
+        <span class="fixed" role="group" aria-labelledby="p-item-l"><span class="tcode">{{ itemKind().code }}</span>{{ itemKind().name }}<small>Fixed</small></span>
+        <p class="help">Like a field’s type, a published list keeps its kind of item.</p>
+      } @else {
+        <label class="flabel" for="p-item">Each item is <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+        <span class="select select--block">
+          <select id="p-item" (change)="chooseItem($event)" [attr.aria-invalid]="problem('settings.itemType') ? 'true' : null" [attr.aria-describedby]="problem('settings.itemType') ? 'p-item-err' : null">
+            <option value="">Choose a type</option>
+            @for (k of itemKinds; track k.key) {
+              <option [value]="k.key" [selected]="k.key === item()">{{ k.name }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+        @if (problem('settings.itemType'); as p) {
+          <p class="ferror" id="p-item-err"><app-icon name="alert" size="xs" /><span>{{ p }}</span></p>
+        }
+        <p class="help">A list can’t hold lists or tables. Fixed once published.</p>
+      }
+    </div>
+    @switch (item()) {
+      @case ('server') {
+        <app-server-columns [settings]="itemSettings()" [before]="columnsBefore()" [problems]="problems()" (changed)="items($event)" />
+      }
+      @case ('text') {
+        <app-text-settings [settings]="itemSettings()" at="settings.itemSettings" [problems]="problems()" (changed)="items($event)" />
+      }
+      @case ('recordLink') {
+        <app-link-types [settings]="itemSettings()" [problems]="problems()" (changed)="items($event)" />
+      }
+      @case ('date') {
+        <label class="check">
+          <input type="checkbox" id="p-watch" [checked]="itemSettings()?.['watch'] === true" (change)="setItem('watch', checked($event))" />
+          <span>Watched<small>Each date is shown on the dashboard and in reminders as it gets close.</small></span>
+        </label>
+      }
+      @case ('') {}
+      @default {
+        <p class="help">Each item is {{ itemKind().name === 'IP address' ? 'an' : 'a' }} {{ itemKind().name.toLowerCase() }}: {{ itemKind().description.charAt(0).toLowerCase() + itemKind().description.slice(1) }} {{ itemKind().name }} has no settings of its own.</p>
+      }
+    }
+  }
+  @default {
+    <p class="help">{{ kind().name }} has no settings of its own: {{ kind().description.charAt(0).toLowerCase() + kind().description.slice(1) }}</p>
+  }
+}

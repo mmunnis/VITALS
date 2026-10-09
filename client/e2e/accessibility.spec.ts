@@ -69,6 +69,35 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'the Templates list',
+    open: async (page) => {
+      await page.goto('/admin/templates');
+      await expect(page.locator('tbody tr.rrow').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'a template’s fields, one field’s settings open',
+    open: async (page) => {
+      await page.goto('/admin/templates/5eed0000-0000-7000-8000-000000000001');
+      await page.locator('[data-id="f:licenseCount"] .frow__btn').click();
+      await expect(page.locator('#fp-title')).toHaveText('License count');
+    },
+  },
+  {
+    name: 'a template’s preview',
+    open: async (page) => {
+      await page.goto('/admin/templates/5eed0000-0000-7000-8000-000000000001?view=preview');
+      await expect(page.locator('app-template-preview app-edit-section').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'a template’s records',
+    open: async (page) => {
+      await page.goto('/admin/templates/5eed0000-0000-7000-8000-000000000001?view=records');
+      await expect(page.locator('app-template-records [role="status"]')).toBeVisible();
+    },
+  },
+  {
     name: 'the Lookups page, link types',
     open: async (page) => {
       await page.goto('/admin/lookups/link-types');

@@ -349,6 +349,15 @@ describe('the composite editors', () => {
       http.verify();
     });
 
+    it('offers only the link types the field allows, and the value’s own', async () => {
+      find.mockResolvedValue(null);
+      const allowing = await renderEditor('recordLink', null, { label: 'Sign-in provider', settings: { linkTypes: ['Depends-On'] } });
+      const keeping = await renderEditor('recordLink', { id: 'l-1', recordId: 'gone-1', linkType: 'replaced-by' }, { settings: { linkTypes: ['depends-on'] } });
+
+      expect([...allowing.element.querySelector('select')!.options].map((o) => o.textContent?.trim())).toEqual(['No link type', 'Depends on']);
+      expect([...keeping.element.querySelector('select')!.options].map((o) => o.textContent?.trim())).toEqual(['No link type', 'Depends on', 'Replaced by']);
+    });
+
     it('says when the record it points at no longer exists', async () => {
       find.mockResolvedValue(null);
       const editor = await renderEditor('recordLink', { id: 'l-1', recordId: 'gone-1', linkType: '' });

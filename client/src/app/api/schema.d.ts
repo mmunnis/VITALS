@@ -649,6 +649,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/templates/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Templates register: each template's current version, who published it and when, and how many active records use each version; archived templates only when includeArchived is true. */
+        get: operations["GetTemplateRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active records made with a template, oldest version first, then by name, a page at a time. olderThan keeps those on a version before it (the current version: the records still to update). */
+        get: operations["ListTemplateRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/templates/{id}": {
         parameters: {
             query?: never;
@@ -661,7 +695,7 @@ export interface paths {
         /** Saves the definition as the template's next version. expectedVersion must be the current version, or the save is a 409 carrying currentVersion. */
         put: operations["UpdateTemplate"];
         post?: never;
-        /** Archives a template that no active record uses, and returns it. Records that already follow it keep working. */
+        /** Archives a template and returns it: it isn't offered for new records and can't be changed until it is restored. Records that use it keep working, on their versions. */
         delete: operations["ArchiveTemplate"];
         options?: never;
         head?: never;
@@ -679,6 +713,127 @@ export interface paths {
         get: operations["GetTemplateVersion"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a template that starts as a draft: nothing is published, so nobody can choose it until version 1 is. The draft holds the core fields and a Certificates and secrets section. The name is unique among active templates. */
+        post: operations["CreateTemplateDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the template editor reads: the template, its draft (null when it has none) with the problems that keep it from being published, the version it starts from with that version's definition, and the fields published versions fixed. */
+        get: operations["GetTemplateDraft"];
+        /** Saves the draft's whole definition as it is, problems and all; concurrencyStamp null starts a draft from baseVersion, the version the editor read. Someone else's save in between is a 409 carrying currentConcurrencyStamp, and nothing is written. */
+        put: operations["SaveTemplateDraft"];
+        post?: never;
+        /** Discards the draft whose stamp is concurrencyStamp (audited, with what it held); a template never published goes with it. A 409 when someone saved the draft since. */
+        delete: operations["DiscardTemplateDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/draft/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The publish review of a draft: what it changes compared with the version it started from, and what each change does to the records that use the template (values kept, fields taken over, values to fix afterwards); and the version published since the draft started, if any, with what bringing it in does. */
+        get: operations["ReviewTemplateDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/draft/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publishes the draft as the template's next version and returns it; records stay on their versions until each one's editor accepts the update. A 400 lists the draft's problems; a 409 carries currentConcurrencyStamp when someone saved the draft since, or currentVersion when someone published a version since the draft started. */
+        post: operations["PublishTemplateDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/draft/bring-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brings the version published since the draft was started into the draft: their changes come in, and where both changed the same part (a label, a setting) the draft's stays. The draft then starts from that version. A 409 carries currentConcurrencyStamp when someone saved the draft since, or currentVersion when version isn't the newest. */
+        post: operations["BringVersionIntoTemplateDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a template's name and description at once: they aren't versioned. The name stays unique among active templates; an archived template is a 409. */
+        put: operations["ChangeTemplateDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restores an archived template, so it is offered for new records and can be changed again. A 409 when an active template has its name. */
+        post: operations["RestoreTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1178,7 +1333,7 @@ export interface components {
             available: boolean;
         };
         /** @enum {string} */
-        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";
+        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish";
         AuditEventResponse: {
             /** Format: uuid */
             id: string;
@@ -1193,6 +1348,12 @@ export interface components {
             recordId: null | string;
             action: components["schemas"]["AuditAction"];
             changes: components["schemas"]["JsonObject"];
+        };
+        BringInVersionRequest: {
+            /** Format: uuid */
+            concurrencyStamp: string;
+            /** Format: int32 */
+            version: number;
         };
         BulkExportResponse: {
             /** Format: uuid */
@@ -1236,6 +1397,10 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        ChangeTemplateDetailsRequest: {
+            name: string;
+            description?: null | string;
         };
         ComponentNodeResponse: {
             /** Format: uuid */
@@ -1467,6 +1632,10 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        DraftProblemResponse: {
+            path: string;
+            message: string;
+        };
         /** @enum {string} */
         EmailProblemKind: "hostNotFound" | "unreachable" | "secure" | "signIn" | "sender" | "recipient" | "other";
         ExpiringItemResponse: {
@@ -1535,6 +1704,18 @@ export interface components {
             /** Format: int32 */
             order: number;
             pinned: boolean;
+        };
+        FieldImpactResponse: {
+            key: string;
+            withValue: components["schemas"]["ReviewRecordResponse"][];
+            /** Format: int32 */
+            withValueCount: number;
+            ownFields: components["schemas"]["OwnFieldImpactResponse"][];
+            /** Format: int32 */
+            ownFieldCount: number;
+            problems: components["schemas"]["ValueProblemResponse"][];
+            /** Format: int32 */
+            problemCount: number;
         };
         /** @enum {string} */
         FieldSource: "template" | "record";
@@ -1703,6 +1884,16 @@ export interface components {
             email: null | string;
             roles: string[];
         };
+        /** @enum {string} */
+        MergeChange: "added" | "removed" | "changed";
+        MergeNoteResponse: {
+            key: string;
+            isSection: boolean;
+            change: components["schemas"]["MergeChange"];
+            theirParts: string[];
+            kept: string[];
+            keptAll: boolean;
+        };
         MoveComponentRequest: {
             /** Format: uuid */
             parentComponentId: null | string;
@@ -1710,6 +1901,20 @@ export interface components {
             sortOrder: number;
             /** Format: uuid */
             concurrencyStamp: string;
+        };
+        NewerVersionResponse: {
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            publishedAt: string;
+            publishedBy: string;
+            definition: components["schemas"]["TemplateDefinitionResponse"];
+            notes: components["schemas"]["MergeNoteResponse"][];
+        };
+        NewTemplateDraftRequest: {
+            name: string;
+            appliesTo: components["schemas"]["TemplateAppliesTo"];
+            description?: null | string;
         };
         NextReminderResponse: {
             /** Format: int32 */
@@ -1779,6 +1984,17 @@ export interface components {
             withoutEmail: components["schemas"]["OverviewAccountResponse"][];
             lastChange: null | components["schemas"]["OverviewChangeResponse"];
         };
+        OwnFieldImpactResponse: {
+            record: components["schemas"]["ReviewRecordResponse"];
+            sameShape: boolean;
+            value: null | components["schemas"]["JsonNode"];
+        };
+        OwningSystemResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            classCode: null | string;
+        };
         PagedResultOfAuditEventResponse: {
             items: components["schemas"]["AuditEventResponse"][];
             /** Format: int32 */
@@ -1826,6 +2042,17 @@ export interface components {
             instance?: null | string;
         } & {
             [key: string]: unknown;
+        };
+        PublishedFieldResponse: {
+            key: string;
+            type: string;
+            itemType: null | string;
+            /** Format: int32 */
+            since: number;
+        };
+        PublishTemplateDraftRequest: {
+            /** Format: uuid */
+            concurrencyStamp: string;
         };
         QuickHostResponse: {
             host: string;
@@ -2193,6 +2420,13 @@ export interface components {
         RevealedSecretResponse: {
             value: string;
         };
+        ReviewRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            systemName: null | string;
+        };
         ReviewResponse: {
             /** Format: uuid */
             id: string;
@@ -2202,6 +2436,14 @@ export interface components {
             reviewedAt: string;
             reviewedBy: string;
             note: null | string;
+        };
+        SaveTemplateDraftRequest: {
+            /** Format: uuid */
+            concurrencyStamp?: null | string;
+            /** Format: int32 */
+            baseVersion?: null | number;
+            sections: components["schemas"]["SectionDefinition"][];
+            fields: components["schemas"]["FieldDefinition"][];
         };
         SearchAttachmentResponse: {
             /** Format: uuid */
@@ -2384,6 +2626,97 @@ export interface components {
         };
         /** @enum {string} */
         TemplateAppliesTo: "system" | "component";
+        TemplateDefinitionResponse: {
+            sections: components["schemas"]["SectionDefinitionResponse"][];
+            fields: components["schemas"]["FieldDefinitionResponse"][];
+        };
+        TemplateDraftResponse: {
+            /** Format: int32 */
+            baseVersion: number;
+            /** Format: uuid */
+            concurrencyStamp: string;
+            sections: components["schemas"]["SectionDefinitionResponse"][];
+            fields: components["schemas"]["FieldDefinitionResponse"][];
+            problems: components["schemas"]["DraftProblemResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        TemplateDraftSummaryResponse: {
+            /** Format: int32 */
+            baseVersion: number;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        TemplateEditorResponse: {
+            template: components["schemas"]["TemplateRegisterItemResponse"];
+            draft: null | components["schemas"]["TemplateDraftResponse"];
+            /** Format: int32 */
+            baseVersion: number;
+            base: null | components["schemas"]["TemplateDefinitionResponse"];
+            publishedFields: components["schemas"]["PublishedFieldResponse"][];
+        };
+        TemplateRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            classCode: null | string;
+            ownerName: null | string;
+            system: null | components["schemas"]["OwningSystemResponse"];
+            /** Format: int32 */
+            templateVersion: number;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        TemplateRecordsResponse: {
+            items: components["schemas"]["TemplateRecordResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            allRecords: number;
+            /** Format: int32 */
+            onOlderVersions: number;
+            /** Format: int32 */
+            currentVersion: number;
+        };
+        TemplateRegisterItemResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            appliesTo: components["schemas"]["TemplateAppliesTo"];
+            description: null | string;
+            /** Format: int32 */
+            currentVersion: number;
+            /** Format: date-time */
+            publishedAt: null | string;
+            publishedBy: null | string;
+            isArchived: boolean;
+            /** Format: date-time */
+            archivedAt: null | string;
+            archivedBy: null | string;
+            records: components["schemas"]["VersionCountResponse"][];
+            draft: null | components["schemas"]["TemplateDraftSummaryResponse"];
+        };
+        TemplateRegisterResponse: {
+            items: components["schemas"]["TemplateRegisterItemResponse"][];
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            archived: number;
+        };
         TemplateResponse: {
             /** Format: uuid */
             id: string;
@@ -2398,6 +2731,20 @@ export interface components {
             updatedBy: string;
             sections: components["schemas"]["SectionDefinitionResponse"][];
             fields: components["schemas"]["FieldDefinitionResponse"][];
+        };
+        TemplateReviewResponse: {
+            template: components["schemas"]["TemplateRegisterItemResponse"];
+            /** Format: int32 */
+            fromVersion: number;
+            /** Format: int32 */
+            toVersion: number;
+            base: null | components["schemas"]["TemplateDefinitionResponse"];
+            draft: components["schemas"]["TemplateDefinitionResponse"];
+            /** Format: uuid */
+            concurrencyStamp: string;
+            problems: components["schemas"]["DraftProblemResponse"][];
+            fields: components["schemas"]["FieldImpactResponse"][];
+            newer: null | components["schemas"]["NewerVersionResponse"];
         };
         TemplateSummaryResponse: {
             /** Format: uuid */
@@ -2612,6 +2959,16 @@ export interface components {
             lastSignInAt: null | string;
             created: null | components["schemas"]["UserChange"];
             deactivated: null | components["schemas"]["UserChange"];
+        };
+        ValueProblemResponse: {
+            record: components["schemas"]["ReviewRecordResponse"];
+            message: string;
+        };
+        VersionCountResponse: {
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            records: number;
         };
         /** @enum {string} */
         WatchKind: "certificate" | "secret" | "date";
@@ -2835,11 +3192,11 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
-                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport" | "ReminderAcknowledgement";
+                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "TemplateDraft" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport" | "ReminderAcknowledgement";
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
-                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export";
+                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish";
                 from?: string;
                 to?: string;
             };
@@ -5294,6 +5651,108 @@ export interface operations {
             };
         };
     };
+    GetTemplateRegister: {
+        parameters: {
+            query?: {
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateRegisterResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListTemplateRecords: {
+        parameters: {
+            query?: {
+                olderThan?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateRecordsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetTemplate: {
         parameters: {
             query?: never;
@@ -5540,6 +5999,636 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTemplateDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateEditorResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateEditorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTemplateDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateEditorResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DiscardTemplateDraft: {
+        parameters: {
+            query: {
+                concurrencyStamp: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReviewTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateReviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PublishTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishTemplateDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BringVersionIntoTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BringInVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateEditorResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeTemplateDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTemplateDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateSummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RestoreTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateSummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

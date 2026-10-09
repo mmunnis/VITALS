@@ -1230,6 +1230,43 @@ namespace Vitals.Data.Sqlite.Migrations
                     b.ToTable("SecretValues", (string)null);
                 });
 
+            modelBuilder.Entity("Vitals.Data.Entities.TemplateDraftEntity", b =>
+                {
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BaseVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TemplateId");
+
+                    b.ToTable("TemplateDrafts", (string)null);
+                });
+
             modelBuilder.Entity("Vitals.Data.Entities.TemplateEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1647,6 +1684,15 @@ namespace Vitals.Data.Sqlite.Migrations
                     b.HasOne("Vitals.Data.Entities.RecordEntity", null)
                         .WithMany()
                         .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitals.Data.Entities.TemplateDraftEntity", b =>
+                {
+                    b.HasOne("Vitals.Data.Entities.TemplateEntity", null)
+                        .WithOne()
+                        .HasForeignKey("Vitals.Data.Entities.TemplateDraftEntity", "TemplateId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

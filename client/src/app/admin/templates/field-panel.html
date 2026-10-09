@@ -1,0 +1,116 @@
+@let f = field();
+<div class="plate__strip" aria-hidden="true"><span>Field settings</span><span>{{ position() }}</span></div>
+<div class="fpanel__head">
+  <span class="fpanel__code" aria-hidden="true">{{ kind().code }}</span>
+  <div class="fpanel__title">
+    <h2 id="fp-title" tabindex="-1">{{ f.label || 'No label yet' }}</h2>
+    <p>{{ subtitle() }}</p>
+  </div>
+  <button class="btn btn--sm btn--icon btn--quiet fpanel__close" type="button" [attr.aria-label]="'Close the settings of ' + (f.label || 'the new field')" (click)="dismiss.emit()"><app-icon name="x" /></button>
+</div>
+<div class="fpanel__body">
+  @if (core()) {
+    <div class="coreline">
+      <app-icon name="lock" />
+      <span><b>A core field.</b> Every template has it, so search, the on-call summary and the dashboard can rely on it. You can relabel it and change its help{{ f.settings?.['itemType'] === 'server' ? ' and which columns its servers show' : '' }}; it can’t be removed, retyped or moved out of {{ section().title || 'its section' }}.</span>
+    </div>
+  }
+  <div class="fpanel__grp" role="group" aria-labelledby="fpk-f">
+    <h3 class="fpanel__k" id="fpk-f">Field</h3>
+    <div class="field">
+      <label class="flabel" for="p-label">Label <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+      <input class="input" id="p-label" autocomplete="off" maxlength="200" [value]="f.label" (input)="label($event)" [attr.aria-invalid]="problem('label') ? 'true' : null" [attr.aria-describedby]="(problem('label') ? 'p-label-err ' : '') + (was() ? 'p-label-was' : '') || null" />
+      @if (problem('label'); as p) {
+        <p class="ferror" id="p-label-err"><app-icon name="alert" size="xs" /><span>{{ p }}</span></p>
+      }
+      @if (was(); as was) {
+        <p class="help" id="p-label-was">Was “{{ was }}” in v{{ next() - 1 }}. Records show the new label once they take the update.</p>
+      }
+    </div>
+    @if (fixed() || core()) {
+      <div class="pair">
+        <div class="field"><span class="flabel" id="p-key-l">Key</span><span class="fixed" role="group" aria-labelledby="p-key-l"><app-icon name="lock" size="xs" />{{ f.key }}</span></div>
+        <div class="field"><span class="flabel" id="p-type-l">Type</span><span class="fixed fixed--type" role="group" aria-labelledby="p-type-l"><span class="tcode">{{ kind().code }}</span>{{ kind().name }}</span></div>
+      </div>
+      <p class="keylock">
+        <app-icon name="lock" size="xs" />
+        <span>{{ core() ? 'Core fields keep their key and type.' : 'Both fixed since version ' + fixed()!.since + ' published this field: records store their values under the key. To change the type, remove the field and add a new one.' }}</span>
+      </p>
+    } @else {
+      <div class="field keyfield">
+        <label class="flabel" for="p-key">Key</label>
+        <span class="affix">
+          <input class="input" id="p-key" spellcheck="false" autocomplete="off" maxlength="64" [value]="f.key" (input)="key($event)" [attr.aria-invalid]="keyProblem() ? 'true' : null" [attr.aria-describedby]="(keyProblem() ? 'p-key-err ' : '') + 'p-key-h'" />
+          <span class="affix__end">
+            @if (follows()) {
+              <app-icon name="check" size="xs" />From the label
+            } @else {
+              Edited
+            }
+          </span>
+        </span>
+        @if (keyProblem(); as p) {
+          <p class="ferror" id="p-key-err"><app-icon name="alert" size="xs" /><span>{{ p }}</span></p>
+        }
+        <p class="help" id="p-key-h">
+          @if (follows()) {
+            Follows the label as you type.
+          } @else {
+            <button class="linkbtn" type="button" (click)="fromLabel()">Take it from the label again</button>.
+          }
+          It’s fixed once version {{ next() }} is published, because records store their values under it.
+        </p>
+      </div>
+      <div class="field">
+        <span class="flabel" id="p-type-l">Type</span>
+        <span class="fixed fixed--type" role="group" aria-labelledby="p-type-l"><span class="tcode">{{ kind().code }}</span>{{ kind().name }}</span>
+        <p class="help"><button class="linkbtn" type="button" (click)="retype.emit()">Choose another type</button>. Once published, the type is fixed.</p>
+      </div>
+    }
+    <div class="field">
+      @if (core()) {
+        <span class="flabel" id="p-section-l">Section</span>
+        <span class="fixed fixed--type" role="group" aria-labelledby="p-section-l"><app-icon name="lock" size="xs" />{{ section().title }}<small>Core</small></span>
+        <p class="help">Core fields stay in their section.</p>
+      } @else {
+        <label class="flabel" for="p-section">Section</label>
+        <span class="select select--block">
+          <select id="p-section" aria-describedby="p-section-h" (change)="moveToSection($event)" [attr.aria-invalid]="problem('section') ? 'true' : null">
+            @for (s of sections(); track s.key) {
+              <option [value]="s.key" [selected]="s.key === section().key">{{ s.title || 'Untitled section' }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+        @if (problem('section'); as p) {
+          <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ p }}</span></p>
+        }
+        <p class="help" id="p-section-h">Moves it to the end of that section.</p>
+      }
+    </div>
+    <div class="field">
+      <label class="flabel" for="p-help">Help text <small>Optional</small></label>
+      <textarea class="textarea" id="p-help" maxlength="500" aria-describedby="p-help-h" [value]="f.help" (input)="help($event)"></textarea>
+      <p class="help" id="p-help-h">Shown under the field on the edit page.</p>
+    </div>
+    <div class="checks">
+      <label class="check">
+        <input type="checkbox" id="p-req" [checked]="f.required" (change)="check('required', $event)" />
+        <span>Required<small>{{ f.type === 'list' || f.type === 'table' ? 'At least one row before the record can be saved.' : 'It must be filled in before the record can be saved.' }} Records already missing it are listed as incomplete.</small></span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="p-pin" [checked]="f.pinned" (change)="check('pinned', $event)" />
+        <span>Pinned<small>Shown in the header of the record’s page, under its name.</small></span>
+      </label>
+    </div>
+  </div>
+  <ng-content />
+</div>
+<div class="fpanel__foot">
+  @if (core()) {
+    <span><app-icon name="lock" size="xs" /> Core fields can’t be removed.</span>
+  } @else {
+    <span>{{ fixed() ? 'Records keep its values as fields of their own.' : 'Not published yet, so removing it changes nothing else.' }}</span>
+    <button class="btn btn--sm btn--danger" type="button" (click)="remove.emit()"><app-icon name="trash" size="xs" />Remove field</button>
+  }
+</div>

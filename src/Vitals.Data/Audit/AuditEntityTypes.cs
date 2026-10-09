@@ -7,6 +7,9 @@ public static class AuditEntityTypes
     public const string Component = "Component";
     public const string Template = "Template";
     public const string TemplateVersion = "TemplateVersion";
+
+    /// <summary>A template's draft (admin 6b): only its end is audited, discarded or published, with the definition it held.</summary>
+    public const string TemplateDraft = "TemplateDraft";
     public const string KnowledgeEntry = "KnowledgeEntry";
     public const string Review = "Review";
     public const string Link = "Link";

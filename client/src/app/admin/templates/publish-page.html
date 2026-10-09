@@ -1,0 +1,206 @@
+<section class="screen" aria-labelledby="pr-title">
+  <nav aria-label="Breadcrumb">
+    <p class="eyebrow">
+      <a routerLink="/admin">Administration</a> › <a routerLink="/admin/templates">Templates</a>
+      @if (review(); as r) {
+        › <a [routerLink]="['/admin/templates', id()]">{{ r.template.name }}</a>
+      }
+      <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span>
+    </p>
+  </nav>
+
+  @if (failure(); as failure) {
+    <div class="reg">
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h1 class="page-title" id="pr-title" tabindex="-1" data-focus>{{ missing() ? 'There’s no draft to publish' : 'The review didn’t load' }}</h1>
+          <p>{{ missing() ? 'It was published or discarded meanwhile, or the template doesn’t exist.' : failure }}</p>
+          <div class="actions">
+            @if (missing()) {
+              <a class="btn btn--primary" [routerLink]="['/admin/templates', id()]"><app-icon name="template" />Go to the template</a>
+            } @else {
+              <button class="btn" type="button" (click)="reload()"><app-icon name="retry" />Try again</button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  } @else if (review(); as r) {
+    @let c = changes()!;
+    @let to = r.toVersion;
+
+    @if (newer(); as n) {
+      <div class="notice notice--err" tabindex="-1" id="conflict-n">
+        <div class="notice__k">
+          <span class="notice__rev" aria-hidden="true"><span class="old">{{ r.fromVersion }}</span><app-icon name="arrow" /><span class="notice__big new">{{ n.version }}</span></span>
+          <span class="notice__small">Not published</span>
+        </div>
+        <div class="notice__txt">
+          <h2>{{ newerHeading() }}</h2>
+          <p>
+            Your draft started from version {{ r.fromVersion }}, so publishing it as it is would undo what {{ publisher() }} changed.
+            @if (refused()) {
+              Nothing was published, and your draft is kept as it was.
+            }
+            Bring {{ publisher() === 'you' ? 'those' : publisher() + '’s' }} changes into your draft, check the review again, and publish it as version {{ n.version + 1 }}.
+          </p>
+        </div>
+        <div class="notice__act">
+          <button class="btn btn--sm btn--primary" type="button" [attr.aria-disabled]="bringing() || null" (click)="bringIn()">
+            <app-icon name="retry" size="xs" />{{ bringing() ? 'Bringing it in…' : 'Bring version ' + n.version + ' into my draft' }}
+          </button>
+          <a class="btn btn--sm" href="#h-newer" (click)="seeTheirs($event)">See what {{ publisher() }} changed</a>
+        </div>
+      </div>
+    }
+    @if (rebased(); as b) {
+      <div class="callout callout--go" tabindex="-1" id="rebased-n">
+        <app-icon name="check" size="md" />
+        <div>
+          <strong>Your draft now includes {{ b.who === 'you' ? 'your' : b.who + '’s' }} version {{ b.version }}</strong>Where you both changed the same thing, yours stays. Below is what your
+          draft changes compared with version {{ b.version }}. It publishes as version {{ to }}.
+        </div>
+      </div>
+    }
+    @if (stale()) {
+      <div class="notice notice--warn" tabindex="-1" id="stale-n">
+        <div class="notice__k"><span class="notice__slot" aria-hidden="true"><app-icon name="history" /></span><span class="notice__small">Not published</span></div>
+        <div class="notice__txt">
+          <h2>The draft changed after you opened this review</h2>
+          <p>Someone saved it meanwhile, so nothing was published. The review below shows the draft as it is now: check it, then publish.</p>
+        </div>
+      </div>
+    }
+    @if (r.problems.length > 0) {
+      <div class="notice notice--err" tabindex="-1" id="problems-n">
+        <div class="notice__k"><span class="notice__big">{{ r.problems.length }}</span><span class="notice__small">To fix</span></div>
+        <div class="notice__txt">
+          <h2>{{ r.problems.length }} {{ r.problems.length === 1 ? 'problem' : 'problems' }} to fix before you can publish</h2>
+          <ul class="plist plist--err">
+            @for (p of r.problems; track $index) {
+              <li><span class="msg">{{ p.message }}</span></li>
+            }
+          </ul>
+        </div>
+        <div class="notice__act"><a class="btn btn--sm" [routerLink]="['/admin/templates', id()]"><app-icon name="chevl" size="xs" />Back to the draft</a></div>
+      </div>
+    }
+
+    <header class="ecn">
+      <div class="plate__strip" aria-hidden="true"><span>VITALS · Template change notice</span><span>{{ strip() }}</span></div>
+      <div class="ecn__body">
+        <div class="ecn__rev" role="img" [attr.aria-label]="r.fromVersion > 0 ? 'From version ' + r.fromVersion + ' to version ' + to : 'Version 1, the first'">
+          <span class="ecn__rev-k">Version</span>
+          <span class="ecn__vers"><span class="ecn__v ecn__v--old">{{ r.fromVersion > 0 ? r.fromVersion : '–' }}</span><app-icon name="arrow" /><span class="ecn__v ecn__v--draft">{{ to }}</span></span>
+          <span class="ecn__rev-k">Draft · <b>not published</b></span>
+        </div>
+        <div class="ecn__main">
+          <div class="ecn__title">
+            <p class="eyebrow">{{ r.template.name }} · template for {{ unit()[1] }}</p>
+            <h1 id="pr-title" tabindex="-1" data-focus>Review and publish</h1>
+            <p class="plate__desc">
+              @if (r.fromVersion > 0) {
+                What version {{ to }} changes, compared with version {{ r.fromVersion }}. Publishing makes it the version new {{ r.template.name }}s start from.
+                @if (total() > 0) {
+                  The {{ total() === 1 ? unit()[0] : total() + ' ' + unit()[1] }} already made with it stay{{ total() === 1 ? 's' : '' }} as {{ total() === 1 ? 'it is until its' : 'they are until each one’s' }} editor accepts the update.
+                } @else {
+                  No {{ unit()[0] }} uses it yet.
+                }
+              } @else {
+                Version 1 of {{ r.template.name }}, a new template. Publishing makes it one people can choose for new {{ unit()[1] }}; until then, nobody can.
+              }
+            </p>
+          </div>
+          <dl class="ecn__grid">
+            @for (cell of c.cells; track cell.label) {
+              <div class="cell"><dt class="label">{{ cell.label }}</dt><dd>{{ cell.count }}<small>{{ cell.note }}</small></dd></div>
+            }
+          </dl>
+        </div>
+      </div>
+    </header>
+
+    @if (r.fromVersion > 0) {
+      <div class="lossless">
+        <app-icon name="check" size="md" />
+        <div>
+          <strong>No {{ unit()[0] }} loses a value.</strong>A removed field’s values stay on each {{ unit()[0] }} as a field of its own, marked “This record only”, as with every
+          template update. Values that break a new rule are kept, and the edit page asks for them to be fixed.
+        </div>
+      </div>
+    }
+
+    @if (newer(); as n) {
+      <app-change-table name="newer" [title]="'What ' + (publisher() === 'you' ? 'your' : publisher() + '’s') + ' version ' + n.version + ' changed'" [fieldHead]="'Field in version ' + n.version" effectHead="Your draft" [rows]="newerRows()" [end]="newerWhen()" />
+    }
+    @if (c.added.length > 0) {
+      <app-change-table
+        name="added"
+        [title]="r.fromVersion > 0 ? 'Fields added' : 'Fields in version 1'"
+        [fieldHead]="'Field in version ' + to"
+        [effectHead]="r.fromVersion > 0 ? 'What the ' + (total() === 1 ? unit()[0] : total() + ' ' + unit()[1]) + ' get' + (total() === 1 ? 's' : '') : 'On a new ' + unit()[0]"
+        [rows]="c.added"
+        [end]="c.newSection"
+      >
+        <span end class="addmark">New section</span>
+      </app-change-table>
+    }
+    @if (c.removed.length > 0) {
+      <app-change-table name="removed" title="Fields removed" [fieldHead]="'Field in version ' + r.fromVersion" [effectHead]="'What the ' + (total() === 1 ? unit()[0] : total() + ' ' + unit()[1]) + ' get' + (total() === 1 ? 's' : '')" [rows]="c.removed" />
+    }
+    @if (c.changed.length > 0) {
+      <app-change-table name="changed" title="Fields changed" fieldHead="Field and what changed" [effectHead]="'What the ' + (total() === 1 ? unit()[0] : total() + ' ' + unit()[1]) + ' get' + (total() === 1 ? 's' : '')" [rows]="c.changed" />
+    }
+    @if (r.fromVersion > 0 && c.added.length + c.removed.length + c.changed.length === 0) {
+      <div class="callout"><app-icon name="info" size="md" /><div><strong>No field changes</strong>The draft changes only the sections or the order of fields. Records keep every value where it is.</div></div>
+    }
+
+    <dl class="pubwhat" aria-label="What publishing does">
+      <div>
+        <dt class="label"><app-icon name="plus" size="xs" />New {{ unit()[1] }}</dt>
+        <dd>“New {{ unit()[0] }}” offers <b>version {{ to }}</b> of {{ r.template.name }} from the moment you publish.</dd>
+      </div>
+      <div>
+        <dt class="label"><app-icon name="systems" size="xs" />{{ total() > 0 ? 'The ' + (total() === 1 ? unit()[0] : total() + ' existing ' + unit()[1]) : 'Existing ' + unit()[1] }}</dt>
+        <dd>
+          @if (total() > 0) {
+            Stay on their version. Each shows <b>Review template update</b>, and moves when its editor accepts. There’s no bulk upgrade.
+          } @else {
+            None yet.
+          }
+        </dd>
+      </div>
+      <div>
+        <dt class="label"><app-icon name="history" size="xs" />The draft</dt>
+        <dd>Becomes version {{ to }} and closes. Publishing goes in the audit log, under your name.</dd>
+      </div>
+    </dl>
+
+    <div class="savebar" role="region" aria-label="Publish">
+      <div class="savebar__status" role="status">
+        <span class="draftst">
+          <app-rev-pair [current]="r.fromVersion" [draft]="to" size="sm" [draftOnly]="true" />
+          @if (publishing()) {
+            <span class="saving"><span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Publishing version {{ to }}…</span>
+          } @else if (newer(); as n) {
+            <span class="notsaved">Not published</span><span class="draftst__t">Bring version {{ n.version }} into the draft first.</span>
+          } @else if (r.problems.length > 0) {
+            <span class="notsaved">Not published</span><span class="draftst__t">Fix the draft’s problems first.</span>
+          } @else if (actionFailure(); as failure) {
+            <span class="notsaved">Not published</span><span class="draftst__t">{{ failure }}</span>
+          } @else {
+            <span class="draftst__t">Checked against the current version when you press Publish, in case someone else published first.</span>
+          }
+        </span>
+      </div>
+      <div class="actions">
+        <a class="btn" [routerLink]="['/admin/templates', id()]"><app-icon name="chevl" />Back to the draft</a>
+        <button class="btn btn--primary" type="button" id="pub-go" [attr.aria-disabled]="blocked() || publishing() || null" (click)="publish()"><app-icon name="check" />Publish version {{ to }}</button>
+      </div>
+    </div>
+  } @else {
+    <h1 class="sr-only" id="pr-title" tabindex="-1" data-focus>Review and publish</h1>
+    <p class="muted" role="status">Loading the review…</p>
+  }
+</section>

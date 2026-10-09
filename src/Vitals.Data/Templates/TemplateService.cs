@@ -35,13 +35,17 @@ public sealed record TemplateVersionDetails(Guid TemplateId, int Version, Templa
 /// Templates and their immutable versions (spec 4.2). Names are unique among non-archived templates, compared trimmed
 /// and ignoring case. Definition errors use the template validator's paths (<c>fields[2].type</c>, <c>sections[0].key</c>).
 /// </summary>
-public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValidator validator, TimeProvider clock, ICurrentUser user)
+public sealed partial class TemplateService(VitalsDbContext db, TemplateDefinitionValidator validator, TimeProvider clock, ICurrentUser user)
 {
     private const string MissingMessage = "This template does not exist.";
 
+    /// <summary>What a template not yet published (version 0) answers where a published version is needed.</summary>
+    public const string UnpublishedMessage = "This template isn't published yet.";
+
+    /// <summary>Templates by name, for everyone: a template not yet published (version 0, a draft) isn't listed.</summary>
     public async Task<IReadOnlyList<TemplateSummary>> ListAsync(bool includeArchived = false, CancellationToken cancellationToken = default)
     {
-        var query = db.Templates.AsNoTracking();
+        var query = db.Templates.AsNoTracking().Where(t => t.CurrentVersion > 0);
         if (!includeArchived)
         {
             query = query.Where(t => !t.IsArchived);
@@ -57,6 +61,11 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
         if (template is null)
         {
             return OperationResult<TemplateDetails>.NotFound(MissingMessage);
+        }
+
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<TemplateDetails>.NotFound(UnpublishedMessage);
         }
 
         var version = await db.TemplateVersions
@@ -192,6 +201,12 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
             return OperationResult<TemplateDetails>.Conflict("This template is archived, so it can't be changed.");
         }
 
+        // A new template's first version comes only from its draft (admin 6b).
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<TemplateDetails>.Conflict($"{UnpublishedMessage} Publish its draft instead.");
+        }
+
         if (template.CurrentVersion != expectedVersion)
         {
             return OperationResult<TemplateDetails>.Conflict(StaleMessage(template.CurrentVersion), template.CurrentVersion);
@@ -249,7 +264,10 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
         return OperationResult<TemplateDetails>.Ok(ToDetails(template, json));
     }
 
-    /// <summary>Archives a template. Blocked while any non-archived record uses it. Archiving twice is fine.</summary>
+    /// <summary>
+    /// Archives a template: it is no longer offered for new records, and it can't be changed until it is restored. Records
+    /// that use it keep working, on their versions (the admin screens spec 4.2). Archiving twice is fine.
+    /// </summary>
     public async Task<OperationResult<TemplateSummary>> ArchiveAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
         var template = await db.Templates.SingleOrDefaultAsync(t => t.Id == templateId, cancellationToken);
@@ -258,14 +276,13 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
             return OperationResult<TemplateSummary>.NotFound(MissingMessage);
         }
 
+        if (template.CurrentVersion == 0)
+        {
+            return OperationResult<TemplateSummary>.Conflict("This template isn't published yet, so there is nothing to archive. Discard its draft instead.");
+        }
+
         if (!template.IsArchived)
         {
-            var inUse = await db.Records.CountAsync(r => r.TemplateId == templateId && !r.IsArchived, cancellationToken);
-            if (inUse > 0)
-            {
-                return OperationResult<TemplateSummary>.Conflict(
-                    $"This template is used by {inUse} {(inUse == 1 ? "record" : "records")}, so it can't be archived.");
-            }
 
             template.IsArchived = true;
             template.UpdatedAt = clock.GetUtcNow().UtcDateTime;
@@ -287,10 +304,10 @@ public sealed class TemplateService(VitalsDbContext db, TemplateDefinitionValida
     }
 
     /// <summary>Compared in memory: SQLite and SQL Server compare strings with different case rules.</summary>
-    private async Task<string?> FindActiveNameAsync(string name, CancellationToken cancellationToken)
+    private async Task<string?> FindActiveNameAsync(string name, CancellationToken cancellationToken, Guid? except = null)
     {
-        var names = await db.Templates.AsNoTracking().Where(t => !t.IsArchived).Select(t => t.Name).ToListAsync(cancellationToken);
-        return names.FirstOrDefault(n => string.Equals(n.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        var names = await db.Templates.AsNoTracking().Where(t => !t.IsArchived && t.Id != except).Select(t => t.Name).ToListAsync(cancellationToken);
+        return names.FirstOrDefault(n => string.Equals(n.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
     private static string StaleMessage(int currentVersion) =>

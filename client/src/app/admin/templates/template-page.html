@@ -1,0 +1,145 @@
+<section class="screen tmpl" aria-labelledby="t-title">
+  <nav aria-label="Breadcrumb">
+    <p class="eyebrow"><a routerLink="/admin">Administration</a> › <a routerLink="/admin/templates">Templates</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+  </nav>
+
+  @if (failure(); as failure) {
+    <div class="reg">
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h1 class="page-title" id="t-title" tabindex="-1" data-focus>{{ missing() ? 'This template doesn’t exist' : 'The template didn’t load' }}</h1>
+          <p>{{ missing() ? 'It may have been discarded before it was ever published.' : failure }}</p>
+          <div class="actions">
+            @if (missing()) {
+              <a class="btn btn--primary" routerLink="/admin/templates"><app-icon name="template" />Go to Templates</a>
+            } @else {
+              <button class="btn" type="button" (click)="reload()"><app-icon name="retry" />Try again</button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  } @else if (loaded() && editor(); as e) {
+    @if (published(); as p) {
+      <app-published-notice [published]="p" [template]="e.template" [canStart]="!e.draft && !e.template.isArchived" (start)="startAfterPublish()" />
+    }
+    <app-template-head [editor]="e" [view]="current()" [filled]="!!published()" (viewChange)="setView($event)" (rename)="renaming.set(true)" />
+
+    <app-draft-notices [showProblems]="showProblems()" (reload)="reload()" />
+
+    <div id="view" role="tabpanel" [attr.aria-labelledby]="'tab-' + current()">
+      @switch (current()) {
+        @case ('fields') {
+          <div class="tedit">
+            <div class="tstruct">
+              <div class="tintro">
+                <p>{{ editable() ? 'Sections and fields in the order the edit page shows them. Choose a field to change it.' : 'Version ' + e.template.currentVersion + ', as records made with it show it.' }}</p>
+                @if (e.base && editable()) {
+                  <span class="tlegend" aria-hidden="true">
+                    <span><span class="addmark">New</span>in this draft</span>
+                    <span><span class="edited">Changed</span></span>
+                    <span><span class="coretag"><app-icon name="lock" />Core</span>every template has it</span>
+                  </span>
+                }
+              </div>
+              @for (s of store.model().sections; track s.key; let i = $index, isFirst = $first, isLast = $last) {
+                <app-template-section
+                  [section]="s"
+                  [number]="number(i)"
+                  [first]="isFirst"
+                  [last]="isLast"
+                  [base]="e.base"
+                  [published]="e.publishedFields"
+                  [gone]="goneIn(s.key)"
+                  [editable]="editable()"
+                  [selected]="selected()"
+                  [dragging]="dragging()"
+                  [problems]="store.problems()"
+                  [panel]="narrow() ? panel : null"
+                  (move)="moveSection(s.key, $event)"
+                  (addField)="adding.set({ section: s.key, retyping: null })"
+                  (rename)="renameSection(s.key, $event)"
+                  (remove)="removeSection(s.key)"
+                  (choose)="choose($event)"
+                  (moveField)="moveField($event.id, $event.by)"
+                  (grab)="grab($event.id, $event.event)"
+                  (putBack)="putBack($event)"
+                />
+              }
+              @if (editable()) {
+                <button class="addfield" type="button" (click)="addSection()"><app-icon name="plus" />Add section</button>
+              }
+            </div>
+            <aside class="tedit__side" aria-label="Field settings">
+              @if (!narrow()) {
+                <ng-container *ngTemplateOutlet="panel" />
+              }
+            </aside>
+          </div>
+        }
+        @case ('preview') {
+          <app-template-preview [model]="store.model()" [base]="e.base" [name]="e.template.name" [next]="next()" [selected]="chosen()?.field.key ?? null" />
+        }
+        @case ('records') {
+          <app-template-records [template]="e.template" />
+        }
+      }
+    </div>
+
+    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+    <app-draft-bar [starting]="starting()" (discard)="discarding.set(true)" (review)="review()" (showProblems)="problems()" (edit)="edit()" />
+
+    <ng-template #panel>
+      @if (chosen(); as c) {
+        <app-field-panel
+          id="fpanel"
+          [field]="c.field"
+          [section]="c.section"
+          [sections]="store.model().sections"
+          [base]="e.base"
+          [published]="e.publishedFields"
+          [next]="next()"
+          [problems]="fieldProblems()"
+          [labelKey]="labelKey()"
+          [takenKey]="takenKey()"
+          [class.is-locked]="!editable()"
+          [attr.inert]="editable() ? null : ''"
+          (edit)="changeField(c.field.id, $event)"
+          (moveTo)="moveTo(c.field.id, $event)"
+          (retype)="adding.set({ section: c.section.key, retyping: c.field })"
+          (remove)="removeField(c.field.id)"
+          (dismiss)="closePanel()"
+        >
+          <app-type-settings [field]="c.field" [before]="before()" [published]="isFixed()" [problems]="fieldProblems()" (changed)="changeField(c.field.id, { settings: $event })" />
+          <app-field-preview [field]="c.field" />
+        </app-field-panel>
+      } @else if (!narrow()) {
+        <app-no-field-panel id="fpanel" [name]="e.template.name" [unpublished]="e.template.currentVersion === 0" />
+      }
+    </ng-template>
+
+    @if (adding(); as a) {
+      <app-field-dialog
+        [model]="store.model()"
+        [section]="a.section"
+        [published]="e.publishedFields"
+        [next]="next()"
+        [retyping]="a.retyping"
+        (added)="add($event)"
+        (retyped)="retype(a.retyping!.id, $event.type, $event.settings)"
+        (closed)="adding.set(null)"
+      />
+    }
+    @if (renaming()) {
+      <app-details-dialog [template]="e.template" (saved)="store.retitle($event)" (closed)="renaming.set(false)" />
+    }
+    @if (discarding()) {
+      <app-discard-dialog (discarded)="discarded()" (closed)="discarding.set(false)" />
+    }
+    <app-draft-leave-dialog />
+  } @else {
+    <p class="muted" role="status">Loading the template…</p>
+  }
+</section>

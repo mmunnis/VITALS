@@ -11,7 +11,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export type DashboardPanelKey = 'dashboard.expiring' | 'dashboard.review' | 'dashboard.incomplete' | 'dashboard.recent';
 
 /** The lists whose page size is remembered, by their key in `pageSizes`. */
-export type ListKey = 'systems' | 'knowledge' | 'search' | 'reminders.log' | 'users' | DashboardPanelKey;
+export type ListKey = 'systems' | 'knowledge' | 'search' | 'reminders.log' | 'users' | 'templates.records' | DashboardPanelKey;
 
 /** A user's preferences as the API stores them: `theme`, `pageSizes` and any key a later client adds. */
 export type Preferences = Record<string, unknown>;

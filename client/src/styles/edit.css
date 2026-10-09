@@ -32,6 +32,7 @@
 .field > legend { padding: 0; margin-bottom: var(--s-1); float: left; width: 100%; }
 .field > legend + * { clear: both; }
 .field.is-local { border-left: var(--line-2) dashed var(--c-link); padding-left: var(--s-3); }
+.field.is-previewed { outline: var(--line-2) solid var(--c-amber-line); outline-offset: var(--s-2); border-radius: var(--r-1); }
 .flabel { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
 .req { color: var(--c-red); font-family: var(--f-body); font-weight: 700; }
 .input { min-width: 0; }

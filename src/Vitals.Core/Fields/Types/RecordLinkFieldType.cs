@@ -3,12 +3,27 @@ using Vitals.Core.Export;
 
 namespace Vitals.Core.Fields.Types;
 
+public sealed class RecordLinkSettings
+{
+    /// <summary>
+    /// The link types (lookup codes) the field allows, or null for any. The edit page offers only these, and a value with
+    /// another link type is an error (kept, and the edit page asks for another).
+    /// </summary>
+    public IReadOnlyList<string>? LinkTypes { get; init; }
+}
+
 /// <summary>
 /// Value: { id, recordId, linkType }. A one-way reference inside a record's own content.
 /// System-to-system relationships shown on both records use the RecordLinks table instead.
 /// </summary>
-public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
+public sealed class RecordLinkFieldType : FieldTypeBase<RecordLinkSettings>
 {
+    /// <summary>The longest list of allowed link types a field may have.</summary>
+    public const int MaxLinkTypes = 50;
+
+    /// <summary>The longest lookup code (the LookupValues table's Code column).</summary>
+    public const int MaxCodeLength = 100;
+
     private static readonly string[] Strings = ["recordId", "linkType"];
 
     public override string Key => "recordLink";
@@ -62,9 +77,51 @@ public sealed class RecordLinkFieldType : FieldTypeBase<NoSettings>
             yield return Error(path.Property("recordId"), "The linked system or component no longer exists.");
         }
 
-        if (JsonRead.String(link["linkType"]) is { } linkType && !context.IsKnownLinkType(linkType))
+        if (JsonRead.String(link["linkType"]) is { } linkType)
         {
-            yield return Error(path.Property("linkType"), $"{linkType} is not a known link type.");
+            if (!context.IsKnownLinkType(linkType))
+            {
+                yield return Error(path.Property("linkType"), $"{linkType} is not a known link type.");
+            }
+            else if (SettingsOf(definition).LinkTypes is { } allowed && !allowed.Contains(linkType, StringComparer.OrdinalIgnoreCase))
+            {
+                yield return Error(path.Property("linkType"), "This field doesn’t allow this link type. Choose one it allows.");
+            }
+        }
+    }
+
+    protected override IEnumerable<FieldError> ValidateParsedSettings(RecordLinkSettings settings, FieldPath path)
+    {
+        if (settings.LinkTypes is not { } linkTypes)
+        {
+            yield break;
+        }
+
+        var listPath = path.Property("linkTypes");
+        if (linkTypes.Count == 0)
+        {
+            yield return Error(listPath, "Allow at least one link type, or leave the setting out to allow them all.");
+            yield break;
+        }
+
+        if (linkTypes.Count > MaxLinkTypes)
+        {
+            yield return Error(listPath, $"Allow at most {MaxLinkTypes} link types.");
+            yield break;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < linkTypes.Count; i++)
+        {
+            var code = linkTypes[i];
+            if (string.IsNullOrWhiteSpace(code) || code.Length > MaxCodeLength)
+            {
+                yield return Error(listPath.Index(i), "Choose a link type from the Link types list.");
+            }
+            else if (!seen.Add(code))
+            {
+                yield return Error(listPath.Index(i), "This link type is listed twice.");
+            }
         }
     }
 

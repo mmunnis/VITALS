@@ -1,0 +1,104 @@
+<section class="screen" aria-labelledby="t-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="t-title" tabindex="-1" data-focus>Templates</h1>
+      <p class="page-sub">The sections and fields each kind of record starts with. Changes go into a draft that only Administrators see; publishing it makes the next version.</p>
+    </div>
+    <div class="actions"><button class="btn btn--primary" type="button" (click)="creating.set(true)"><app-icon name="plus" />New template</button></div>
+  </div>
+
+  <section class="reg treg" aria-labelledby="reg-title">
+    <div class="reg__strip" aria-hidden="true"><span>VITALS · Templates register</span><span>A record keeps the version it was made with until its editor accepts an update</span><span>{{ active() }} active · {{ archived() }} archived</span></div>
+    <h2 class="sr-only" id="reg-title">Templates</h2>
+    @if (failure(); as failure) {
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body" role="alert">
+          <h3>The templates didn’t load</h3>
+          <p>{{ failure }}</p>
+          <div class="actions"><button class="btn" type="button" (click)="register.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    } @else if (register.hasValue()) {
+      <div class="reg__status">
+        <p>
+          <strong>{{ active() }} {{ active() === 1 ? 'template' : 'templates' }}</strong>
+          @if (drafts() > 0) {
+            · {{ drafts() }} with a draft open
+          }
+          @if (showArchived() && archived() > 0) {
+            · {{ archived() }} archived shown
+          }
+        </p>
+        <button class="switch" type="button" role="switch" [attr.aria-checked]="showArchived()" (click)="showArchived.set(!showArchived())"><span class="switch__track" aria-hidden="true"></span><span>Show archived ({{ archived() }})</span></button>
+      </div>
+      <table class="rtab ttab">
+        <caption class="sr-only">Templates, systems first, then components</caption>
+        <colgroup><col class="c-cls" /><col /><col class="c-ver" /><col class="c-recs" /><col class="c-act" /></colgroup>
+        <thead>
+          <tr><th scope="col" class="th-cls">Code</th><th scope="col">Template</th><th scope="col">Version</th><th scope="col">Records by version</th><th scope="col"><span class="sr-only">Archive or restore</span></th></tr>
+        </thead>
+        @for (group of groups(); track group.kind) {
+          <tbody>
+            <tr class="grp"><th scope="colgroup" colspan="5">{{ group.title }} <span>{{ group.rows.length }} · {{ group.note }}</span></th></tr>
+            @for (row of group.rows; track row.item.id) {
+              @let t = row.item;
+              <tr class="rrow" [class.is-off]="t.isArchived">
+                <th scope="row" class="spine" [class.hatch]="t.isArchived" [class.spine--new]="t.currentVersion === 0">
+                  <span class="spine__code" aria-hidden="true">{{ row.code }}</span><span class="sr-only">{{ t.name }}</span>
+                </th>
+                <td class="col-name tname">
+                  <span class="rrow__name"><a [routerLink]="['/admin/templates', t.id]">{{ t.name }}</a></span>
+                  @if (row.archived; as archived) {
+                    <span class="archtag">{{ archived }}</span>
+                  }
+                  <span class="tdesc">{{ t.description || 'No description yet' }}</span>
+                </td>
+                <td class="col-ver" data-label="Version">
+                  <div class="tver">
+                    <app-rev-pair [current]="t.currentVersion" [draft]="row.draft" size="sm" />
+                    <span class="tver__sub">{{ row.published }}</span>
+                    @if (row.draftBy; as d) {
+                      <span class="draft">Draft</span>
+                      <span class="tver__sub">By <b>{{ d.by }}</b>, {{ d.when }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="col-recs" data-label="Records by version">
+                  @if (row.versions.tags.length === 0) {
+                    <span class="tnone">{{ row.versions.note }}</span>
+                  } @else {
+                    <div class="vtags">
+                      @for (tag of row.versions.tags; track tag.version) {
+                        <a class="stag vtag" [class.vtag--old]="tag.old" [routerLink]="['/admin/templates', t.id]" [queryParams]="{ view: 'records' }" [attr.aria-label]="tag.label"><span>v{{ tag.version }}</span><span>{{ tag.count }}</span></a>
+                      }
+                      <span class="vtags__note">{{ row.versions.note }}</span>
+                    </div>
+                  }
+                </td>
+                <td class="t-act">
+                  @if (t.isArchived) {
+                    <button class="btn btn--sm" type="button" (click)="archiving.set(t)"><app-icon name="retry" size="xs" />Restore…</button>
+                  } @else if (t.currentVersion > 0) {
+                    <button class="btn btn--sm btn--quiet" type="button" [attr.aria-label]="'Archive ' + t.name + '…'" (click)="archiving.set(t)"><app-icon name="archive" size="xs" />Archive…</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+      <div class="reg__foot"><span>Archived templates aren’t offered for new records. Records that use one keep working.</span><span>Every publish, archive and restore goes in the audit log</span></div>
+    } @else {
+      <p class="muted treg__loading" role="status">Loading the templates…</p>
+    }
+  </section>
+</section>
+
+@if (creating()) {
+  <app-new-template-dialog (created)="created($event)" (closed)="creating.set(false)" />
+}
+@if (archiving(); as template) {
+  <app-archive-template-dialog [template]="template" (done)="changed($event)" (closed)="archiving.set(null)" />
+}

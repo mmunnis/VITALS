@@ -169,22 +169,103 @@ public class TemplateEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
     }
 
     [Fact]
-    public async Task A_template_in_use_cannot_be_archived_and_an_unused_one_can()
+    public async Task A_template_in_use_can_be_archived_and_its_records_keep_working()
     {
         await factory.ReferenceDataAsync();
         var admin = await ApiSession.AdminAsync(factory);
         var used = await CreateAsync(admin);
-        await admin.CreateSystemAsync(used.Id());
-        var unused = await CreateAsync(admin);
+        var system = await admin.CreateSystemAsync(used.Id());
 
-        var inUse = await admin.Client.DeleteAsync($"/api/v1/templates/{used.Id()}");
-        var archived = await admin.Client.DeleteAsync($"/api/v1/templates/{unused.Id()}");
+        var archived = await admin.Client.DeleteAsync($"/api/v1/templates/{used.Id()}");
+        var saved = await admin.Client.PutAsJsonAsync($"/api/v1/systems/{system.Id()}", RecordApi.UpdateOf(system));
+        var created = await admin.Client.PostAsJsonAsync("/api/v1/systems", RecordApi.NewSystem(used.Id()));
 
-        Assert.Equal("This template is used by 1 record, so it can't be archived.", await inUse.ProblemTitleAsync(HttpStatusCode.Conflict));
         Assert.Equal(HttpStatusCode.OK, archived.StatusCode);
         Assert.True((await archived.JsonAsync())["isArchived"]!.GetValue<bool>());
-        Assert.DoesNotContain((await admin.Client.GetFromJsonAsync<JsonArray>("/api/v1/templates"))!, t => t!.Id() == unused.Id());
-        Assert.Contains((await admin.Client.GetFromJsonAsync<JsonArray>("/api/v1/templates?includeArchived=true"))!, t => t!.Id() == unused.Id());
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal("This template is archived. Choose another template.", await created.ProblemTitleAsync(HttpStatusCode.Conflict));
+        Assert.DoesNotContain((await admin.Client.GetFromJsonAsync<JsonArray>("/api/v1/templates"))!, t => t!.Id() == used.Id());
+        Assert.Contains((await admin.Client.GetFromJsonAsync<JsonArray>("/api/v1/templates?includeArchived=true"))!, t => t!.Id() == used.Id());
+    }
+
+    [Fact]
+    public async Task The_register_shows_each_template_with_its_records_by_version_and_archived_ones_on_request()
+    {
+        await factory.ReferenceDataAsync();
+        var admin = await ApiSession.AdminAsync(factory);
+        var template = await CreateAsync(admin);
+        await admin.CreateSystemAsync(template.Id());
+        var archived = await CreateAsync(admin);
+        await admin.Client.DeleteAsync($"/api/v1/templates/{archived.Id()}");
+
+        var register = await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/templates/register");
+        var all = await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/templates/register?includeArchived=true");
+
+        var item = register!["items"]!.AsArray().Single(t => t!.Id() == template.Id())!;
+        Assert.Equal(1, item["currentVersion"]!.GetValue<int>());
+        Assert.Equal("Administrator", item["publishedBy"]!.GetValue<string>());
+        Assert.Equal("""[{"version":1,"records":1}]""", item["records"]!.ToJsonString());
+        Assert.DoesNotContain(register["items"]!.AsArray(), t => t!.Id() == archived.Id());
+        var shown = all!["items"]!.AsArray().Single(t => t!.Id() == archived.Id())!;
+        Assert.True(shown["isArchived"]!.GetValue<bool>());
+        Assert.Equal("Administrator", shown["archivedBy"]!.GetValue<string>());
+        Assert.True(all["archived"]!.GetValue<int>() >= 1);
+    }
+
+    [Fact]
+    public async Task The_records_view_lists_the_records_on_older_versions()
+    {
+        await factory.ReferenceDataAsync();
+        var admin = await ApiSession.AdminAsync(factory);
+        var template = await CreateAsync(admin);
+        var older = await admin.CreateSystemAsync(template.Id(), RecordApi.UniqueName("Courtroom Recording"));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{template.Id()}", UpdateOf(template))).StatusCode);
+        var current = await admin.CreateSystemAsync(template.Id(), RecordApi.UniqueName("Harbor HR"));
+
+        var all = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{template.Id()}/records");
+        var behind = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{template.Id()}/records?olderThan=2&pageSize=10");
+        var invalid = await (await admin.Client.GetAsync($"/api/v1/templates/{template.Id()}/records?pageSize=0")).ErrorsAsync();
+
+        Assert.Equal([older.Id(), current.Id()], all!["items"]!.AsArray().Select(r => r!.Id()));
+        Assert.Equal((2, 2, 1, 2), (all["total"]!.GetValue<int>(), all["allRecords"]!.GetValue<int>(), all["onOlderVersions"]!.GetValue<int>(), all["currentVersion"]!.GetValue<int>()));
+        var row = Assert.Single(behind!["items"]!.AsArray())!;
+        Assert.Equal((older.Id(), "system", 1, "A"), (row.Id(), row["kind"]!.GetValue<string>(), row["templateVersion"]!.GetValue<int>(), row["classCode"]!.GetValue<string>()));
+        Assert.Equal(10, behind["pageSize"]!.GetValue<int>());
+        Assert.Equal(["pageSize"], invalid.Keys);
+    }
+
+    [Fact]
+    public async Task A_name_and_description_change_at_once_and_an_archived_template_is_restored()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var template = await CreateAsync(admin);
+        var other = await CreateAsync(admin);
+        var name = RecordApi.UniqueName("Cloud Service");
+
+        var changed = await admin.Client.PutAsJsonAsync($"/api/v1/templates/{template.Id()}/details", new { name, description = "Bought as a service." });
+        var taken = await admin.Client.PutAsJsonAsync($"/api/v1/templates/{other.Id()}/details", new { name = name.ToUpperInvariant() });
+        await admin.Client.DeleteAsync($"/api/v1/templates/{template.Id()}");
+        var whileArchived = await admin.Client.PutAsJsonAsync($"/api/v1/templates/{template.Id()}/details", new { name });
+        var restored = await admin.Client.PostAsync($"/api/v1/templates/{template.Id()}/restore", null);
+
+        var body = await changed.JsonAsync();
+        Assert.Equal((name, "Bought as a service.", 1), (body["name"]!.GetValue<string>(), body["description"]!.GetValue<string>(), body["currentVersion"]!.GetValue<int>()));
+        Assert.Equal([$"An active template is already called {name}. Choose another name."], (await taken.ErrorsAsync())["name"]);
+        Assert.Equal("This template is archived. Restore it before changing it.", await whileArchived.ProblemTitleAsync(HttpStatusCode.Conflict));
+        Assert.False((await restored.JsonAsync())["isArchived"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Only_administrators_see_the_register_and_the_records_view()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var template = await CreateAsync(admin);
+        var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.GetAsync("/api/v1/templates/register")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.GetAsync($"/api/v1/templates/{template.Id()}/records")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PutAsJsonAsync($"/api/v1/templates/{template.Id()}/details", new { name = "Mine" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsync($"/api/v1/templates/{template.Id()}/restore", null)).StatusCode);
     }
 
     [Fact]
