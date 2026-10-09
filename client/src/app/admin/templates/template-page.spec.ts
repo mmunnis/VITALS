@@ -285,4 +285,200 @@ describe('TemplatePage', () => {
     await settle(fixture);
     expect(words(fixture.nativeElement.querySelector('h1'))).toBe('This template doesn’t exist');
   });
+
+  describe('a field’s settings', () => {
+    async function chosen(key: string, editor?: TemplateEditor) {
+      const rendered = await render(editor);
+      rendered.page.querySelector<HTMLButtonElement>(`[data-id="${key}"] .frow__btn`)!.click();
+      await settle(rendered.fixture);
+      return { ...rendered, panel: rendered.page.querySelector<HTMLElement>('app-field-panel')! };
+    }
+
+    function type(panel: HTMLElement, selector: string, value: string): void {
+      const box = panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+      box.value = value;
+      box.dispatchEvent(new Event('input'));
+    }
+
+    it('opens a published field’s settings with its key and type fixed', async () => {
+      const { page, panel } = await chosen('f:escalationNotes');
+
+      expect(words(panel.querySelector('.plate__strip'))).toBe('Field settings Vendor · 2 of 3');
+      expect(words(panel.querySelector('.fpanel__head'))).toBe('TXT Escalation path Text · in Vendor');
+      expect(document.activeElement?.id).toBe('fp-title');
+      expect(words(panel.querySelector('#p-label-was'))).toBe('Was “Escalation notes” in v3. Records show the new label once they take the update.');
+      expect(words(panel.querySelector('.pair'))).toBe('Key escalationNotes Type TXT Text');
+      expect(words(panel.querySelector('.keylock'))).toBe('Both fixed since version 1 published this field: records store their values under the key. To change the type, remove the field and add a new one.');
+      expect(words(panel.querySelector('.fpanel__foot'))).toBe('Records keep its values as fields of their own. Remove field');
+      expect(page.querySelector('[data-id="f:escalationNotes"]')!.classList.contains('is-sel')).toBe(true);
+    });
+
+    it('says why a core field stays, and keeps its section', async () => {
+      const { panel } = await chosen('f:environments');
+
+      expect(words(panel.querySelector('.coreline'))).toBe(
+        'A core field. Every template has it, so search, the on-call summary and the dashboard can rely on it. You can relabel it and change its help and which columns its servers show; it can’t be removed, retyped or moved out of Environments.',
+      );
+      expect(panel.querySelector('#p-section')).toBeNull();
+      expect(words(panel.querySelector('.fpanel__foot'))).toBe('Core fields can’t be removed.');
+    });
+
+    it('keeps a core field’s key when it is relabelled, even before anything is published', async () => {
+      const { fixture, panel } = await chosen('f:longDescription', { ...editorOf(), publishedFields: [] });
+      type(panel, '#p-label', 'Overview text');
+      await settle(fixture);
+
+      const body = await saves(fixture);
+      expect(body.fields.find((f) => f.section === 'overview')).toMatchObject({ key: 'longDescription', label: 'Overview text' });
+    });
+
+    it('won’t review while a new field has a key another field has, or a published version had', async () => {
+      const { fixture, page, panel } = await chosen('f:escalationContacts');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      type(panel, '#p-key', 'licenseNotes');
+      await settle(fixture);
+      await saves(fixture);
+
+      page.querySelector<HTMLButtonElement>('app-draft-bar .btn--primary')!.click();
+      await settle(fixture);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(show).toHaveBeenCalledWith('Escalation contacts’s key is taken. Choose another before publishing.');
+      expect(document.activeElement?.id).toBe('p-key');
+    });
+
+    it('lets a new field’s key follow its label until it is typed, and saves the change', async () => {
+      const { fixture, page, panel } = await chosen('f:escalationContacts');
+      expect(words(panel.querySelector('.affix__end'))).toBe('From the label');
+
+      type(panel, '#p-label', 'Account team');
+      await settle(fixture);
+      expect(panel.querySelector<HTMLInputElement>('#p-key')!.value).toBe('accountTeam');
+      expect(words(page.querySelector('[data-id="f:escalationContacts"] .frow__label'))).toBe('Account team');
+
+      type(panel, '#p-key', 'vendorName');
+      await settle(fixture);
+      expect(words(panel.querySelector('.affix__end'))).toBe('Edited');
+      expect(words(panel.querySelector('#p-key-err'))).toBe('Another field has this key, or a published version had it. Choose another.');
+      panel.querySelector<HTMLButtonElement>('#p-key-h .linkbtn')!.click();
+      await settle(fixture);
+      expect(panel.querySelector<HTMLInputElement>('#p-key')!.value).toBe('accountTeam');
+
+      type(panel, '#p-help', 'Who to call at the vendor.');
+      panel.querySelector<HTMLInputElement>('#p-req')!.click();
+      await settle(fixture);
+      const body = await saves(fixture);
+      expect(body.fields.find((f) => f.key === 'accountTeam')).toMatchObject({ label: 'Account team', help: 'Who to call at the vendor.', required: true });
+    });
+
+    it('moves a field to another section and shows the draft’s problems on its inputs', async () => {
+      const problems = [{ path: 'fields[4].label', message: 'Enter a label.' }];
+      const { fixture, page, panel } = await chosen('f:escalationNotes', editorOf({ problems }));
+      expect(words(panel.querySelector('#p-label-err'))).toBe('Enter a label.');
+      expect(panel.querySelector('#p-label')!.getAttribute('aria-invalid')).toBe('true');
+
+      const select = panel.querySelector<HTMLSelectElement>('#p-section')!;
+      select.value = 'license';
+      select.dispatchEvent(new Event('change'));
+      await settle(fixture);
+
+      expect(rows(page, 'license').map((r) => r.split(' ,')[0])).toEqual(['License count Number', 'Escalation path Text']);
+      expect(show).toHaveBeenCalledWith('Escalation path moved to the end of License and contract.');
+      await saves(fixture);
+    });
+
+    it('removes a published field into a hatched row, and a new one altogether', async () => {
+      const { fixture, page, panel } = await chosen('f:vendorName');
+      panel.querySelector<HTMLButtonElement>('.fpanel__foot .btn--danger')!.click();
+      await settle(fixture);
+
+      expect(show).toHaveBeenCalledWith('Vendor name will be removed when you publish. Records keep their values.');
+      expect(words(page.querySelector('#sec-vendor app-gone-row .gone__label'))).toBe('Vendor name');
+      expect(page.querySelector('[data-id="f:escalationNotes"]')!.classList.contains('is-sel')).toBe(true);
+
+      page.querySelector<HTMLButtonElement>('[data-id="f:escalationContacts"] .frow__btn')!.click();
+      await settle(fixture);
+      page.querySelector<HTMLButtonElement>('app-field-panel .fpanel__foot .btn--danger')!.click();
+      await settle(fixture);
+      expect(show).toHaveBeenCalledWith('Escalation contacts removed.');
+      expect(page.querySelectorAll('#sec-vendor app-gone-row')).toHaveLength(1);
+      await saves(fixture);
+    });
+  });
+
+  describe('Add field', () => {
+    it('adds a field of a chosen type to a section, its key from its label', async () => {
+      const { fixture, page } = await render();
+      page.querySelector<HTMLButtonElement>('#sec-vendor .addfield')!.click();
+      await settle(fixture);
+      const dialog = page.querySelector('app-field-dialog dialog')!;
+      expect(words(dialog.querySelector('h2'))).toBe('Add field to Vendor');
+      expect(words(dialog.querySelector('#af-lede'))).toBe('The field goes into the draft. Records get it when you publish version 4 and each record’s editor accepts the update.');
+      expect([...dialog.querySelectorAll('.type__name')].map((t) => words(t))).toEqual([
+        'Text', 'Rich text', 'Number', 'Date', 'Checkbox', 'Link', 'IP address', 'Host name', 'Contact', 'Server', 'Secret', 'Certificate', 'Attachment', 'List', 'Table', 'Link to a system', 'External reference',
+      ]);
+
+      [...dialog.querySelectorAll<HTMLButtonElement>('.type')].find((b) => words(b.querySelector('.type__name')) === 'List')!.click();
+      await settle(fixture);
+      dialog.querySelector<HTMLButtonElement>('[type=submit]')!.click();
+      await settle(fixture);
+      expect(words(dialog.querySelector('#af-label-err'))).toBe('Enter a label.');
+
+      const label = dialog.querySelector<HTMLInputElement>('#af-label')!;
+      label.value = 'Account team';
+      label.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      expect(dialog.querySelector<HTMLInputElement>('#af-key')!.value).toBe('accountTeam');
+      const key = dialog.querySelector<HTMLInputElement>('#af-key')!;
+      key.value = 'licenseNotes';
+      key.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      expect(words(dialog.querySelector('#af-key-err'))).toBe('Another field has this key, or a published version had it. Choose another.');
+      key.value = 'accountTeam';
+      key.dispatchEvent(new Event('input'));
+      dialog.querySelector<HTMLButtonElement>('[type=submit]')!.click();
+      await settle(fixture);
+      expect(words(dialog.querySelector('#af-item-err'))).toBe('Choose the type of item this list holds.');
+      const item = dialog.querySelector<HTMLSelectElement>('#af-item')!;
+      item.value = 'contact';
+      item.dispatchEvent(new Event('change'));
+      dialog.querySelector<HTMLButtonElement>('[type=submit]')!.click();
+      await settle(fixture);
+
+      expect(show).toHaveBeenCalledWith('Account team added to Vendor.');
+      expect(rows(page, 'vendor').at(-1)).toBe('Account team List of contacts , key accountTeam New');
+      expect(words(page.querySelector('app-field-panel h2'))).toBe('Account team');
+      const body = await saves(fixture);
+      expect(body.fields.find((f) => f.key === 'accountTeam')).toMatchObject({ section: 'vendor', type: 'list', settings: { itemType: 'contact' } });
+    });
+
+    it('adds a table with its columns, and changes a new field’s type', async () => {
+      const { fixture, page } = await render();
+      page.querySelector<HTMLButtonElement>('#sec-license .addfield')!.click();
+      await settle(fixture);
+      const dialog = page.querySelector('app-field-dialog dialog')!;
+      [...dialog.querySelectorAll<HTMLButtonElement>('.type')].find((b) => words(b.querySelector('.type__name')) === 'Table')!.click();
+      await settle(fixture);
+      const label = dialog.querySelector<HTMLInputElement>('#af-label')!;
+      label.value = 'License entitlements';
+      label.dispatchEvent(new Event('input'));
+      const column = dialog.querySelector<HTMLInputElement>('.cols input')!;
+      column.value = 'Module';
+      column.dispatchEvent(new Event('input'));
+      dialog.querySelector<HTMLButtonElement>('[type=submit]')!.click();
+      await settle(fixture);
+      const body = await saves(fixture);
+      expect(body.fields.find((f) => f.key === 'licenseEntitlements')).toMatchObject({ type: 'table', settings: { columns: [{ key: 'module', label: 'Module', type: 'text' }] } });
+
+      page.querySelector<HTMLButtonElement>('app-field-panel #p-type-l + .fixed + .help .linkbtn')!.click();
+      await settle(fixture);
+      const retype = page.querySelector('app-field-dialog dialog')!;
+      expect(words(retype.querySelector('h2'))).toBe('Choose another type for License entitlements');
+      [...retype.querySelectorAll<HTMLButtonElement>('.type')].find((b) => words(b.querySelector('.type__name')) === 'List')!.click();
+      await settle(fixture);
+
+      expect(show).toHaveBeenCalledWith('License entitlements is now a list.');
+      expect(rows(page, 'license').at(-1)).toBe('License entitlements List of contacts , key licenseEntitlements New');
+      await saves(fixture);
+    });
+  });
 });

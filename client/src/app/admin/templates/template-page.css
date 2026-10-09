@@ -5,8 +5,8 @@
 .tedit__side { align-self: stretch; min-width: 0; }
 .tedit__side:empty { display: none; }
 .tintro { display: flex; gap: var(--s-2) var(--s-5); flex-wrap: wrap; align-items: baseline; justify-content: space-between; font-size: var(--fs-sm); color: var(--c-steel); }
-.legend { display: inline-flex; gap: var(--s-3); flex-wrap: wrap; }
-.legend > span { display: inline-flex; align-items: center; gap: var(--s-1); }
+.tlegend { display: inline-flex; gap: var(--s-3); flex-wrap: wrap; }
+.tlegend > span { display: inline-flex; align-items: center; gap: var(--s-1); }
 .coretag { display: inline-flex; align-items: center; gap: var(--s-1); padding: 0 var(--s-1); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); color: var(--c-steel); font: 700 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
 .coretag .ico { width: var(--fs-2xs); height: var(--fs-2xs); }
 .addfield { width: 100%; }

@@ -1,0 +1,120 @@
+<dialog class="modal modal--lg" #dialog aria-labelledby="af-title" (close)="closed.emit()">
+  <form novalidate (submit)="add($event)">
+    <div class="modal__head">
+      <h2 id="af-title">{{ title() }}</h2>
+      <button class="btn btn--sm btn--icon btn--quiet" type="button" aria-label="Close" (click)="close()"><app-icon name="x" /></button>
+    </div>
+    <div class="modal__body">
+      @if (chosen(); as kind) {
+        <div class="chosen-type">
+          <span class="type__code" aria-hidden="true">{{ kind.code }}</span>
+          <p><strong>{{ kind.name }}</strong> · {{ kind.description }}</p>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <label class="flabel" for="af-label">Label <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+            <input class="input" id="af-label" autocomplete="off" maxlength="200" [value]="label()" (input)="label.set($any($event.target).value)" [attr.aria-invalid]="tried() && !label().trim() ? 'true' : null" [attr.aria-describedby]="tried() && !label().trim() ? 'af-label-err' : null" />
+            @if (tried() && !label().trim()) {
+              <p class="ferror" id="af-label-err"><app-icon name="alert" size="xs" /><span>Enter a label.</span></p>
+            }
+          </div>
+          <div class="field keyfield">
+            <label class="flabel" for="af-key">Key</label>
+            <span class="affix">
+              <input class="input" id="af-key" spellcheck="false" autocomplete="off" maxlength="64" [attr.aria-describedby]="keyTaken() ? 'af-key-err af-key-h' : 'af-key-h'" [attr.aria-invalid]="keyTaken() ? 'true' : null" [value]="shownKey()" (input)="typedKey($event)" />
+              <span class="affix__end">
+                @if (keyTyped()) {
+                  Edited
+                } @else {
+                  <app-icon name="check" size="xs" />From the label
+                }
+              </span>
+            </span>
+            @if (keyTaken()) {
+              <p class="ferror" id="af-key-err"><app-icon name="alert" size="xs" /><span>Another field has this key, or a published version had it. Choose another.</span></p>
+            }
+            <p class="help" id="af-key-h">Fixed once version {{ next() }} is published.</p>
+          </div>
+          <div class="field">
+            <label class="flabel" for="af-section">Section</label>
+            <span class="select select--block">
+              <select id="af-section" (change)="into.set($any($event.target).value)">
+                @for (s of model().sections; track s.key) {
+                  <option [value]="s.key" [selected]="s.key === into()">{{ s.title || 'Untitled section' }}</option>
+                }
+              </select>
+              <app-icon name="down" size="xs" />
+            </span>
+          </div>
+          @if (kind.key === 'list') {
+            <div class="field">
+              <label class="flabel" for="af-item">Each item is <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+              <span class="select select--block">
+                <select id="af-item" (change)="item.set($any($event.target).value)" [attr.aria-invalid]="tried() && !item() ? 'true' : null" [attr.aria-describedby]="tried() && !item() ? 'af-item-err' : null">
+                  <option value="">Choose a type</option>
+                  @for (k of itemKinds; track k.key) {
+                    <option [value]="k.key" [selected]="k.key === item()">{{ k.name }}</option>
+                  }
+                </select>
+                <app-icon name="down" size="xs" />
+              </span>
+              @if (tried() && !item()) {
+                <p class="ferror" id="af-item-err"><app-icon name="alert" size="xs" /><span>Choose the type of item this list holds.</span></p>
+              }
+            </div>
+          } @else {
+            <div></div>
+          }
+          @if (kind.key === 'table') {
+            <fieldset class="field span-2">
+              <legend class="flabel">Columns</legend>
+              <ol class="cols">
+                @for (c of columns(); track $index; let i = $index) {
+                  <li>
+                    <input class="input" autocomplete="off" [attr.aria-label]="'Column ' + (i + 1) + ', label'" [value]="c.label" (input)="setColumn(i, { label: $any($event.target).value })" />
+                    <span class="select select--block">
+                      <select [attr.aria-label]="'Column ' + (i + 1) + ', type'" (change)="setColumn(i, { type: $any($event.target).value })">
+                        @for (k of columnKinds; track k.key) {
+                          <option [value]="k.key" [selected]="k.key === c.type">{{ k.name }}</option>
+                        }
+                      </select>
+                      <app-icon name="down" size="xs" />
+                    </span>
+                    <button class="btn btn--icon btn--quiet" type="button" [attr.aria-label]="'Remove column ' + (i + 1)" (click)="removeColumn(i)"><app-icon name="x" /></button>
+                  </li>
+                }
+              </ol>
+              <div><button class="btn btn--sm" type="button" (click)="addColumn()"><app-icon name="plus" size="xs" />Add column</button></div>
+            </fieldset>
+          }
+          <div class="field span-2">
+            <label class="flabel" for="af-help">Help text <small>Optional</small></label>
+            <input class="input" id="af-help" autocomplete="off" aria-describedby="af-help-h" [value]="help()" (input)="help.set($any($event.target).value)" />
+            <p class="help" id="af-help-h">Shown under the field on the edit page. Required, pinned and the type’s other settings are in the field’s settings once it’s added.</p>
+          </div>
+        </div>
+      } @else {
+        <p class="help" id="af-lede">
+          {{ retyping() ? 'It isn’t published yet, so its type can still change. Its label, key and help stay.' : 'The field goes into the draft. Records get it when you publish version ' + next() + ' and each record’s editor accepts the update.' }}
+        </p>
+        <div class="types">
+          @for (k of kinds; track k.key) {
+            <button class="type" type="button" (click)="choose(k.key)">
+              <span class="type__code" aria-hidden="true">{{ k.code }}</span>
+              <span><span class="type__name">{{ k.name }}</span><span class="type__desc">{{ k.description }}</span></span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <div class="modal__foot">
+      @if (chosen()) {
+        <button class="btn" type="button" (click)="back()"><app-icon name="chevl" />Other type</button>
+      }
+      <button class="btn" type="button" (click)="close()">Cancel</button>
+      @if (chosen()) {
+        <button class="btn btn--primary" type="submit"><app-icon name="plus" />Add field</button>
+      }
+    </div>
+  </form>
+</dialog>

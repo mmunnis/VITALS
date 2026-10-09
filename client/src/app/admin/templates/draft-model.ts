@@ -207,6 +207,14 @@ export function publishedField(published: readonly PublishedField[], key: string
   return published.find((p) => p.key === key) ?? null;
 }
 
+/**
+ * The published field a draft's field is, if it is one: its key and type are then fixed. A field the draft added is
+ * never one, whatever key it is given (its editor id isn't the key's).
+ */
+export function fixedField(field: DraftField, published: readonly PublishedField[]): PublishedField | null {
+  return field.id === `f:${field.key}` ? publishedField(published, field.key) : null;
+}
+
 /** A base version's field, by key. */
 export function baseField(base: TemplateDefinition | null, key: string): FieldDefinition | null {
   return base?.fields.find((f) => f.key === key) ?? null;

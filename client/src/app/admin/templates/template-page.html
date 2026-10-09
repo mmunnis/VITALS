@@ -33,7 +33,7 @@
               <div class="tintro">
                 <p>{{ editable() ? 'Sections and fields in the order the edit page shows them. Choose a field to change it.' : 'Version ' + e.template.currentVersion + ', as records made with it show it.' }}</p>
                 @if (e.base && editable()) {
-                  <span class="legend" aria-hidden="true">
+                  <span class="tlegend" aria-hidden="true">
                     <span><span class="addmark">New</span>in this draft</span>
                     <span><span class="edited">Changed</span></span>
                     <span><span class="coretag"><app-icon name="lock" />Core</span>every template has it</span>
@@ -53,7 +53,9 @@
                   [selected]="selected()"
                   [dragging]="dragging()"
                   [problems]="store.problems()"
+                  [panel]="narrow() ? panel : null"
                   (move)="moveSection(s.key, $event)"
+                  (addField)="adding.set({ section: s.key, retyping: null })"
                   (rename)="renameSection(s.key, $event)"
                   (remove)="removeSection(s.key)"
                   (choose)="choose($event)"
@@ -66,7 +68,11 @@
                 <button class="addfield" type="button" (click)="addSection()"><app-icon name="plus" />Add section</button>
               }
             </div>
-            <aside class="tedit__side" aria-label="Field settings"></aside>
+            <aside class="tedit__side" aria-label="Field settings">
+              @if (!narrow()) {
+                <ng-container *ngTemplateOutlet="panel" />
+              }
+            </aside>
           </div>
         }
         @case ('preview') {
@@ -82,6 +88,44 @@
 
     <app-draft-bar [starting]="starting()" (discard)="discarding.set(true)" (review)="review()" (showProblems)="problems()" (edit)="edit()" />
 
+    <ng-template #panel>
+      @if (chosen(); as c) {
+        <app-field-panel
+          id="fpanel"
+          [field]="c.field"
+          [section]="c.section"
+          [sections]="store.model().sections"
+          [base]="e.base"
+          [published]="e.publishedFields"
+          [next]="next()"
+          [problems]="fieldProblems()"
+          [labelKey]="labelKey()"
+          [takenKey]="takenKey()"
+          [class.is-locked]="!editable()"
+          [attr.inert]="editable() ? null : ''"
+          (edit)="changeField(c.field.id, $event)"
+          (moveTo)="moveTo(c.field.id, $event)"
+          (retype)="adding.set({ section: c.section.key, retyping: c.field })"
+          (remove)="removeField(c.field.id)"
+          (dismiss)="closePanel()"
+        />
+      } @else if (!narrow()) {
+        <app-no-field-panel id="fpanel" [name]="e.template.name" [unpublished]="e.template.currentVersion === 0" />
+      }
+    </ng-template>
+
+    @if (adding(); as a) {
+      <app-field-dialog
+        [model]="store.model()"
+        [section]="a.section"
+        [published]="e.publishedFields"
+        [next]="next()"
+        [retyping]="a.retyping"
+        (added)="add($event)"
+        (retyped)="retype(a.retyping!.id, $event.type, $event.settings)"
+        (closed)="adding.set(null)"
+      />
+    }
     @if (renaming()) {
       <app-details-dialog [template]="e.template" (saved)="store.retitle($event)" (closed)="renaming.set(false)" />
     }
