@@ -177,6 +177,39 @@ public class TemplateDraftEndpointsTests(VitalsApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task The_review_shows_what_publishing_does_to_the_records()
+    {
+        await factory.ReferenceDataAsync();
+        var admin = await ApiSession.AdminAsync(factory);
+        var created = await (await admin.Client.PostAsJsonAsync("/api/v1/templates", new
+        {
+            name = RecordApi.UniqueName("Vended System"),
+            appliesTo = "system",
+            sections = new[] { new { key = "vendor", title = "Vendor", order = 40 } },
+            fields = new[] { new { key = "notes", section = "vendor", label = "Notes", type = "text", order = 10 } },
+        })).JsonAsync();
+        var id = created.Id();
+        var system = RecordApi.NewSystem(id, RecordApi.UniqueName("Harbor HR"));
+        system["values"] = new JsonObject { ["notes"] = "Kept as its own field." };
+        var harbor = await (await admin.Client.PostAsJsonAsync("/api/v1/systems", system)).JsonAsync();
+        var opened = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft");
+        var body = Draft(opened!, null, fromBase: true);
+        body["fields"] = new JsonArray(body["fields"]!.AsArray().Where(f => f!["key"]!.GetValue<string>() != "notes").Select(f => f!.DeepClone()).ToArray());
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{id}/draft", body)).StatusCode);
+
+        var review = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft/review");
+        var none = await admin.Client.GetAsync($"/api/v1/templates/{(await NewTemplateAsync(admin))}/draft/review");
+
+        Assert.Equal((1, 2), (review!["fromVersion"]!.GetValue<int>(), review["toVersion"]!.GetValue<int>()));
+        Assert.Null(review["newer"]);
+        var notes = Assert.Single(review["fields"]!.AsArray())!;
+        Assert.Equal(("notes", 1), (notes["key"]!.GetValue<string>(), notes["withValueCount"]!.GetValue<int>()));
+        Assert.Equal(harbor.Id(), notes["withValue"]![0]!.Id());
+        Assert.Equal(HttpStatusCode.OK, none.StatusCode);
+        Assert.Equal(0, (await none.JsonAsync())["fromVersion"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Only_administrators_see_and_change_drafts()
     {
         var admin = await ApiSession.AdminAsync(factory);
@@ -184,6 +217,7 @@ public class TemplateDraftEndpointsTests(VitalsApiFactory factory) : IClassFixtu
         var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.GetAsync($"/api/v1/templates/{id}/draft")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.GetAsync($"/api/v1/templates/{id}/draft/review")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PutAsJsonAsync($"/api/v1/templates/{id}/draft", new { sections = Array.Empty<object>(), fields = Array.Empty<object>() })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.DeleteAsync($"/api/v1/templates/{id}/draft?concurrencyStamp={Guid.NewGuid()}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsJsonAsync("/api/v1/templates/drafts", new { name = "Mine", appliesTo = "system" })).StatusCode);

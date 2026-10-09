@@ -755,6 +755,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/templates/{id}/draft/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The publish review of a draft: what it changes compared with the version it started from, and what each change does to the records that use the template (values kept, fields taken over, values to fix afterwards); and the version published since the draft started, if any, with what bringing it in does. */
+        get: operations["ReviewTemplateDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/templates/{id}/draft/publish": {
         parameters: {
             query?: never;
@@ -1688,6 +1705,18 @@ export interface components {
             order: number;
             pinned: boolean;
         };
+        FieldImpactResponse: {
+            key: string;
+            withValue: components["schemas"]["ReviewRecordResponse"][];
+            /** Format: int32 */
+            withValueCount: number;
+            ownFields: components["schemas"]["OwnFieldImpactResponse"][];
+            /** Format: int32 */
+            ownFieldCount: number;
+            problems: components["schemas"]["ValueProblemResponse"][];
+            /** Format: int32 */
+            problemCount: number;
+        };
         /** @enum {string} */
         FieldSource: "template" | "record";
         FieldTypeSummary: {
@@ -1855,6 +1884,16 @@ export interface components {
             email: null | string;
             roles: string[];
         };
+        /** @enum {string} */
+        MergeChange: "added" | "removed" | "changed";
+        MergeNoteResponse: {
+            key: string;
+            isSection: boolean;
+            change: components["schemas"]["MergeChange"];
+            theirParts: string[];
+            kept: string[];
+            keptAll: boolean;
+        };
         MoveComponentRequest: {
             /** Format: uuid */
             parentComponentId: null | string;
@@ -1862,6 +1901,15 @@ export interface components {
             sortOrder: number;
             /** Format: uuid */
             concurrencyStamp: string;
+        };
+        NewerVersionResponse: {
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            publishedAt: string;
+            publishedBy: string;
+            definition: components["schemas"]["TemplateDefinitionResponse"];
+            notes: components["schemas"]["MergeNoteResponse"][];
         };
         NewTemplateDraftRequest: {
             name: string;
@@ -1935,6 +1983,11 @@ export interface components {
             administrators: components["schemas"]["AdministratorResponse"][];
             withoutEmail: components["schemas"]["OverviewAccountResponse"][];
             lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OwnFieldImpactResponse: {
+            record: components["schemas"]["ReviewRecordResponse"];
+            sameShape: boolean;
+            value: null | components["schemas"]["JsonNode"];
         };
         OwningSystemResponse: {
             /** Format: uuid */
@@ -2367,6 +2420,13 @@ export interface components {
         RevealedSecretResponse: {
             value: string;
         };
+        ReviewRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            systemName: null | string;
+        };
         ReviewResponse: {
             /** Format: uuid */
             id: string;
@@ -2672,6 +2732,20 @@ export interface components {
             sections: components["schemas"]["SectionDefinitionResponse"][];
             fields: components["schemas"]["FieldDefinitionResponse"][];
         };
+        TemplateReviewResponse: {
+            template: components["schemas"]["TemplateRegisterItemResponse"];
+            /** Format: int32 */
+            fromVersion: number;
+            /** Format: int32 */
+            toVersion: number;
+            base: null | components["schemas"]["TemplateDefinitionResponse"];
+            draft: components["schemas"]["TemplateDefinitionResponse"];
+            /** Format: uuid */
+            concurrencyStamp: string;
+            problems: components["schemas"]["DraftProblemResponse"][];
+            fields: components["schemas"]["FieldImpactResponse"][];
+            newer: null | components["schemas"]["NewerVersionResponse"];
+        };
         TemplateSummaryResponse: {
             /** Format: uuid */
             id: string;
@@ -2885,6 +2959,10 @@ export interface components {
             lastSignInAt: null | string;
             created: null | components["schemas"]["UserChange"];
             deactivated: null | components["schemas"]["UserChange"];
+        };
+        ValueProblemResponse: {
+            record: components["schemas"]["ReviewRecordResponse"];
+            message: string;
         };
         VersionCountResponse: {
             /** Format: int32 */
@@ -6186,6 +6264,55 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReviewTemplateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateReviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

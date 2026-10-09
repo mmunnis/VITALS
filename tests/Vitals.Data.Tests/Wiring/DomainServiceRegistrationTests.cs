@@ -47,6 +47,7 @@ public class DomainServiceRegistrationTests
         Assert.NotNull(first.ServiceProvider.GetRequiredService<ReviewScheduleService>());
         Assert.Same(first.ServiceProvider.GetRequiredService<TemplateService>(), first.ServiceProvider.GetRequiredService<TemplateService>());
         Assert.NotSame(first.ServiceProvider.GetRequiredService<TemplateService>(), second.ServiceProvider.GetRequiredService<TemplateService>());
+        Assert.NotNull(first.ServiceProvider.GetRequiredService<TemplateReviewService>());
     }
 
     [Fact]

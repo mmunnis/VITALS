@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Vitals.Core.Fields;
 using Vitals.Core.Templates;
 using Vitals.Data.Entities;
+using Vitals.Data.Records;
 using Vitals.Data.Templates;
 
 namespace Vitals.Api.Contracts;
@@ -135,4 +137,88 @@ public sealed record BringInVersionRequest
     public required Guid ConcurrencyStamp { get; init; }
 
     public required int Version { get; init; }
+}
+
+/// <summary>A record a change reaches: a system, or a component with the system it is part of.</summary>
+public sealed record ReviewRecordResponse(Guid Id, RecordKind Kind, string Name, string? SystemName)
+{
+    public static ReviewRecordResponse From(ReviewRecord r) => new(r.Id, r.Kind, r.Name, r.SystemName);
+}
+
+/// <summary>A record with a field of its own under an added field's key: it takes it over, keeping <c>value</c>, when <c>sameShape</c>.</summary>
+public sealed record OwnFieldImpactResponse(ReviewRecordResponse Record, bool SameShape, JsonNode? Value);
+
+/// <summary>A record whose value breaks a field's new rules: it is kept, and its edit page asks for it to be fixed.</summary>
+public sealed record ValueProblemResponse(ReviewRecordResponse Record, string Message);
+
+/// <summary>
+/// What publishing does to the records for one field: those with a value under a removed field's key (they keep it as a
+/// field of their own), those with a field of their own under an added field's key, and values that break the field's new
+/// rules. Each list names at most 50 records; the counts are of all of them.
+/// </summary>
+public sealed record FieldImpactResponse(
+    string Key,
+    IReadOnlyList<ReviewRecordResponse> WithValue,
+    int WithValueCount,
+    IReadOnlyList<OwnFieldImpactResponse> OwnFields,
+    int OwnFieldCount,
+    IReadOnlyList<ValueProblemResponse> Problems,
+    int ProblemCount)
+{
+    public static FieldImpactResponse From(FieldImpact f) =>
+        new(
+            f.Key,
+            f.WithValue.Select(ReviewRecordResponse.From).ToList(),
+            f.WithValueCount,
+            f.OwnFields.Select(o => new OwnFieldImpactResponse(ReviewRecordResponse.From(o.Record), o.SameShape, o.Value)).ToList(),
+            f.OwnFieldCount,
+            f.Problems.Select(p => new ValueProblemResponse(ReviewRecordResponse.From(p.Record), p.Message)).ToList(),
+            f.ProblemCount);
+}
+
+/// <summary>
+/// A change the newer version made, and what bringing it in does: <c>theirParts</c> are the parts they changed
+/// (<c>label</c>, <c>help</c>, <c>settings.min</c>), <c>kept</c> those the draft changed too and keeps; <c>keptAll</c> says
+/// the draft keeps the whole field or section as it is (it changed what they removed, or removed what they changed).
+/// </summary>
+public sealed record MergeNoteResponse(string Key, bool IsSection, MergeChange Change, IReadOnlyList<string> TheirParts, IReadOnlyList<string> Kept, bool KeptAll);
+
+/// <summary>The version someone published since the draft was started, with its definition and what bringing it in does.</summary>
+public sealed record NewerVersionResponse(int Version, DateTime PublishedAt, string PublishedBy, TemplateDefinitionResponse Definition, IReadOnlyList<MergeNoteResponse> Notes);
+
+/// <summary>
+/// The publish review: the template, the version the draft starts from (<c>fromVersion</c>, 0 for a new template, with its
+/// definition, <c>base</c>) and the one it publishes as, the draft's definition, stamp and problems, what each change does to the
+/// records (only fields with something to say), and the version published since the draft started, if any. Definitions
+/// have the core fields filled in.
+/// </summary>
+public sealed record TemplateReviewResponse(
+    TemplateRegisterItemResponse Template,
+    int FromVersion,
+    int ToVersion,
+    TemplateDefinitionResponse? Base,
+    TemplateDefinitionResponse Draft,
+    Guid ConcurrencyStamp,
+    IReadOnlyList<DraftProblemResponse> Problems,
+    IReadOnlyList<FieldImpactResponse> Fields,
+    NewerVersionResponse? Newer)
+{
+    public static TemplateReviewResponse From(TemplateReview r) =>
+        new(
+            TemplateRegisterItemResponse.From(r.Template),
+            r.FromVersion,
+            r.ToVersion,
+            r.Base is { } b ? TemplateDefinitionResponse.From(b) : null,
+            TemplateDefinitionResponse.From(r.Draft),
+            r.ConcurrencyStamp,
+            r.Problems.Select(p => new DraftProblemResponse(p.Path, p.Message)).ToList(),
+            r.Fields.Select(FieldImpactResponse.From).ToList(),
+            r.Newer is { } n
+                ? new NewerVersionResponse(
+                    n.Version,
+                    n.PublishedAt,
+                    n.PublishedBy,
+                    TemplateDefinitionResponse.From(n.Definition),
+                    n.Notes.Select(x => new MergeNoteResponse(x.Key, x.IsSection, x.Change, x.TheirParts, x.Kept, x.KeptAll)).ToList())
+                : null);
 }
