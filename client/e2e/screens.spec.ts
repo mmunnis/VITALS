@@ -197,6 +197,35 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'templates-list',
+    open: async (page) => {
+      await page.goto('/admin/templates');
+      await expect(page.locator('tbody tr.rrow').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'template-editor',
+    open: async (page) => {
+      await page.goto('/admin/templates/5eed0000-0000-7000-8000-000000000001');
+      await page.locator('[data-id="f:licenseCount"] .frow__btn').click();
+      await expect(page.locator('#fp-title')).toHaveText('License count');
+    },
+  },
+  {
+    name: 'template-preview',
+    open: async (page) => {
+      await page.goto('/admin/templates/5eed0000-0000-7000-8000-000000000001?view=preview');
+      await expect(page.locator('app-template-preview app-edit-section').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'template-records',
+    open: async (page) => {
+      await page.goto('/admin/templates/5eed0000-0000-7000-8000-000000000001?view=records');
+      await expect(page.locator('app-template-records [role="status"]')).toBeVisible();
+    },
+  },
+  {
     name: 'search-empty',
     open: async (page) => {
       await page.goto('/search');
