@@ -1,19 +1,27 @@
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { DEVELOPMENT_BUILD, appVersion } from '../app-info';
 import { routes } from '../app.routes';
 import { AuthService } from '../auth/auth.service';
+import { OrganizationService } from '../shared/organization.service';
 import { SignIn } from './sign-in';
 
 describe('SignIn', () => {
   const signIn = vi.fn();
   const incorrect = 'The user name or password is incorrect.';
+  const organization = signal<string | null>(null);
 
   async function configure(development = true): Promise<void> {
     signIn.mockReset();
     await TestBed.configureTestingModule({
       imports: [SignIn],
-      providers: [provideRouter(routes), { provide: AuthService, useValue: { signIn } }, { provide: DEVELOPMENT_BUILD, useValue: development }],
+      providers: [
+        provideRouter(routes),
+        { provide: AuthService, useValue: { signIn } },
+        { provide: DEVELOPMENT_BUILD, useValue: development },
+        { provide: OrganizationService, useValue: { name: organization } },
+      ],
     }).compileComponents();
   }
 
@@ -110,6 +118,17 @@ describe('SignIn', () => {
     expect(text(page.querySelector('h1'))).toBe('Sign in');
     expect(text(page.querySelector('.head .sub'))).toBe('Use your VITALS account, not your Windows sign‑in.');
     expect(text(page.querySelector('.need'))).toBe('Need an account? Ask a VITALS administrator.');
+  });
+
+  it('names the organization above “Sign in”, or VITALS when Settings has no name', async () => {
+    const plain = (await open()).nativeElement as HTMLElement;
+    expect(text(plain.querySelector('.head .eyebrow'))).toBe('VITALS');
+
+    organization.set('Riverton County IT');
+    const named = (await open()).nativeElement as HTMLElement;
+    organization.set(null);
+
+    expect(text(named.querySelector('.head .eyebrow'))).toBe('Riverton County IT');
   });
 
   it('shows the development tape on a development build', async () => {

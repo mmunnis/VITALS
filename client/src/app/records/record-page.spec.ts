@@ -277,7 +277,7 @@ describe('RecordPage: a component', () => {
     expect(words(page.querySelector('.crumbs'))).toBe('Systems Harbor HR Payroll export feed');
     expect(page.querySelector('.parent')?.getAttribute('href')).toBe(`/systems/${HARBOR_ID}`);
     expect(words(page.querySelector('.parent'))).toBe('Part of A Harbor HR');
-    expect(page.querySelector('.plate__strip')?.textContent).toContain('Component record');
+    expect([...page.querySelectorAll('.plate__strip span')].map((span) => words(span))).toEqual(['VITALS · Component record', 'Riverton County IT', 'Interface template v1']);
     expect(words(page.querySelector('.plate__class'))).toBe('Class A Set by Harbor HR');
     expect(page.querySelector('.plate__class')?.getAttribute('aria-label')).toBe('Class A, set by Harbor HR, reviewed every 90 days');
   });

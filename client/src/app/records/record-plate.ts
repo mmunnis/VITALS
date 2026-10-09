@@ -6,6 +6,7 @@ import { member } from '../fields/values';
 import { CLOCK, ago, daysAgo, daysFrom, formatDay, formatShortDay } from '../shared/dates';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
+import { OrganizationService } from '../shared/organization.service';
 import { TemplatesService } from '../shared/templates.service';
 
 /** Certificates and secrets that have expired or expire within this many days are "expiring" on the record page. */
@@ -44,6 +45,9 @@ export interface ReviewStatus {
     <header class="plate">
       <div class="plate__strip" aria-hidden="true">
         <span>VITALS · {{ r.kind === 'system' ? 'System' : 'Component' }} record{{ r.isArchived ? ' · Archived' : '' }}</span>
+        @if (organization.name(); as name) {
+          <span>{{ name }}</span>
+        }
         <span>{{ r.templateName }} template v{{ r.templateVersion }}</span>
       </div>
       <div class="plate__body">
@@ -135,6 +139,7 @@ export interface ReviewStatus {
 export class RecordPlate {
   private readonly lookups = inject(LookupsService);
   private readonly templates = inject(TemplatesService);
+  protected readonly organization = inject(OrganizationService);
   private readonly now = inject(CLOCK);
 
   readonly record = input.required<RecordResponse>();

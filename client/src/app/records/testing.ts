@@ -6,6 +6,7 @@ import type { KnowledgeEntry, LayoutField, LayoutSection, RecordLink, RecordResp
 import { provideFieldTypes } from '../fields/field-types';
 import { CLOCK } from '../shared/dates';
 import { LookupsService } from '../shared/lookups.service';
+import { OrganizationService } from '../shared/organization.service';
 import { RecordNames } from '../shared/record-names.service';
 import { TemplatesService } from '../shared/templates.service';
 import { UploadLimitsService } from './attachments/uploads';
@@ -332,5 +333,6 @@ export const recordPageProviders = [
   },
   { provide: TemplatesService, useValue: { find: (id: string) => ({ 't-interface': { name: 'Interface', description: 'A feed or file transfer between two systems.' } })[id] } },
   { provide: RecordNames, useValue: { find: vi.fn() } },
+  { provide: OrganizationService, useValue: { name: () => 'Riverton County IT' } },
   FIXED_UPLOAD_LIMITS,
 ];

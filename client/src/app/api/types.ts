@@ -73,5 +73,8 @@ export type ReminderLogEntry = Schemas['ReminderLogEntryResponse'];
 export type ReminderLogItem = Schemas['ReminderLogItemResponse'];
 export type SmtpSecurity = Schemas['SmtpSecurity'];
 
+/** The organization's name from Settings, for everyone (the sign-in page included). */
+export type Organization = Schemas['OrganizationResponse'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';
