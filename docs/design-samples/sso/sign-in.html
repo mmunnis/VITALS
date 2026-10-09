@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · VITALS</title>
+<script>
+  try {
+    var m = localStorage.getItem('vitals-sample-6-theme');
+    if (m === 'light' || m === 'dark') document.documentElement.setAttribute('data-theme', m);
+  } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Martian+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   DESIGN TOKENS — Direction A, Nameplate
+   Every color, type size, space, radius and shadow used below lives here.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+
+  /* Color: light ("aluminum") */
+  --c-bg: #E6E9EC;
+  --c-panel: #F7F8F9;
+  --c-raised: #FFFFFF;
+  --c-ink: #111B27;
+  --c-steel: #5A6675;
+  --c-hairline: #C9CFD6;
+  --c-hairline-strong: #A9B2BC;
+  --c-plate-edge: #3B4756;
+  --c-amber: #F2A900;
+  --c-amber-line: #B88000;
+  --c-on-amber: #111B27;
+  --c-amber-soft: #FCF1D2;
+  --c-red: #C62D1F;
+  --c-on-red: #FFFFFF;
+  --c-red-soft: #FAE8E6;
+  --c-go: #1F7A5A;
+  --c-on-go: #FFFFFF;
+  --c-go-soft: #E1F1EA;
+  --c-link: #1D4E89;
+  --c-link-hover: #163C6B;
+  --c-on-link: #FFFFFF;
+  --c-link-soft: #E3EBF5;
+  --c-focus: #1D4E89;
+  --c-focus-soft: rgba(29, 78, 137, 0.22);
+  --c-block: #111B27;
+  --c-on-block: #F7F8F9;
+  --c-on-block-dim: #AEB8C4;
+  --c-rail: #111B27;
+  --c-rail-ink: #B4BDC8;
+  --c-rail-ink-strong: #FFFFFF;
+  --c-rail-active: #233041;
+  --c-rail-line: #26323F;
+  --c-rail-focus: #8AB4F0;
+  --c-row-hover: #F2F4F7;
+  --c-code-bg: #EEF1F4;
+  --c-mark-bg: #FFE7A0;
+  --c-mark-ink: #111B27;
+  --c-overlay: rgba(17, 27, 39, 0.48);
+
+  /* Type */
+  --f-label: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-3xs: 10.5px;
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 32px;
+  --fs-3xl: 46px;
+  --fs-plate: 112px;
+  --fs-plate-sm: 64px;
+  --fs-mono: 12px;
+  --fs-mono-sm: 11px;
+  --lh-tight: 1.15;
+  --lh-base: 1.5;
+  --tracking-label: 0.06em;
+  --tracking-wide: 0.12em;
+
+  /* Space */
+  --s-0: 2px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+
+  /* Lines, radii, shadows */
+  --line: 1px;
+  --line-2: 2px;
+  --line-3: 3px;
+  --r-1: 2px;
+  --r-2: 3px;
+  --r-3: 4px;
+  --sh-1: 0 1px 0 rgba(17, 27, 39, 0.05);
+  --sh-pop: 0 18px 40px rgba(17, 27, 39, 0.20), 0 2px 6px rgba(17, 27, 39, 0.10);
+  --ring: 0 0 0 3px var(--c-focus-soft);
+
+  /* Sizes */
+  --rail-w: 88px;
+  --topbar-h: 60px;
+  --rail-h-m: 58px;
+  --secnav-h: 46px;
+  --control-h: 36px;
+  --control-h-sm: 30px;
+  --control-h-lg: 48px;
+  --search-w: 560px;
+  --content-max: 1480px;
+  --dash-side: 384px;
+  --oncall-w: 324px;
+  --outline-w: 256px;
+  --filters-w: 248px;
+  --plate-block: 148px;
+  --dtag-w: 72px;
+  --cls-sm: 28px;
+  --cls-md: 40px;
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --logo: 38px;
+  --avatar: 32px;
+  --dialog-w: 660px;
+  --dialog-w-lg: 860px;
+  --drawer-w: 500px;
+  --toast-w: 420px;
+  --why-w: 220px;
+  --kb-label-w: 84px;
+  --stack-label-w: 96px;
+  --prose-w: 72ch;
+
+  /* Motion */
+  --dur: 140ms;
+  --dur-slow: 220ms;
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+/* Dark values, shared by System (when the OS is dark) and explicit Dark */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #14181D;
+    --c-panel: #1B2027;
+    --c-raised: #222831;
+    --c-ink: #E3E7EB;
+    --c-steel: #9AA5B1;
+    --c-hairline: #2E3640;
+    --c-hairline-strong: #46505C;
+    --c-plate-edge: #5E6B79;
+    --c-amber: #F2A900;
+    --c-amber-line: #F2A900;
+    --c-on-amber: #111B27;
+    --c-amber-soft: #2F2815;
+    --c-red: #FF6B5E;
+    --c-on-red: #1A0906;
+    --c-red-soft: #3A1F1D;
+    --c-go: #4CC79A;
+    --c-on-go: #0A1A13;
+    --c-go-soft: #16302A;
+    --c-link: #8AB4F0;
+    --c-link-hover: #A9C8F5;
+    --c-on-link: #0C1A2C;
+    --c-link-soft: #1F2C3D;
+    --c-focus: #8AB4F0;
+    --c-focus-soft: rgba(138, 180, 240, 0.25);
+    --c-block: #DDE2E7;
+    --c-on-block: #14181D;
+    --c-on-block-dim: #4A5562;
+    --c-rail: #0E1115;
+    --c-rail-ink: #9AA5B1;
+    --c-rail-ink-strong: #E3E7EB;
+    --c-rail-active: #1D232B;
+    --c-rail-line: #222932;
+    --c-rail-focus: #8AB4F0;
+    --c-row-hover: #262D36;
+    --c-code-bg: #1A1F26;
+    --c-mark-bg: #4D3B08;
+    --c-mark-ink: #FFE9A8;
+    --c-overlay: rgba(0, 0, 0, 0.62);
+    --sh-1: 0 1px 0 rgba(0, 0, 0, 0.3);
+    --sh-pop: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #14181D;
+  --c-panel: #1B2027;
+  --c-raised: #222831;
+  --c-ink: #E3E7EB;
+  --c-steel: #9AA5B1;
+  --c-hairline: #2E3640;
+  --c-hairline-strong: #46505C;
+  --c-plate-edge: #5E6B79;
+  --c-amber: #F2A900;
+  --c-amber-line: #F2A900;
+  --c-on-amber: #111B27;
+  --c-amber-soft: #2F2815;
+  --c-red: #FF6B5E;
+  --c-on-red: #1A0906;
+  --c-red-soft: #3A1F1D;
+  --c-go: #4CC79A;
+  --c-on-go: #0A1A13;
+  --c-go-soft: #16302A;
+  --c-link: #8AB4F0;
+  --c-link-hover: #A9C8F5;
+  --c-on-link: #0C1A2C;
+  --c-link-soft: #1F2C3D;
+  --c-focus: #8AB4F0;
+  --c-focus-soft: rgba(138, 180, 240, 0.25);
+  --c-block: #DDE2E7;
+  --c-on-block: #14181D;
+  --c-on-block-dim: #4A5562;
+  --c-rail: #0E1115;
+  --c-rail-ink: #9AA5B1;
+  --c-rail-ink-strong: #E3E7EB;
+  --c-rail-active: #1D232B;
+  --c-rail-line: #222932;
+  --c-rail-focus: #8AB4F0;
+  --c-row-hover: #262D36;
+  --c-code-bg: #1A1F26;
+  --c-mark-bg: #4D3B08;
+  --c-mark-ink: #FFE9A8;
+  --c-overlay: rgba(0, 0, 0, 0.62);
+  --sh-1: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --sh-pop: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Sign-in sizes (added for these samples; nothing above is changed) */
+:root {
+  --tape-h: 34px;
+  --tape-stripe: 10px;
+  --pw-btn-w: 76px;
+  --signin-form-w: 380px;
+  --legend-w: 42%;
+  --legend-w-min: 480px;
+  --fs-legend: clamp(64px, 12.4vh, 112px);
+  --fs-legend-sm: 34px;
+  --legend-cell-sm: 58px;
+}
+
+/* =====================================================================
+   BASE (as in Direction A)
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--c-bg); color: var(--c-ink);
+  font-family: var(--f-body); font-size: var(--fs-base); line-height: var(--lh-base);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--c-link); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+a:hover { color: var(--c-link-hover); }
+h1, h2, h3, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+/* Focus: a real outline everywhere, so it survives Windows forced-colors mode */
+:focus-visible { outline: var(--line-2) solid var(--c-focus); outline-offset: var(--s-0); }
+svg { flex: none; }
+.ico { width: var(--icon-sm); height: var(--icon-sm); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ico--xs { width: var(--icon-xs); height: var(--icon-xs); }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.label {
+  font-family: var(--f-label); font-weight: 600; font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel);
+  line-height: var(--lh-tight);
+}
+.mono { font-family: var(--f-mono); font-size: var(--fs-mono); letter-spacing: 0; }
+
+/* =====================================================================
+   SAMPLE CHROME (not part of the design)
+   ===================================================================== */
+.chrome {
+  position: relative; z-index: 40;
+  display: flex; align-items: center; gap: var(--s-2) var(--s-4); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-4);
+  background: var(--c-panel); border-bottom: var(--line) dashed var(--c-hairline-strong);
+  font-size: var(--fs-xs); color: var(--c-steel);
+}
+.chrome .chrome__more { display: none; }
+.chrome__body { display: contents; }
+.chrome__grp { display: inline-flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.chrome__k { font: 600 var(--fs-2xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.chrome__end { margin-left: auto; }
+.sample-tag {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  font: 500 var(--fs-xs)/1.2 var(--f-body); color: var(--c-steel); text-decoration: none; white-space: nowrap;
+  border: var(--line) dashed var(--c-hairline-strong); border-radius: var(--r-1);
+  padding: var(--s-1) var(--s-2);
+}
+.sample-tag:hover { color: var(--c-ink); border-color: var(--c-steel); }
+.seg {
+  display: inline-flex; flex-wrap: wrap; gap: var(--s-0); padding: var(--s-0);
+  background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-2);
+}
+.seg button, .tgl {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  height: var(--control-h-sm); padding: 0 var(--s-2);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-steel);
+  font-size: var(--fs-xs); font-weight: 500; white-space: nowrap;
+}
+.seg button:hover, .tgl:hover { color: var(--c-ink); }
+.seg button[aria-pressed="true"] { background: var(--c-block); color: var(--c-on-block); }
+.tgl { border: var(--line) solid var(--c-hairline-strong); background: var(--c-raised); }
+.tgl::before {
+  content: ""; width: var(--s-3); height: var(--s-3); border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+}
+.tgl[aria-pressed="true"] { color: var(--c-ink); border-color: var(--c-steel); }
+.tgl[aria-pressed="true"]::before { background: var(--c-ink); box-shadow: inset 0 0 0 var(--line-2) var(--c-raised); }
+
+/* =====================================================================
+   DEVELOPMENT TAPE (shown only on a development server)
+   ===================================================================== */
+.devtape {
+  display: flex; align-items: stretch; min-height: var(--tape-h);
+  background: var(--c-amber); color: var(--c-on-amber);
+  border-bottom: var(--line-2) solid var(--c-on-amber);
+}
+.devtape__hz {
+  flex: 1 1 0; min-width: var(--s-6);
+  background: repeating-linear-gradient(-45deg, var(--c-on-amber) 0 var(--tape-stripe), var(--c-amber) var(--tape-stripe) calc(var(--tape-stripe) * 2));
+}
+.devtape__txt {
+  flex: none; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4);
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.devtape__word { font: 700 var(--fs-lg)/1 var(--f-label); letter-spacing: var(--tracking-wide); }
+
+/* =====================================================================
+   FORM CONTROLS (shared by every concept)
+   Control borders use --c-steel: 5.85:1 on --c-raised (light), 5.93:1 (dark).
+   ===================================================================== */
+.fld { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.flabel {
+  font: 600 var(--fs-sm)/1.2 var(--f-label); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--c-ink);
+}
+.input {
+  width: 100%; height: var(--control-h-lg); padding: 0 var(--s-3);
+  background: var(--c-raised); color: var(--c-ink);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  font-size: var(--fs-base);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.input:hover { border-color: var(--c-ink); }
+.input:focus { outline: var(--line-2) solid transparent; outline-offset: var(--s-0); border-color: var(--c-focus); box-shadow: 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.input[aria-invalid="true"] { border-color: var(--c-red); box-shadow: inset var(--line-3) 0 0 var(--c-red); }
+.input[aria-invalid="true"]:focus { box-shadow: inset var(--line-3) 0 0 var(--c-red), 0 0 0 var(--line) var(--c-focus), var(--ring); }
+.input:disabled { background: var(--c-panel); color: var(--c-steel); cursor: not-allowed; }
+.pw { position: relative; display: flex; }
+.pw .input { padding-right: calc(var(--pw-btn-w) + var(--s-2)); }
+.pw__toggle {
+  position: absolute; top: var(--s-1); right: var(--s-1); bottom: var(--s-1);
+  width: var(--pw-btn-w); display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--c-link);
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.pw__toggle:hover { background: var(--c-link-soft); }
+.pw__toggle:disabled { color: var(--c-steel); background: transparent; cursor: not-allowed; }
+.caps {
+  display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start;
+  padding: var(--s-0) var(--s-2); margin-top: var(--s-1);
+  background: var(--c-amber-soft); border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--c-ink);
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  height: var(--control-h-lg); padding: 0 var(--s-5);
+  border: var(--line) solid var(--c-steel); border-radius: var(--r-1);
+  background: var(--c-raised); color: var(--c-ink);
+  font-size: var(--fs-base); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.btn:hover { border-color: var(--c-ink); }
+.btn--primary { background: var(--c-link); border-color: var(--c-link); color: var(--c-on-link); }
+.btn--primary:hover { background: var(--c-link-hover); border-color: var(--c-link-hover); }
+.btn[aria-disabled="true"] { cursor: progress; }
+.btn--block { width: 100%; }
+.btn:focus-visible { outline-offset: var(--line-2); }
+.ms { width: var(--icon-sm); height: var(--icon-sm); fill: currentColor; }
+
+/* Message (live region) */
+.msg:empty { display: none; }
+.note {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2); align-items: start;
+  padding: var(--s-2) var(--s-3); border: var(--line) solid var(--c-hairline-strong); border-left-width: var(--line-3);
+  border-radius: var(--r-1); background: var(--c-raised); font-size: var(--fs-md); line-height: 1.45;
+}
+.note .ico { margin-top: var(--s-0); }
+.note strong { font-weight: 700; }
+.note__sub { display: block; color: var(--c-steel); font-size: var(--fs-sm); margin-top: var(--s-0); }
+.note--err { border-color: var(--c-red); background: var(--c-red-soft); }
+.note--err .ico { color: var(--c-red); }
+.note--info { border-color: var(--c-link); background: var(--c-link-soft); }
+.note--info .ico { color: var(--c-link); }
+.note--ok { border-color: var(--c-go); background: var(--c-go-soft); }
+.note--ok .ico { color: var(--c-go); }
+.trail { font-weight: 700; white-space: nowrap; }
+
+/* SSO divider */
+.or {
+  display: flex; align-items: center; gap: var(--s-3);
+  font: 600 var(--fs-xs)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--c-steel);
+}
+.or::before, .or::after { content: ""; flex: 1 1 0; border-top: var(--line) solid var(--c-hairline-strong); }
+
+@media (max-width: 760px) {
+  .chrome { padding: var(--s-2) var(--s-3); gap: var(--s-2); }
+  .chrome .chrome__more { display: inline-flex; margin-left: auto; }
+  .chrome__body { display: none; }
+  .chrome.is-open .chrome__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); width: 100%; }
+  .chrome__end { margin-left: 0; }
+  .devtape__txt { padding: 0 var(--s-3); font-size: var(--fs-xs); }
+  .devtape__txt span:last-child { display: none; }
+}
+@media (forced-colors: active) {
+  .seg button[aria-pressed="true"], .tgl[aria-pressed="true"] { outline: var(--line-2) solid; outline-offset: calc(-1 * var(--line-2)); }
+  .input:focus, .pw__toggle:focus-visible { outline-color: Highlight; }
+  .note { border-left-width: var(--line-3); }
+  .devtape__hz { forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* =====================================================================
+   LEGEND PLATE
+   ===================================================================== */
+body { display: flex; flex-direction: column; }
+.page { flex: 1 1 auto; display: grid; grid-template-columns: minmax(var(--legend-w-min), var(--legend-w)) minmax(0, 1fr); }
+
+/* The legend: VITALS spelled out, one stencil letter per row */
+.legend {
+  display: flex; flex-direction: column;
+  background: var(--c-rail); color: var(--c-rail-ink-strong);
+  border-right: var(--line-3) solid var(--c-amber);
+}
+.legend__strip, .legend__head {
+  display: flex; justify-content: space-between; gap: var(--s-4);
+  font: 700 var(--fs-3xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+  color: var(--c-rail-ink);
+}
+.legend__strip { padding: var(--s-3) var(--s-5); border-bottom: var(--line) solid var(--c-rail-line); }
+.legend__head { display: grid; grid-template-columns: var(--plate-block) minmax(0, 1fr); padding: 0; border-bottom: var(--line-2) solid var(--c-rail-ink); }
+.legend__head span { padding: var(--s-2) var(--s-5); }
+.legend__head span:first-child { text-align: center; border-right: var(--line) solid var(--c-rail-line); }
+.legend__rows { flex: 1 1 auto; display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); }
+.legend__row { display: grid; grid-template-columns: var(--plate-block) minmax(0, 1fr); border-bottom: var(--line) solid var(--c-rail-line); min-height: 0; }
+.legend__row:last-child { border-bottom: 0; }
+.legend__g {
+  display: grid; place-items: center; border-right: var(--line) solid var(--c-rail-line);
+  font: 700 var(--fs-legend)/0.82 var(--f-label); color: var(--c-rail-ink-strong);
+}
+.legend__w { display: flex; flex-direction: column; justify-content: center; gap: var(--s-1); padding: 0 var(--s-5); min-width: 0; }
+.legend__word {
+  font: 600 var(--fs-3xl)/1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--c-rail-ink);
+}
+.legend__word b { font-weight: 700; color: var(--c-rail-ink-strong); }
+.legend__title { font: inherit; }
+.legend__strip .mono { font: 400 var(--fs-mono-sm)/1.2 var(--f-mono); letter-spacing: 0; text-transform: none; }
+
+/* The form side: quiet */
+.side { display: flex; flex-direction: column; background: var(--c-panel); min-width: 0; }
+.side__inner {
+  flex: 1 1 auto; width: 100%; max-width: calc(var(--signin-form-w) + var(--s-8) * 2);
+  margin: 0 auto; padding: var(--s-9) var(--s-8);
+  display: flex; flex-direction: column; justify-content: center; gap: var(--s-6);
+}
+.eyebrow { font: 600 var(--fs-xs)/1.2 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.head { display: flex; flex-direction: column; gap: var(--s-2); }
+.head h1 { font: 700 var(--fs-3xl)/0.95 var(--f-label); letter-spacing: 0.005em; }
+.head p.sub { color: var(--c-steel); font-size: var(--fs-md); }
+#signin { display: flex; flex-direction: column; gap: var(--s-5); }
+.sso { display: flex; flex-direction: column; gap: var(--s-5); }
+.need { font-size: var(--fs-sm); color: var(--c-steel); padding-top: var(--s-4); border-top: var(--line) solid var(--c-hairline); }
+
+/* Tablet */
+@media (max-width: 1080px) {
+  :root { --legend-w-min: 340px; --plate-block: 120px; }
+  .legend__word { font-size: var(--fs-2xl); }
+  .side__inner { padding: var(--s-8) var(--s-6); }
+}
+/* Mobile: the legend folds into a strip of six cells */
+@media (max-width: 760px) {
+  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .legend { border-right: 0; border-bottom: var(--line-3) solid var(--c-amber); }
+  .legend__strip { padding: var(--s-2) var(--s-3); }
+  .legend__head { display: none; }
+  .legend__rows { grid-template-rows: none; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .legend__row { grid-template-columns: minmax(0, 1fr); border-bottom: 0; border-right: var(--line) solid var(--c-rail-line); }
+  .legend__row:last-child { border-right: 0; }
+  .legend__g { font-size: var(--fs-legend-sm); border-right: 0; padding: var(--s-2) 0 var(--s-1); }
+  .legend__w { padding: 0 0 var(--s-2); align-items: center; }
+  .legend__word { font-size: var(--fs-3xs); font-weight: 600; letter-spacing: 0.02em; }
+  .legend__word b { font-weight: 600; }
+  .side__inner { padding: var(--s-6) var(--s-4) var(--s-7); justify-content: flex-start; gap: var(--s-5); }
+  .head h1 { font-size: var(--fs-2xl); }
+  }
+
+/* =====================================================================
+   SUB-PROJECT 6: MICROSOFT SIGN-IN
+   Added for these samples. The tokens above are the Legend plate's,
+   unchanged; the two below are copied unchanged from 2a.
+   ===================================================================== */
+:root {
+  --lamp: 7px;
+  --spine-w: 64px;
+}
+
+/* Busy: three lamps that light in turn (from 2b; static when motion is reduced) */
+.spin { display: inline-flex; gap: var(--s-0); flex: none; }
+.spin i { width: var(--lamp); height: var(--lamp); background: currentColor; opacity: 0.3; animation: lamp 0.9s var(--ease) infinite; }
+.spin i:nth-child(2) { animation-delay: 0.15s; }
+.spin i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes lamp { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .spin i { opacity: 1; } }
+.btn:disabled { cursor: progress; opacity: 0.85; }
+
+.ms-area { display: flex; flex-direction: column; gap: var(--s-2); }
+.ms-hint { font-size: var(--fs-sm); color: var(--c-steel); text-align: center; }
+
+/* Who Microsoft says you are: a small data tag, key block and value */
+.msid {
+  display: flex; align-items: stretch; width: fit-content; max-width: 100%; margin: var(--s-2) 0 var(--s-1);
+  border: var(--line) solid var(--c-hairline-strong); border-radius: var(--r-1); background: var(--c-raised); overflow: hidden;
+}
+.msid__k {
+  display: flex; align-items: center; gap: var(--s-1); flex: none; padding: 0 var(--s-2);
+  background: var(--c-block); color: var(--c-on-block);
+  font: 700 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+}
+.msid__k .ms { width: var(--icon-xs); height: var(--icon-xs); }
+.msid__v { min-width: 0; padding: var(--s-1) var(--s-2); font: 400 var(--fs-mono-sm)/1.5 var(--f-mono); color: var(--c-ink); overflow-wrap: anywhere; }
+
+/* The break-glass link: small, below the Microsoft button */
+.bglink { display: flex; justify-content: center; }
+.bglink__btn {
+  display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-1) var(--s-1);
+  border: 0; border-radius: var(--r-1); background: none; color: var(--c-steel);
+  font-size: var(--fs-sm); font-weight: 500;
+  text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; text-decoration-color: var(--c-hairline-strong);
+}
+.bglink__btn:hover { color: var(--c-link); text-decoration-color: currentColor; }
+
+/* The break-glass panel: the password form for local Administrators,
+   edged in amber, Direction A's colour for "handle with care" */
+.bg {
+  display: flex; flex-direction: column; gap: var(--s-4);
+  padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  background: var(--c-raised); border: var(--line) solid var(--c-hairline-strong);
+  border-left: var(--s-1) solid var(--c-amber); border-radius: var(--r-1);
+}
+.bg__head { display: flex; flex-direction: column; gap: var(--s-2); }
+.bg__k { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.bg__t { display: inline-flex; align-items: center; gap: var(--s-2); font: 700 var(--fs-lg)/1.1 var(--f-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.bg__who {
+  display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-0) var(--s-2);
+  border: var(--line) solid var(--c-amber-line); border-radius: var(--r-1); background: var(--c-amber-soft); color: var(--c-ink);
+  font: 700 var(--fs-3xs)/1.6 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase;
+}
+.bg__note { font-size: var(--fs-sm); color: var(--c-steel); line-height: 1.45; }
+.bg__note b { color: var(--c-ink); font-weight: 600; }
+.bg #signin { gap: var(--s-4); }
+.bg__back { align-self: flex-start; }
+.linkbtn {
+  border: 0; background: none; padding: 0; color: var(--c-link); font-weight: 600; font-size: var(--fs-sm);
+  text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px;
+}
+.linkbtn:hover { color: var(--c-link-hover); }
+
+/* Hybrid: the two ways in are peers, with a plain divider between */
+.or--peer { font-size: var(--fs-xs); }
+
+@media (max-width: 760px) {
+  .bg { padding: var(--s-3) var(--s-3) var(--s-4) var(--s-4); }
+}
+@media (forced-colors: active) {
+  .bg { border-left: var(--s-1) solid CanvasText; }
+  .msid__k { border-right: var(--line) solid; }
+  .bglink__btn:focus-visible, .linkbtn:focus-visible { outline: var(--line-2) solid CanvasText; }
+  .spin i { forced-color-adjust: none; background: CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/></symbol>
+  <symbol id="i-capslock" viewBox="0 0 24 24"><path d="M12 4l-7 7h4v4h6v-4h4z"/><path d="M9 19h6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 8v4l3 2"/></symbol>
+  <!-- Microsoft's mark, drawn in one colour (currentColor) as the earlier sign-in samples decided -->
+  <symbol id="i-ms" viewBox="0 0 24 24"><rect x="2" y="2" width="9.5" height="9.5"/><rect x="12.5" y="2" width="9.5" height="9.5"/><rect x="2" y="12.5" width="9.5" height="9.5"/><rect x="12.5" y="12.5" width="9.5" height="9.5"/></symbol>
+</svg>
+<div class="chrome" id="chrome" role="region" aria-label="Sample controls">
+  <a class="sample-tag" href="index.html">Design sample · 6 — Sign-in page</a>
+  <button class="tgl chrome__more" type="button" id="chrome-more" aria-expanded="false" aria-controls="chrome-body">Controls</button>
+  <div class="chrome__body" id="chrome-body">
+    <div class="chrome__grp" role="group" aria-label="Sign-in mode">
+      <span class="chrome__k" aria-hidden="true">Mode</span>
+      <div class="seg">
+        <button type="button" data-mode-set="local" aria-pressed="false">Local</button>
+        <button type="button" data-mode-set="hybrid" aria-pressed="false">Hybrid</button>
+        <button type="button" data-mode-set="sso" aria-pressed="false">SSO only</button>
+      </div>
+    </div>
+    <div class="chrome__grp" role="group" aria-label="Page state">
+      <span class="chrome__k" aria-hidden="true">State</span>
+      <div class="seg">
+        <button type="button" data-state-set="ready" aria-pressed="false">Ready</button>
+        <button type="button" data-state-set="going" aria-pressed="false">Going to Microsoft</button>
+        <button type="button" data-state-set="error" aria-pressed="false">Wrong password</button>
+        <button type="button" data-state-set="session" aria-pressed="false">Session ended</button>
+        <button type="button" data-state-set="signedout" aria-pressed="false">Signed out</button>
+        <button type="button" data-state-set="cancelled" aria-pressed="false">Cancelled at Microsoft</button>
+        <button type="button" data-state-set="unavailable" aria-pressed="false">Microsoft not answering</button>
+      </div>
+    </div>
+    <div class="chrome__grp" role="group" aria-label="Refused after Microsoft">
+      <span class="chrome__k" aria-hidden="true">Refused</span>
+      <div class="seg">
+        <button type="button" data-state-set="no-account" aria-pressed="false">No account</button>
+        <button type="button" data-state-set="deactivated" aria-pressed="false">Deactivated</button>
+        <button type="button" data-state-set="elsewhere" aria-pressed="false">Linked elsewhere</button>
+        <button type="button" data-state-set="no-group" aria-pressed="false">Not in a group</button>
+        <button type="button" data-state-set="overage" aria-pressed="false">Too many groups</button>
+        <button type="button" data-state-set="tenant" aria-pressed="false">Other organization</button>
+        <button type="button" data-state-set="pw-refused" aria-pressed="false">Password, SSO only</button>
+      </div>
+    </div>
+    <div class="chrome__grp">
+      <button class="tgl" type="button" data-flag-set="bg" aria-pressed="false">Password link open</button>
+      <button class="tgl" type="button" data-flag-set="dev" aria-pressed="false">Development</button>
+    </div>
+    <div class="chrome__grp chrome__end" role="group" aria-label="Theme">
+      <span class="chrome__k" aria-hidden="true">Theme</span>
+      <div class="seg">
+        <button type="button" data-theme-set="system" aria-pressed="false">System</button>
+        <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="devtape" data-if="dev" hidden>
+  <span class="devtape__hz" aria-hidden="true"></span>
+  <p class="devtape__txt"><span class="devtape__word">DEVELOPMENT</span><span>Test server. Nothing here is production data.</span></p>
+  <span class="devtape__hz" aria-hidden="true"></span>
+</div>
+<div class="page">
+  <aside class="legend" aria-labelledby="legend-title">
+    <div class="legend__strip"><h2 id="legend-title" class="legend__title">VITALS</h2><span class="mono">vitals.riverton.example · 1.0.0</span></div>
+    <div class="legend__head" aria-hidden="true"><span>Letter</span><span>Stands for</span></div>
+    <ol class="legend__rows">
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">V</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>V</b>ended</span><span class="sr-only">Vended</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">I</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>I</b>n-house</span><span class="sr-only">In-house</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">T</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>T</b>echnology</span><span class="sr-only">Technology</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">A</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>A</b>sset</span><span class="sr-only">Asset</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">L</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>L</b>ibrary</span><span class="sr-only">Library</span></span></li>
+      <li class="legend__row"><span class="legend__g" aria-hidden="true">S</span><span class="legend__w"><span class="legend__word" aria-hidden="true"><b>S</b>ystem</span><span class="sr-only">System</span></span></li>
+    </ol>
+  </aside>
+
+  <main class="side">
+    <div class="side__inner">
+      <div class="head">
+        <p class="eyebrow">Riverton County IT</p>
+        <h1>Sign in</h1>
+        <p class="sub" data-mode="local">Use your VITALS account, not your Windows sign‑in.</p>
+        <p class="sub" data-mode="hybrid" hidden>Use your Riverton Microsoft account, or a VITALS user name and password.</p>
+        <p class="sub" data-mode="sso" hidden>Use your Riverton Microsoft account: the one you use for email and Teams.</p>
+      </div>
+
+      <div class="msg" id="msg" aria-live="polite"></div>
+      <p class="sr-only" id="sr-status" role="status"></p>
+
+      <div class="ms-area" data-mode="hybrid sso" hidden>
+        <button class="btn btn--block" type="button" id="ms-btn"><svg class="ms" aria-hidden="true"><use href="#i-ms"/></svg><span data-label>Sign in with Microsoft</span></button>
+      </div>
+
+      <p class="or or--peer" data-mode="hybrid" hidden>or use a VITALS password</p>
+
+      <div id="form-home">
+        <form id="signin" novalidate>
+          <div class="fld">
+            <label class="flabel" for="user">User name</label>
+            <input class="input" id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="fld">
+            <label class="flabel" for="pw">Password</label>
+            <div class="pw">
+              <input class="input" id="pw" name="password" type="password" autocomplete="current-password" required>
+              <button class="pw__toggle" id="pw-toggle" type="button" aria-controls="pw" aria-label="Show password"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-eye"/></svg><span data-label>Show</span></button>
+            </div>
+            <p class="caps" id="caps" hidden><svg class="ico ico--xs" aria-hidden="true"><use href="#i-capslock"/></svg>Caps Lock is on.</p>
+          </div>
+          <button class="btn btn--primary btn--block" id="submit" type="submit"><span data-label>Sign in</span></button>
+        </form>
+      </div>
+
+      <div data-mode="sso" hidden>
+        <p class="bglink" id="bglink"><button class="bglink__btn" type="button" id="bg-open" aria-expanded="false" aria-controls="bg"><svg class="ico ico--xs" aria-hidden="true"><use href="#i-key"/></svg>Sign in with a VITALS password</button></p>
+        <section class="bg" id="bg" aria-labelledby="bg-t" hidden>
+          <div class="bg__head">
+            <div class="bg__k"><h2 class="bg__t" id="bg-t"><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg>VITALS password</h2><span class="bg__who">Administrators only</span></div>
+            <p class="bg__note" id="bg-note">For when Microsoft sign-in isn’t working. Only VITALS administrators can sign in this way, and every sign-in is recorded in the audit log.</p>
+          </div>
+          <div class="msg" id="bg-msg" aria-live="polite"></div>
+          <div id="bg-form-home"></div>
+          <button class="linkbtn bg__back" type="button" id="bg-close">Use Microsoft sign-in instead</button>
+        </section>
+      </div>
+
+      <p class="need" id="need">Need an account? Ask a VITALS administrator.</p>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var body = document.body;
+  var THEME_KEY = 'vitals-sample-6-theme';
+  function $(s, c) { return (c || document).querySelector(s); }
+  function $$(s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* Theme: System / Light / Dark, persisted */
+  function applyTheme(mode) {
+    if (mode === 'light' || mode === 'dark') root.setAttribute('data-theme', mode);
+    else root.removeAttribute('data-theme');
+    $$('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeSet === mode)); });
+  }
+  var theme = read(THEME_KEY) || 'system';
+  applyTheme(theme);
+  $$('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { theme = b.dataset.themeSet; store(THEME_KEY, theme); applyTheme(theme); });
+  });
+
+  /* Sample controls collapse on small screens */
+  var more = $('#chrome-more');
+  more.addEventListener('click', function () {
+    var open = !$('#chrome').classList.contains('is-open');
+    $('#chrome').classList.toggle('is-open', open);
+    more.setAttribute('aria-expanded', String(open));
+  });
+
+  var form = $('#signin'), user = $('#user'), pw = $('#pw'), toggle = $('#pw-toggle'), submit = $('#submit');
+  var msg = $('#msg'), bgMsg = $('#bg-msg'), live = $('#sr-status'), caps = $('#caps');
+  var msBtn = $('#ms-btn'), bgOpen = $('#bg-open'), bg = $('#bg');
+  var timer = null;
+
+  function msid(email) {
+    return '<span class="msid"><span class="msid__k"><svg class="ms" aria-hidden="true"><use href="#i-ms"/></svg>Microsoft</span><span class="msid__v">' + email + '</span></span>';
+  }
+  function note(kind, icon, html) {
+    return '<div class="note note--' + kind + '"><svg class="ico" aria-hidden="true"><use href="#i-' + icon + '"/></svg><p id="msg-text">' + html + '</p></div>';
+  }
+
+  /* Every message. Microsoft refusals say who Microsoft signed in, what VITALS
+     decided and what to do next, and never say anything about anyone else's account. */
+  var M = {
+    error: function () { return note('err', 'alert', '<strong>The user name or password is incorrect.</strong> Check both and try again.<span class="note__sub">If it still fails, wait 15 minutes, then ask a VITALS administrator.</span>'); },
+    empty: function () { return note('err', 'alert', '<strong>Enter your user name and password.</strong>'); },
+    session: function (m) { return note('info', 'clock', '<strong>Your session ended.</strong> Sign in to go back to <span class="trail">Systems › Harbor HR</span>.<span class="note__sub">VITALS signs you out after 8 hours without activity.' + (m === 'local' ? '' : ' If you’re still signed in to Microsoft, Sign in with Microsoft takes you straight back.') + '</span>'); },
+    signedout: function (m) {
+      return m === 'local'
+        ? note('ok', 'check', '<strong>You’re signed out.</strong><span class="note__sub">On a shared computer, close the browser too.</span>')
+        : note('ok', 'check', '<strong>You’re signed out of VITALS.</strong><span class="note__sub">You may still be signed in to Microsoft, so Sign in with Microsoft might not ask for your password. On a shared computer, close the browser to end that too.</span>');
+    },
+    cancelled: function () { return note('info', 'info', '<strong>Microsoft sign-in didn’t finish.</strong> Nothing changed in VITALS.<span class="note__sub">Sign in with Microsoft to try again.</span>'); },
+    unavailable: function (m) { return note('err', 'alert', '<strong>Microsoft sign-in isn’t answering.</strong> VITALS couldn’t reach Microsoft to start your sign-in. Try again in a few minutes.<span class="note__sub">' + (m === 'sso' ? 'If it’s urgent, a VITALS administrator can still sign in with a VITALS password.' : 'Meanwhile, you can sign in with a VITALS password below.') + '</span>'); },
+    'no-account': function () { return note('err', 'alert', '<strong>There’s no VITALS account for this Microsoft account.</strong>' + msid('jamie.ortiz@riverton.example') + '<span class="note__sub">VITALS lets in only people an administrator has added. Ask a VITALS administrator to create an account for <b>jamie.ortiz@riverton.example</b>, then sign in again.</span>'); },
+    deactivated: function () { return note('err', 'alert', '<strong>The VITALS account for this Microsoft account is deactivated.</strong>' + msid('alan.pierce@riverton.example') + '<span class="note__sub">If you still need VITALS, ask a VITALS administrator to reactivate it.</span>'); },
+    elsewhere: function () { return note('err', 'alert', '<strong>Your VITALS account is linked to a different Microsoft account.</strong>' + msid('ana.okafor@riverton.example') + '<span class="note__sub">If your Microsoft account was replaced, ask a VITALS administrator to unlink the old one. Your next sign-in then links this one.</span>'); },
+    'no-group': function () { return note('err', 'alert', '<strong>Your Microsoft account isn’t in a group that can use VITALS.</strong>' + msid('priya.raman@riverton.example') + '<span class="note__sub">VITALS is open to members of chosen Riverton groups. Ask a VITALS administrator to have you added, then sign in again.</span>'); },
+    overage: function () { return note('err', 'alert', '<strong>VITALS couldn’t check your groups.</strong>' + msid('sam.whitaker@riverton.example') + '<span class="note__sub">Your Microsoft account is in more groups than Microsoft sends at sign-in. Ask a VITALS administrator: in Microsoft Entra ID, the app can send only the groups assigned to it.</span>'); },
+    tenant: function () { return note('err', 'alert', '<strong>That Microsoft account is from another organization.</strong> VITALS accepts only Riverton County IT’s Microsoft accounts.<span class="note__sub">Use your work account, the one you use for Riverton email and Teams. If you signed in with a personal account, choose your work one this time.</span>'); },
+    'pw-refused': function () { return note('err', 'alert', '<strong>VITALS couldn’t sign you in with a password.</strong> Check the user name and password.<span class="note__sub">While Microsoft sign-in is required, only VITALS administrators can use a password. Everyone else: Sign in with Microsoft.</span>'); }
+  };
+  var MS_STATES = ['going', 'cancelled', 'unavailable', 'no-account', 'deactivated', 'elsewhere', 'no-group', 'overage', 'tenant', 'pw-refused'];
+  var OTHER_ACCOUNT = ['no-account', 'deactivated', 'elsewhere', 'tenant'];
+
+  var S = { mode: 'hybrid', state: 'ready', bg: false, dev: false };
+
+  function describe(el, ids) {
+    var list = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== 'msg-text' && x !== 'caps' && x !== 'bg-note'; });
+    list = list.concat(ids);
+    if (list.length) el.setAttribute('aria-describedby', list.join(' ')); else el.removeAttribute('aria-describedby');
+  }
+
+  function render(opts) {
+    opts = opts || {};
+    var st = S.state, m = S.mode;
+    var inBg = m === 'sso';
+    /* The one form lives under the divider (Local, Hybrid) or inside the break-glass panel (SSO only) */
+    var home = inBg ? $('#bg-form-home') : $('#form-home');
+    if (form.parentNode !== home) home.appendChild(form);
+    $('#form-home').hidden = inBg;
+
+    $$('[data-mode-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.modeSet === m)); });
+    $$('[data-state-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.stateSet === st || (st === 'empty' && b.dataset.stateSet === 'error') || (st === 'busy' && b.dataset.stateSet === 'error'))); });
+    $$('[data-flag-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!S[b.dataset.flagSet])); });
+    $('[data-flag-set="bg"]').hidden = m !== 'sso';
+    $$('[data-if]').forEach(function (el) { el.hidden = !S[el.dataset.if]; });
+    $$('[data-mode]').forEach(function (el) { el.hidden = el.dataset.mode.split(' ').indexOf(m) < 0; });
+
+    /* The Microsoft button: primary when it's the only way in for most people */
+    msBtn.classList.toggle('btn--primary', m === 'sso');
+    var going = st === 'going', busy = st === 'busy';
+    msBtn.disabled = going || busy;
+    msBtn.innerHTML = going
+      ? '<span class="spin" aria-hidden="true"><i></i><i></i><i></i></span><span data-label>Going to Microsoft…</span>'
+      : '<svg class="ms" aria-hidden="true"><use href="#i-ms"/></svg><span data-label>' + (OTHER_ACCOUNT.indexOf(st) >= 0 ? 'Use a different Microsoft account' : 'Sign in with Microsoft') + '</span>';
+
+    /* Break-glass panel */
+    bg.hidden = !(inBg && S.bg);
+    $('#bglink').hidden = inBg && S.bg;
+    bgOpen.setAttribute('aria-expanded', String(inBg && S.bg));
+    submit.querySelector('[data-label]').textContent = busy ? 'Signing in…' : inBg ? 'Sign in with password' : 'Sign in';
+    submit.classList.toggle('btn--primary', !inBg);
+
+    form.setAttribute('aria-busy', String(busy));
+    user.disabled = busy || going; pw.disabled = busy || going; toggle.disabled = busy || going;
+    submit.setAttribute('aria-disabled', String(busy));
+    live.textContent = busy ? 'Signing in…' : going ? 'Taking you to Microsoft to sign in…' : '';
+
+    var html = M[st] ? M[st](m) : '';
+    var inPanel = inBg && (st === 'pw-refused' || st === 'empty');
+    msg.innerHTML = inPanel ? '' : html;
+    bgMsg.innerHTML = inPanel ? html : '';
+    $('#need').textContent = m === 'sso' ? 'Need an account? Ask a VITALS administrator to add your Riverton email.' : 'Need an account? Ask a VITALS administrator.';
+
+    user.removeAttribute('aria-invalid'); pw.removeAttribute('aria-invalid');
+    var base = inBg ? ['bg-note'] : [];
+    describe(user, base); describe(pw, base.concat(caps.hidden ? [] : ['caps']));
+    if (st === 'error' || st === 'pw-refused') {
+      pw.setAttribute('aria-invalid', 'true');
+      describe(pw, base.concat(caps.hidden ? [] : ['caps'], ['msg-text']));
+      if (opts.focus) pw.focus();
+    }
+    if (st === 'empty') {
+      var first = null;
+      [user, pw].forEach(function (f) {
+        if (!f.value.trim()) { f.setAttribute('aria-invalid', 'true'); describe(f, base.concat(f === pw && !caps.hidden ? ['caps'] : [], ['msg-text'])); first = first || f; }
+      });
+      if (opts.focus && first) first.focus();
+    }
+    var h = '#' + [m, st === 'empty' || st === 'busy' ? (inBg ? 'pw-refused' : 'error') : st].concat(S.bg && inBg ? ['bg'] : [], S.dev ? ['dev'] : []).join('+');
+    if (location.hash !== h) history.replaceState(null, '', h);
+  }
+
+  function setState(st, opts) {
+    clearTimeout(timer);
+    opts = opts || {};
+    /* A Microsoft state needs Microsoft sign-in to be on */
+    if (MS_STATES.indexOf(st) >= 0 && S.mode === 'local') S.mode = 'hybrid';
+    if (st === 'pw-refused') { S.mode = 'sso'; S.bg = true; }
+    if (st === 'error' && S.mode === 'sso') { st = 'pw-refused'; S.bg = true; }
+    S.state = st;
+    if ((st === 'error' || st === 'pw-refused') && opts.demo) { user.value = user.value || (st === 'pw-refused' ? 'dwhitfield' : 'mlee'); pw.value = ''; }
+    if (st === 'ready' && opts.demo) pw.value = '';
+    render(opts);
+  }
+
+  $$('[data-state-set]').forEach(function (b) { b.addEventListener('click', function () { setState(b.dataset.stateSet, { demo: true }); }); });
+  $$('[data-mode-set]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      S.mode = b.dataset.modeSet;
+      if (S.mode === 'local' && MS_STATES.indexOf(S.state) >= 0) S.state = 'ready';
+      if (S.mode !== 'sso' && S.state === 'pw-refused') S.state = 'error';
+      render();
+    });
+  });
+  $$('[data-flag-set]').forEach(function (b) {
+    b.addEventListener('click', function () { S[b.dataset.flagSet] = !S[b.dataset.flagSet]; if (b.dataset.flagSet === 'bg' && !S.bg && S.state === 'pw-refused') S.state = 'ready'; render(); });
+  });
+
+  /* Break-glass: the link reveals the password form; focus goes to the user name */
+  bgOpen.addEventListener('click', function () { S.bg = true; render(); user.focus(); });
+  $('#bg-close').addEventListener('click', function () { S.bg = false; if (S.state === 'pw-refused' || S.state === 'empty') S.state = 'ready'; render(); bgOpen.focus(); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (S.state === 'busy') return;
+    if (!user.value.trim() || !pw.value) { setState('empty', { focus: true }); return; }
+    setState('busy');
+    timer = setTimeout(function () { pw.value = ''; setState(S.mode === 'sso' ? 'pw-refused' : 'error', { focus: true }); }, reduce.matches ? 300 : 1600);
+  });
+  [user, pw].forEach(function (f) {
+    f.addEventListener('input', function () { if (f.getAttribute('aria-invalid') === 'true' && f.value) f.removeAttribute('aria-invalid'); });
+  });
+  msBtn.addEventListener('click', function () {
+    setState('going');
+    timer = setTimeout(function () { live.textContent = 'In the app, the browser would now be on Microsoft’s sign-in page.'; }, 900);
+  });
+
+  /* Show / hide password */
+  toggle.addEventListener('click', function () {
+    var show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    toggle.querySelector('[data-label]').textContent = show ? 'Hide' : 'Show';
+    toggle.querySelector('use').setAttribute('href', show ? '#i-eyeoff' : '#i-eye');
+  });
+
+  /* Caps Lock, read from the real keyboard state */
+  function capsCheck(e) {
+    if (!e.getModifierState) return;
+    var on = e.getModifierState('CapsLock');
+    if (caps.hidden === !on) return;
+    caps.hidden = !on;
+    var ids = (pw.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== 'caps'; });
+    if (on) ids.push('caps');
+    if (ids.length) pw.setAttribute('aria-describedby', ids.join(' ')); else pw.removeAttribute('aria-describedby');
+  }
+  pw.addEventListener('keydown', capsCheck);
+  pw.addEventListener('keyup', capsCheck);
+  pw.addEventListener('blur', function () { capsCheck({ getModifierState: function () { return false; } }); });
+
+  /* Initial state from the URL hash, e.g. #sso+no-account+dev */
+  var parts = (location.hash || '').replace('#', '').split('+');
+  var modes = ['local', 'hybrid', 'sso'];
+  S.mode = modes.indexOf(parts[0]) >= 0 ? parts[0] : 'hybrid';
+  var states = ['ready', 'going', 'error', 'session', 'signedout', 'cancelled', 'unavailable'].concat(MS_STATES);
+  var init = states.indexOf(parts[1]) >= 0 ? parts[1] : 'ready';
+  S.bg = parts.indexOf('bg') > 0;
+  S.dev = parts.indexOf('dev') > 0;
+  setState(init, { demo: true });
+})();
+</script>
+</body>
+</html>

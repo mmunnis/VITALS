@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Single sign-on (sub-project 6)</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS 6: Microsoft Entra ID single sign-on</h1>
+  <p class="lede">Signing in with a Riverton Microsoft account, in Direction A. The sign-in page is the approved Legend plate in its three modes; the Administrators get a Sign-in page in the Admin area and a Microsoft column and link on Users. All three use Direction A’s tokens unchanged (only new size tokens) and the shapes of the approved samples. Two shapes are new. On the Sign-in page, each mode is a plate with a small picture of the sign-in page as that mode draws it. On an account, the link is drawn as two jacks and the cord between them: the VITALS account, the Microsoft identity, and whether they’re plugged together. Microsoft’s mark stays one colour throughout.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · /sign-in</span>
+      <h2><a href="sign-in.html">Sign-in page</a></h2>
+      <p>Local, as today. Hybrid: “Sign in with Microsoft” and the password form as peers, with a divider. SSO only: Microsoft is the main action, and a small “Sign in with a VITALS password” link opens an amber-edged panel for Administrators, which says it’s for when Microsoft isn’t working and that every use is audited. Each refusal names the Microsoft account it saw and says what to do, without saying anything about anyone else’s account. After a refusal tied to the account, the button becomes “Use a different Microsoft account”.</p>
+      <div class="screens">
+        <a href="sign-in.html#hybrid+ready">Hybrid</a>
+        <a href="sign-in.html#sso+ready">SSO only</a>
+        <a href="sign-in.html#sso+ready+bg">Password link open</a>
+        <a href="sign-in.html#hybrid+going">Going to Microsoft</a>
+        <a href="sign-in.html#sso+no-account">No account</a>
+        <a href="sign-in.html#sso+deactivated">Deactivated</a>
+        <a href="sign-in.html#sso+elsewhere">Linked elsewhere</a>
+        <a href="sign-in.html#sso+no-group">Not in a group</a>
+        <a href="sign-in.html#sso+overage">Too many groups</a>
+        <a href="sign-in.html#sso+tenant">Other organization</a>
+        <a href="sign-in.html#sso+pw-refused+bg">Password refused</a>
+        <a href="sign-in.html#sso+unavailable">Microsoft not answering</a>
+        <a href="sign-in.html#sso+session">Session ended</a>
+        <a href="sign-in.html#hybrid+signedout">Signed out</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /admin/sign-in and /admin</span>
+      <h2><a href="admin-sign-in.html">Sign-in (Administrators)</a></h2>
+      <p>The mode as three plates, each with its picture; under them, what saving the change will do (who loses passwords, who isn’t linked yet, Rob with no email). The Entra fields: tenant ID, client ID, a secret that’s never shown again with Replace, and the redirect URI to copy. Allowed groups by object ID with a name of your own. Test the connection. A status plate with the mode, one cell per account (solid when linked), the Administrators, the last Microsoft sign-in and refusals. The lock-out refusal, set by configuration, not set up, and the overview’s new Sign-in row under People.</p>
+      <div class="screens">
+        <a href="admin-sign-in.html#signin">Hybrid, saved</a>
+        <a href="admin-sign-in.html#choose-sso">Choosing SSO only</a>
+        <a href="admin-sign-in.html#lockout">SSO only refused</a>
+        <a href="admin-sign-in.html#setup">Not set up</a>
+        <a href="admin-sign-in.html#replace">Replace secret</a>
+        <a href="admin-sign-in.html#group-bad">Group ID not valid</a>
+        <a href="admin-sign-in.html#config">Set by configuration</a>
+        <a href="admin-sign-in.html#test-ok">Connected</a>
+        <a href="admin-sign-in.html#test-unreach">Can’t reach Microsoft</a>
+        <a href="admin-sign-in.html#test-notfound">Client ID not found</a>
+        <a href="admin-sign-in.html#overview">Overview row</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · /admin/users</span>
+      <h2><a href="users-linking.html">Users and the Microsoft link</a></h2>
+      <p>The accounts register gets a Microsoft column (Linked since a date; Not linked, as a dashed slot; Can’t link, for Rob with no email), a Microsoft filter, and how each person last signed in. An account’s page gets a Microsoft sign-in panel: “Linked to Microsoft as … on …”, the two jacks and the cord, the link history (linked, unlinked, refused), and Unlink with its confirmation. Ana’s page shows a refused sign-in from a different Microsoft account and how to fix it.</p>
+      <div class="screens">
+        <a href="users-linking.html#list">All accounts</a>
+        <a href="users-linking.html#linked">Linked</a>
+        <a href="users-linking.html#not-linked">Not linked</a>
+        <a href="users-linking.html#user-dana">Dana (linked)</a>
+        <a href="users-linking.html#user-grace">Grace (not yet)</a>
+        <a href="users-linking.html#user-rob">Rob (no email)</a>
+        <a href="users-linking.html#user-ana">Ana (refused)</a>
+        <a href="users-linking.html#unlink">Unlink</a>
+        <a href="users-linking.html#unlinked">Unlinked</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>The three modes:</strong> on the sign-in page, switch Local, Hybrid and SSO only. In SSO only, is the password link discreet enough for everyone else, and clear enough for an Administrator under pressure?</li>
+      <li><strong>Refusals:</strong> read each one as the person who sees it. Do they know what happened and who to ask?</li>
+      <li><strong>Choosing SSO only:</strong> on the Admin page, pick SSO only and read “When you save”. Then try “SSO only refused”.</li>
+      <li><strong>The status plate:</strong> can you see at a glance who isn’t linked yet, and whether both Administrators are?</li>
+      <li><strong>Unlink:</strong> on Dana’s page, is it clear what unlinking does, and what it doesn’t?</li>
+      <li><strong>Phone:</strong> narrow the sign-in page to about 390px, or use “See it at 390 px” in the admin samples. Try light and dark.</li>
+    </ul>
+  </section>
+
+  <section class="notes">
+    <h2>Proposed beyond the spec (please confirm)</h2>
+    <ul>
+      <li><strong>One message for every refused password in SSO only.</strong> A wrong password and a right password for a non-Administrator get the same words, so the page never shows which accounts exist or which passwords are right.</li>
+      <li><strong>“Use a different Microsoft account”</strong> after a refusal tied to the account (no account, deactivated, linked elsewhere, other organization). It sends people back to Microsoft with its account picker, since the same account would only be refused again.</li>
+      <li><strong>Who Microsoft saw</strong> is shown on a refusal, except for another organization’s account: that token isn’t valid for Riverton, so VITALS doesn’t read it.</li>
+      <li><strong>Two extra sign-in states:</strong> cancelled at Microsoft, and Microsoft not answering (which points Administrators to the password link in SSO only).</li>
+      <li><strong>“When you save”</strong> on the Admin page lists what a mode change does, including that an account with no email can’t sign in at all in SSO only.</li>
+      <li><strong>The status plate’s counts</strong> (accounts linked, Administrators linked, last Microsoft sign-in, refusals in 7 days) need a small status endpoint. The tenant’s name (“Riverton County”) isn’t in Microsoft’s OpenID metadata, so the test may only be able to show the tenant ID.</li>
+      <li><strong>A link history on each account</strong>, including refusals that named it. It reads the audit log for that account.</li>
+      <li><strong>Unlinking doesn’t sign anyone out</strong>; deactivating does. The confirmation says so.</li>
+      <li><strong>How each person last signed in</strong> (with Microsoft or a password) under Last sign-in.</li>
+      <li>Sign-in sits in the overview’s <strong>People</strong> group, after Users.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Today in every sample is Saturday, October 3, 2026, at 14:32. Marcus Lee is signed in as an Administrator; sign-in has been Hybrid since September 14. The tenant, the app and every object ID are invented. Content uses <code>riverton.example</code>.</p>
+  </section>
+</main>
+</body>
+</html>
