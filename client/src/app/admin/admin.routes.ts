@@ -21,6 +21,13 @@ export const adminRoutes: Routes = [
     title: 'Lookups',
   },
   {
+    path: 'settings',
+    loadComponent: () => import('./settings-page').then((m) => m.SettingsPage),
+    canActivate: [adminGuard],
+    canDeactivate: [unsavedChangesGuard],
+    title: 'Settings',
+  },
+  {
     path: 'export-theme',
     loadComponent: () => import('../settings/export-theme-page').then((m) => m.ExportThemePage),
     canActivate: [adminGuard],

@@ -43,4 +43,8 @@ describe('the admin pages', () => {
     expect(adminRoutes.find((route) => route.path === 'lookups')).toMatchObject({ pathMatch: 'full', redirectTo: 'lookups/system-classes' });
     expect(adminRoutes.find((route) => route.path === 'lookups/:list')).toMatchObject({ canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard] });
   });
+
+  it('open Settings for Administrators, asking before unsaved changes are left', () => {
+    expect(adminRoutes.find((route) => route.path === 'settings')).toMatchObject({ canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard] });
+  });
 });
