@@ -10372,7 +10372,12 @@ All files pass linting.
 
 ## Status at merge
 
-_Filled in when the pull request merges: the final counts (.NET by project, the client, Playwright), the first screen's bundle, and anything left for later._
+- **Delivery:** `feature/admin-6a` from main `4a98439` (after PR #40), built from plans 1 and 2 by this conversation's sessions (vitals-f4, then vitals-58).
+- **Final counts:** Email 30, Search 112, Export 191, Core 578, Data 936, Api 957, with 0 warnings (also with no Node.js on the PATH). The client has 944 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 126 tests. The first screen's bundle is 535.01 kB of 550 kB, because the sign-in page and every admin page now load lazily.
+- **Divergences:** none. Commit trailers name the model that wrote each commit. "Compare with the sample" steps were skipped under Michael's no-sign-off rule (2026-10-05). The API test that flaked once while the plan was written did not fail during the build.
+- **Michael's decisions (2026-10-09):** generated passwords stay at three words plus digits; accounts have no version, so for the same detail the last save wins.
+- **Left for later:** 6b, the template editor (Templates is listed read-only on the overview); focus after "Open X's account" may land before the heading loads (shared navigation behaviour).
+- **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
 
 ## Next: 6b, the template editor
 
