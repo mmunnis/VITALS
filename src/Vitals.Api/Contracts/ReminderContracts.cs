@@ -30,7 +30,8 @@ public sealed record ReminderStatusResponse(ReminderRunResponse? LastRun, DateTi
 /// <summary>The Reminders settings (sub-project 5 spec 3 "5b") with their version, and how reminders stand.</summary>
 /// <param name="RunAt">The daily run time, HH:mm, in the server's time zone (<paramref name="TimeZone"/>).</param>
 /// <param name="Windows">Days before a date a reminder goes, longest first; one also goes on the day itself.</param>
-/// <param name="Configured">The settings the server's configuration sets (Reminders:*): read-only here. Names as the request's: enabled, smtp.host, smtp.port, smtp.security, smtp.userName, smtp.password, senderName, senderAddress, publicBaseUrl, runAt, windows, overdueRepeatDays.</param>
+/// <param name="PublicBaseUrl">The public address every link starts with: a general setting (GET settings), shown here, not saved here.</param>
+/// <param name="Configured">The settings the server's configuration sets (Reminders:*): read-only here. Names as the request's: enabled, smtp.host, smtp.port, smtp.security, smtp.userName, smtp.password, senderName, senderAddress, runAt, windows, overdueRepeatDays.</param>
 /// <param name="ConfigurationProblems">Configured values that break the rules and were ignored.</param>
 /// <param name="YourEmail">The signed-in Administrator's address, where a test email goes; null when the account has none.</param>
 public sealed record ReminderSettingsResponse(
@@ -100,9 +101,6 @@ public sealed record ReminderSettingsRequest
 
     public string? SenderAddress { get; init; }
 
-    /// <summary>The address people use to reach VITALS: every link in an email starts with it. http or https, nothing after the path.</summary>
-    public string? PublicBaseUrl { get; init; }
-
     /// <summary>HH:mm, in the server's time zone.</summary>
     public string? RunAt { get; init; }
 
@@ -116,7 +114,7 @@ public sealed record ReminderSettingsRequest
     public long? ExpectedVersion { get; init; }
 
     public ReminderSettingsInput ToInput() =>
-        new(Enabled, Smtp.Host, Smtp.Port, Smtp.Security, Smtp.UserName, Smtp.Password, SenderName, SenderAddress, PublicBaseUrl, RunAt, Windows, OverdueRepeatDays);
+        new(Enabled, Smtp.Host, Smtp.Port, Smtp.Security, Smtp.UserName, Smtp.Password, SenderName, SenderAddress, RunAt, Windows, OverdueRepeatDays);
 }
 
 /// <param name="Title">What happened ("Couldn’t reach smtp-relay.example.org on port 587").</param>

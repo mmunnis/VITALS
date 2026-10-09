@@ -1,0 +1,155 @@
+<nav aria-label="Breadcrumb"><p class="eyebrow"><a routerLink="/admin">Administration</a> › <a routerLink="/admin/users">Users</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p></nav>
+
+@if (notFound()) {
+  <section class="reg" aria-labelledby="page-title">
+    <div class="regmsg">
+      <span class="slot" aria-hidden="true">?</span>
+      <div class="regmsg__body">
+        <h1 id="page-title" tabindex="-1" data-focus>No account is called {{ userName() }}</h1>
+        <p>It may have a different user name. The Users list has every account.</p>
+        <div class="actions"><a class="btn" routerLink="/admin/users"><app-admin-icon name="users" />Users</a></div>
+      </div>
+    </div>
+  </section>
+} @else if (failure(); as failure) {
+  <p class="note note--err" role="alert"><app-icon name="alert" /><span>{{ failure }}</span><button class="btn btn--sm" type="button" (click)="detail.reload()">Try again</button></p>
+} @else if (view(); as v) {
+  @if (!v.user.isActive) {
+    <div class="arch">
+      <div class="arch__k hatch"><span>Deactivated</span></div>
+      <div class="arch__txt">
+        <strong>{{ v.first }} can’t sign in.@if (v.since) { Deactivated on {{ v.since }}{{ v.user.deactivated?.byId === auth.user()?.id ? ' by you' : ' by ' + v.user.deactivated?.byName }}.}</strong>
+        <p>Nothing was deleted: records, knowledge entries and history still show {{ v.first }}’s name. Reactivate the account if {{ v.first }} comes back.</p>
+      </div>
+      <div class="arch__act"><button class="btn" type="button" (click)="open.set({ kind: 'reactivate' })"><app-icon name="retry" />Reactivate</button></div>
+    </div>
+  } @else if (!v.user.email) {
+    <div class="notice notice--warn">
+      <div class="notice__k"><span class="notice__slot" aria-hidden="true"><app-admin-icon name="at" /></span><span class="notice__small">No email</span></div>
+      <div class="notice__txt">
+        <h2>Only mine is off for {{ v.first }}</h2>
+        <p>
+          Only mine finds a person’s records by their account’s email. Without one, {{ v.first }}’s dashboard can’t tell which records are {{ v.first }}’s.
+          @if (suggested(); as s) {
+            {{ s.lead }}<span class="mono">{{ s.email }}</span>{{ s.tail }}.
+          }
+        </p>
+      </div>
+      <div class="notice__act"><button class="btn btn--sm" type="button" (click)="open.set({ kind: 'edit', focus: 'email' })"><app-admin-icon name="at" size="xs" />Add {{ v.first }}’s email</button></div>
+    </div>
+  }
+  @if (you()) {
+    <div class="notice notice--new">
+      <div class="notice__k"><span class="notice__who" aria-hidden="true">{{ initials() }}</span><span class="notice__small">Your account</span></div>
+      <div class="notice__txt">
+        <h2>This is your own account</h2>
+        <p>
+          You can change your name and email here. You can’t deactivate your own account or remove your own Administrator role:
+          @if (!administrators.hasValue()) {
+            another Administrator can.
+          } @else if (others().length === 0) {
+            make someone else an Administrator first, and they can.
+          } @else {
+            {{ listed(others()) }}, the other {{ others().length === 1 ? 'Administrator' : 'Administrators' }}, can.
+          }
+        </p>
+      </div>
+    </div>
+  }
+
+  <article class="plate uplate" [class.is-off]="!v.user.isActive" aria-labelledby="page-title">
+    <div class="plate__strip" aria-hidden="true"><span>VITALS · Account</span><span>{{ organization.name() ?? '' }}</span><span>Created {{ v.created }}</span></div>
+    <div class="plate__body">
+      <div class="plate__class">
+        <span class="plate__class-k">Role</span>
+        <span class="plate__class-v" aria-hidden="true">{{ v.role?.[0] ?? '–' }}</span>
+        <span class="plate__class-f"><span class="rl" aria-hidden="true">@for (cell of v.ladder; track cell.letter) {<i [class.on]="cell.on">{{ cell.letter }}</i>}</span><span>{{ v.role ?? 'No role' }}</span></span>
+      </div>
+      <div class="plate__main">
+        <div class="plate__title">
+          <h1 id="page-title" tabindex="-1" data-focus>{{ v.user.displayName }}</h1>
+          <div class="aliases"><span>Signs in as</span><span class="alias">{{ v.user.userName }}</span>@if (you()) {<span class="youtag">You</span>}<span class="sr-only">. Role: {{ v.roleText }}.</span></div>
+        </div>
+        <dl class="plate__grid">
+          <div class="cell">
+            <dt class="label">Email</dt>
+            <dd>
+              @if (v.user.email) {
+                <span class="uemail">{{ v.user.email }}</span><span class="cell-sub">Used by Only mine{{ v.role === 'Administrator' ? ' and test emails' : '' }}</span>
+              } @else {
+                <span class="stag stag--nomail"><span>No email</span></span><span class="cell-sub">Only mine is off</span>
+              }
+            </dd>
+          </div>
+          <div class="cell">
+            <dt class="label">Status</dt>
+            <dd>
+              @switch (v.status.kind) {
+                @case ('off') {
+                  <span class="stag stag--quiet"><span>Deactivated</span></span>@if (v.since) {<span class="cell-sub">Since {{ v.since }}</span>}
+                }
+                @case ('locked') {
+                  <span class="stag stag--outline-warn"><span>Locked out until {{ v.lockedUntil }}</span></span><span class="cell-sub">After 5 wrong passwords. Resetting the password ends it now.</span>
+                }
+                @default {
+                  <span class="live">Active</span>
+                }
+              }
+            </dd>
+          </div>
+          <div class="cell">
+            <dt class="label">Last sign-in</dt>
+            <dd>{{ v.seen.main }}@if (v.user.lastSignInAt) {<span class="cell-sub">{{ v.seen.sub }}</span>}</dd>
+          </div>
+          <div class="cell">
+            <dt class="label">Records with this email</dt>
+            <dd>
+              @if (!v.user.email) {
+                <span class="muted">None: there’s no email to match</span>
+              } @else if (v.records) {
+                {{ v.records }}
+              } @else {
+                <span class="muted">None</span>
+              }
+            </dd>
+          </div>
+          <div class="cell"><dt class="label">Password</dt><dd>{{ v.password }}</dd></div>
+          <div class="cell"><dt class="label">Created</dt><dd>{{ v.created }}</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="plate__foot">
+      @if (you()) {
+        <p class="selfnote" id="self-why"><app-icon name="lock" size="xs" /><span>You can’t deactivate your own account.</span></p>
+      } @else {
+        <span class="meta">Changes to this account go in the audit log.</span>
+      }
+      <div class="actions">
+        <button class="btn" type="button" (click)="open.set({ kind: 'edit', focus: 'name' })"><app-icon name="edit" />Edit</button>
+        @if (you()) {
+          <button class="btn" type="button" (click)="open.set({ kind: 'password' })"><app-icon name="key" />Change your password</button>
+          <button class="btn btn--locked" type="button" aria-disabled="true" aria-describedby="self-why" (click)="selfDeactivate()"><app-admin-icon name="userx" />Deactivate</button>
+        } @else if (!v.user.isActive) {
+          <button class="btn" type="button" (click)="open.set({ kind: 'reactivate' })"><app-icon name="retry" />Reactivate</button>
+        } @else {
+          <button class="btn" type="button" (click)="open.set({ kind: 'reset' })"><app-icon name="key" />Reset password</button>
+          <button class="btn" type="button" (click)="open.set({ kind: 'deactivate' })"><app-admin-icon name="userx" />Deactivate</button>
+        }
+      </div>
+    </div>
+  </article>
+
+  <app-account-activity [items]="activity.hasValue() ? activity.value() : undefined" [failure]="activityFailure()" [name]="v.user.displayName" [you]="you()" />
+
+  @if (open(); as open) {
+    @if (open.kind === 'edit') {
+      <app-user-dialog [user]="v.user" [self]="you()" [focus]="editFocus()" [suggestion]="suggested()" (saved)="changed()" (closed)="dialogClosed()" />
+    } @else if (open.kind === 'password') {
+      <app-change-password-dialog (closed)="passwordClosed()" />
+    } @else if (dialogKind(); as kind) {
+      <app-account-dialogs [kind]="kind" [account]="account()!" (changed)="changed()" (closed)="dialogClosed()" />
+    }
+  }
+} @else {
+  <p class="note">Loading the account…</p>
+}

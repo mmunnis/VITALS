@@ -1,0 +1,98 @@
+<dialog class="modal" #dialog aria-labelledby="du-title" (cancel)="cancel($event)" (close)="closed.emit()">
+  <form novalidate (submit)="submit($event)">
+    <div class="modal__head">
+      <h2 id="du-title">{{ title() }}</h2>
+      <button class="btn btn--icon btn--quiet" type="button" aria-label="Close" (click)="close()"><app-icon name="x" /></button>
+    </div>
+    @if (created(); as made) {
+      <div class="modal__body">
+        <app-password-once [password]="made.password" [first]="first()" [userName]="made.user.userName" [title]="made.user.displayName + ' can sign in now'" [lead]="first() + ' signs in as'" />
+      </div>
+      <div class="modal__foot">
+        <a class="btn" [routerLink]="['/admin/users', made.user.userName]" (click)="close()">Open {{ first() }}’s account</a>
+        <button class="btn btn--primary" type="button" (click)="close()">Done</button>
+      </div>
+    } @else {
+      <div class="modal__body">
+        @if (problem(); as problem) {
+          <div class="dlg-err" role="alert"><app-icon name="alert" /><span>{{ problem }}</span></div>
+        }
+        <div class="fgrid">
+          <div class="field">
+            <label class="flabel" for="u-name">Name <span class="req" aria-hidden="true">*</span></label>
+            <input class="input input--sm" id="u-name" autocomplete="off" maxlength="100" required [value]="name()" [attr.aria-invalid]="errors().displayName ? 'true' : null" aria-describedby="u-name-err u-name-help" (input)="setName($event)" />
+            @if (errors().displayName; as message) {
+              <p class="ferror" id="u-name-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+            }
+            <p class="help" id="u-name-help">As people see it on records and in history.</p>
+          </div>
+          @if (user(); as user) {
+            <div class="field">
+              <span class="flabel" id="u-user-k">User name</span>
+              <span class="fixed"><app-icon name="lock" size="xs" /><span>{{ user.userName }}</span></span>
+              <p class="help">User names can’t be changed.</p>
+            </div>
+          } @else {
+            <div class="field">
+              <label class="flabel" for="u-user">User name <span class="req" aria-hidden="true">*</span></label>
+              <input class="input input--sm mono" id="u-user" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required [value]="userName()" [attr.aria-invalid]="errors().userName ? 'true' : null" aria-describedby="u-user-err u-user-help" (input)="setUserName($event)" />
+              @if (errors().userName; as message) {
+                <p class="ferror" id="u-user-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+              <p class="help" id="u-user-help">What they type to sign in. It can’t be changed later.</p>
+            </div>
+          }
+          <div class="field span-2">
+            <label class="flabel" for="u-email">Email <small>Optional, but Only mine needs it</small></label>
+            <input class="input input--sm mono" id="u-email" type="email" autocomplete="off" spellcheck="false" maxlength="254" [value]="email()" [attr.aria-invalid]="errors().email ? 'true' : null" aria-describedby="u-email-err u-email-help" (input)="setEmail($event)" />
+            @if (errors().email; as message) {
+              <p class="ferror" id="u-email-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+            }
+            <p class="help" id="u-email-help">Only mine finds this person’s records by this address: where it’s the owner’s email or an internal contact’s. Use the address their records already have.</p>
+            @if (suggestion(); as s) {
+              @if (editing() && !user()!.email && !suggestionUsed()) {
+                <div class="fieldnote"><app-icon name="info" size="xs" /><span>{{ s.lead }}<b class="mono">{{ s.email }}</b>{{ s.tail }}. <button class="linkbtn" type="button" (click)="useSuggestion()">Use this address</button></span></div>
+              }
+            }
+            @if (!editing() && emailTouched() && !email().trim() && name().trim()) {
+              <div class="fieldnote"><app-icon name="alert" size="xs" /><span>Without an email, Only mine will be off for {{ first() }}. You can add one later.</span></div>
+            }
+          </div>
+        </div>
+        <fieldset class="field" [attr.aria-describedby]="lockedRoles() ? 'u-roles-help u-roles-self' : 'u-roles-help'">
+          <legend class="flabel">Role <span class="req" aria-hidden="true">*</span></legend>
+          <div class="rolepick">
+            @for (r of roles; track r; let i = $index) {
+              <label class="rplate" [class.is-incl]="i < rank()" [class.is-locked]="lockedRoles() && r !== 'Administrator'">
+                <input type="radio" name="role" [id]="'u-role-' + r" [value]="r" [checked]="role() === r" [disabled]="lockedRoles() && r !== 'Administrator'" (change)="setRole(r)" />
+                <span class="rl" aria-hidden="true">@for (cell of ladder(r); track cell.letter) {<i [class.on]="cell.on">{{ cell.letter }}</i>}</span>
+                <b>{{ r }}@if (r !== 'Administrator') {<span class="rincl">Included</span>}</b>
+                <small>{{ roleWords[r] }}</small>
+              </label>
+            }
+          </div>
+          @if (errors().roles; as message) {
+            <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+          }
+          <p class="help" id="u-roles-help">Each role includes the ones before it.</p>
+          @if (lockedRoles()) {
+            <p class="selfnote" id="u-roles-self"><app-icon name="lock" size="xs" /><span>You can’t remove your own Administrator role. Another Administrator can.</span></p>
+          }
+        </fieldset>
+      </div>
+      <div class="modal__foot">
+        @if (!editing()) {
+          <span class="help">VITALS makes a password for them and shows it to you once.</span>
+        }
+        <button class="btn" type="button" (click)="close()">Cancel</button>
+        <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving() ? 'true' : null">
+          @if (editing()) {
+            <app-icon name="check" />{{ saving() ? 'Saving…' : 'Save changes' }}
+          } @else {
+            <app-admin-icon name="userplus" />{{ saving() ? 'Creating…' : 'Create account' }}
+          }
+        </button>
+      </div>
+    }
+  </form>
+</dialog>

@@ -8,14 +8,15 @@ import { AuthService } from '../auth/auth.service';
 import { PreferencesService } from '../preferences/preferences.service';
 import { CLOCK } from '../shared/dates';
 import { LookupsService } from '../shared/lookups.service';
+import { OrganizationService } from '../shared/organization.service';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
 import { DashboardPage } from './dashboard-page';
 import { CERT_ITEM, HARBOR, acknowledgedEvent, harborReminders, harborTls } from '../reminders/testing';
 import { ERP, KEYSTONE, NOW, dashboard, emptyDashboard } from './testing';
 
-const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
-const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] };
+const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] };
+const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] };
 const lookup = (code: string, reviewCycleDays: number): LookupValue => ({ code, label: code, sortOrder: 10, isActive: true, reviewCycleDays, inverseLabel: null });
 const classes = [lookup('A', 90), lookup('B', 180), lookup('C', 365), lookup('D', 365)];
 
@@ -29,6 +30,7 @@ describe('DashboardPage', () => {
   const setReviewThresholdDays = vi.fn();
   const setPageSize = vi.fn();
   const show = vi.fn();
+  const organization = signal<string | null>(null);
   let http: HttpTestingController;
 
   beforeEach(() => {
@@ -38,6 +40,7 @@ describe('DashboardPage', () => {
     mine.set(false);
     threshold.set(0);
     sizes.set({});
+    organization.set(null);
     for (const spy of [setDashboardMine, setReviewThresholdDays, setPageSize, show]) {
       spy.mockClear();
     }
@@ -63,6 +66,7 @@ describe('DashboardPage', () => {
         },
         { provide: LookupsService, useValue: { values: (category: string) => (category === 'SystemClass' ? classes : []) } },
         { provide: ToastService, useValue: { show } },
+        { provide: OrganizationService, useValue: { name: organization } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -116,6 +120,13 @@ describe('DashboardPage', () => {
     });
     first.flush(dashboard({ mine: true }));
     await fixture.whenStable();
+  });
+
+  it('names the organization on the date line, as the sample does', async () => {
+    organization.set('Riverton County IT');
+    const { page } = await render();
+
+    expect(words(page.querySelector('.eyebrow'))).toBe('Saturday, October 3, 2026 · Riverton County IT');
   });
 
   it('is the sample’s work queue: the day, what needs attention, and the four panels', async () => {

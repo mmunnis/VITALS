@@ -32,6 +32,9 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
 
     public const string RequiredToTurnOnMessage = "Needed before reminders can be turned on.";
 
+    /// <summary>Said at <c>publicBaseUrl</c> when reminders are turned on without a public address (a general setting since the admin screens).</summary>
+    public const string PublicAddressNeededMessage = "Set the public address on the Settings page first: every link in a reminder starts with it.";
+
     public const string SignInNeedsTlsMessage = "Signing in needs STARTTLS or TLS, so the password never crosses the network as plain text. Choose STARTTLS or TLS, or leave the user name empty.";
 
     /// <summary>Said when <c>Reminders:Smtp:Password</c> is configured without the rest of the relay it belongs to.</summary>
@@ -57,7 +60,6 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
         ["smtp.password"] = "Reminders:Smtp:Password",
         ["senderName"] = "Reminders:SenderName",
         ["senderAddress"] = "Reminders:SenderAddress",
-        ["publicBaseUrl"] = "Reminders:PublicBaseUrl",
         ["runAt"] = "Reminders:RunAt",
         ["windows"] = "Reminders:Windows",
         ["overdueRepeatDays"] = "Reminders:OverdueRepeatDays",
@@ -65,6 +67,25 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
 
     /// <summary>True for the row that holds the relay's password: the audit log records only that it changed.</summary>
     public static bool IsPasswordKey(string? key) => string.Equals(key, PasswordKey, StringComparison.Ordinal);
+
+    /// <summary>Whether reminders are on, as stored or configured (<c>Reminders:Enabled</c>), without reading the rest.</summary>
+    public static async Task<bool> EnabledAsync(VitalsDbContext db, IConfiguration? configuration, CancellationToken cancellationToken = default)
+    {
+        if (bool.TryParse(configuration?[ConfigurationKeys["enabled"]]?.Trim(), out var configured))
+        {
+            return configured;
+        }
+
+        var json = await db.AppSettings.AsNoTracking().Where(s => s.Key == SettingsKey).Select(s => s.Value).SingleOrDefaultAsync(cancellationToken);
+        try
+        {
+            return json is not null && JsonSerializer.Deserialize<StoredReminders>(json, Json)?.Enabled == true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     public async Task<ReminderSettingsSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
@@ -117,7 +138,6 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
             SmtpUserName = configured.Contains("smtp.userName") ? stored.SmtpUserName : values.SmtpUserName,
             SenderName = configured.Contains("senderName") ? stored.SenderName : values.SenderName,
             SenderAddress = configured.Contains("senderAddress") ? stored.SenderAddress : values.SenderAddress,
-            PublicBaseUrl = configured.Contains("publicBaseUrl") ? stored.PublicBaseUrl : values.PublicBaseUrl,
             RunAt = configured.Contains("runAt") ? stored.RunAt : values.RunAt.ToString("HH:mm", CultureInfo.InvariantCulture),
             OverdueRepeatDays = configured.Contains("overdueRepeatDays") ? stored.OverdueRepeatDays : values.OverdueRepeatDays,
         };
@@ -226,7 +246,7 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
         var user = OneLine(stored.SmtpUserName, ColumnLengths.UserName, out var userError);
         var senderName = OneLine(stored.SenderName, MaxSenderName, out var nameError);
         var address = Address(stored.SenderAddress, out var addressError);
-        var url = BaseUrl(stored.PublicBaseUrl, out var urlError);
+        var (publicAddress, _) = await SettingsService.PublicAddressAsync(db, configuration, cancellationToken);
         var values = new ReminderSettingsValues(
             stored.Enabled ?? defaults.Enabled,
             hostError is null ? host : null,
@@ -235,7 +255,7 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
             userError is null ? user : null,
             nameError is null && senderName is not null ? senderName : defaults.SenderName,
             addressError is null ? address : null,
-            urlError is null ? url : null,
+            publicAddress,
             (stored.RunAt is null ? null : Time(stored.RunAt, out _)) ?? defaults.RunAt,
             windows,
             stored.OverdueRepeatDays is { } repeat && RepeatError(repeat) is null ? repeat : defaults.OverdueRepeatDays);
@@ -300,9 +320,6 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
                     break;
                 case "senderAddress":
                     values = Configure(values, Address(text, out error), error, v => values with { SenderAddress = v });
-                    break;
-                case "publicBaseUrl":
-                    values = Configure(values, BaseUrl(text, out error), error, v => values with { PublicBaseUrl = v });
                     break;
                 case "runAt":
                     if (Time(text, out error) is { } configuredTime)
@@ -393,8 +410,6 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
         Add("senderName", nameError ?? (senderName is null ? "Enter the name emails come from, for example VITALS." : null));
         var address = Address(input.SenderAddress, out var addressError);
         Add("senderAddress", addressError);
-        var url = BaseUrl(input.PublicBaseUrl, out var urlError);
-        Add("publicBaseUrl", urlError);
         var runAt = Time(input.RunAt, out var timeError);
         Add("runAt", timeError);
         if (!configured.Contains("windows"))
@@ -413,7 +428,7 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
             Has("smtp.userName") ? current.SmtpUserName : user,
             Has("senderName") ? current.SenderName : senderName ?? current.SenderName,
             Has("senderAddress") ? current.SenderAddress : address,
-            Has("publicBaseUrl") ? current.PublicBaseUrl : url,
+            current.PublicBaseUrl,
             Has("runAt") ? current.RunAt : runAt ?? current.RunAt,
             Has("windows") ? current.Windows : input.Windows ?? current.Windows,
             Has("overdueRepeatDays") ? current.OverdueRepeatDays : input.OverdueRepeatDays);
@@ -447,13 +462,12 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
 
         if (values.PublicBaseUrl is null)
         {
-            yield return new FieldError("publicBaseUrl", RequiredToTurnOnMessage);
+            yield return new FieldError("publicBaseUrl", PublicAddressNeededMessage);
         }
     }
 
     private const int MaxSenderName = 100;
     private const int MaxPassword = 500;
-    private const int MaxUrl = 500;
 
     private static string? Host(string? text, out string? error)
     {
@@ -508,25 +522,6 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
         }
 
         return address;
-    }
-
-    /// <summary>An absolute http or https address with nothing after its path (no query, no fragment, no user name), without a trailing slash.</summary>
-    private static string? BaseUrl(string? text, out string? error)
-    {
-        error = null;
-        var url = text?.Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(url))
-        {
-            return null;
-        }
-
-        if (url.Length > MaxUrl || url.Any(char.IsControl) || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            || uri.Scheme is not ("http" or "https") || uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0 || url.Contains(' ', StringComparison.Ordinal))
-        {
-            error = "Enter the address people use to reach VITALS, for example https://vitals.example.org.";
-        }
-
-        return url;
     }
 
     private static TimeOnly? Time(string? text, out string? error)
@@ -608,8 +603,6 @@ public sealed class ReminderSettingsService(VitalsDbContext db, SecretProtector 
         public string? SenderName { get; set; }
 
         public string? SenderAddress { get; set; }
-
-        public string? PublicBaseUrl { get; set; }
 
         public string? RunAt { get; set; }
 

@@ -5,7 +5,7 @@
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Reminders log</h1>
       <p class="page-sub">Every digest sent, every delivery that failed and when it will be tried again, and every acknowledgement with its note. Newest first.</p>
     </div>
-    <div class="actions"><a class="btn" routerLink="/settings/reminders"><app-icon name="bell" />Reminder settings</a></div>
+    <div class="actions"><a class="btn" routerLink="/admin/reminders"><app-icon name="bell" />Reminder settings</a></div>
   </div>
 
   @if (relayDown(); as down) {
@@ -16,7 +16,7 @@
           <h2 id="ln-down">{{ down.title }}</h2>
           <p>{{ down.text }}</p>
         </div>
-        <div class="notice__act"><a class="btn btn--sm" routerLink="/settings/reminders" fragment="s5"><app-icon name="send" size="xs" />Test the relay</a></div>
+        <div class="notice__act"><a class="btn btn--sm" routerLink="/admin/reminders" fragment="s5"><app-icon name="send" size="xs" />Test the relay</a></div>
       </section>
     </div>
   }

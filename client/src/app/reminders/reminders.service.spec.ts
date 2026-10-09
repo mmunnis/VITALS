@@ -39,7 +39,6 @@ describe('RemindersService', () => {
       smtp: { host: 'smtp-relay.corp.riverton.example', port: 587, security: 'startTls', userName: null, password: null },
       senderName: 'VITALS',
       senderAddress: 'vitals@riverton.example',
-      publicBaseUrl: 'https://vitals.riverton.example',
       runAt: '07:00',
       windows: [90, 30, 7],
       overdueRepeatDays: 7,

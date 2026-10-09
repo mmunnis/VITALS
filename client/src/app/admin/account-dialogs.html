@@ -1,0 +1,79 @@
+<dialog class="modal modal--sm" #dialog aria-labelledby="ad-title" (cancel)="cancel($event)" (close)="ended()">
+  <form novalidate (submit)="$event.preventDefault()">
+    <div class="modal__head">
+      <h2 id="ad-title">{{ title() }}</h2>
+      <button class="btn btn--icon btn--quiet" type="button" aria-label="Close" (click)="close()"><app-icon name="x" /></button>
+    </div>
+    <div class="modal__body">
+      @if (problem(); as problem) {
+        <div class="dlg-err" role="alert"><app-icon name="alert" /><span>{{ problem }}</span></div>
+      }
+      @switch (state()) {
+        @case ('reset') {
+          <p class="modal__lede">{{ user().displayName }} gets a new password, and the old one stops working.</p>
+          <ul class="whatlist">
+            <li><app-icon name="key" /><span>VITALS makes the new password and shows it to you once, to pass on.</span></li>
+            <li><app-icon name="logout" /><span><b>{{ first() }}</b> is signed out everywhere, straight away.</span></li>
+            <li><app-icon name="lock" /><span>A lockout after wrong passwords ends too.</span></li>
+            <li><app-icon name="history" /><span>The reset goes in the audit log under your name.</span></li>
+          </ul>
+        }
+        @case ('reset-done') {
+          <app-password-once label="New password" [password]="password()" [first]="first()" [userName]="user().userName" [title]="first() + '’s password is reset'" [lead]="first() + ' was signed out everywhere, and signs in as'" />
+          <p class="audited"><app-icon name="history" size="xs" />Recorded in the audit log: {{ audited() }}.</p>
+        }
+        @case ('deactivate') {
+          <ul class="whatlist">
+            <li><app-icon name="logout" /><span><b>{{ first() }} can’t sign in</b>, and is signed out everywhere straight away.</span></li>
+            <li><app-icon name="archive" /><span>Nothing is deleted. Records, knowledge entries and history keep {{ first() }}’s name.</span></li>
+            @if (owned().length === 1) {
+              <li class="is-warn"><app-icon name="alert" /><span>{{ first() }} owns <a [routerLink]="link(owned()[0]!)" (click)="close()">{{ owned()[0]!.name }}</a>. Its reminders still go to <span class="mono">{{ user().email }}</span> until it gets a new owner.</span></li>
+            } @else if (owned().length > 1) {
+              <li class="is-warn"><app-icon name="alert" /><span>{{ first() }} owns @for (r of owned(); track r.id) {<a [routerLink]="link(r)" (click)="close()">{{ r.name }}</a>{{ $last ? '' : $index === owned().length - 2 ? ' and ' : ', ' }}}. Their reminders still go to {{ first() }}’s address until they get a new owner.</span></li>
+            }
+            <li><app-icon name="retry" /><span>You can reactivate the account at any time.</span></li>
+          </ul>
+        }
+        @case ('refused') {
+          <div class="dlg-err" role="alert">
+            <app-icon name="alert" />
+            <div>
+              <strong>VITALS needs at least one active Administrator</strong>
+              <p>{{ user().displayName }} is now the only one: another Administrator’s account changed after this page loaded. Nothing was changed, and {{ first() }} can still sign in.</p>
+            </div>
+          </div>
+        }
+        @case ('reactivate') {
+          <ul class="whatlist">
+            <li><app-icon name="user" /><span>{{ first() }} can sign in again, as {{ article() }} <b>{{ role() }}</b>, the role the account had.</span></li>
+            <li><app-icon name="clock" /><span>@if (since(); as since) {The account was deactivated on {{ since }}, so {{ first() }} may not remember the old password.} @else {{{ first() }} may not remember the old password.}</span></li>
+          </ul>
+          <label class="check"><input type="checkbox" [checked]="withPassword()" (change)="withPassword.set($any($event.target).checked)" /><span>Set a new password too<small>VITALS shows it to you once, to pass on.</small></span></label>
+        }
+      }
+    </div>
+    <div class="modal__foot">
+      @switch (state()) {
+        @case ('reset') {
+          <button class="btn" type="button" data-cancel (click)="close()">Cancel</button>
+          <button class="btn btn--primary" type="button" data-go [attr.aria-disabled]="busy() ? 'true' : null" (click)="reset()"><app-icon name="key" />{{ busy() ? 'Resetting…' : 'Reset password' }}</button>
+        }
+        @case ('deactivate') {
+          <button class="btn" type="button" data-cancel (click)="close()">Cancel</button>
+          <button class="btn btn--danger" type="button" data-go [attr.aria-disabled]="busy() ? 'true' : null" (click)="deactivate()"><app-admin-icon name="userx" />{{ busy() ? 'Deactivating…' : 'Deactivate ' + first() }}</button>
+        }
+        @case ('refused') {
+          <button class="btn" type="button" data-cancel (click)="close()">Close</button>
+          <button class="btn btn--primary" type="button" data-go (click)="reload()"><app-icon name="retry" />Reload the account</button>
+        }
+        @case ('reactivate') {
+          <button class="btn" type="button" data-cancel (click)="close()">Cancel</button>
+          <button class="btn btn--primary" type="button" data-go [attr.aria-disabled]="busy() ? 'true' : null" (click)="reactivate()"><app-icon name="retry" />{{ busy() ? 'Reactivating…' : 'Reactivate account' }}</button>
+        }
+        @default {
+          <button class="btn btn--primary" type="button" (click)="close()">Done</button>
+        }
+      }
+    </div>
+  </form>
+</dialog>

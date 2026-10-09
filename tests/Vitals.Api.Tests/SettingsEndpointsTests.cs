@@ -7,6 +7,8 @@ using Vitals.Api.Auth;
 using Vitals.Api.Tests.Support;
 using Vitals.Data;
 using Vitals.Data.Entities;
+using Vitals.Data.Reminders;
+using Vitals.Data.Settings;
 
 namespace Vitals.Api.Tests;
 
@@ -19,7 +21,7 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
         var settings = await reader.Client.GetStringAsync("/api/v1/settings");
 
-        Assert.Equal("""{"defaultReviewCycleDays":365,"expiryReminderWindows":[90,30,7],"version":0}""", settings);
+        Assert.Equal("""{"defaultReviewCycleDays":365,"expiryReminderWindows":[90,30,7],"organizationName":null,"publicAddress":null,"publicAddressConfigured":false,"version":0}""", settings);
     }
 
     [Fact]
@@ -27,14 +29,14 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
     {
         var admin = await ApiSession.AdminAsync(factory.With());
         var read = (await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/settings"))!;
-        var request = new { defaultReviewCycleDays = 400, expiryReminderWindows = new[] { 60, 14 }, expectedVersion = read["version"]!.GetValue<long>() };
+        var request = new { defaultReviewCycleDays = 400, expiryReminderWindows = new[] { 60, 14 }, organizationName = "Riverton County IT", publicAddress = "https://vitals.riverton.example/", expectedVersion = read["version"]!.GetValue<long>() };
 
         var saved = await admin.Client.PutAsJsonAsync("/api/v1/settings", request);
         var stale = await admin.Client.PutAsJsonAsync("/api/v1/settings", request);
 
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Equal(
-            $$"""{"defaultReviewCycleDays":400,"expiryReminderWindows":[60,14],"version":{{read["version"]!.GetValue<long>() + 1}}}""",
+            $$"""{"defaultReviewCycleDays":400,"expiryReminderWindows":[60,14],"organizationName":"Riverton County IT","publicAddress":"https://vitals.riverton.example","publicAddressConfigured":false,"version":{{read["version"]!.GetValue<long>() + 1}}}""",
             await saved.Content.ReadAsStringAsync());
         var problem = await stale.ProblemAsync(HttpStatusCode.Conflict);
         Assert.Equal("Someone else changed the settings. Reload them and try again.", problem["title"]!.GetValue<string>());
@@ -46,9 +48,11 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
     {
         var admin = await ApiSession.AdminAsync(factory);
 
-        var errors = await (await admin.Client.PutAsJsonAsync("/api/v1/settings", new { defaultReviewCycleDays = 0, expiryReminderWindows = new[] { 30, 30, 400 }, expectedVersion = 0 })).ErrorsAsync();
+        var errors = await (await admin.Client.PutAsJsonAsync("/api/v1/settings", new { defaultReviewCycleDays = 0, expiryReminderWindows = new[] { 30, 30, 400 }, organizationName = "Riverton\nIT", publicAddress = "https://vitals.riverton.example/vitals", expectedVersion = 0 })).ErrorsAsync();
 
         Assert.Equal(["Use a number of days from 1 to 3650."], errors["defaultReviewCycleDays"]);
+        Assert.Equal(["Use one line of at most 80 characters."], errors["organizationName"]);
+        Assert.Equal([SettingsService.AddressWithPathMessage], errors["publicAddress"]);
         Assert.Equal(["This window is already in the list."], errors["expiryReminderWindows[1]"]);
         Assert.Equal(["Use a number of days from 1 to 365."], errors["expiryReminderWindows[2]"]);
     }
@@ -70,6 +74,8 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
         {
             ["defaultReviewCycleDays"] = 365,
             ["expiryReminderWindows"] = new JsonArray(90, 30, 7),
+            ["organizationName"] = null,
+            ["publicAddress"] = null,
             ["expectedVersion"] = 0,
             ["Seed:ReferenceDataVersion"] = "99",
             ["seed:referenceDataVersion"] = "99",
@@ -99,10 +105,64 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
         var editor = await ApiSession.WithRoleAsync(factory, Roles.Editor);
         var admin = await ApiSession.AdminAsync(factory);
         admin.SendXsrfHeader = false;
-        var request = new { defaultReviewCycleDays = 365, expiryReminderWindows = new[] { 90, 30, 7 }, expectedVersion = 0 };
+        var request = new { defaultReviewCycleDays = 365, expiryReminderWindows = new[] { 90, 30, 7 }, organizationName = (string?)null, publicAddress = (string?)null, expectedVersion = 0 };
 
         Assert.Equal(HttpStatusCode.OK, (await editor.Client.GetAsync("/api/v1/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PutAsJsonAsync("/api/v1/settings", request)).StatusCode);
         Assert.Equal(AntiforgeryMiddleware.Title, await (await admin.Client.PutAsJsonAsync("/api/v1/settings", request)).ProblemTitleAsync(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
+    public async Task Anyone_can_read_the_organizations_name_even_before_signing_in()
+    {
+        var own = factory.With();
+        var anonymous = new ApiSession(own);
+        var before = await anonymous.Client.GetStringAsync("/api/v1/organization");
+        var admin = await ApiSession.AdminAsync(own);
+        var request = new { defaultReviewCycleDays = 365, expiryReminderWindows = new[] { 90, 30, 7 }, organizationName = " Riverton County IT ", publicAddress = (string?)null, expectedVersion = 0 };
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync("/api/v1/settings", request)).StatusCode);
+
+        var response = await anonymous.Client.GetAsync("/api/v1/organization");
+
+        Assert.Equal("""{"name":null}""", before);
+        Assert.Equal("""{"name":"Riverton County IT"}""", await response.Content.ReadAsStringAsync());
+        Assert.True(response.Headers.CacheControl?.NoCache);
+    }
+
+    [Fact]
+    public async Task A_configured_public_address_is_said_and_kept()
+    {
+        var admin = await ApiSession.AdminAsync(factory.With(("PublicAddress", "https://vitals.config.riverton.example")));
+
+        var settings = await admin.Client.GetStringAsync("/api/v1/settings");
+
+        Assert.Contains("\"publicAddress\":\"https://vitals.config.riverton.example\",\"publicAddressConfigured\":true", settings, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Startup_moves_a_public_address_saved_with_the_reminder_settings()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"vitals-move-{Guid.CreateVersion7():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var database = ("ConnectionStrings:Vitals", (string?)$"Data Source={Path.Combine(folder, "vitals.db")};Pooling=False");
+            await using (var before = factory.With(database))
+            {
+                using var scope = before.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<VitalsDbContext>();
+                db.AppSettings.Add(new AppSettingEntity { Key = ReminderSettingsService.SettingsKey, Value = """{"enabled":false,"publicBaseUrl":"https://vitals.riverton.example"}""" });
+                await db.SaveChangesAsync();
+            }
+
+            await using var after = factory.With(database);
+            var settings = await (await ApiSession.AdminAsync(after)).Client.GetFromJsonAsync<JsonObject>("/api/v1/settings");
+
+            Assert.Equal("https://vitals.riverton.example", settings!["publicAddress"]!.GetValue<string>());
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

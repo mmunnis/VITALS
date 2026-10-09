@@ -6,8 +6,8 @@ import type { MeResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { PreferencesService, SAVE_DELAY_MS } from './preferences.service';
 
-const marcus: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
-const dana: MeResponse = { id: 'u-2', userName: 'dwhitfield', displayName: 'Dana Whitfield', roles: ['Reader'] };
+const marcus: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] };
+const dana: MeResponse = { id: 'u-2', userName: 'dwhitfield', displayName: 'Dana Whitfield', email: null, roles: ['Reader'] };
 
 describe('PreferencesService', () => {
   const user = signal<MeResponse | null>(null);

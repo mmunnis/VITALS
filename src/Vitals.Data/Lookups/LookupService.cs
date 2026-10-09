@@ -18,6 +18,25 @@ public sealed record LookupValue(
 public sealed record LookupList(string Category, IReadOnlyList<LookupValue> Values, long Version);
 
 /// <summary>
+/// How much a value is used: <see cref="Uses"/> counts records for a type or a class (systems), records whose servers
+/// name an environment, and links (and link fields) for a link type; <see cref="Records"/> counts the records. Archived
+/// records count, as they keep a value from being deleted.
+/// </summary>
+public sealed record LookupUsage(string Code, int Uses, int Records);
+
+/// <summary>An active system of a class, and what its next review is reckoned from: its last review, or when it was created.</summary>
+public sealed record LookupClassReview(Guid SystemId, string Name, string ClassCode, DateOnly BasedOn, DateOnly NextReviewDue);
+
+/// <summary>The last change to a list: when and by whom (no id when VITALS made it, at installation).</summary>
+public sealed record LookupChange(DateTime At, Guid? ById, string ByName);
+
+/// <summary>
+/// What the Lookups page shows beside a list's values: how much each is used, the list's last change, and for system
+/// classes the active systems' review facts, so the page can say which reviews a changed cycle moves.
+/// </summary>
+public sealed record LookupUsageResult(string Category, IReadOnlyList<LookupUsage> Values, LookupChange? LastChange, IReadOnlyList<LookupClassReview> Reviews);
+
+/// <summary>
 /// Administrator-edited reference data (spec 4.5). Codes are compared ignoring case (OrdinalIgnoreCase) everywhere,
 /// so "production" and "Production" are the same code, and a code keeps the spelling it was created with.
 /// </summary>
@@ -217,6 +236,77 @@ public sealed class LookupService(VitalsDbContext db, ReviewScheduleService revi
         }
 
         return OperationResult<LookupList>.Ok(new LookupList(canonical, await LoadAsync(canonical, includeInactive: true, cancellationToken), counter.Value));
+    }
+
+    /// <summary>How much each of the category's values is used, the category's last change, and for classes the systems' review facts.</summary>
+    public async Task<OperationResult<LookupUsageResult>> UsageAsync(string category, CancellationToken cancellationToken = default)
+    {
+        if (!LookupCategories.TryNormalize(category, out var canonical))
+        {
+            return OperationResult<LookupUsageResult>.NotFound(UnknownCategory(category));
+        }
+
+        var rows = await db.LookupValues.AsNoTracking().Where(l => l.Category == canonical).ToListAsync(cancellationToken);
+        var uses = await UsesAsync(canonical, cancellationToken);
+        var values = rows
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => l.Label, StringComparer.OrdinalIgnoreCase)
+            .Select(l =>
+            {
+                var found = uses.Where(u => string.Equals(u.Code, l.Code, StringComparison.OrdinalIgnoreCase)).ToList();
+                return new LookupUsage(l.Code, found.Count, found.Select(u => u.RecordId).Distinct().Count());
+            })
+            .ToList();
+
+        var ids = rows.Select(r => r.Id.ToString()).ToList();
+        var last = await db.AuditEvents
+            .AsNoTracking()
+            .Where(e => e.EntityType == Audit.AuditEntityTypes.LookupValue && ids.Contains(e.EntityId))
+            .OrderByDescending(e => e.At)
+            .ThenByDescending(e => e.Id)
+            .Select(e => new LookupChange(e.At, e.UserId, e.UserName))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        List<LookupClassReview> reviews = [];
+        if (canonical == LookupCategories.SystemClass)
+        {
+            var systems = await db.Records.OfType<SystemRecord>()
+                .AsNoTracking()
+                .Where(s => !s.IsArchived && s.ClassCode != null)
+                .Select(s => new { s.Id, s.Name, s.ClassCode, s.LastReviewedAt, s.CreatedAt, s.NextReviewDue })
+                .ToListAsync(cancellationToken);
+            reviews = systems
+                .Select(s => new LookupClassReview(s.Id, s.Name, s.ClassCode!, DateOnly.FromDateTime(s.LastReviewedAt ?? s.CreatedAt), s.NextReviewDue))
+                .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        return OperationResult<LookupUsageResult>.Ok(new LookupUsageResult(canonical, values, last, reviews));
+    }
+
+    /// <summary>Each use of the category's codes, with the record it is on (as <see cref="CodesInUseAsync"/> finds them).</summary>
+    private async Task<List<(string Code, Guid RecordId)>> UsesAsync(string category, CancellationToken cancellationToken)
+    {
+        var found = new List<(string Code, Guid RecordId)>();
+        if (category == LookupCategories.SystemType)
+        {
+            found.AddRange((await db.Records.Where(r => r.TypeCode != null).Select(r => new { r.TypeCode, r.Id }).ToListAsync(cancellationToken)).Select(r => (r.TypeCode!, r.Id)));
+        }
+        else if (category == LookupCategories.SystemClass)
+        {
+            found.AddRange((await db.Records.OfType<SystemRecord>().Where(s => s.ClassCode != null).Select(s => new { s.ClassCode, s.Id }).ToListAsync(cancellationToken)).Select(s => (s.ClassCode!, s.Id)));
+        }
+        else if (category == LookupCategories.Environment)
+        {
+            found.AddRange((await db.FieldIndex.Where(f => f.TermKind == IndexTermKind.Environment).Select(f => new { f.Value, f.RecordId }).ToListAsync(cancellationToken)).Select(f => (f.Value, f.RecordId)));
+        }
+        else if (category == LookupCategories.LinkType)
+        {
+            found.AddRange((await db.RecordLinks.Select(l => new { l.LinkTypeCode, l.FromRecordId }).ToListAsync(cancellationToken)).Select(l => (l.LinkTypeCode, l.FromRecordId)));
+            found.AddRange((await db.FieldIndex.Where(f => f.TermKind == IndexTermKind.LinkType).Select(f => new { f.Value, f.RecordId }).ToListAsync(cancellationToken)).Select(f => (f.Value, f.RecordId)));
+        }
+
+        return found;
     }
 
     private async Task<IReadOnlyList<LookupValue>> LoadAsync(string category, bool includeInactive, CancellationToken cancellationToken)

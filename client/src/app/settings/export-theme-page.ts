@@ -7,6 +7,7 @@ import type { Change } from '../records/edit/edit-model';
 import { LeaveDialog } from '../records/edit/leave-dialog';
 import { CLOCK, formatDay } from '../shared/dates';
 import { Icon } from '../shared/icon';
+import { OrganizationService } from '../shared/organization.service';
 import { actionFailure, loadFailure, validationErrors } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
 import { UnsavedChanges, type UnsavedWork } from '../shared/unsaved-changes';
@@ -155,8 +156,8 @@ function logoName(fileName: string, contentType: string, bytes: number): string 
               <div class="fset__body">
                 <div class="field">
                   <label class="flabel" for="org">Organization name<span class="counter" aria-hidden="true">{{ form().organizationName.length }} / 80</span></label>
-                  <input class="input" id="org" maxlength="80" autocomplete="organization" [value]="form().organizationName" (input)="set('organizationName', value($event))" aria-describedby="org-help org-err" [attr.aria-invalid]="errors()['organizationName'] ? 'true' : null">
-                  <p class="help" id="org-help">In the header of every page, beside the logo.</p>
+                  <input class="input" id="org" maxlength="80" autocomplete="organization" [value]="form().organizationName" [placeholder]="settingsName() ?? ''" (input)="set('organizationName', value($event))" aria-describedby="org-help org-err" [attr.aria-invalid]="errors()['organizationName'] ? 'true' : null">
+                  <p class="help" id="org-help">In the header of every page, beside the logo. Left empty, exports use the organization’s name from Settings.</p>
                   @if (errors()['organizationName']; as message) {
                     <p class="ferror" id="org-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
                   }
@@ -440,7 +441,9 @@ export class ExportThemePage implements UnsavedWork {
     return PARTS.filter(({ part }) => !same({ ...savedForm, [part]: form[part] }, savedForm));
   });
   protected readonly isDefault = computed(() => same(this.form(), DEFAULT_FORM));
-  protected readonly organization = computed(() => this.form().organizationName.trim() || 'VITALS');
+  /** The organization's name in Settings, which exports use when the theme has none of its own. */
+  protected readonly settingsName = inject(OrganizationService).name;
+  protected readonly organization = computed(() => this.form().organizationName.trim() || this.settingsName() || 'VITALS');
   protected readonly today = computed(() => formatDay(this.now().toISOString().slice(0, 10)));
   protected readonly footer = computed(() => {
     const line = this.form().footerLine.trim();

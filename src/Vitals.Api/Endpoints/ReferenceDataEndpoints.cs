@@ -1,6 +1,7 @@
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
+using Vitals.Data;
 using Vitals.Data.Lookups;
 using Vitals.Data.Settings;
 
@@ -19,6 +20,14 @@ public static class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetLookups")
             .WithSummary("Every value of a lookup category (SystemType, SystemClass, Environment, LinkType), inactive ones included, with the category's version.");
+
+        lookups.MapGet("/{category}/usage", async (string category, LookupService service, TimeProvider clock, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.UsageAsync(category, cancellationToken), result => LookupUsageResponse.From(result, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<LookupUsageResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetLookupUsage")
+            .WithSummary("How much each value of a category is used (archived records count: they keep a value from being deleted), the category's last change, and for SystemClass the active systems' review facts, with today's UTC date.");
 
         lookups.MapPut("/{category}", async (string category, ReplaceLookupsRequest request, LookupService service, CancellationToken cancellationToken) =>
                 request.Problems() is { Count: > 0 } problems
@@ -49,7 +58,18 @@ public static class ReferenceDataEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UpdateSettings")
-            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion.");
+            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. While reminders are on, the public address can't be emptied.");
+
+        api.MapGet("/organization", async (VitalsDbContext db, HttpResponse response, CancellationToken cancellationToken) =>
+            {
+                response.Headers.CacheControl = "no-cache";
+                return TypedResults.Ok(new OrganizationResponse(await SettingsService.OrganizationNameAsync(db, cancellationToken)));
+            })
+            .AllowAnonymous()
+            .WithTags("Settings")
+            .Produces<OrganizationResponse>()
+            .WithName("GetOrganization")
+            .WithSummary("The organization's name, for anyone, signed in or not: the sign-in page shows it. It isn't sensitive.");
 
         return api;
     }

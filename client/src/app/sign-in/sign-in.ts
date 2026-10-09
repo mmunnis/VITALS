@@ -17,6 +17,7 @@ import { safeReturnUrl } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { signInReasons } from '../auth/sign-in-reason';
 import { DevTape } from '../dev-tape/dev-tape';
+import { OrganizationService } from '../shared/organization.service';
 import { screenName } from './screen-name';
 
 type Field = 'userName' | 'password';
@@ -75,7 +76,7 @@ function onlyAString(value: unknown): string | undefined {
       <main class="side">
         <div class="side__inner">
           <div class="head">
-            <p class="eyebrow">VITALS</p>
+            <p class="eyebrow">{{ organization.name() ?? 'VITALS' }}</p>
             <h1>Sign in</h1>
             <p class="sub">Use your VITALS account, not your Windows sign‑in.</p>
           </div>
@@ -266,6 +267,7 @@ function onlyAString(value: unknown): string | undefined {
 })
 export class SignIn {
   private readonly auth = inject(AuthService);
+  protected readonly organization = inject(OrganizationService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 

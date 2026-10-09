@@ -32,7 +32,7 @@ describe('the bulk export dialog', () => {
         { provide: CLOCK, useValue: () => new Date('2026-10-03T14:32:00Z') },
         // The tests answer each request themselves: a job under way isn't asked after again during a test.
         { provide: BULK_POLL_MS, useValue: 60_000 },
-        { provide: AuthService, useValue: { user: signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader'] }) } },
+        { provide: AuthService, useValue: { user: signal<MeResponse | null>({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader'] }) } },
         { provide: ToastService, useValue: { show: (text: string) => toasts.push(text) } },
         { provide: Downloads, useValue: { save: (file: ExportedFile) => saved.push(file) } },
       ],

@@ -7,6 +7,7 @@ import { CreateDialog } from '../records/create-dialog';
 import { AcknowledgeDialog } from '../reminders/acknowledge-dialog';
 import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
+import { OrganizationService } from '../shared/organization.service';
 import { loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
 import { DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, cycleText, longDay, pageSub } from './dashboard-view';
@@ -74,6 +75,7 @@ export class DashboardPage {
   private readonly preferences = inject(PreferencesService);
   private readonly lookups = inject(LookupsService);
   private readonly toasts = inject(ToastService);
+  private readonly organization = inject(OrganizationService);
 
   /** Editors and Administrators create systems and fill gaps (the API decides each request). */
   protected readonly canEdit = computed(() => {
@@ -133,7 +135,12 @@ export class DashboardPage {
   protected readonly noEmail = computed(() => this.shown() !== undefined && this.email() === null);
   protected readonly mineOn = computed(() => this.mine() && !this.noEmail());
 
-  protected readonly eyebrow = computed(() => (this.shown() ? longDay(this.shown()!.today) : 'Dashboard'));
+  /** The day, and the organization's name when Settings has one ("Saturday, October 3, 2026 · Riverton County IT"). */
+  protected readonly eyebrow = computed(() => {
+    const day = this.shown() ? longDay(this.shown()!.today) : 'Dashboard';
+    const name = this.organization.name();
+    return name ? `${day} · ${name}` : day;
+  });
   protected readonly sub = computed(() => {
     const d = this.shown();
     return d ? pageSub(d.systems, d.mine, d.expiring.total + d.review.total + d.incomplete.total === 0) : 'What needs attention, most urgent first.';

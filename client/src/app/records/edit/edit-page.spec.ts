@@ -312,7 +312,7 @@ describe('EditPage', () => {
   });
 
   it('says why a record can’t be edited here: a Reader, or an archived record', async () => {
-    editUser.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] });
+    editUser.set({ id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] });
     const page = await openEditPage(harness, harborHr());
     expect(words(page.querySelector('.regmsg__body'))).toBe('Harbor HR can’t be edited here Your role can’t edit records. Ask a VITALS administrator if you need to. View record');
     expect(page.querySelector('form')).toBeNull();

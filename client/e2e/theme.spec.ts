@@ -30,8 +30,8 @@ function logo(): Buffer {
 
 /** Opens the Export theme page from the account menu on the Administrator's name. */
 async function openThemePage(page: Page) {
-  await page.getByRole('button', { name: 'Administrator, Administrator, account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Export theme' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Admin' }).click();
+  await page.getByRole('link', { name: 'Export theme' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Export theme' })).toBeVisible();
   await expect(page.getByLabel('Organization name')).toBeVisible();
 }

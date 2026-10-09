@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
 
         services.TryAddScoped<ReviewScheduleService>();
         services.TryAddScoped<LookupService>();
-        services.TryAddScoped<SettingsService>();
+        services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<SettingsService>(provider, configuration));
         services.TryAddScoped<ExportThemeService>();
         services.TryAddScoped<TemplateService>();
         services.TryAddScoped<RecordService>();

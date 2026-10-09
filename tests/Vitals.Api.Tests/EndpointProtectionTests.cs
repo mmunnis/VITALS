@@ -10,7 +10,7 @@ namespace Vitals.Api.Tests;
 
 public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
-    private static readonly string[] AnonymousEndpoints = ["GET api/v1/health", "GET api/v1/health/ready", "GET api/v1/auth/antiforgery", "POST api/v1/auth/login"];
+    private static readonly string[] AnonymousEndpoints = ["GET api/v1/health", "GET api/v1/health/ready", "GET api/v1/auth/antiforgery", "POST api/v1/auth/login", "GET api/v1/organization"];
 
     private static readonly string[] AcceptedPolicies = [Policies.CanRead, Policies.CanEdit, Policies.CanAdminister];
 
@@ -24,9 +24,14 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "GET api/v1/me", Policies.CanRead },
         { "GET api/v1/me/preferences", Policies.CanRead },
         { "PUT api/v1/me/preferences", Policies.CanRead },
+        { "POST api/v1/me/password", Policies.CanRead },
+        { "GET api/v1/administrators", Policies.CanRead },
         { "GET api/v1/field-types", Policies.CanRead },
         { "GET api/v1/users", Policies.CanAdminister },
         { "GET api/v1/users/{id:guid}", Policies.CanAdminister },
+        { "GET api/v1/users/by-name/{userName}", Policies.CanAdminister },
+        { "GET api/v1/users/{id:guid}/activity", Policies.CanAdminister },
+        { "GET api/v1/users/{id:guid}/suggested-email", Policies.CanAdminister },
         { "POST api/v1/users", Policies.CanAdminister },
         { "PUT api/v1/users/{id:guid}", Policies.CanAdminister },
         { "POST api/v1/users/{id:guid}/reset-password", Policies.CanAdminister },
@@ -63,6 +68,8 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "DELETE api/v1/links/{id:guid}", Policies.CanEdit },
         { "GET api/v1/lookups/{category}", Policies.CanRead },
         { "PUT api/v1/lookups/{category}", Policies.CanAdminister },
+        { "GET api/v1/lookups/{category}/usage", Policies.CanAdminister },
+        { "GET api/v1/admin/overview", Policies.CanAdminister },
         { "GET api/v1/settings", Policies.CanRead },
         { "PUT api/v1/settings", Policies.CanAdminister },
         { "PUT api/v1/records/{recordId:guid}/secrets/{fieldKey}/{valueId:guid}", Policies.CanEdit },

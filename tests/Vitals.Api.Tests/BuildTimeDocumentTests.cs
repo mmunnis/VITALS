@@ -15,16 +15,25 @@ public class BuildTimeDocumentTests
     }
 
     [Fact]
-    public void Creating_a_user_answers_201_with_the_user_summary()
+    public void Creating_a_user_answers_201_with_the_user_and_any_password_made_for_them()
     {
         var created = Response("/api/v1/users", "post", "201");
 
-        Assert.Equal("#/components/schemas/UserSummary", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/CreatedUserResponse", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
         Assert.Null(Responses("/api/v1/users", "post")["200"]);
     }
 
+    [Fact]
+    public void A_password_reset_answers_200_with_any_password_made()
+    {
+        var reset = Response("/api/v1/users/{id}/reset-password", "post", "200");
+
+        Assert.Equal("#/components/schemas/PasswordResetResponse", reset["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Null(Responses("/api/v1/users/{id}/reset-password", "post")["204"]);
+    }
+
     [Theory]
-    [InlineData("/api/v1/users/{id}/reset-password", "post", "204")]
+    [InlineData("/api/v1/me/password", "post", "204")]
     [InlineData("/api/v1/auth/logout", "post", "204")]
     [InlineData("/api/v1/auth/antiforgery", "get", "204")]
     [InlineData("/api/v1/knowledge-entries/{id}", "delete", "204")]
@@ -41,7 +50,8 @@ public class BuildTimeDocumentTests
     }
 
     [Theory]
-    [InlineData("/api/v1/users", "get", "#/components/schemas/PagedResultOfUserSummary")]
+    [InlineData("/api/v1/users", "get", "#/components/schemas/UserListResponse")]
+    [InlineData("/api/v1/users/by-name/{userName}", "get", "#/components/schemas/UserDetail")]
     [InlineData("/api/v1/users/{id}", "get", "#/components/schemas/UserSummary")]
     [InlineData("/api/v1/users/{id}", "put", "#/components/schemas/UserSummary")]
     [InlineData("/api/v1/me", "get", "#/components/schemas/MeResponse")]
@@ -88,7 +98,7 @@ public class BuildTimeDocumentTests
     [Theory]
     [InlineData("/api/v1/users", "post", new[] { "400", "401", "403", "409", "429" })]
     [InlineData("/api/v1/users/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
-    [InlineData("/api/v1/users/{id}/reset-password", "post", new[] { "400", "401", "403", "404", "429" })]
+    [InlineData("/api/v1/users/{id}/reset-password", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/users/{id}", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/users", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/me/preferences", "put", new[] { "400", "401", "403", "404", "429" })]
@@ -372,14 +382,14 @@ public class BuildTimeDocumentTests
     [Fact]
     public void Integers_in_bodies_are_plain_integers()
     {
-        var total = Schema("PagedResultOfUserSummary")["properties"]!["total"]!;
+        var total = Schema("UserListResponse")["properties"]!["total"]!;
 
         Assert.Equal("integer", total["type"]!.GetValue<string>());
         Assert.Null(total["pattern"]);
     }
 
     [Theory]
-    [InlineData("/api/v1/users", "post", "UserSummary")]
+    [InlineData("/api/v1/users", "post", "CreatedUserResponse")]
     [InlineData("/api/v1/systems", "post", "RecordResponse")]
     [InlineData("/api/v1/systems/{systemId}/components", "post", "RecordResponse")]
     [InlineData("/api/v1/templates", "post", "TemplateResponse")]
@@ -412,7 +422,8 @@ public class BuildTimeDocumentTests
     }
 
     [Theory]
-    [InlineData("CreateUserRequest", new[] { "userName", "displayName", "password", "roles" })]
+    [InlineData("CreateUserRequest", new[] { "userName", "displayName", "roles" })]
+    [InlineData("ChangePasswordRequest", new[] { "currentPassword", "newPassword" })]
     [InlineData("CreateSystemRequest", new[] { "name", "templateId" })]
     [InlineData("FieldDefinition", new[] { "key", "section", "label", "type" })]
     [InlineData("SectionDefinition", new[] { "key", "title" })]
@@ -429,7 +440,7 @@ public class BuildTimeDocumentTests
     [InlineData("CreateLinkRequest", new[] { "toRecordId", "linkTypeCode" })]
     [InlineData("ReplaceLookupsRequest", new[] { "values", "expectedVersion" })]
     [InlineData("LookupValueRequest", new[] { "code", "label", "sortOrder", "isActive", "reviewCycleDays", "inverseLabel" })]
-    [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "expectedVersion" })]
+    [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "organizationName", "publicAddress", "expectedVersion" })]
     [InlineData("SetSecretValueRequest", new[] { "value" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {

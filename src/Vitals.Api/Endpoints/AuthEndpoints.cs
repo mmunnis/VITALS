@@ -2,9 +2,11 @@ using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
+using Vitals.Api.Users;
 using Vitals.Data;
 using Vitals.Data.Entities;
 using Vitals.Data.Users;
@@ -64,6 +66,13 @@ public static class AuthEndpoints
             .WithName("UpdatePreferences")
             .WithSummary("Replaces the signed-in user's preferences. Keys the server does not know are kept as sent.");
 
+        me.MapPost("/password", ChangePasswordAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ChangeOwnPassword")
+            .WithSummary("Changes the signed-in user's own password, given the current one (a wrong one counts towards the lockout). Every other session of the user ends; this one goes on. The response carries a new XSRF-TOKEN cookie.");
+
         return api;
     }
 
@@ -72,7 +81,9 @@ public static class AuthEndpoints
         HttpContext context,
         UserManager<VitalsUser> users,
         SignInManager<VitalsUser> signIn,
-        DummyPasswordCheck dummy)
+        DummyPasswordCheck dummy,
+        VitalsDbContext db,
+        TimeProvider time)
     {
         var user = string.IsNullOrWhiteSpace(request.UserName) ? null : await users.FindByNameAsync(request.UserName.Trim());
         if (user is null || string.IsNullOrEmpty(request.Password))
@@ -105,10 +116,41 @@ public static class AuthEndpoints
 
         await signIn.SignInAsync(user, isPersistent: false);
 
+        // Written straight to the row: it neither changes the account's concurrency stamp (an Administrator's edit at
+        // the same moment still succeeds) nor writes an audit event.
+        var now = time.GetUtcNow().UtcDateTime;
+        await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(setters => setters.SetProperty(u => u.LastSignInAt, now));
+
         // The antiforgery token is bound to the user, so issue one for the user who just signed in.
         context.User = await signIn.CreateUserPrincipalAsync(user);
         AntiforgeryTokens.Issue(context);
         return TypedResults.Ok(await MeAsync(users, user));
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(
+        ChangePasswordRequest request,
+        HttpContext context,
+        ICurrentUser user,
+        UserAdministration admin,
+        UserManager<VitalsUser> users,
+        SignInManager<VitalsUser> signIn,
+        CancellationToken cancellationToken)
+    {
+        var result = await admin.ChangeOwnPasswordAsync(user.UserId!.Value, request, cancellationToken);
+        if (!result.IsOk)
+        {
+            return ApiResults.Problem(result);
+        }
+
+        // The new security stamp ends every session, this one too: sign it in again, and issue a token for it.
+        if (await users.FindByIdAsync(result.Value.ToString()) is { } changed)
+        {
+            await signIn.SignInAsync(changed, isPersistent: false);
+            context.User = await signIn.CreateUserPrincipalAsync(changed);
+            AntiforgeryTokens.Issue(context);
+        }
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<NoContent> LogoutAsync(HttpContext context, UserManager<VitalsUser> users, SignInManager<VitalsUser> signIn)
@@ -132,7 +174,7 @@ public static class AuthEndpoints
             : TypedResults.Unauthorized();
 
     private static async Task<MeResponse> MeAsync(UserManager<VitalsUser> users, VitalsUser user) =>
-        new(user.Id, user.UserName!, user.DisplayName, Roles.Effective(await users.GetRolesAsync(user)));
+        new(user.Id, user.UserName!, user.DisplayName, user.Email, Roles.Effective(await users.GetRolesAsync(user)));
 
     private static ProblemHttpResult Refused(string title) => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: title);
 }

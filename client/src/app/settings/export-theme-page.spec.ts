@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import type { MeResponse } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { CLOCK } from '../shared/dates';
+import { OrganizationService } from '../shared/organization.service';
 import { ToastService } from '../shared/toast.service';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 import { supportDialogs, words } from '../testing';
@@ -28,6 +29,7 @@ const saved = (overrides: Partial<ExportTheme> = {}): ExportTheme => ({
 describe('the Export theme page', () => {
   let http: HttpTestingController;
   const toasts: string[] = [];
+  const organization = signal<string | null>(null);
 
   beforeEach(() => {
     supportDialogs();
@@ -37,8 +39,9 @@ describe('the Export theme page', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CLOCK, useValue: () => new Date('2026-10-03T14:32:00Z') },
-        { provide: AuthService, useValue: { user: signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor', 'Administrator'] }) } },
+        { provide: AuthService, useValue: { user: signal<MeResponse | null>({ id: '1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor', 'Administrator'] }) } },
         { provide: ToastService, useValue: { show: (text: string) => toasts.push(text) } },
+        { provide: OrganizationService, useValue: { name: organization } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -73,6 +76,17 @@ describe('the Export theme page', () => {
     expect(words(page.querySelector('.proof__strip'))).toBe('Preview Saved theme');
     expect(words(page.querySelector('.savebar__status'))).toBe('No unsaved changes');
     expect(document.getElementById('export-preview-css')?.getAttribute('href')).toBe('export-preview.css');
+  });
+
+  it('without a name of its own, shows the organization’s name from Settings, which exports use', async () => {
+    organization.set('Riverton County IT');
+    const { page } = await open();
+    organization.set(null);
+
+    expect(page.querySelector<HTMLInputElement>('#org')!.value).toBe('');
+    expect(page.querySelector<HTMLInputElement>('#org')!.placeholder).toBe('Riverton County IT');
+    expect(words(page.querySelector('#org-help'))).toBe('In the header of every page, beside the logo. Left empty, exports use the organization’s name from Settings.');
+    expect(words(page.querySelector('.proof__desk .d-org__name'))).toBe('Riverton County IT');
   });
 
   it('checks the accent’s contrast with white text as it is typed', async () => {

@@ -1,0 +1,174 @@
+<section class="screen lkpage" aria-labelledby="lk-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="lk-title" tabindex="-1" data-focus>Lookups</h1>
+      <p class="page-sub">The lists people choose from when they fill in a record. A value’s code never changes once saved; its label, its place in the list and whether it’s offered can.</p>
+    </div>
+  </div>
+
+  <app-lookup-cats [current]="list()" />
+
+  @if (info(); as info) {
+    <div class="lknotices">
+      @if (conflict()) {
+        <div class="notice notice--err lknotice">
+          <div class="notice__k"><span class="notice__slot notice__slot--line" aria-hidden="true"><app-icon name="history" /></span><span class="notice__small">Not saved</span></div>
+          <div class="notice__txt">
+            <h2 tabindex="-1">Someone else changed the {{ info.name.toLowerCase() }}</h2>
+            <p>They saved after you opened this page, so your changes weren’t saved. Reload to see theirs, then make yours again: they’re listed in the bar at the foot of the page.</p>
+          </div>
+          <div class="notice__act"><button class="btn btn--sm" type="button" (click)="reload()"><app-icon name="retry" size="xs" />Reload {{ info.name.toLowerCase() }}</button></div>
+        </div>
+      } @else if (problem(); as problem) {
+        <div class="notice notice--err lknotice">
+          <div class="notice__k"><span class="notice__slot notice__slot--line" aria-hidden="true"><app-icon name="alert" /></span><span class="notice__small">Not saved</span></div>
+          <div class="notice__txt">
+            <h2 tabindex="-1">The {{ info.name.toLowerCase() }} weren’t saved</h2>
+            <p>{{ problem }}</p>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (failure(); as failure) {
+      <p class="note note--err" role="alert"><app-icon name="alert" /><span>{{ failure }}</span><button class="btn btn--sm" type="button" (click)="values.reload()">Try again</button></p>
+    } @else if (rows(); as rows) {
+      <form class="lkpage" novalidate (submit)="save($event)">
+        <section class="reg lkreg" aria-labelledby="cat-title">
+          <div class="reg__strip"><span>VITALS · Lookups · {{ info.name }}</span><span>{{ strip() }}</span></div>
+          <h2 class="sr-only" id="cat-title">{{ info.name }}</h2>
+          <app-lookup-intro [text]="info.intro" />
+          <table class="lktab">
+            <caption class="sr-only">{{ info.name }}, in the order people see them</caption>
+            <colgroup><col class="c-order" /><col class="c-code" /><col />@if (isClasses()) {<col class="c-days" />}@if (isLinks()) {<col />}<col class="c-use" /><col class="c-on" /><col class="c-del" /></colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Order</th><th scope="col">Code</th><th scope="col">Label</th>
+                @if (isClasses()) {<th scope="col">Review cycle</th>}
+                @if (isLinks()) {<th scope="col">Inverse label</th>}
+                <th scope="col">In use</th><th scope="col">Offered</th><th scope="col"><span class="sr-only">Delete</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.key; let i = $index, first = $first, last = $last) {
+                <tr class="lkrow" [attr.data-i]="i" [class.is-off]="!row.active" [class.is-new]="row.isNew" [class.is-moved]="row.moved && !row.isNew" [class.is-changed]="changed(row)" [class.is-drag]="isDragged(i)">
+                  <td class="lk-ordc">
+                    <app-lookup-order [position]="i + 1" [name]="nameOf(row)" [first]="first" [last]="last" (move)="move(i, $event)" (grab)="dragStart($event, i)" />
+                  </td>
+                  <td class="lk-codec">
+                    @if (row.isNew) {
+                      <label class="sr-only" [for]="'code-' + row.key">Code of the new {{ info.one }}</label>
+                      <input class="input input--sm mono" spellcheck="false" autocomplete="off" placeholder="Code" maxlength="50" [id]="'code-' + row.key" [value]="row.code" [attr.aria-invalid]="error(i, 'code') ? 'true' : null" [attr.aria-describedby]="'code-h-' + row.key" (input)="typed(i, 'code', $event)" />
+                      @if (error(i, 'code'); as message) {
+                        <span class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></span>
+                      }
+                      <span class="lk-sub" [id]="'code-h-' + row.key">Fixed once saved</span>
+                    } @else {
+                      <app-lookup-code [code]="row.code" [letter]="isClasses()" [off]="!row.active" />
+                    }
+                  </td>
+                  <td data-label="Label">
+                    <label class="sr-only" [for]="'label-' + row.key">Label for {{ row.code || 'the new value' }}</label>
+                    <input class="input input--sm lk-label" autocomplete="off" maxlength="100" [id]="'label-' + row.key" [value]="row.label" [attr.aria-invalid]="error(i, 'label') ? 'true' : null" (input)="typed(i, 'label', $event)" />
+                    @if (error(i, 'label'); as message) {
+                      <span class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></span>
+                    }
+                    @if (was(row); as was) {
+                      @if (was.label !== row.label) {
+                        <span class="lk-sub">Was “{{ was.label }}”. Records show the new label at once.</span>
+                      }
+                    }
+                    @if (isLinks()) {
+                      <app-link-reads [label]="row.label" [inverse]="row.inverse" />
+                    }
+                  </td>
+                  @if (isClasses()) {
+                    <td data-label="Review cycle">
+                      <app-cycle-field [id]="'days-' + row.key" [code]="row.code || 'new'" [days]="row.days" [impact]="impact(row)" [changed]="changed(row)" [error]="error(i, 'reviewCycleDays')" (daysChange)="set(i, 'days', $event)" />
+                      @if (error(i, 'reviewCycleDays'); as message) {
+                        <span class="ferror" [id]="'days-' + row.key + '-err'"><app-icon name="alert" size="xs" /><span>{{ message }}</span></span>
+                      }
+                    </td>
+                  }
+                  @if (isLinks()) {
+                    <td data-label="Inverse label">
+                      <label class="sr-only" [for]="'inverse-' + row.key">Inverse label for {{ nameOf(row) }}</label>
+                      <input class="input input--sm lk-label" autocomplete="off" maxlength="100" [id]="'inverse-' + row.key" [value]="row.inverse" [attr.aria-invalid]="error(i, 'inverseLabel') ? 'true' : null" (input)="typed(i, 'inverse', $event)" />
+                      @if (error(i, 'inverseLabel'); as message) {
+                        <span class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></span>
+                      }
+                    </td>
+                  }
+                  <td class="lk-use" data-label="In use">
+                    @if (row.isNew) {
+                      <span class="lk-sub">New: not used yet</span>
+                    } @else if (useText(row); as uses) {
+                      @if (info.filter) {
+                        <a routerLink="/search" [queryParams]="useQuery(row)">{{ uses }}</a>
+                      } @else {
+                        <span>{{ uses }}</span>
+                      }
+                      <span class="lk-sub">Can’t be deleted</span>
+                    } @else if (usage.hasValue()) {
+                      <span>Not used</span><span class="lk-sub">So it can be deleted</span>
+                    }
+                  </td>
+                  <td class="lk-onc" data-label="Offered for new records">
+                    <button class="switch" type="button" role="switch" [attr.aria-checked]="row.active" [attr.aria-label]="'Offered: ' + nameOf(row)" (click)="toggle(i)"><span class="switch__track" aria-hidden="true"></span><span aria-hidden="true">{{ row.active ? 'Offered' : 'Not offered' }}</span></button>
+                    @if (!row.active) {
+                      <span class="lk-sub">Records that have it keep it</span>
+                    }
+                  </td>
+                  <td class="lk-delc">
+                    @if (row.isNew || (usage.hasValue() && uses(row) === 0)) {
+                      <button class="btn btn--icon btn--sm lk-del" type="button" [attr.aria-label]="(row.isNew ? 'Remove ' : 'Delete ') + nameOf(row)" (click)="remove(i)"><app-icon name="trash" size="xs" /></button>
+                    } @else {
+                      <span class="lk-lock" title="In use, so it can’t be deleted. Turn off Offered instead."><app-icon name="lock" size="xs" /><span class="sr-only">In use, so it can’t be deleted</span></span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="lkadd"><button class="addfield" type="button" (click)="add()"><app-icon name="plus" />{{ addLabel() }}</button></div>
+          <div class="reg__foot lkfoot"><span>The whole list is saved at once. Every change goes in the audit log.</span><span>{{ count() }}</span></div>
+        </section>
+        <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+        <div class="savebar" role="region" aria-label="Save">
+          <div class="savebar__status">
+            @if (dirty()) {
+              <button class="dirtychip" type="button" aria-controls="lk-changes" [attr.aria-expanded]="changesOpen()" (click)="changesOpen.set(!changesOpen())">{{ changes().length === 1 ? '1 unsaved change' : changes().length + ' unsaved changes' }}<app-icon name="down" size="xs" /></button>
+              <ul class="changes" id="lk-changes" [hidden]="!changesOpen()">
+                @for (change of changes(); track change.key) {
+                  <li><span><span class="chgpath">{{ change.section }}</span>{{ ' ' }}{{ change.label }}</span></li>
+                }
+              </ul>
+            } @else {
+              <span class="clean">No unsaved changes</span>
+            }
+          </div>
+          <div class="actions">
+            <button class="btn" type="button" [disabled]="!dirty() || saving()" (click)="discard()">Discard changes</button>
+            <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving() ? 'true' : null">
+              @if (saving()) {
+                <span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Saving…
+              } @else {
+                <app-icon name="check" />Save {{ info.name.toLowerCase() }}
+              }
+            </button>
+          </div>
+        </div>
+      </form>
+      <app-leave-dialog [name]="'the ' + info.name.toLowerCase()" [changes]="changes()" />
+    } @else {
+      <p class="note">Loading the {{ info.name.toLowerCase() }}…</p>
+    }
+  } @else {
+    <div class="regmsg">
+      <span class="slot" aria-hidden="true">?</span>
+      <div class="regmsg__body"><h2>There’s no lookup list called {{ list() }}</h2><p>Choose one of the four lists above.</p></div>
+    </div>
+  }
+</section>

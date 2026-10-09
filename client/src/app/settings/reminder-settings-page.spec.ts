@@ -68,7 +68,7 @@ describe('the Reminder settings page', () => {
       'Waiting 1 not delivered fleet@riverton.example, tried twice. See it in the log',
       'Last 30 days 38 digests to 11 people · 6 acknowledged',
     ]);
-    expect(status.querySelector('dl a')!.getAttribute('href')).toBe('/settings/reminders/log?state=notDelivered');
+    expect(status.querySelector('dl a')!.getAttribute('href')).toBe('/admin/reminders/log?state=notDelivered');
     expect(words(page.querySelector('.savebar__status'))).toBe('No unsaved changes');
     expect(page.querySelector('.notice')).toBeNull();
   });
@@ -99,7 +99,6 @@ describe('the Reminder settings page', () => {
       smtp: { host: 'smtp2.riverton.example', port: 465, security: 'tls', userName: 'svc-vitals-mail', password: null },
       senderName: 'VITALS',
       senderAddress: 'vitals@riverton.example',
-      publicBaseUrl: 'https://vitals.riverton.example',
       runAt: '07:00',
       windows: [90, 30, 7],
       overdueRepeatDays: 14,
@@ -306,7 +305,7 @@ describe('the Reminder settings page', () => {
   it('links to what a reminder email looks like', async () => {
     const { page } = await open();
 
-    const link = page.querySelector('.sside a[href="/settings/reminders/preview"]')!;
+    const link = page.querySelector('.sside a[href="/admin/reminders/preview"]')!;
     expect(words(link)).toBe('See what a reminder email looks like');
     expect(link.parentElement!.textContent!.trim()).toBe('See what a reminder email looks like, in HTML and plain text.');
   });

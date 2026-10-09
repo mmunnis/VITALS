@@ -3,6 +3,9 @@
    An Administrator's name in the top bar opens it (the approved sample
    export-theme.html, "User menu"): the Export theme page and Sign out.
    ===================================================================== */
+/* The rail's Admin item sits apart from the four everyday screens, after a hairline (the admin screens spec 3.1). */
+.rail__sep { height: var(--line); background: var(--c-rail-line); margin: var(--s-1) var(--s-2); }
+@media (max-width: 900px) { .rail__sep { width: var(--line); height: var(--s-6); margin: 0; align-self: center; } }
 .usermenu { position: relative; }
 .user__btn { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1); border: var(--line) solid transparent; border-radius: var(--r-1); background: transparent; color: var(--c-ink); text-align: left; }
 .user__btn:hover { border-color: var(--c-steel); }
@@ -17,7 +20,18 @@
 .umenu [aria-disabled="true"] { color: var(--c-steel); cursor: progress; }
 .umenu hr { border: 0; border-top: var(--line) solid var(--c-hairline); margin: var(--s-1) 0; }
 .umenu__k { padding: var(--s-1) var(--s-2); font: 600 var(--fs-3xs)/1.4 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
+.umenu__me { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-1) var(--s-3); align-items: start; padding: var(--s-2) var(--s-2) var(--s-3); }
+.umenu__me .avatar { width: var(--cls-md); height: var(--cls-md); font-size: var(--fs-lg); }
+.umenu__name { display: block; font-weight: 600; font-size: var(--fs-md); line-height: 1.3; }
+.umenu__sub { display: block; font: 400 var(--fs-mono-sm)/1.5 var(--f-mono); color: var(--c-steel); overflow-wrap: anywhere; }
+.umenu__role { grid-column: 2; display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--c-steel); }
+/* The role ladder: R E A, filled from the left up to the person's role, as each role includes the ones before it. */
+.rl { display: inline-flex; gap: var(--s-0); vertical-align: middle; flex: none; }
+.rl i { display: grid; place-items: center; width: var(--rl-cell); height: var(--rl-cell); border: var(--line) dashed var(--c-steel); border-radius: var(--r-1); font: normal 700 var(--fs-3xs)/1 var(--f-label); color: var(--c-steel); }
+.rl i.on { border-style: solid; border-color: var(--c-block); background: var(--c-block); color: var(--c-on-block); }
 @media (forced-colors: active) {
+  .rl i { forced-color-adjust: none; border-color: GrayText; color: GrayText; background: Canvas; }
+  .rl i.on { background: CanvasText; color: Canvas; border-color: CanvasText; }
   .umenu [aria-current="page"]::after { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .umenu [role="menuitem"]:focus-visible { outline: var(--line-2) solid CanvasText; }
 }

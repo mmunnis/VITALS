@@ -34,7 +34,7 @@ class RecordStub {}
 
 /** What the edit page needs in a test: HTTP to answer, its routes, a fixed today, lookups, a user and toasts. */
 export function editPageProviders() {
-  editUser.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] });
+  editUser.set({ id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] });
   shownToasts.mockReset();
   return [
     provideHttpClient(),

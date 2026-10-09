@@ -1,0 +1,146 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Settings</h1>
+      <p class="page-sub">What VITALS calls your organization, how often records are reviewed when their class doesn’t say, and the address its emails link to.</p>
+    </div>
+  </div>
+
+  <div class="snotices">
+    @if (conflict()) {
+      <div class="notice notice--err snotice">
+        <div class="notice__k"><span class="notice__slot notice__slot--line" aria-hidden="true"><app-icon name="history" /></span><span class="notice__small">Not saved</span></div>
+        <div class="notice__txt">
+          <h2 tabindex="-1">Someone else changed the settings</h2>
+          <p>They saved after you opened this page, so your changes weren’t saved. Reload to see theirs, then make yours again.</p>
+        </div>
+        <div class="notice__act"><button class="btn btn--sm" type="button" (click)="reload()"><app-icon name="retry" size="xs" />Reload settings</button></div>
+      </div>
+    } @else if (problem(); as problem) {
+      <div class="notice notice--err snotice">
+        <div class="notice__k"><span class="notice__slot notice__slot--line" aria-hidden="true"><app-icon name="alert" /></span><span class="notice__small">Not saved</span></div>
+        <div class="notice__txt">
+          <h2 tabindex="-1">The settings weren’t saved</h2>
+          <p>{{ problem }}</p>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (failure(); as failure) {
+    <p class="note note--err" role="alert"><app-icon name="alert" /><span>{{ failure }}</span><button class="btn btn--sm" type="button" (click)="settings.reload()">Try again</button></p>
+  } @else if (form(); as f) {
+    <div class="spage">
+      <form class="sform" novalidate (submit)="save($event)">
+        <section class="fset" aria-labelledby="s1">
+          <div class="fset__head"><span class="rsec__no">01</span><h2 class="rsec__title" id="s1">Organization</h2></div>
+          <div class="fset__body">
+            <div class="field">
+              <label class="flabel" for="org">Organization name <small>Optional</small><span class="counter" aria-hidden="true">{{ f.name.length }} / {{ nameMax }}</span></label>
+              <input class="input input--sm" id="org" autocomplete="organization" [maxLength]="nameMax" [value]="f.name" aria-describedby="org-help" (input)="set('name', $event)" />
+              <p class="help" id="org-help">Shown on the sign-in page, above the dashboard and on every record’s plate, as the preview shows. Leave it empty to show no name. Anyone can see it, even before signing in.</p>
+            </div>
+            <p class="help">Exports use the <a routerLink="/admin/export-theme">export theme’s</a> organization name, or this one when the theme has none.</p>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s2">
+          <div class="fset__head"><span class="rsec__no">02</span><h2 class="rsec__title" id="s2">Reviews</h2></div>
+          <div class="fset__body">
+            <div class="field">
+              <label class="flabel" for="days">Default review cycle <span class="req" aria-hidden="true">*</span></label>
+              <span class="affix affix--days"><input class="input input--sm mono" id="days" inputmode="numeric" maxlength="4" [value]="f.days" [attr.aria-invalid]="errors().days ? 'true' : null" aria-describedby="days-err days-help" (input)="set('days', $event)" (blur)="check('days')" /><span class="affix__end">days</span></span>
+              @if (errors().days; as message) {
+                <p class="ferror" id="days-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+              <p class="help" id="days-help">{{ cycleHelp() }}</p>
+              @if (classes().length > 0) {
+                <div class="cyclist" role="group" aria-label="Review cycles by class">
+                  @for (c of classes(); track c.code; let first = $first) {
+                    <span><span class="cls" aria-hidden="true">{{ c.code }}</span><span class="sr-only">Class {{ c.code }}:</span>{{ c.reviewCycleDays === null ? 'none' : c.reviewCycleDays + (first ? ' days' : '') }}</span>
+                  }
+                  <a routerLink="/admin/lookups/system-classes">Change them in Lookups</a>
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s3">
+          <div class="fset__head"><span class="rsec__no">03</span><h2 class="rsec__title" id="s3">Email links</h2></div>
+          <div class="fset__body">
+            <div class="field">
+              <label class="flabel" for="base">
+                Public address
+                @if (remindersOn() && !configured()) {
+                  <span class="req" aria-hidden="true">*</span>
+                }
+                @if (configured()) {
+                  <span class="cfg"><app-icon name="lock" size="xs" />Config</span>
+                } @else {
+                  <span class="moved"><app-icon name="arrow" size="xs" />Moved from Reminder settings</span>
+                }
+              </label>
+              <input class="input input--sm mono" id="base" spellcheck="false" autocomplete="url" inputmode="url" [value]="f.address" [readOnly]="configured()" [attr.aria-invalid]="errors().address ? 'true' : null" aria-describedby="base-err base-help" (input)="set('address', $event)" (blur)="check('address')" />
+              @if (errors().address; as message) {
+                <p class="ferror" id="base-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              } @else if (address().warning; as warning) {
+                <p class="fwarn" id="base-err"><app-icon name="info" size="xs" /><span>{{ warning }}</span></p>
+              }
+              <p class="help" id="base-help">
+                The address people type to reach VITALS. Every link in a reminder email starts with it.
+                @if (configured()) {
+                  The server’s configuration sets it (PublicAddress), so it can’t be changed here.
+                } @else if (remindersOn()) {
+                  Reminders are on, so it can’t be empty.
+                } @else {
+                  Reminders are off, so it can be empty for now.
+                }
+              </p>
+            </div>
+            <div class="linkpv">
+              <span class="label">A link in a reminder email</span>
+              <span class="linkpv__url" [class.is-bad]="!!address().error"><b>{{ linkRoot() }}</b>/systems/0192a7c4-…/reminders</span>
+              @if (!address().error && f.address.trim()) {
+                <span class="help"><a target="_blank" rel="noopener" [href]="linkRoot()">Open the address in a new tab</a> to check it reaches VITALS.</span>
+              }
+            </div>
+          </div>
+        </section>
+
+        <div class="savebar" role="region" aria-label="Save">
+          <div class="savebar__status">
+            @if (dirty()) {
+              <span class="dirty">Unsaved changes</span>
+              @if (invalid() > 0) {
+                <span class="errcount"><app-icon name="alert" size="xs" />{{ invalid() }} to fix before saving</span>
+              }
+            } @else if (savedAt(); as at) {
+              <span class="savedat">Saved {{ at }}</span>
+            } @else {
+              <span class="clean">No unsaved changes</span>
+            }
+          </div>
+          <div class="actions">
+            <button class="btn" type="button" [disabled]="!dirty() || saving()" (click)="discard()">Discard changes</button>
+            <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving() ? 'true' : null">
+              @if (saving()) {
+                <span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Saving…
+              } @else {
+                <app-icon name="check" />Save settings
+              }
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <aside class="sside" aria-label="Where the name appears">
+        <app-org-scenes [name]="name()" [changed]="nameChanged()" />
+      </aside>
+    </div>
+    <app-leave-dialog name="the settings" [changes]="changes()" />
+  } @else {
+    <p class="note">Loading the settings…</p>
+  }
+</section>

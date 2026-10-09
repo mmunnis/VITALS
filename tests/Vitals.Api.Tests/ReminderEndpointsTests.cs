@@ -68,7 +68,6 @@ public sealed class ReminderEndpointsTests(VitalsApiFactory factory) : IClassFix
         smtp = new { host, port = port ?? 587, security = "startTls", userName = "svc-vitals-mail", password },
         senderName = "VITALS",
         senderAddress = "vitals@riverton.example",
-        publicBaseUrl = "https://vitals.riverton.example",
         runAt = "06:30",
         windows = new[] { 90, 30, 7 },
         overdueRepeatDays = 7,
@@ -81,7 +80,6 @@ public sealed class ReminderEndpointsTests(VitalsApiFactory factory) : IClassFix
         smtp = new { host = "127.0.0.1", port = _relay.Port, security = "none", userName = (string?)null, password },
         senderName = "VITALS",
         senderAddress = "vitals@riverton.example",
-        publicBaseUrl = "https://vitals.riverton.example",
         runAt = "07:00",
         windows = new[] { 90, 30, 7 },
         overdueRepeatDays = 7,
@@ -90,7 +88,7 @@ public sealed class ReminderEndpointsTests(VitalsApiFactory factory) : IClassFix
     [Fact]
     public async Task Administrators_read_and_save_the_settings_and_the_password_is_never_returned()
     {
-        var host = factory.With();
+        var host = factory.With(("PublicAddress", "https://vitals.riverton.example"));
         var admin = await ApiSession.AdminAsync(host);
 
         var defaults = await (await admin.Client.GetAsync("/api/v1/settings/reminders")).JsonAsync();
@@ -141,7 +139,7 @@ public sealed class ReminderEndpointsTests(VitalsApiFactory factory) : IClassFix
     [Fact]
     public async Task A_test_email_goes_to_the_administrator_through_the_relay_on_the_page()
     {
-        var host = factory.With();
+        var host = factory.With(("PublicAddress", "https://vitals.riverton.example"));
         var admin = await ApiSession.AdminAsync(host);
         var noEmail = await admin.Client.PostAsJsonAsync("/api/v1/settings/reminders/test", Relay());
         var me = await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/me");
@@ -161,7 +159,7 @@ public sealed class ReminderEndpointsTests(VitalsApiFactory factory) : IClassFix
     [Fact]
     public async Task A_test_email_that_fails_says_why_in_plain_words()
     {
-        var host = factory.With();
+        var host = factory.With(("PublicAddress", "https://vitals.riverton.example"));
         var admin = await ApiSession.AdminAsync(host);
         var me = await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/me");
         await admin.Client.PutAsJsonAsync($"/api/v1/users/{me!.Id()}", new { displayName = "Marcus Lee", email = "marcus.lee@riverton.example", roles = new[] { "Administrator" }, isActive = true });

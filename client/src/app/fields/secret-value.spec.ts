@@ -10,8 +10,8 @@ import { RecordContext } from './record-context';
 import { REVEAL_SECONDS, SecretValue } from './secret-value';
 import { SecretsService } from './secrets.service';
 
-const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', roles: ['Reader', 'Editor'] };
-const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', roles: ['Reader'] };
+const editor: MeResponse = { id: 'u-1', userName: 'mlee', displayName: 'Marcus Lee', email: null, roles: ['Reader', 'Editor'] };
+const reader: MeResponse = { id: 'u-2', userName: 'pr', displayName: 'Priya Raman', email: null, roles: ['Reader'] };
 
 describe('SecretValue', () => {
   const user = signal<MeResponse | null>(editor);

@@ -1,8 +1,7 @@
 import type { Routes } from '@angular/router';
-import { adminGuard, authGuard, signedOutGuard } from './auth/auth.guard';
+import { authGuard, signedOutGuard } from './auth/auth.guard';
 import { unsavedChangesGuard } from './shared/unsaved-changes';
 import { Shell } from './shell/shell';
-import { SignIn } from './sign-in/sign-in';
 
 /** A system's page and a component's page are one screen, told which kind they show; so are their edit pages. */
 const recordPage = () => import('./records/record-page').then((m) => m.RecordPage);
@@ -11,11 +10,11 @@ const templateUpdate = () => import('./records/template-update-page').then((m) =
 
 /**
  * Each screen's title is its name. The browser's title adds "· VITALS" (VitalsTitleStrategy), and after a session ends
- * the sign-in page names the screen the user goes back to. The screens load when first opened, so the sign-in page
- * stays small.
+ * the sign-in page names the screen the user goes back to. Every screen loads when first opened, the sign-in page
+ * too, so the first bundle holds only the app's frame.
  */
 export const routes: Routes = [
-  { path: 'sign-in', component: SignIn, canActivate: [signedOutGuard], title: 'Sign in' },
+  { path: 'sign-in', loadComponent: () => import('./sign-in/sign-in').then((m) => m.SignIn), canActivate: [signedOutGuard], title: 'Sign in' },
   {
     path: '',
     component: Shell,
@@ -38,32 +37,9 @@ export const routes: Routes = [
         title: 'Knowledge entry',
       },
       { path: 'search', loadComponent: () => import('./search/search-page').then((m) => m.SearchPage), data: { titleQuery: 'q' }, title: 'Search' },
-      {
-        path: 'settings/reminders/preview',
-        loadComponent: () => import('./settings/reminder-preview-page').then((m) => m.ReminderPreviewPage),
-        canActivate: [adminGuard],
-        title: 'Reminder email',
-      },
-      {
-        path: 'settings/reminders/log',
-        loadComponent: () => import('./settings/reminders-log-page').then((m) => m.RemindersLogPage),
-        canActivate: [adminGuard],
-        title: 'Reminders log',
-      },
-      {
-        path: 'settings/reminders',
-        loadComponent: () => import('./settings/reminder-settings-page').then((m) => m.ReminderSettingsPage),
-        canActivate: [adminGuard],
-        canDeactivate: [unsavedChangesGuard],
-        title: 'Reminder settings',
-      },
-      {
-        path: 'settings/export-theme',
-        loadComponent: () => import('./settings/export-theme-page').then((m) => m.ExportThemePage),
-        canActivate: [adminGuard],
-        canDeactivate: [unsavedChangesGuard],
-        title: 'Export theme',
-      },
+      // The Administration area (the admin screens spec 3.1), and the admin pages' old addresses, loaded when first opened.
+      { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
+      { path: 'settings', loadChildren: () => import('./admin/admin.routes').then((m) => m.movedRoutes) },
     ],
   },
   { path: '**', redirectTo: '' },

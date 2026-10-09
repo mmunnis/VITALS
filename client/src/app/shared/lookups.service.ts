@@ -32,6 +32,11 @@ export class LookupsService {
     }
   }
 
+  /** Reads a list again (after the Lookups page saved it), so every screen shows its new labels and order. */
+  refresh(category: LookupCategory): void {
+    this.lists.get(category)!.reload();
+  }
+
   /** The category's values in their sort order; empty until they arrive (or when they can't be read). */
   values(category: LookupCategory): readonly LookupValue[] {
     const list = this.lists.get(category)!;

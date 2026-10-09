@@ -89,7 +89,7 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
     /// <summary>The theme with its logo's bytes. A logo whose file can't be read is logged and left out: exports go on without it.</summary>
     public async Task<LoadedExportTheme> LoadAsync(CancellationToken cancellationToken = default)
     {
-        var theme = Values(await ReadAsync<StoredTheme>(ThemeKey, cancellationToken));
+        var theme = await WithOrganizationAsync(Values(await ReadAsync<StoredTheme>(ThemeKey, cancellationToken)), cancellationToken);
         if (theme.Logo is not { } logo)
         {
             return new LoadedExportTheme(theme, null);
@@ -262,6 +262,13 @@ public sealed class ExportThemeService(VitalsDbContext db, IAttachmentStore stor
 
         return OperationResult<ExportThemeSnapshot>.Ok(await GetAsync(cancellationToken));
     }
+
+    /// <summary>
+    /// For the renderers: a theme without an organization of its own takes the organization's name from Settings (the
+    /// admin screens spec, 3.4). The theme as read and saved keeps its own (none), so a change in Settings still applies.
+    /// </summary>
+    private async Task<ExportThemeValues> WithOrganizationAsync(ExportThemeValues theme, CancellationToken cancellationToken) =>
+        theme.OrganizationName is null ? theme with { OrganizationName = await SettingsService.OrganizationNameAsync(db, cancellationToken) } : theme;
 
     /// <summary>The theme a stored value holds, each part that breaks the rules (or is missing) as its default.</summary>
     private static ExportThemeValues Values(StoredTheme? stored)

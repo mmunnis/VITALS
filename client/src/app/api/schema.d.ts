@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/administrators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active Administrators, by name, for everyone who can read: who to ask when something needs an Administrator. */
+        get: operations["ListAdministrators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organization's name, for anyone, signed in or not: the sign-in page shows it. It isn't sensitive. */
+        get: operations["GetOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/{recordId}/audit": {
         parameters: {
             query?: never;
@@ -231,6 +265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each admin page holds now (accounts, lookups, templates, settings, the export theme, reminders) and who changed it last, in a few words. */
+        get: operations["GetAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/antiforgery": {
         parameters: {
             query?: never;
@@ -317,6 +368,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Changes the signed-in user's own password, given the current one (a wrong one counts towards the lockout). Every other session of the user ends; this one goes on. The response carries a new XSRF-TOKEN cookie. */
+        post: operations["ChangeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -324,11 +392,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists users by display name, one page at a time. */
+        /** Lists users by display name, one page at a time, with how many there are in all. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut) and email (with or without). */
         get: operations["ListUsers"];
         put?: never;
-        /** Creates a local account. */
+        /** Creates a local account. Without a password, VITALS makes one and returns it in password, once. No other account may have the same email address, whatever its capitals. */
         post: operations["CreateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/by-name/{userName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's page, by user name (ignoring case): the account, its password's last change, and the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50). */
+        get: operations["GetUserByName"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -344,8 +429,42 @@ export interface paths {
         };
         /** One user. */
         get: operations["GetUser"];
-        /** Changes a user's display name, email address, roles and whether they can sign in. The last active administrator cannot be removed. */
+        /** Changes a user's display name, email address, roles and whether they can sign in. The last active administrator cannot be removed, and an administrator can't deactivate their own account or remove their own Administrator role (409). No other account may have the same email address, whatever its capitals. */
         put: operations["UpdateUser"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account's last changes (take: 1 to 100, 20 unless set), newest first, from the audit log: each with what it was about. The events one save wrote are one change. */
+        get: operations["GetUserActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/suggested-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** For an account without an email address: the address its active records give for its name (as owner or internal support contact), and those records. Nothing when no record gives one, another account has it, or the account has an address. */
+        get: operations["GetSuggestedEmail"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -362,7 +481,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sets a new password, signs the user out everywhere and clears a lockout. */
+        /** Sets a new password, signs the user out everywhere and clears a lockout. Without newPassword, VITALS makes one and returns it in password, once. Not for your own account (409): Change your password asks for the current one. */
         post: operations["ResetPassword"];
         delete?: never;
         options?: never;
@@ -691,6 +810,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookups/{category}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much each value of a category is used (archived records count: they keep a value from being deleted), the category's last change, and for SystemClass the active systems' review facts, with today's UTC date. */
+        get: operations["GetLookupUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -700,7 +836,7 @@ export interface paths {
         };
         /** The app-wide settings with their version. Internal keys are never returned. */
         get: operations["GetSettings"];
-        /** Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. */
+        /** Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. While reminders are on, the public address can't be emptied. */
         put: operations["UpdateSettings"];
         post?: never;
         delete?: never;
@@ -1009,6 +1145,22 @@ export interface components {
             /** Format: date */
             nextReviewDue: string;
         };
+        AdministratorResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            email: null | string;
+        };
+        AdminOverviewResponse: {
+            users: components["schemas"]["OverviewUsersResponse"];
+            lookups: components["schemas"]["OverviewLookupsResponse"];
+            templates: components["schemas"]["OverviewTemplatesResponse"];
+            settings: components["schemas"]["OverviewSettingsResponse"];
+            exportTheme: components["schemas"]["OverviewExportThemeResponse"];
+            reminders: components["schemas"]["OverviewRemindersResponse"];
+            /** Format: date-time */
+            at: string;
+        };
         AttachmentResponse: {
             /** Format: uuid */
             id: string;
@@ -1081,6 +1233,10 @@ export interface components {
         };
         /** @enum {string} */
         BulkExportState: "waiting" | "running" | "ready" | "failed" | "removed";
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
         ComponentNodeResponse: {
             /** Format: uuid */
             id: string;
@@ -1139,6 +1295,20 @@ export interface components {
             extraSections?: null | components["schemas"]["SectionDefinition"][];
             extraFields?: null | components["schemas"]["FieldDefinition"][];
         };
+        CreatedUserResponse: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+            email: null | string;
+            roles: string[];
+            isActive: boolean;
+            /** Format: date-time */
+            lockedOutUntil: null | string;
+            /** Format: date-time */
+            lastSignInAt: null | string;
+            password: null | string;
+        };
         CreateKnowledgeEntryRequest: {
             title: string;
             symptoms?: null | string;
@@ -1180,7 +1350,7 @@ export interface components {
             userName: string;
             displayName: string;
             email?: null | string;
-            password: string;
+            password?: null | string;
             roles: string[];
             isActive?: boolean;
         };
@@ -1472,6 +1642,16 @@ export interface components {
             userName: string;
             password: string;
         };
+        LookupClassReviewResponse: {
+            /** Format: uuid */
+            systemId: string;
+            name: string;
+            classCode: string;
+            /** Format: date */
+            basedOn: string;
+            /** Format: date */
+            nextReviewDue: string;
+        };
         LookupListResponse: {
             category: string;
             values: components["schemas"]["LookupValueResponse"][];
@@ -1480,6 +1660,21 @@ export interface components {
         };
         /** @enum {string} */
         LookupMatch: "name" | "alias" | "host";
+        LookupUsageResponse: {
+            category: string;
+            values: components["schemas"]["LookupUsageValueResponse"][];
+            lastChange: null | components["schemas"]["UserChange"];
+            /** Format: date */
+            today: string;
+            reviews: components["schemas"]["LookupClassReviewResponse"][];
+        };
+        LookupUsageValueResponse: {
+            code: string;
+            /** Format: int32 */
+            uses: number;
+            /** Format: int32 */
+            records: number;
+        };
         LookupValueRequest: {
             code: string;
             label: string;
@@ -1505,6 +1700,7 @@ export interface components {
             id: string;
             userName: string;
             displayName: string;
+            email: null | string;
             roles: string[];
         };
         MoveComponentRequest: {
@@ -1523,6 +1719,65 @@ export interface components {
         };
         OnCallExportRequest: {
             format?: null | string;
+        };
+        OrganizationResponse: {
+            name: null | string;
+        };
+        OverviewAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+        };
+        OverviewChangeResponse: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            byId: null | string;
+            byName: string;
+            what: string;
+        };
+        OverviewExportThemeResponse: {
+            accent: string;
+            paper: string;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewLookupsResponse: {
+            /** Format: int32 */
+            lists: number;
+            /** Format: int32 */
+            values: number;
+            /** Format: int32 */
+            notOffered: number;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewRemindersResponse: {
+            enabled: boolean;
+            status: components["schemas"]["ReminderStatusResponse"];
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewSettingsResponse: {
+            organizationName: null | string;
+            /** Format: int32 */
+            defaultReviewCycleDays: number;
+            publicAddress: null | string;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewTemplatesResponse: {
+            /** Format: int32 */
+            templates: number;
+            /** Format: int32 */
+            recordsOnOlderVersion: number;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewUsersResponse: {
+            /** Format: int32 */
+            accounts: number;
+            /** Format: int32 */
+            active: number;
+            administrators: components["schemas"]["AdministratorResponse"][];
+            withoutEmail: components["schemas"]["OverviewAccountResponse"][];
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
         };
         PagedResultOfAuditEventResponse: {
             items: components["schemas"]["AuditEventResponse"][];
@@ -1551,14 +1806,10 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
-        PagedResultOfUserSummary: {
-            items: components["schemas"]["UserSummary"][];
-            /** Format: int32 */
-            total: number;
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            pageSize: number;
+        /** @enum {string} */
+        PasswordEvent: "created" | "reset" | "changed";
+        PasswordResetResponse: {
+            password: null | string;
         };
         PlacementRequest: {
             /** Format: uuid */
@@ -1870,7 +2121,6 @@ export interface components {
             smtp: components["schemas"]["ReminderSmtpRequest"];
             senderName?: null | string;
             senderAddress?: null | string;
-            publicBaseUrl?: null | string;
             runAt?: null | string;
             windows?: null | number[];
             /** Format: int32 */
@@ -1938,7 +2188,7 @@ export interface components {
             expectedVersion: number;
         };
         ResetPasswordRequest: {
-            newPassword: string;
+            newPassword?: null | string;
         };
         RevealedSecretResponse: {
             value: string;
@@ -2080,6 +2330,9 @@ export interface components {
             /** Format: int32 */
             defaultReviewCycleDays: number;
             expiryReminderWindows: number[];
+            organizationName: null | string;
+            publicAddress: null | string;
+            publicAddressConfigured: boolean;
             /** Format: int64 */
             version: number;
         };
@@ -2092,6 +2345,18 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        SuggestedEmailRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            systemName: string;
+            role: components["schemas"]["RecordContactRole"];
+        };
+        SuggestedEmailResponse: {
+            email: null | string;
+            records: components["schemas"]["SuggestedEmailRecordResponse"][];
+        };
         SystemListItemResponse: {
             /** Format: uuid */
             id: string;
@@ -2208,6 +2473,8 @@ export interface components {
             /** Format: int32 */
             defaultReviewCycleDays: number;
             expiryReminderWindows: number[];
+            organizationName: null | string;
+            publicAddress: null | string;
             /** Format: int64 */
             expectedVersion: number;
         };
@@ -2253,6 +2520,84 @@ export interface components {
             maxSizeText: string;
             extensions: string[];
         };
+        UserActivityRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: string;
+            systemName: string;
+            isArchived: boolean;
+        };
+        UserActivityResponse: {
+            /** Format: date-time */
+            at: string;
+            action: components["schemas"]["AuditAction"];
+            entityType: string;
+            record: null | components["schemas"]["UserActivityRecordResponse"];
+            subject: null | string;
+            subjectKey: null | string;
+            detail: null | string;
+        };
+        UserChange: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            byId: null | string;
+            byName: string;
+        };
+        UserCounts: {
+            /** Format: int32 */
+            accounts: number;
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            deactivated: number;
+            /** Format: int32 */
+            lockedOut: number;
+            /** Format: int32 */
+            withoutEmail: number;
+            /** Format: int32 */
+            readers: number;
+            /** Format: int32 */
+            editors: number;
+            /** Format: int32 */
+            administrators: number;
+        };
+        UserDetail: {
+            user: components["schemas"]["UserSummary"];
+            password: components["schemas"]["UserPasswordResponse"];
+            records: components["schemas"]["UserRecordResponse"][];
+        };
+        UserListResponse: {
+            items: components["schemas"]["UserSummary"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            counts: components["schemas"]["UserCounts"];
+        };
+        UserPasswordResponse: {
+            event: components["schemas"]["PasswordEvent"];
+            /** Format: date-time */
+            at: null | string;
+            /** Format: uuid */
+            byId: null | string;
+            byName: null | string;
+        };
+        UserRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: string;
+            systemName: string;
+            roles: components["schemas"]["RecordContactRole"][];
+        };
         UserSummary: {
             /** Format: uuid */
             id: string;
@@ -2263,6 +2608,10 @@ export interface components {
             isActive: boolean;
             /** Format: date-time */
             lockedOutUntil: null | string;
+            /** Format: date-time */
+            lastSignInAt: null | string;
+            created: null | components["schemas"]["UserChange"];
+            deactivated: null | components["schemas"]["UserChange"];
         };
         /** @enum {string} */
         WatchKind: "certificate" | "secret" | "date";
@@ -2358,6 +2707,64 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAdministrators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdministratorResponse"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
                 };
             };
         };
@@ -2963,6 +3370,44 @@ export interface operations {
             };
         };
     };
+    GetAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetAntiforgeryToken: {
         parameters: {
             query?: never;
@@ -3231,11 +3676,82 @@ export interface operations {
             };
         };
     };
+    ChangeOwnPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListUsers: {
         parameters: {
             query?: {
                 page?: number;
                 pageSize?: number;
+                q?: string;
+                role?: string[];
+                status?: string;
+                email?: string;
             };
             header?: never;
             path?: never;
@@ -3249,7 +3765,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PagedResultOfUserSummary"];
+                    "application/json": components["schemas"]["UserListResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3300,7 +3816,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserSummary"];
+                    "application/json": components["schemas"]["CreatedUserResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3341,6 +3857,55 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUserByName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3479,27 +4044,27 @@ export interface operations {
             };
         };
     };
-    ResetPassword: {
+    GetUserActivity: {
         parameters: {
-            query?: never;
+            query?: {
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResetPasswordRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["UserActivityResponse"][];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -3535,6 +4100,126 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSuggestedEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedEmailResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ResetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
                 };
             };
             /** @description Too Many Requests */
@@ -5703,6 +6388,55 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLookupUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupUsageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
