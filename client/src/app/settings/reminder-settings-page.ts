@@ -26,7 +26,6 @@ interface ReminderForm {
   readonly password: PasswordChoice;
   readonly senderName: string;
   readonly senderAddress: string;
-  readonly publicBaseUrl: string;
   readonly runAt: string;
   readonly windows: readonly number[];
   readonly repeat: string;
@@ -44,7 +43,6 @@ const PARTS: readonly (Change & { readonly part: Part; readonly name: string; re
   { part: 'password', name: 'smtp.password', config: 'Reminders:Smtp:Password', key: 'password', section: 'Mail relay', label: 'Password' },
   { part: 'senderName', name: 'senderName', config: 'Reminders:SenderName', key: 'senderName', section: 'Sender and links', label: 'Sender name' },
   { part: 'senderAddress', name: 'senderAddress', config: 'Reminders:SenderAddress', key: 'senderAddress', section: 'Sender and links', label: 'Sender address' },
-  { part: 'publicBaseUrl', name: 'publicBaseUrl', config: 'Reminders:PublicBaseUrl', key: 'publicBaseUrl', section: 'Sender and links', label: 'Public address of VITALS' },
   { part: 'runAt', name: 'runAt', config: 'Reminders:RunAt', key: 'runAt', section: 'When', label: 'Send each day at' },
   { part: 'windows', name: 'windows', config: 'Reminders:Windows', key: 'windows', section: 'When', label: 'Reminder windows' },
   { part: 'repeat', name: 'overdueRepeatDays', config: 'Reminders:OverdueRepeatDays', key: 'repeat', section: 'When', label: 'Overdue reviews' },
@@ -66,7 +64,6 @@ function formOf(settings: ReminderSettings): ReminderForm {
     password: { kind: 'keep' },
     senderName: settings.senderName,
     senderAddress: settings.senderAddress ?? '',
-    publicBaseUrl: settings.publicBaseUrl ?? '',
     runAt: settings.runAt,
     windows: settings.windows,
     repeat: String(settings.overdueRepeatDays),
@@ -253,7 +250,6 @@ export class ReminderSettingsPage implements UnsavedWork {
       },
       senderName: form.senderName.trim() || null,
       senderAddress: form.senderAddress.trim() || null,
-      publicBaseUrl: form.publicBaseUrl.trim() || null,
       runAt: form.runAt || null,
       windows: [...form.windows],
       overdueRepeatDays: Number.isInteger(repeat) ? repeat : 0,

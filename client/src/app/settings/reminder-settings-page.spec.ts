@@ -99,7 +99,6 @@ describe('the Reminder settings page', () => {
       smtp: { host: 'smtp2.riverton.example', port: 465, security: 'tls', userName: 'svc-vitals-mail', password: null },
       senderName: 'VITALS',
       senderAddress: 'vitals@riverton.example',
-      publicBaseUrl: 'https://vitals.riverton.example',
       runAt: '07:00',
       windows: [90, 30, 7],
       overdueRepeatDays: 14,

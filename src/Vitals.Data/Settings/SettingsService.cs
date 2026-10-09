@@ -1,30 +1,56 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Vitals.Core.Export;
 using Vitals.Core.Fields;
 using Vitals.Data.Entities;
 using Vitals.Data.Lookups;
+using Vitals.Data.Reminders;
 using Vitals.Data.Reviews;
 
 namespace Vitals.Data.Settings;
 
-/// <summary>The app-wide settings administrators edit (spec 4.5). SMTP and schedule settings join later.</summary>
-public sealed record AppSettingsValues(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows);
+/// <summary>
+/// The app-wide settings administrators edit (spec 4.5; the admin screens spec, 3.4): the default review cycle, the
+/// reminder windows, the organization's name (shown on the sign-in page, the dashboard and every record's plate, and the
+/// export theme's default) and the public address (the bare origin every link in an email starts with). A name or an
+/// address left out is null: saving null clears it.
+/// </summary>
+public sealed record AppSettingsValues(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows, string? OrganizationName = null, string? PublicAddress = null);
 
-/// <summary>The settings with their version. Send the version back when updating.</summary>
-public sealed record SettingsSnapshot(AppSettingsValues Values, long Version);
+/// <summary>
+/// The settings with their version. Send the version back when updating. <see cref="PublicAddressConfigured"/> says the
+/// server's configuration sets the public address, so a save leaves it as it is.
+/// </summary>
+public sealed record SettingsSnapshot(AppSettingsValues Values, long Version, bool PublicAddressConfigured = false);
 
 /// <summary>
 /// Typed access to the AppSettings table. Only the keys below are read or written, so internal keys
 /// (those starting with "Seed:", used by seeding in Phase 5) are never returned or writable.
 /// A stored value that cannot be read, or breaks the rules, falls back to its default.
 /// </summary>
-public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService reviewSchedule)
+public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService reviewSchedule, IConfiguration? configuration = null)
 {
     public const string DefaultReviewCycleDaysKey = "DefaultReviewCycleDays";
     public const string ExpiryReminderWindowsKey = "ExpiryReminderWindows";
+    public const string OrganizationNameKey = "OrganizationName";
+    public const string PublicAddressKey = "PublicAddress";
     public const string InternalKeyPrefix = "Seed:";
     public const int MinReminderWindowDays = 1;
     public const int MaxReminderWindowDays = 365;
+    public const int MaxAddressLength = 500;
+
+    /// <summary>The configuration key that sets the public address, which then can't be changed on the Settings page.</summary>
+    public const string PublicAddressConfigurationKey = "PublicAddress";
+
+    /// <summary>The key that set it when it was a reminders setting (sub-project 5b), still read when <see cref="PublicAddressConfigurationKey"/> isn't set.</summary>
+    public const string OldPublicAddressConfigurationKey = "Reminders:PublicBaseUrl";
+
+    public const string NotAnAddressMessage = "Start with https:// so the address works as a link, for example https://vitals.riverton.example.";
+    public const string AddressWithPathMessage = "Use the address alone, without a path or anything after it, for example https://vitals.riverton.example: VITALS answers at the root of its address.";
+    public const string AddressNeededMessage = "Reminders are on, so the public address can’t be empty: every link in a reminder starts with it.";
 
     private const string ChangedMessage = "Someone else changed the settings. Reload them and try again.";
 
@@ -36,7 +62,28 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     {
         // The version is read first: if a save lands in between, the next update is refused instead of overwriting it.
         var version = await Versions.ReadAsync(db, Versions.Settings, cancellationToken);
-        return new SettingsSnapshot(await ReadValuesAsync(db, cancellationToken), version);
+        var values = await ReadValuesAsync(db, cancellationToken);
+        var (address, configured) = await PublicAddressAsync(db, configuration, cancellationToken);
+        return new SettingsSnapshot(values with { PublicAddress = address }, version, configured);
+    }
+
+    /// <summary>The organization's name, or null: anyone may read it, the sign-in page included.</summary>
+    public static async Task<string?> OrganizationNameAsync(VitalsDbContext db, CancellationToken cancellationToken = default) =>
+        (await ReadValuesAsync(db, cancellationToken)).OrganizationName;
+
+    /// <summary>
+    /// The public address in force: the configured one (<see cref="PublicAddressConfigurationKey"/>, or else
+    /// <see cref="OldPublicAddressConfigurationKey"/>) when it is a valid address, otherwise the stored one.
+    /// </summary>
+    public static async Task<(string? Address, bool Configured)> PublicAddressAsync(VitalsDbContext db, IConfiguration? configuration, CancellationToken cancellationToken = default)
+    {
+        var text = configuration?[PublicAddressConfigurationKey] is { Length: > 0 } key ? key : configuration?[OldPublicAddressConfigurationKey];
+        if (!string.IsNullOrWhiteSpace(text) && Address(text, out var error) is { } configured && error is null)
+        {
+            return (configured, true);
+        }
+
+        return ((await ReadValuesAsync(db, cancellationToken)).PublicAddress, false);
     }
 
     /// <summary>
@@ -47,7 +94,7 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     {
         var stored = await db.AppSettings
             .AsNoTracking()
-            .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey)
+            .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey || s.Key == OrganizationNameKey || s.Key == PublicAddressKey)
             .ToDictionaryAsync(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var days = TryRead<int>(stored, DefaultReviewCycleDaysKey, out var storedDays) && CycleErrors(storedDays).Count == 0
@@ -56,7 +103,9 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         var windows = TryRead<int[]>(stored, ExpiryReminderWindowsKey, out var storedWindows) && WindowErrors(storedWindows).Count == 0
             ? storedWindows
             : Defaults.ExpiryReminderWindows;
-        return new AppSettingsValues(days, windows);
+        var name = TryRead<string>(stored, OrganizationNameKey, out var storedName) && NameErrors(storedName).Count == 0 ? storedName.Trim() : null;
+        var address = TryRead<string>(stored, PublicAddressKey, out var storedAddress) && Address(storedAddress, out var addressError) is { } valid && addressError is null ? valid : null;
+        return new AppSettingsValues(days, windows, string.IsNullOrEmpty(name) ? null : name, address);
     }
 
     public async Task<int> GetDefaultReviewCycleDaysAsync(CancellationToken cancellationToken = default) =>
@@ -72,6 +121,19 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     {
         ArgumentNullException.ThrowIfNull(values);
         var errors = CycleErrors(values.DefaultReviewCycleDays).Concat(WindowErrors(values.ExpiryReminderWindows)).ToList();
+        var name = values.OrganizationName?.Trim();
+        errors.AddRange(NameErrors(name));
+        var (_, configured) = await PublicAddressAsync(db, configuration, cancellationToken);
+        var address = Address(values.PublicAddress, out var addressError);
+        if (!configured && addressError is not null)
+        {
+            errors.Add(new FieldError("publicAddress", addressError));
+        }
+        else if (!configured && address is null && await ReminderSettingsService.EnabledAsync(db, configuration, cancellationToken))
+        {
+            errors.Add(new FieldError("publicAddress", AddressNeededMessage));
+        }
+
         if (errors.Count > 0)
         {
             return OperationResult<SettingsSnapshot>.Invalid(errors);
@@ -85,6 +147,12 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         var before = await ReadValuesAsync(db, cancellationToken);
         await UpsertAsync(DefaultReviewCycleDaysKey, JsonSerializer.Serialize(values.DefaultReviewCycleDays), cancellationToken);
         await UpsertAsync(ExpiryReminderWindowsKey, JsonSerializer.Serialize(values.ExpiryReminderWindows), cancellationToken);
+        await UpsertAsync(OrganizationNameKey, string.IsNullOrEmpty(name) ? null : JsonSerializer.Serialize(name), cancellationToken);
+        if (!configured)
+        {
+            await UpsertAsync(PublicAddressKey, address is null ? null : JsonSerializer.Serialize(address), cancellationToken);
+        }
+
         Versions.Bump(db, counter);
         if (!before.ExpiryReminderWindows.SequenceEqual(values.ExpiryReminderWindows))
         {
@@ -106,6 +174,89 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
 
         return OperationResult<SettingsSnapshot>.Ok(await GetAsync(cancellationToken));
     }
+
+    /// <summary>
+    /// Moves a public address saved with the reminder settings (sub-project 5b) to the general settings, once, at
+    /// startup: the reminder settings lose it, and the general settings get its origin unless they have an address
+    /// already. VITALS answers at the root of its address, so a path is dropped (and logged). True when something moved.
+    /// </summary>
+    public static async Task<bool> MovePublicAddressAsync(VitalsDbContext db, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        var row = await db.AppSettings.SingleOrDefaultAsync(s => s.Key == ReminderSettingsService.SettingsKey, cancellationToken);
+        JsonObject? stored;
+        try
+        {
+            stored = row is null ? null : JsonNode.Parse(row.Value) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            stored = null;
+        }
+
+        if (row is null || stored is null || !stored.ContainsKey("publicBaseUrl"))
+        {
+            return false;
+        }
+
+        var old = stored["publicBaseUrl"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        stored.Remove("publicBaseUrl");
+        row.Value = stored.ToJsonString();
+        var origin = Address(old, out var error);
+        if (error == AddressWithPathMessage && Uri.TryCreate(old!.Trim(), UriKind.Absolute, out var uri) && uri.UserInfo.Length == 0)
+        {
+            // Only the host is logged: what came after it (a path, a query) might hold something that isn't for a log.
+            origin = uri.GetLeftPart(UriPartial.Authority);
+            logger.LogWarning("The reminders' public address moved to Settings as {Origin}: VITALS answers at the root of its address, so what came after the host was dropped.", origin);
+        }
+        else if (error is not null)
+        {
+            origin = null;
+            logger.LogWarning("The reminders' public address wasn't a usable address, so it didn't move to Settings. Set the public address on the Settings page.");
+        }
+
+        if (origin is not null && !await db.AppSettings.AnyAsync(s => s.Key == PublicAddressKey, cancellationToken))
+        {
+            db.AppSettings.Add(new AppSettingEntity { Key = PublicAddressKey, Value = JsonSerializer.Serialize(origin) });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// The public address as stored: an absolute http or https address with nothing after its host and port, without a
+    /// trailing slash, or null when <paramref name="text"/> is empty. <paramref name="error"/> says what is wrong.
+    /// </summary>
+    public static string? Address(string? text, out string? error)
+    {
+        error = null;
+        var trimmed = text?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed.Length > MaxAddressLength || trimmed.Any(char.IsControl) || trimmed.Contains(' ', StringComparison.Ordinal)
+            || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || !trimmed.Contains("://", StringComparison.Ordinal))
+        {
+            error = NotAnAddressMessage;
+            return null;
+        }
+
+        if (uri.UserInfo.Length > 0 || uri.AbsolutePath != "/" || uri.Query.Length > 0 || uri.Fragment.Length > 0 || trimmed.EndsWith('?') || trimmed.EndsWith('#'))
+        {
+            error = AddressWithPathMessage;
+            return null;
+        }
+
+        return uri.GetLeftPart(UriPartial.Authority);
+    }
+
+    private static List<FieldError> NameErrors(string? name) =>
+        name is { Length: > 0 } && (name.Length > ThemeRules.MaxOrganizationLength || !ThemeRules.IsOneLine(name))
+            ? [new FieldError("organizationName", $"Use one line of at most {ThemeRules.MaxOrganizationLength} characters.")]
+            : [];
 
     private static List<FieldError> CycleErrors(int days) =>
         days is < LookupService.MinReviewCycleDays or > LookupService.MaxReviewCycleDays
@@ -167,10 +318,18 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         }
     }
 
-    private async Task UpsertAsync(string key, string json, CancellationToken cancellationToken)
+    /// <summary>Writes a setting's row, or deletes it when <paramref name="json"/> is null.</summary>
+    private async Task UpsertAsync(string key, string? json, CancellationToken cancellationToken)
     {
         var row = await db.AppSettings.FindAsync([key], cancellationToken);
-        if (row is null)
+        if (json is null)
+        {
+            if (row is not null)
+            {
+                db.AppSettings.Remove(row);
+            }
+        }
+        else if (row is null)
         {
             db.AppSettings.Add(new AppSettingEntity { Key = key, Value = json });
         }

@@ -71,9 +71,10 @@ mkdirSync(join(run, 'bulk-exports'));
 // dotnet may live under the real home folder (~/.dotnet); the app host needs to find it once HOME moves.
 const dotnet = realpathSync(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['dotnet'], { encoding: 'utf8' }).split(/\r?\n/)[0]);
 
-// The developer's own reminder settings (a real relay, reminders on) never reach the run: configuration wins over the
-// settings page, so they would send the sample data's digests through that relay. The tests set reminders up themselves.
-const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ASPNETCORE_|DOTNET_)?Reminders(__|:)/i.test(name)));
+// The developer's own reminder settings (a real relay, reminders on) and public address never reach the run:
+// configuration wins over the settings pages, so they would send the sample data's digests through that relay, with
+// links to another server. The tests set reminders and the address up themselves.
+const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ASPNETCORE_|DOTNET_)?(Reminders(__|:)|PublicAddress$)/i.test(name)));
 
 const env = {
   ...inherited,

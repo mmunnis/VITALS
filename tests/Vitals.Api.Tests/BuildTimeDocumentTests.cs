@@ -440,7 +440,7 @@ public class BuildTimeDocumentTests
     [InlineData("CreateLinkRequest", new[] { "toRecordId", "linkTypeCode" })]
     [InlineData("ReplaceLookupsRequest", new[] { "values", "expectedVersion" })]
     [InlineData("LookupValueRequest", new[] { "code", "label", "sortOrder", "isActive", "reviewCycleDays", "inverseLabel" })]
-    [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "expectedVersion" })]
+    [InlineData("UpdateSettingsRequest", new[] { "defaultReviewCycleDays", "expiryReminderWindows", "organizationName", "publicAddress", "expectedVersion" })]
     [InlineData("SetSecretValueRequest", new[] { "value" })]
     public void Requests_require_exactly_the_members_a_client_must_send(string schema, string[] members)
     {

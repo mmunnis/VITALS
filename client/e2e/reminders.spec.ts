@@ -26,12 +26,24 @@ interface Settings {
   smtp: { host: string | null; port: number; security: string; userName: string | null };
   senderName: string;
   senderAddress: string | null;
-  publicBaseUrl: string | null;
   runAt: string;
   windows: number[];
   overdueRepeatDays: number;
   version: number;
   status: { lastRun: { state: string } | null };
+}
+
+/** Sets the public address, a general setting: every link in a reminder starts with it. */
+async function setPublicAddress(page: Page, address: string | null): Promise<void> {
+  const settings = (await api(page, 'GET', '/settings')).json as { defaultReviewCycleDays: number; expiryReminderWindows: number[]; organizationName: string | null; version: number };
+  const saved = await api(page, 'PUT', '/settings', {
+    defaultReviewCycleDays: settings.defaultReviewCycleDays,
+    expiryReminderWindows: settings.expiryReminderWindows,
+    organizationName: settings.organizationName,
+    publicAddress: address,
+    expectedVersion: settings.version,
+  });
+  expect(saved.status).toBe(200);
 }
 
 /** The digests the sink was given (the test email isn't one). */
@@ -47,7 +59,7 @@ function plainText(data: string): string {
 
 /**
  * Puts the shared sample data and the account back, whatever happened: reminders off (the relay the test used left in
- * place, harmless with them off), no email, the theme back to System. Acknowledgements stay, as they would.
+ * place, harmless with them off), no public address, no email, the theme back to System. Acknowledgements stay, as they would.
  */
 async function putBack(page: Page): Promise<void> {
   await page.goto('about:blank');
@@ -57,13 +69,13 @@ async function putBack(page: Page): Promise<void> {
     smtp: { ...settings.smtp, password: null },
     senderName: settings.senderName,
     senderAddress: settings.senderAddress,
-    publicBaseUrl: settings.publicBaseUrl,
     runAt: settings.runAt,
     windows: settings.windows,
     overdueRepeatDays: settings.overdueRepeatDays,
     expectedVersion: settings.version,
   });
   expect(off.status).toBe(200);
+  await setPublicAddress(page, null);
   await setEmail(page, null);
   const preferences = (await api(page, 'GET', '/me/preferences')).json as Record<string, unknown>;
   expect((await api(page, 'PUT', '/me/preferences', { ...preferences, theme: 'system' })).status).toBe(200);
@@ -78,6 +90,7 @@ test('reminders: an Administrator sets up the relay and tests it, the run emails
     await signIn(page);
     await setEmail(page, MARCUS);
     const origin = new URL(page.url()).origin;
+    await setPublicAddress(page, origin);
 
     // 1. The account menu leads to the Reminder settings, off as installed.
     await page.goto('/dashboard');
@@ -92,7 +105,6 @@ test('reminders: an Administrator sets up the relay and tests it, the run emails
     await page.locator('#port').fill(String(sink.port));
     await page.getByRole('radio', { name: /^None/ }).check();
     await page.locator('#faddr').fill('vitals@riverton.example');
-    await page.locator('#base').fill(origin);
     await page.locator('#runat').fill('00:00');
     await page.getByRole('button', { name: 'Send a test email' }).click();
     await expect(page.locator('.testres.is-ok')).toContainText(`Test email sent to ${MARCUS}`);

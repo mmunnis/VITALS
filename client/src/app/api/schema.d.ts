@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organization's name, for anyone, signed in or not: the sign-in page shows it. It isn't sensitive. */
+        get: operations["GetOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/{recordId}/audit": {
         parameters: {
             query?: never;
@@ -751,7 +768,7 @@ export interface paths {
         };
         /** The app-wide settings with their version. Internal keys are never returned. */
         get: operations["GetSettings"];
-        /** Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. */
+        /** Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. While reminders are on, the public address can't be emptied. */
         put: operations["UpdateSettings"];
         post?: never;
         delete?: never;
@@ -1600,6 +1617,9 @@ export interface components {
         OnCallExportRequest: {
             format?: null | string;
         };
+        OrganizationResponse: {
+            name: null | string;
+        };
         PagedResultOfAuditEventResponse: {
             items: components["schemas"]["AuditEventResponse"][];
             /** Format: int32 */
@@ -1942,7 +1962,6 @@ export interface components {
             smtp: components["schemas"]["ReminderSmtpRequest"];
             senderName?: null | string;
             senderAddress?: null | string;
-            publicBaseUrl?: null | string;
             runAt?: null | string;
             windows?: null | number[];
             /** Format: int32 */
@@ -2152,6 +2171,9 @@ export interface components {
             /** Format: int32 */
             defaultReviewCycleDays: number;
             expiryReminderWindows: number[];
+            organizationName: null | string;
+            publicAddress: null | string;
+            publicAddressConfigured: boolean;
             /** Format: int64 */
             version: number;
         };
@@ -2280,6 +2302,8 @@ export interface components {
             /** Format: int32 */
             defaultReviewCycleDays: number;
             expiryReminderWindows: number[];
+            organizationName: null | string;
+            publicAddress: null | string;
             /** Format: int64 */
             expectedVersion: number;
         };
@@ -2530,6 +2554,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
                 };
             };
         };

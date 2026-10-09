@@ -1,6 +1,7 @@
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
+using Vitals.Data;
 using Vitals.Data.Lookups;
 using Vitals.Data.Settings;
 
@@ -49,7 +50,18 @@ public static class ReferenceDataEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UpdateSettings")
-            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion.");
+            .WithSummary("Saves every setting. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. While reminders are on, the public address can't be emptied.");
+
+        api.MapGet("/organization", async (VitalsDbContext db, HttpResponse response, CancellationToken cancellationToken) =>
+            {
+                response.Headers.CacheControl = "no-cache";
+                return TypedResults.Ok(new OrganizationResponse(await SettingsService.OrganizationNameAsync(db, cancellationToken)));
+            })
+            .AllowAnonymous()
+            .WithTags("Settings")
+            .Produces<OrganizationResponse>()
+            .WithName("GetOrganization")
+            .WithSummary("The organization's name, for anyone, signed in or not: the sign-in page shows it. It isn't sensitive.");
 
         return api;
     }

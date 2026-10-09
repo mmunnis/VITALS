@@ -8,6 +8,7 @@ using Vitals.Api.Search;
 using Vitals.Data;
 using Vitals.Data.Dashboard;
 using Vitals.Data.Seeding;
+using Vitals.Data.Settings;
 
 namespace Vitals.Api.Hosting;
 
@@ -87,6 +88,7 @@ public static class StartupWork
         }
 
         await FillDashboardRowsAsync(services, logger);
+        await MovePublicAddressAsync(services, logger);
         await IdentitySeeding.EnsureRolesAsync(services);
         if (app.Configuration.GetValue(ReferenceDataKey, true))
         {
@@ -137,6 +139,26 @@ public static class StartupWork
         {
             services.GetRequiredService<VitalsDbContext>().ChangeTracker.Clear();
             logger.LogError(ex, "The dashboard's contacts and missing fields could not be filled in for records saved before them. They are tried again at the next start; until then Only mine and Incomplete may leave those records out.");
+        }
+    }
+
+    /// <summary>
+    /// The public address saved with the reminder settings moves to Settings (the admin screens spec, 3.4), once. A
+    /// failure doesn't stop startup: it is tried again at the next start, and reminders wait for the address meanwhile.
+    /// </summary>
+    private static async Task MovePublicAddressAsync(IServiceProvider services, ILogger logger)
+    {
+        try
+        {
+            if (await SettingsService.MovePublicAddressAsync(services.GetRequiredService<VitalsDbContext>(), logger))
+            {
+                logger.LogInformation("The public address moved from the reminder settings to Settings.");
+            }
+        }
+        catch (Exception ex)
+        {
+            services.GetRequiredService<VitalsDbContext>().ChangeTracker.Clear();
+            logger.LogError(ex, "The public address could not be moved from the reminder settings to Settings. It is tried again at the next start; until then reminders have no address for their links.");
         }
     }
 

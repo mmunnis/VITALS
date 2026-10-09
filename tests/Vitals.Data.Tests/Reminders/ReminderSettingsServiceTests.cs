@@ -27,8 +27,11 @@ public sealed class ReminderSettingsServiceTests : IDisposable
 
     private VitalsDbContext Context() => _database.CreateContext(new AuditInterceptor(_user, _clock));
 
+    /// <summary>The service, with the public address (a general setting) configured unless the test configures it itself.</summary>
     private static ReminderSettingsService Service(VitalsDbContext db, params (string Key, string Value)[] configuration) =>
-        new(db, Protector, new ConfigurationBuilder().AddInMemoryCollection(configuration.Select(c => new KeyValuePair<string, string?>(c.Key, c.Value))).Build());
+        new(db, Protector, new ConfigurationBuilder().AddInMemoryCollection(
+            (configuration.Any(c => c.Key is "PublicAddress" or "Reminders:PublicBaseUrl") ? configuration : [.. configuration, ("PublicAddress", "https://vitals.riverton.example/")])
+                .Select(c => new KeyValuePair<string, string?>(c.Key, c.Value))).Build());
 
     private static ReminderSettingsInput On(string? password = null) => new(
         Enabled: true,
@@ -39,7 +42,6 @@ public sealed class ReminderSettingsServiceTests : IDisposable
         Password: password,
         SenderName: "VITALS",
         SenderAddress: "vitals@riverton.example",
-        PublicBaseUrl: "https://vitals.riverton.example/",
         RunAt: "06:30",
         Windows: [60, 14, 1],
         OverdueRepeatDays: 5);
@@ -59,7 +61,7 @@ public sealed class ReminderSettingsServiceTests : IDisposable
 
         var settings = await Service(db).GetAsync();
 
-        Assert.Equal(ReminderSettingsValues.Defaults with { Windows = settings.Values.Windows }, settings.Values);
+        Assert.Equal(ReminderSettingsValues.Defaults with { Windows = settings.Values.Windows, PublicBaseUrl = "https://vitals.riverton.example" }, settings.Values);
         Assert.Equal([90, 30, 7], settings.Values.Windows);
         Assert.Equal((false, false, 587, SmtpSecurity.StartTls, "VITALS", new TimeOnly(7, 0), 7), (settings.Values.Enabled, settings.PasswordSet, settings.Values.SmtpPort, settings.Values.SmtpSecurity, settings.Values.SenderName, settings.Values.RunAt, settings.Values.OverdueRepeatDays));
         Assert.Equal((0L, 0, 0), (settings.Version, settings.Configured.Count, settings.ConfigurationProblems.Count));
@@ -143,17 +145,18 @@ public sealed class ReminderSettingsServiceTests : IDisposable
     public async Task Turning_reminders_on_needs_the_relay_the_sender_and_the_public_address()
     {
         await using var db = Context();
+        var withoutAddress = new ReminderSettingsService(db, Protector, new ConfigurationBuilder().Build());
 
-        var result = await Service(db).UpdateAsync(On() with { SmtpHost = " ", SenderAddress = null, PublicBaseUrl = "" }, 0);
+        var result = await withoutAddress.UpdateAsync(On() with { SmtpHost = " ", SenderAddress = null }, 0);
 
         Assert.Equal(
             [
                 new FieldError("smtp.host", ReminderSettingsService.RequiredToTurnOnMessage),
                 new FieldError("senderAddress", ReminderSettingsService.RequiredToTurnOnMessage),
-                new FieldError("publicBaseUrl", ReminderSettingsService.RequiredToTurnOnMessage),
+                new FieldError("publicBaseUrl", ReminderSettingsService.PublicAddressNeededMessage),
             ],
             result.Errors);
-        Assert.True((await Service(db).UpdateAsync(On() with { Enabled = false, SmtpHost = null, SenderAddress = null, PublicBaseUrl = null }, 0)).IsOk);
+        Assert.True((await withoutAddress.UpdateAsync(On() with { Enabled = false, SmtpHost = null, SenderAddress = null }, 0)).IsOk);
     }
 
     public static TheoryData<string, ReminderSettingsInput, string> BadInputs() => new()
@@ -168,10 +171,6 @@ public sealed class ReminderSettingsServiceTests : IDisposable
         { "senderName", On() with { SenderName = " " }, "Enter the name emails come from, for example VITALS." },
         { "senderName", On() with { SenderName = "VITALS\r\nBcc: evil@attacker.example" }, "Use one line of at most 100 characters." },
         { "senderAddress", On() with { SenderAddress = "VITALS <vitals@riverton.example>" }, "Enter a valid email address." },
-        { "publicBaseUrl", On() with { PublicBaseUrl = "javascript:alert(1)" }, "Enter the address people use to reach VITALS, for example https://vitals.example.org." },
-        { "publicBaseUrl", On() with { PublicBaseUrl = "https://vitals.riverton.example/?next=evil" }, "Enter the address people use to reach VITALS, for example https://vitals.example.org." },
-        { "publicBaseUrl", On() with { PublicBaseUrl = "https://user:pass@vitals.riverton.example" }, "Enter the address people use to reach VITALS, for example https://vitals.example.org." },
-        { "publicBaseUrl", On() with { PublicBaseUrl = "ftp://vitals.riverton.example" }, "Enter the address people use to reach VITALS, for example https://vitals.example.org." },
         { "runAt", On() with { RunAt = "25:00" }, "Use a time of day as HH:mm, for example 07:00." },
         { "runAt", On() with { RunAt = "7am" }, "Use a time of day as HH:mm, for example 07:00." },
         { "windows", On() with { Windows = [] }, "Add at least one reminder window." },
@@ -221,7 +220,7 @@ public sealed class ReminderSettingsServiceTests : IDisposable
 
         var saved = await SaveAsync(On(Password), 0, configuration);
 
-        Assert.Equal(["smtp.host", "smtp.port", "smtp.security", "smtp.userName", "smtp.password", "publicBaseUrl", "windows"], saved.Configured);
+        Assert.Equal(["smtp.host", "smtp.port", "smtp.security", "smtp.userName", "smtp.password", "windows"], saved.Configured);
         Assert.Equal(("relay.config.riverton.example", 465, SmtpSecurity.Tls, "https://vitals.config.riverton.example"), (saved.Values.SmtpHost, saved.Values.SmtpPort, saved.Values.SmtpSecurity, saved.Values.PublicBaseUrl));
         Assert.Equal([45, 10], saved.Values.Windows);
         Assert.Equal(("svc-config", "VITALS", new TimeOnly(6, 30), true), (saved.Values.SmtpUserName, saved.Values.SenderName, saved.Values.RunAt, saved.PasswordSet));

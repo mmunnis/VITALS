@@ -61,11 +61,20 @@ public sealed record ReplaceLookupsRequest
 
 /// <param name="DefaultReviewCycleDays">Days between reviews when a system's class has no cycle of its own.</param>
 /// <param name="ExpiryReminderWindows">Days before an expiry date that reminders go out, longest first.</param>
+/// <param name="OrganizationName">The organization's name, shown on the sign-in page, the dashboard and every record's plate; null when there is none.</param>
+/// <param name="PublicAddress">The address people use to reach VITALS (https://host, nothing after it): every link in an email starts with it.</param>
+/// <param name="PublicAddressConfigured">The server's configuration sets the public address, so a save leaves it as it is.</param>
 /// <param name="Version">Send it back when updating.</param>
-public sealed record SettingsResponse(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows, long Version)
+public sealed record SettingsResponse(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows, string? OrganizationName, string? PublicAddress, bool PublicAddressConfigured, long Version)
 {
     public static SettingsResponse From(SettingsSnapshot snapshot) =>
-        new(snapshot.Values.DefaultReviewCycleDays, snapshot.Values.ExpiryReminderWindows, snapshot.Version);
+        new(
+            snapshot.Values.DefaultReviewCycleDays,
+            snapshot.Values.ExpiryReminderWindows,
+            snapshot.Values.OrganizationName,
+            snapshot.Values.PublicAddress,
+            snapshot.PublicAddressConfigured,
+            snapshot.Version);
 }
 
 /// <summary>Every setting, with the version the administrator read. Errors are keyed by these property names.</summary>
@@ -75,7 +84,19 @@ public sealed record UpdateSettingsRequest
 
     public required IReadOnlyList<int> ExpiryReminderWindows { get; init; }
 
+    /// <summary>One line of at most 80 characters; null or empty for none.</summary>
+    public required string? OrganizationName { get; init; }
+
+    /// <summary>
+    /// http or https and a host (and a port), nothing after it: VITALS answers at the root of its address. Null or empty
+    /// for none, which reminders can't be on without. Ignored when the configuration sets it.
+    /// </summary>
+    public required string? PublicAddress { get; init; }
+
     public required long ExpectedVersion { get; init; }
 
-    public AppSettingsValues ToValues() => new(DefaultReviewCycleDays, ExpiryReminderWindows);
+    public AppSettingsValues ToValues() => new(DefaultReviewCycleDays, ExpiryReminderWindows, OrganizationName, PublicAddress);
 }
+
+/// <param name="Name">The organization's name, or null when Settings has none.</param>
+public sealed record OrganizationResponse(string? Name);
