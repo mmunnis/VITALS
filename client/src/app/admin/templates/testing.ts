@@ -1,4 +1,4 @@
-import type { PublishedField, TemplateDefinition, TemplateDraft, TemplateEditor, TemplateRecord, TemplateRecords, TemplateRegister, TemplateRegisterItem } from '../../api/types';
+import type { NewerVersion, PublishedField, TemplateDefinition, TemplateDraft, TemplateEditor, TemplateRecord, TemplateRecords, TemplateRegister, TemplateRegisterItem, TemplateReview } from '../../api/types';
 import { SEEDED_TEMPLATES } from '../../shared/template-codes';
 import { at } from '../testing';
 
@@ -143,5 +143,80 @@ export function editorOf(overrides: { draft?: TemplateDefinition | null; problem
     baseVersion: 3,
     base: V3,
     publishedFields: PUBLISHED,
+  };
+}
+
+/** Version 3 as the publish sample reviews it: Renewal date in Vendor, and Notes in License and contract. */
+export const REVIEW_BASE: TemplateDefinition = {
+  sections: V3.sections,
+  fields: [
+    ...CORE.fields,
+    field('vendorName', 'Vendor name'),
+    field('escalationNotes', 'Escalation notes', { order: 20 }),
+    field('renewalDate', 'Renewal date', { order: 30, type: 'date', settings: { watch: true } }),
+    field('licenseCount', 'License count', { section: 'license', type: 'number', settings: { min: 0 } }),
+    field('licenseNotes', 'Notes', { section: 'license', order: 20 }),
+  ],
+};
+
+/** The publish sample's draft of version 4: four fields added (two in a new section, Operations), Notes removed, four changed. */
+export const REVIEW_DRAFT: TemplateDefinition = {
+  sections: [...V3.sections, section('operations', 'Operations', 60)],
+  fields: [
+    CORE.fields[0]!,
+    field('environments', 'Servers', { section: 'environments', type: 'list', settings: { itemType: 'server', itemSettings: { columns: ['host', 'aliases', 'ips', 'role', 'environment', 'url', 'notes'] } } }),
+    CORE.fields[2]!,
+    field('vendorName', 'Vendor name'),
+    field('escalationNotes', 'Escalation path', { order: 20, help: 'The order to escalate in, and who decides.', settings: { maxLength: 500 } }),
+    field('escalationContacts', 'Escalation contacts', { order: 30, type: 'list', settings: { itemType: 'contact' } }),
+    field('licenseCount', 'License count', { section: 'license', type: 'number', settings: { min: 0, max: 50000 } }),
+    field('renewalDate', 'Renewal date', { section: 'license', order: 20, type: 'date', settings: { watch: true } }),
+    field('licenseEntitlements', 'License entitlements', {
+      section: 'license',
+      order: 30,
+      type: 'table',
+      settings: { columns: [{ key: 'module', label: 'Module', type: 'text' }, { key: 'seats', label: 'Seats', type: 'number' }, { key: 'renews', label: 'Renews', type: 'date' }] },
+    }),
+    field('maintenanceWindow', 'Maintenance window', { section: 'operations', pinned: true, settings: { maxLength: 120 } }),
+    field('signInProvider', 'Sign-in provider', { section: 'operations', order: 20, type: 'recordLink', settings: { linkTypes: ['depends-on', 'integrates-with'] } }),
+  ],
+};
+
+/** Sam Whitaker's version 4, published since the draft was started from version 3: Data classification added, License count's help. */
+export const SAMS_V4: NewerVersion = {
+  version: 4,
+  publishedAt: at(10, 3, 14, 20),
+  publishedBy: 'Sam Whitaker',
+  definition: {
+    sections: REVIEW_BASE.sections,
+    fields: [
+      ...REVIEW_BASE.fields.map((f) => (f.key === 'licenseCount' ? { ...f, help: 'Named users. Count shared kiosk accounts once.' } : f)),
+      field('dataClassification', 'Data classification', { section: 'overview', order: 20 }),
+    ],
+  },
+  notes: [
+    { key: 'licenseCount', isSection: false, change: 'changed', theirParts: ['help'], kept: [], keptAll: false },
+    { key: 'dataClassification', isSection: false, change: 'added', theirParts: [], kept: [], keptAll: false },
+  ],
+};
+
+/** The publish review of Marcus Lee's draft of Vended System version 4, with what it does to the 7 systems. */
+export function reviewOf(overrides: Partial<TemplateReview> = {}): TemplateReview {
+  const record = (id: string, name: string) => ({ id, kind: 'system' as const, name, systemName: null });
+  return {
+    template: registerItem({ draft: { baseVersion: 3, createdAt: at(10, 1, 9, 0), createdBy: 'Marcus Lee', updatedAt: at(10, 3, 14, 30), updatedBy: 'Marcus Lee' } }),
+    fromVersion: 3,
+    toVersion: 4,
+    base: REVIEW_BASE,
+    draft: REVIEW_DRAFT,
+    concurrencyStamp: 'stamp-1',
+    problems: [],
+    fields: [
+      { key: 'escalationNotes', withValue: [], withValueCount: 0, ownFields: [], ownFieldCount: 0, problems: [{ record: record('r-courtroom', 'Courtroom Recording'), message: 'Use at most 500 characters.' }], problemCount: 1 },
+      { key: 'maintenanceWindow', withValue: [], withValueCount: 0, ownFields: [{ record: record('r-harbor', 'Harbor HR'), sameShape: true, value: 'Sundays 02:00–04:00 Central (vendor-managed)' }], ownFieldCount: 1, problems: [], problemCount: 0 },
+      { key: 'licenseNotes', withValue: [record('r-harbor', 'Harbor HR'), record('r-keystone', 'Keystone Access')], withValueCount: 2, ownFields: [], ownFieldCount: 0, problems: [], problemCount: 0 },
+    ],
+    newer: null,
+    ...overrides,
   };
 }
