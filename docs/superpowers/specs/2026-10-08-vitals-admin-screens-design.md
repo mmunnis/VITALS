@@ -109,12 +109,65 @@ Michael approved the samples in `docs/design-samples/admin-6a/`. They include th
   - The default review cycle is 1–3,650 days.
   - The theme switch stays in the top bar.
 
-## 4. 6b: the template editor (to be designed)
+## 4. 6b: the template editor (agreed with Michael, 2026-10-09)
 
-6b covers creating and editing templates:
-- sections and fields: type, key, label, help, required, pinned, type settings, and table columns;
-- the core fields kept;
-- versioning, so saving creates a new version that records can upgrade to through the existing review;
-- archiving.
+### 4.1 Decisions
 
-It will be designed with Michael after 6a's samples, with its own samples.
+| Question | Decision |
+|---|---|
+| Saving | **Draft, then Publish.** Edits go into a draft only Administrators see. Publish makes the next version. |
+| Records on older versions | **Offered per record, and listed.** Each record keeps offering "Review template update" (existing). The template's page lists the records still on older versions, with links. There is no bulk upgrade. |
+| Field detail | **Everything the field types support:** label, key (fixed once a version with it is published), help, required, pinned, section and order, plus each type's own settings. |
+| New templates | **Blank, with the core fields.** It starts with the locked core fields (long description, environments, support contacts) and a "Certificates and secrets" section. There is no copy from an existing template. |
+
+### 4.2 The Templates list (`/admin/templates`)
+- **Each template shows:** its name, whether it is for systems or components, its current version, a "Draft" mark when it has an unpublished draft, and how many records use each version.
+- **Archived templates** are behind a switch.
+- **New template:** name (unique among active templates) and kind (system or component). It creates version 1 from the blank starting point, or opens a draft (the plan decides and records which).
+- **Archive and restore:** an archived template isn't offered for new records or components. Existing records keep working.
+
+### 4.3 The editor (`/admin/templates/{id}`)
+- **Sections:** add, rename, reorder (buttons as well as dragging) and remove when empty.
+- **Fields:**
+  - added with the same type picker as "Add field to this record";
+  - moved between sections and reordered;
+  - each has a label, a key (generated from the label, editable until a version containing the field is published, then fixed), help text, required and pinned.
+- **Each type's own settings,** as `Vitals.Core` defines them. For example:
+  - text length;
+  - number range;
+  - a list's item type;
+  - a table's columns;
+  - which server columns a template shows (multi-server spec);
+  - which link types a "Link to a system" field allows.
+- **Core fields** can be relabelled, but they can't be removed, retyped or moved out of their section (spec 1, Phase 1 rule).
+- **A field's type can't change** once a version containing it is published (design log). Remove the field and add a new one instead.
+- **Validation:** the API's template validation errors are shown on their section or field by path.
+- **Live preview:** shows how the edit form will look.
+
+### 4.4 Drafts and publishing
+- **The draft:** each template has at most one draft. It holds the full definition, the version it was started from, and who changed it and when. It is saved as you go (a short delay after each change, version-checked so two Administrators can't overwrite each other's draft silently). It is visible only to Administrators. "Discard draft" removes it.
+- **Publish:**
+  - **Review first:** it shows what changes compared with the current version: fields added, removed, renamed and changed, using the comparison records already use.
+  - **Then the next version:** it creates the next version through the template API's version check. If someone else published meanwhile, Publish refuses and offers to review the newer version.
+  - **What happens to records:** new records use the new version, and existing records offer the update for review.
+  - **Audit:** publishing, archiving, restoring and discarding a draft are all audited.
+- **Records on older versions:** after a publish, the template's page lists them (record, system and version), with links.
+
+### 4.5 API
+- **Drafts:** a `TemplateDrafts` table (one migration for both providers).
+- **Draft endpoints:** `GET`, `PUT` and `DELETE templates/{id}/draft`, plus `POST templates/{id}/draft/publish`, for Administrators.
+- **`GET templates/{id}/records?olderThan=` lists the records on older versions** (Administrators).
+- **Existing endpoints** cover create (`POST templates`), archive and restore. The plan confirms them and adds whatever is missing.
+- **Docs:** OpenAPI, `EndpointProtectionTests`, and the client types regenerated.
+
+### 4.6 Samples first
+Direction A samples in `docs/design-samples/admin-6b/`, approved before the plan, of:
+- the Templates list;
+- the editor: sections, fields, the field settings panel for several types (text, list, table, server columns, link to a system), the core-field lock, the preview and validation errors;
+- the publish review;
+- the "records on older versions" list.
+
+### 4.7 Testing
+- **API:** drafts (save, version conflict, discard), publish (diff, version conflict), key and type rules, core-field rules, records on older versions, roles.
+- **Client:** unit tests for every part.
+- **Playwright:** an Administrator creates a template, adds a section and fields of several types, publishes it, creates a record from it, edits the template and publishes version 2, and the record offers the update. Plus axe in light and dark.
