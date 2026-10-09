@@ -1,4 +1,4 @@
-import type { TemplateRecord, TemplateRecords, TemplateRegister, TemplateRegisterItem } from '../../api/types';
+import type { PublishedField, TemplateDefinition, TemplateDraft, TemplateEditor, TemplateRecord, TemplateRecords, TemplateRegister, TemplateRegisterItem } from '../../api/types';
 import { SEEDED_TEMPLATES } from '../../shared/template-codes';
 import { at } from '../testing';
 
@@ -69,4 +69,79 @@ export function templateRecord(overrides: Partial<TemplateRecord> = {}): Templat
 /** A page of records made with a template. */
 export function templateRecords(items: TemplateRecord[], overrides: Partial<TemplateRecords> = {}): TemplateRecords {
   return { items, total: items.length, page: 1, pageSize: 25, allRecords: items.length, onOlderVersions: items.filter((r) => r.templateVersion < 3).length, currentVersion: 3, ...overrides };
+}
+
+type Section = TemplateDefinition['sections'][number];
+type Field = TemplateDefinition['fields'][number];
+
+/** A section of a definition. */
+export function section(key: string, title: string, order: number): Section {
+  return { key, title, order };
+}
+
+/** A field of a definition (text in Vendor unless said). */
+export function field(key: string, label: string, overrides: Partial<Field> = {}): Field {
+  return { key, section: 'vendor', label, type: 'text', settings: null, help: null, required: false, order: 10, pinned: false, ...overrides };
+}
+
+/** The core sections and fields, as the server fills them in. */
+export const CORE: TemplateDefinition = {
+  sections: [section('overview', 'Overview', 10), section('environments', 'Environments', 20), section('supportContacts', 'Support contacts', 30)],
+  fields: [
+    field('longDescription', 'Long description', { section: 'overview', type: 'richText' }),
+    field('environments', 'Servers', { section: 'environments', type: 'list', settings: { itemType: 'server' } }),
+    field('supportContacts', 'Support contacts', { section: 'supportContacts', type: 'list', settings: { itemType: 'contact' } }),
+  ],
+};
+
+/** Vended System's version 3 (the editor sample's, shortened): Vendor and License and contract after the core sections. */
+export const V3: TemplateDefinition = {
+  sections: [...CORE.sections, section('vendor', 'Vendor', 40), section('license', 'License and contract', 50)],
+  fields: [
+    ...CORE.fields,
+    field('vendorName', 'Vendor name'),
+    field('escalationNotes', 'Escalation notes', { order: 20, settings: { multiline: true } }),
+    field('licenseCount', 'License count', { section: 'license', type: 'number', settings: { min: 0 } }),
+    field('licenseNotes', 'Notes', { section: 'license', order: 20 }),
+  ],
+};
+
+/** The draft of version 4: Escalation notes renamed, License count's range set, Notes removed, Escalation contacts added. */
+export const V4_DRAFT: TemplateDefinition = {
+  sections: V3.sections,
+  fields: [
+    ...CORE.fields,
+    field('vendorName', 'Vendor name'),
+    field('escalationNotes', 'Escalation path', { order: 20, settings: { multiline: true, maxLength: 500 } }),
+    field('escalationContacts', 'Escalation contacts', { order: 30, type: 'list', settings: { itemType: 'contact' } }),
+    field('licenseCount', 'License count', { section: 'license', type: 'number', settings: { min: 0, max: 50000 } }),
+  ],
+};
+
+/** The fields versions 1 to 3 fixed. */
+export const PUBLISHED: PublishedField[] = [
+  { key: 'environments', type: 'list', itemType: 'server', since: 1 },
+  { key: 'escalationNotes', type: 'text', itemType: null, since: 1 },
+  { key: 'licenseCount', type: 'number', itemType: null, since: 1 },
+  { key: 'licenseNotes', type: 'text', itemType: null, since: 1 },
+  { key: 'longDescription', type: 'richText', itemType: null, since: 1 },
+  { key: 'supportContacts', type: 'list', itemType: 'contact', since: 1 },
+  { key: 'vendorName', type: 'text', itemType: null, since: 1 },
+];
+
+/** Vended System's editor: version 3, with Marcus Lee's draft of version 4 (or, `draft: null`, none). */
+export function editorOf(overrides: { draft?: TemplateDefinition | null; problems?: TemplateDraft['problems']; stamp?: string; template?: Partial<TemplateRegisterItem> } = {}): TemplateEditor {
+  const draft = overrides.draft === undefined ? V4_DRAFT : overrides.draft;
+  return {
+    template: registerItem({
+      draft: draft ? { baseVersion: 3, createdAt: at(10, 1, 9, 0), createdBy: 'Marcus Lee', updatedAt: at(10, 3, 14, 30), updatedBy: 'Marcus Lee' } : null,
+      ...overrides.template,
+    }),
+    draft: draft
+      ? { baseVersion: 3, concurrencyStamp: overrides.stamp ?? 'stamp-1', ...draft, problems: overrides.problems ?? [], createdAt: at(10, 1, 9, 0), createdBy: 'Marcus Lee', updatedAt: at(10, 3, 14, 30), updatedBy: 'Marcus Lee' }
+      : null,
+    baseVersion: 3,
+    base: V3,
+    publishedFields: PUBLISHED,
+  };
 }

@@ -13,13 +13,17 @@ import { revisionWords } from './template-words';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="rev" [class.rev--sm]="size() === 'sm'" [class.rev--caps]="captions()" role="img" [attr.aria-label]="said()">
-      @if (current() > 0) {
-        <span class="rev__v" [class.is-filled]="filled()"><small>v</small>{{ current() }}</span>
-      } @else {
-        <span class="rev__v rev__v--none">–</span>
+      @if (!draftOnly()) {
+        @if (current() > 0) {
+          <span class="rev__v" [class.is-filled]="filled()"><small>v</small>{{ current() }}</span>
+        } @else {
+          <span class="rev__v rev__v--none">–</span>
+        }
       }
       @if (draft(); as draft) {
-        <app-icon name="arrow" />
+        @if (!draftOnly()) {
+          <app-icon name="arrow" />
+        }
         <span class="rev__v rev__v--draft"><small>v</small>{{ draft }}</span>
       }
       @if (captions()) {
@@ -62,6 +66,8 @@ export class RevPair {
   readonly size = input<'sm' | 'lg'>('lg');
   readonly captions = input(false);
   readonly filled = input(false);
+  /** Only the draft's slot (the save bar's). */
+  readonly draftOnly = input(false);
 
-  protected readonly said = computed(() => revisionWords(this.current(), this.draft()));
+  protected readonly said = computed(() => (this.draftOnly() ? `Draft of version ${this.draft()}` : revisionWords(this.current(), this.draft())));
 }
