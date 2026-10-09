@@ -116,3 +116,12 @@ public sealed record NewTemplateDraftRequest
 
     public NewDraftTemplate ToNew() => new(Name, AppliesTo, Description);
 }
+
+/// <summary>
+/// Publishing a draft: the stamp of the draft that was reviewed. Someone else's save since is a 409 carrying
+/// <c>currentConcurrencyStamp</c>; a version published since the draft started is a 409 carrying <c>currentVersion</c>.
+/// </summary>
+public sealed record PublishTemplateDraftRequest
+{
+    public required Guid ConcurrencyStamp { get; init; }
+}

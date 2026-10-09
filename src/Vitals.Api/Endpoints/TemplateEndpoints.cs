@@ -114,6 +114,16 @@ public static class TemplateEndpoints
             .WithName("DiscardTemplateDraft")
             .WithSummary("Discards the draft whose stamp is concurrencyStamp (audited, with what it held); a template never published goes with it. A 409 when someone saved the draft since.");
 
+        templates.MapPost("/{id:guid}/draft/publish", async (Guid id, PublishTemplateDraftRequest request, TemplateService service, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.PublishDraftAsync(id, request.ConcurrencyStamp, cancellationToken), TemplateResponse.From))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<TemplateResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("PublishTemplateDraft")
+            .WithSummary("Publishes the draft as the template's next version and returns it; records stay on their versions until each one's editor accepts the update. A 400 lists the draft's problems; a 409 carries currentConcurrencyStamp when someone saved the draft since, or currentVersion when someone published a version since the draft started.");
+
         templates.MapPut("/{id:guid}/details", async (Guid id, ChangeTemplateDetailsRequest request, TemplateService service, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await service.ChangeDetailsAsync(id, request.ToChange(), cancellationToken), TemplateSummaryResponse.From))
             .RequireAuthorization(Policies.CanAdminister)

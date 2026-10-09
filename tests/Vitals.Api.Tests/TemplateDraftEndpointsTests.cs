@@ -105,6 +105,54 @@ public class TemplateDraftEndpointsTests(VitalsApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task A_published_draft_is_the_next_version_and_records_offer_the_update()
+    {
+        await factory.ReferenceDataAsync();
+        var admin = await ApiSession.AdminAsync(factory);
+        var id = await NewTemplateAsync(admin);
+        var opened = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft");
+        var first = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = opened!["draft"]!.Stamp() });
+        var system = await admin.CreateSystemAsync(id);
+        var v1 = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft");
+        var body = Draft(v1!, null, fromBase: true);
+        body["fields"]!.AsArray().Add(new JsonObject { ["key"] = "escalationPath", ["section"] = "overview", ["label"] = "Escalation path", ["type"] = "text", ["order"] = 20 });
+        var started = await (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{id}/draft", body)).JsonAsync();
+
+        var second = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = started["draft"]!.Stamp() });
+
+        Assert.Equal(1, (await first.JsonAsync())["currentVersion"]!.GetValue<int>());
+        var template = await second.JsonAsync();
+        Assert.Equal(2, template["currentVersion"]!.GetValue<int>());
+        Assert.Contains(template["fields"]!.AsArray(), f => f!["key"]!.GetValue<string>() == "escalationPath");
+        var record = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/systems/{system.Id()}");
+        Assert.Equal((1, 2), (record!["templateVersion"]!.GetValue<int>(), record["templateCurrentVersion"]!.GetValue<int>()));
+        Assert.Null((await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft"))!["draft"]);
+        var audit = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/audit?action=publish&entityId={id}");
+        Assert.Equal(["Template", "Template", "TemplateDraft", "TemplateDraft"], audit!["items"]!.AsArray().Select(e => e!["entityType"]!.GetValue<string>()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Publishing_is_refused_with_problems_or_when_someone_published_first()
+    {
+        var admin = await ApiSession.AdminAsync(factory);
+        var created = await (await admin.Client.PostAsJsonAsync("/api/v1/templates", new { name = RecordApi.UniqueName("Vended System"), appliesTo = "system" })).JsonAsync();
+        var id = created.Id();
+        var opened = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/templates/{id}/draft");
+        var body = Draft(opened!, null, fromBase: true);
+        body["fields"]!.AsArray().Add(new JsonObject { ["key"] = "licenseCount", ["section"] = "overview", ["label"] = "License count", ["type"] = "number", ["settings"] = new JsonObject { ["min"] = 5, ["max"] = 2 } });
+        var draft = (await (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{id}/draft", body)).JsonAsync())["draft"]!;
+
+        var problems = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = draft.Stamp() });
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync($"/api/v1/templates/{id}", new { expectedVersion = 1, sections = Array.Empty<object>(), fields = Array.Empty<object>() })).StatusCode);
+        var meanwhile = await admin.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = draft.Stamp() });
+
+        Assert.Equal(["fields[3].settings.min"], (await problems.ErrorsAsync()).Keys);
+        var conflict = await meanwhile.ProblemAsync(HttpStatusCode.Conflict);
+        Assert.Equal(2, conflict["currentVersion"]!.GetValue<int>());
+        Assert.StartsWith("Administrator published version 2 since this draft was started", conflict["title"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Only_administrators_see_and_change_drafts()
     {
         var admin = await ApiSession.AdminAsync(factory);
@@ -115,6 +163,7 @@ public class TemplateDraftEndpointsTests(VitalsApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PutAsJsonAsync($"/api/v1/templates/{id}/draft", new { sections = Array.Empty<object>(), fields = Array.Empty<object>() })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.DeleteAsync($"/api/v1/templates/{id}/draft?concurrencyStamp={Guid.NewGuid()}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsJsonAsync("/api/v1/templates/drafts", new { name = "Mine", appliesTo = "system" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.Client.PostAsJsonAsync($"/api/v1/templates/{id}/draft/publish", new { concurrencyStamp = Guid.NewGuid() })).StatusCode);
     }
 
     [Fact]

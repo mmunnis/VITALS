@@ -239,7 +239,7 @@ public class BuildTimeDocumentTests
     public void The_audit_filters_list_the_values_they_accept()
     {
         Assert.Equal(
-            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export" },
+            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish" },
             QueryParameter("action")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(
             new[] { "System", "Component", "Template", "TemplateVersion", "TemplateDraft", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole", "BulkExport", "ReminderAcknowledgement" },
@@ -455,7 +455,7 @@ public class BuildTimeDocumentTests
     [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
     [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
     [InlineData("LinkDirection", new[] { "outgoing", "incoming" })]
-    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export" })]
+    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish" })]
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));

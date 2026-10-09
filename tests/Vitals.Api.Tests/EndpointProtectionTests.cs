@@ -62,6 +62,7 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "GET api/v1/templates/{id:guid}/draft", Policies.CanAdminister },
         { "PUT api/v1/templates/{id:guid}/draft", Policies.CanAdminister },
         { "DELETE api/v1/templates/{id:guid}/draft", Policies.CanAdminister },
+        { "POST api/v1/templates/{id:guid}/draft/publish", Policies.CanAdminister },
         { "POST api/v1/records/{id:guid}/upgrade-template", Policies.CanEdit },
         { "GET api/v1/records/{recordId:guid}/knowledge-entries", Policies.CanRead },
         { "POST api/v1/records/{recordId:guid}/knowledge-entries", Policies.CanEdit },
