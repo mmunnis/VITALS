@@ -186,22 +186,16 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
     }
 
     [Fact]
-    public async Task The_last_active_administrator_cannot_be_demoted_or_deactivated()
+    public async Task Another_administrator_can_demote_an_administrator()
     {
         var fresh = factory.With();
+        var second = await fresh.CreateUserAsync("second-admin", Roles.Administrator);
         var admin = await ApiSession.AdminAsync(fresh);
-        var me = await admin.Client.GetFromJsonAsync<MeResponse>("/api/v1/me");
 
-        var demote = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me!.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Editor" }, isActive = true });
-        var deactivate = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Administrator" }, isActive = false });
+        var demoted = await admin.Client.PutAsJsonAsync($"/api/v1/users/{second.Id}", new { displayName = "Second", email = (string?)null, roles = new[] { "Reader", "Editor" }, isActive = true });
 
-        Assert.Equal(HttpStatusCode.Conflict, demote.StatusCode);
-        Assert.Equal(UserAdministration.LastAdministratorMessage, (await demote.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
-        Assert.Equal(HttpStatusCode.Conflict, deactivate.StatusCode);
-
-        await fresh.CreateUserAsync("second-admin", Roles.Administrator);
-        var allowed = await admin.Client.PutAsJsonAsync($"/api/v1/users/{me.Id}", new { displayName = "Administrator", email = (string?)null, roles = new[] { "Editor" }, isActive = true });
-        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, demoted.StatusCode);
+        Assert.Equal([Roles.Reader, Roles.Editor], (await demoted.Content.ReadFromJsonAsync<UserSummary>())!.Roles);
     }
 
     [Fact]
@@ -244,7 +238,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var admin = await ApiSession.AdminAsync(factory);
         var response = await admin.Client.PostAsJsonAsync($"/api/v1/users/{user.Id}/reset-password", new { newPassword = "Brand-New-Pass2" });
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
         Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}"))!.LockedOutUntil);
         Assert.Equal(HttpStatusCode.OK, (await other.LoginAsync(user.UserName!, "Brand-New-Pass2")).StatusCode);

@@ -30,10 +30,11 @@ public sealed record CreateUserRequest
 
     public required string DisplayName { get; init; }
 
-    /// <summary>Optional. The dashboard's "Only mine" matches it against owners and internal contacts, ignoring case.</summary>
+    /// <summary>Optional. The dashboard's "Only mine" matches it against owners and internal contacts, ignoring case. No other account may use it.</summary>
     public string? Email { get; init; }
 
-    public required string Password { get; init; }
+    /// <summary>Optional: without one, VITALS makes a password and the response carries it, once.</summary>
+    public string? Password { get; init; }
 
     /// <summary>At least one of Reader, Editor and Administrator.</summary>
     public required IReadOnlyList<string> Roles { get; init; }
@@ -55,5 +56,6 @@ public sealed record UpdateUserRequest
 
 public sealed record ResetPasswordRequest
 {
-    public required string NewPassword { get; init; }
+    /// <summary>Optional: without one, VITALS makes a password and the response carries it, once.</summary>
+    public string? NewPassword { get; init; }
 }

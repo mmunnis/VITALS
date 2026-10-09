@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/administrators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active Administrators, by name, for everyone who can read: who to ask when something needs an Administrator. */
+        get: operations["ListAdministrators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/{recordId}/audit": {
         parameters: {
             query?: never;
@@ -317,6 +334,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Changes the signed-in user's own password, given the current one (a wrong one counts towards the lockout). Every other session of the user ends; this one goes on. The response carries a new XSRF-TOKEN cookie. */
+        post: operations["ChangeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -327,7 +361,7 @@ export interface paths {
         /** Lists users by display name, one page at a time. */
         get: operations["ListUsers"];
         put?: never;
-        /** Creates a local account. */
+        /** Creates a local account. Without a password, VITALS makes one and returns it in password, once. No other account may have the same email address, whatever its capitals. */
         post: operations["CreateUser"];
         delete?: never;
         options?: never;
@@ -344,7 +378,7 @@ export interface paths {
         };
         /** One user. */
         get: operations["GetUser"];
-        /** Changes a user's display name, email address, roles and whether they can sign in. The last active administrator cannot be removed. */
+        /** Changes a user's display name, email address, roles and whether they can sign in. The last active administrator cannot be removed, and an administrator can't deactivate their own account or remove their own Administrator role (409). No other account may have the same email address, whatever its capitals. */
         put: operations["UpdateUser"];
         post?: never;
         delete?: never;
@@ -362,7 +396,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sets a new password, signs the user out everywhere and clears a lockout. */
+        /** Sets a new password, signs the user out everywhere and clears a lockout. Without newPassword, VITALS makes one and returns it in password, once. Not for your own account (409): Change your password asks for the current one. */
         post: operations["ResetPassword"];
         delete?: never;
         options?: never;
@@ -1009,6 +1043,12 @@ export interface components {
             /** Format: date */
             nextReviewDue: string;
         };
+        AdministratorResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            email: null | string;
+        };
         AttachmentResponse: {
             /** Format: uuid */
             id: string;
@@ -1081,6 +1121,10 @@ export interface components {
         };
         /** @enum {string} */
         BulkExportState: "waiting" | "running" | "ready" | "failed" | "removed";
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
         ComponentNodeResponse: {
             /** Format: uuid */
             id: string;
@@ -1139,6 +1183,20 @@ export interface components {
             extraSections?: null | components["schemas"]["SectionDefinition"][];
             extraFields?: null | components["schemas"]["FieldDefinition"][];
         };
+        CreatedUserResponse: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+            email: null | string;
+            roles: string[];
+            isActive: boolean;
+            /** Format: date-time */
+            lockedOutUntil: null | string;
+            /** Format: date-time */
+            lastSignInAt: null | string;
+            password: null | string;
+        };
         CreateKnowledgeEntryRequest: {
             title: string;
             symptoms?: null | string;
@@ -1180,7 +1238,7 @@ export interface components {
             userName: string;
             displayName: string;
             email?: null | string;
-            password: string;
+            password?: null | string;
             roles: string[];
             isActive?: boolean;
         };
@@ -1561,6 +1619,9 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        PasswordResetResponse: {
+            password: null | string;
+        };
         PlacementRequest: {
             /** Format: uuid */
             parentComponentId: null | string;
@@ -1939,7 +2000,7 @@ export interface components {
             expectedVersion: number;
         };
         ResetPasswordRequest: {
-            newPassword: string;
+            newPassword?: null | string;
         };
         RevealedSecretResponse: {
             value: string;
@@ -2343,6 +2404,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FieldTypeSummary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAdministrators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdministratorResponse"][];
                 };
             };
             /** @description Unauthorized */
@@ -3234,6 +3333,73 @@ export interface operations {
             };
         };
     };
+    ChangeOwnPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListUsers: {
         parameters: {
             query?: {
@@ -3303,7 +3469,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserSummary"];
+                    "application/json": components["schemas"]["CreatedUserResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3497,12 +3663,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PasswordResetResponse"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -3538,6 +3706,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
                 };
             };
             /** @description Too Many Requests */

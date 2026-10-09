@@ -15,16 +15,25 @@ public class BuildTimeDocumentTests
     }
 
     [Fact]
-    public void Creating_a_user_answers_201_with_the_user_summary()
+    public void Creating_a_user_answers_201_with_the_user_and_any_password_made_for_them()
     {
         var created = Response("/api/v1/users", "post", "201");
 
-        Assert.Equal("#/components/schemas/UserSummary", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/CreatedUserResponse", created["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
         Assert.Null(Responses("/api/v1/users", "post")["200"]);
     }
 
+    [Fact]
+    public void A_password_reset_answers_200_with_any_password_made()
+    {
+        var reset = Response("/api/v1/users/{id}/reset-password", "post", "200");
+
+        Assert.Equal("#/components/schemas/PasswordResetResponse", reset["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Null(Responses("/api/v1/users/{id}/reset-password", "post")["204"]);
+    }
+
     [Theory]
-    [InlineData("/api/v1/users/{id}/reset-password", "post", "204")]
+    [InlineData("/api/v1/me/password", "post", "204")]
     [InlineData("/api/v1/auth/logout", "post", "204")]
     [InlineData("/api/v1/auth/antiforgery", "get", "204")]
     [InlineData("/api/v1/knowledge-entries/{id}", "delete", "204")]
@@ -88,7 +97,7 @@ public class BuildTimeDocumentTests
     [Theory]
     [InlineData("/api/v1/users", "post", new[] { "400", "401", "403", "409", "429" })]
     [InlineData("/api/v1/users/{id}", "put", new[] { "400", "401", "403", "404", "409", "429" })]
-    [InlineData("/api/v1/users/{id}/reset-password", "post", new[] { "400", "401", "403", "404", "429" })]
+    [InlineData("/api/v1/users/{id}/reset-password", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/users/{id}", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/users", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/me/preferences", "put", new[] { "400", "401", "403", "404", "429" })]
@@ -379,7 +388,7 @@ public class BuildTimeDocumentTests
     }
 
     [Theory]
-    [InlineData("/api/v1/users", "post", "UserSummary")]
+    [InlineData("/api/v1/users", "post", "CreatedUserResponse")]
     [InlineData("/api/v1/systems", "post", "RecordResponse")]
     [InlineData("/api/v1/systems/{systemId}/components", "post", "RecordResponse")]
     [InlineData("/api/v1/templates", "post", "TemplateResponse")]
@@ -412,7 +421,8 @@ public class BuildTimeDocumentTests
     }
 
     [Theory]
-    [InlineData("CreateUserRequest", new[] { "userName", "displayName", "password", "roles" })]
+    [InlineData("CreateUserRequest", new[] { "userName", "displayName", "roles" })]
+    [InlineData("ChangePasswordRequest", new[] { "currentPassword", "newPassword" })]
     [InlineData("CreateSystemRequest", new[] { "name", "templateId" })]
     [InlineData("FieldDefinition", new[] { "key", "section", "label", "type" })]
     [InlineData("SectionDefinition", new[] { "key", "title" })]

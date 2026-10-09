@@ -53,8 +53,8 @@ public class UserAuditTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
         var admin = await ApiSession.AdminAsync(factory);
         var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("reset"), "Reader");
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PostAsJsonAsync($"/api/v1/users/{user.Id}/reset-password", new { newPassword = "A-New-Password-42" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PostAsJsonAsync($"/api/v1/users/{user.Id}/reset-password", new { newPassword = "Another-Password-43" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PostAsJsonAsync($"/api/v1/users/{user.Id}/reset-password", new { newPassword = "A-New-Password-42" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PostAsJsonAsync($"/api/v1/users/{user.Id}/reset-password", new { newPassword = "Another-Password-43" })).StatusCode);
 
         var resets = await EventsAsync(admin, $"entityType=User&entityId={user.Id}&action=passwordReset");
         Assert.Equal(2, resets.Count);
