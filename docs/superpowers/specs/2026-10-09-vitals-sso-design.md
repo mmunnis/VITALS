@@ -73,6 +73,21 @@ Direction A samples in `docs/design-samples/sso/` must be approved before the pl
 - the Admin Sign-in page: configured, set by configuration, the test result, and the lock-out refusal;
 - the Users list and account page with the Microsoft link.
 
+Michael approved the samples in `docs/design-samples/sso/` on 2026-10-09, with these choices beyond §3.1–3.4:
+1. **One refusal for passwords in SSO only:** every refused password sign-in gets the same message, so it never reveals whether the account exists or is an Administrator.
+2. **"Use a different Microsoft account"** is offered after a refusal tied to the Microsoft account (no account, deactivated, linked elsewhere, not in an allowed group, too many groups).
+3. **Another organization:** the refusal for another tenant's account doesn't show that account's email.
+4. **Tenant name:** the OpenID metadata has no tenant name, so VITALS shows the tenant ID, beside a name the Administrator may type.
+5. **Small API additions:**
+   - the counts on the Sign-in page's status plate (linked accounts, linked Administrators, last Microsoft sign-in, refusals in 7 days);
+   - each account's link history, taken from the audit log;
+   - how each person last signed in ("With Microsoft" or "With a password").
+6. **Unlinking doesn't sign the person out.** The account links again at its next Microsoft sign-in.
+7. **Two more sign-in states:** cancelled at Microsoft, and Microsoft not answering.
+8. **Client secret expiry:** the help text suggests putting the secret's expiry on the VITALS record for Microsoft Entra ID, so a reminder warns first.
+9. **The Administration overview** lists Sign-in under People, next to Users.
+10. **The account page's plate** drops 6a's "Records with this email" and "Password" cells, to make room for the Microsoft link details.
+
 ## 4. Errors and safety
 - **Tokens:** they are validated (issuer, audience, tenant, signature, lifetime) by the standard handler. Only the configured tenant is accepted.
 - **No privilege from Entra:** Entra never grants a role, so a compromised group membership can't raise privileges. Groups can only narrow access.
