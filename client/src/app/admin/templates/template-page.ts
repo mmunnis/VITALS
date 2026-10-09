@@ -21,6 +21,7 @@ import { TypeSettings } from './type-settings';
 import { FieldPreview } from './field-preview';
 import { PreviewContext } from './preview-form';
 import { TemplatePreview } from './template-preview';
+import { TemplateRecords } from './template-records';
 import { EditContext } from '../../fields/edit-context';
 import { provideFieldTypes } from '../../fields/field-types';
 import { TemplateHead, type TemplateView } from './template-head';
@@ -38,7 +39,7 @@ type FieldDefinition = Schemas['FieldDefinitionResponse'];
  */
 @Component({
   selector: 'app-template-page',
-  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, FieldPreview, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplatePreview, TemplateSection, TypeSettings],
+  imports: [DetailsDialog, DiscardDialog, DraftBar, DraftLeaveDialog, DraftNotices, FieldDialog, FieldPanel, FieldPreview, Icon, NgTemplateOutlet, NoFieldPanel, RouterLink, TemplateHead, TemplatePreview, TemplateRecords, TemplateSection, TypeSettings],
   providers: [DraftStore, provideFieldTypes(), { provide: EditContext, useClass: PreviewContext }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-page.html',

@@ -79,7 +79,7 @@
           <app-template-preview [model]="store.model()" [base]="e.base" [name]="e.template.name" [next]="next()" [selected]="chosen()?.field.key ?? null" />
         }
         @case ('records') {
-          <p class="muted">The records arrive with the editor’s next part.</p>
+          <app-template-records [template]="e.template" />
         }
       }
     </div>

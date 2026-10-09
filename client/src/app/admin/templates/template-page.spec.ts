@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import type { MeResponse, TemplateEditor } from '../../api/types';
 import { AuthService } from '../../auth/auth.service';
 import { provideFieldTypes } from '../../fields/field-types';
+import { PreferencesService } from '../../preferences/preferences.service';
 import { FIXED_UPLOAD_LIMITS } from '../../records/testing';
 import { CLOCK } from '../../shared/dates';
 import { LookupsService } from '../../shared/lookups.service';
@@ -14,7 +15,7 @@ import { supportDialogs, words } from '../../testing';
 import { MARCUS, NOW } from '../testing';
 import { SAVE_DELAY_MS } from './draft-store';
 import { TemplatePage } from './template-page';
-import { editorOf } from './testing';
+import { editorOf, templateRecord, templateRecords } from './testing';
 
 describe('TemplatePage', () => {
   const user = signal<MeResponse | null>(MARCUS);
@@ -37,6 +38,7 @@ describe('TemplatePage', () => {
         { provide: ToastService, useValue: { show } },
         { provide: LookupsService, useValue: { values: () => [], label: () => null } },
         FIXED_UPLOAD_LIMITS,
+        { provide: PreferencesService, useValue: { pageSize: (_list: string, fallback: number) => fallback, setPageSize: vi.fn() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -482,6 +484,23 @@ describe('TemplatePage', () => {
       expect(rows(page, 'license').at(-1)).toBe('License entitlements List of contacts , key licenseEntitlements New');
       await saves(fixture);
     });
+  });
+
+  it('lists the records made with the template on Records', async () => {
+    const fixture = TestBed.createComponent(TemplatePage);
+    fixture.componentRef.setInput('id', id);
+    fixture.componentRef.setInput('view', 'records');
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url }).flush(editorOf());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+    http.expectOne(`/api/v1/templates/${id}/records?page=1&pageSize=25&olderThan=3`).flush(templateRecords([templateRecord()], { allRecords: 7, onOlderVersions: 2 }));
+    await settle(fixture);
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.querySelector('#view')!.getAttribute('aria-labelledby')).toBe('tab-records');
+    expect(words(page.querySelector('app-template-records [role=status]'))).toBe('2 on older versions · oldest first');
+    expect(words(page.querySelector('app-template-records tbody tr .rrow__name'))).toBe('Courtroom Recording');
   });
 
   describe('Preview', () => {
