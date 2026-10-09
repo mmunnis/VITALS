@@ -235,29 +235,6 @@ public sealed class TemplateServiceTests : IDisposable
         Assert.Equal(2, await read.TemplateVersions.CountAsync());
     }
 
-    [Theory]
-    [InlineData(1, "This template is used by 1 record, so it can't be archived.")]
-    [InlineData(2, "This template is used by 2 records, so it can't be archived.")]
-    public async Task Archiving_is_blocked_while_records_use_the_template(int records, string message)
-    {
-        await CreateAsync();
-        await using var db = _database.CreateContext();
-        var template = await db.Templates.SingleAsync();
-        for (var i = 0; i < records; i++)
-        {
-            db.Add(TestData.System(template, $"System {i}"));
-        }
-
-        var archived = TestData.System(template, "Old system");
-        archived.IsArchived = true;
-        db.Add(archived);
-        await db.SaveChangesAsync();
-
-        var result = await Service(db).ArchiveAsync(template.Id);
-
-        Assert.Equal(OperationStatus.Conflict, result.Status);
-        Assert.Equal(message, result.Message);
-    }
 
     [Fact]
     public async Task Archived_templates_are_listed_only_on_request()

@@ -3,6 +3,7 @@ using Vitals.Api.Http;
 using Vitals.Core.Fields;
 using Vitals.Core.Templates;
 using Vitals.Data.Entities;
+using Vitals.Data.Records;
 using Vitals.Data.Templates;
 
 namespace Vitals.Api.Contracts;
@@ -157,4 +158,93 @@ public sealed record UpdateTemplateRequest
     }
 
     public TemplateDefinition ToDefinition() => new() { Sections = Sections, Fields = Fields };
+}
+
+/// <summary>How many active records use one version of a template.</summary>
+public sealed record VersionCountResponse(int Version, int Records);
+
+/// <summary>
+/// A template in the Templates register: its current version with who published it and when (<c>publishedBy</c> is
+/// <c>System</c> for the templates VITALS installs), whether it is archived (by whom, when), and how many active records
+/// use each version, newest first.
+/// </summary>
+public sealed record TemplateRegisterItemResponse(
+    Guid Id,
+    string Name,
+    TemplateAppliesTo AppliesTo,
+    string? Description,
+    int CurrentVersion,
+    DateTime? PublishedAt,
+    string? PublishedBy,
+    bool IsArchived,
+    DateTime? ArchivedAt,
+    string? ArchivedBy,
+    IReadOnlyList<VersionCountResponse> Records)
+{
+    public static TemplateRegisterItemResponse From(TemplateRegisterItem t) =>
+        new(
+            t.Id,
+            t.Name,
+            t.AppliesTo,
+            t.Description,
+            t.CurrentVersion,
+            t.PublishedAt,
+            t.PublishedBy,
+            t.IsArchived,
+            t.ArchivedAt,
+            t.ArchivedBy,
+            t.Records.Select(r => new VersionCountResponse(r.Version, r.Records)).ToList());
+}
+
+/// <summary>The Templates register: systems' templates first, then components', each by name; and how many are active and archived.</summary>
+public sealed record TemplateRegisterResponse(IReadOnlyList<TemplateRegisterItemResponse> Items, int Active, int Archived)
+{
+    public static TemplateRegisterResponse From(TemplateRegister r) => new(r.Items.Select(TemplateRegisterItemResponse.From).ToList(), r.Active, r.Archived);
+}
+
+/// <summary>The system a component is part of.</summary>
+public sealed record OwningSystemResponse(Guid Id, string Name, string? ClassCode);
+
+/// <summary>A record made with a template: a system (with its class and owner) or a component (with the system it is part of).</summary>
+public sealed record TemplateRecordResponse(
+    Guid Id,
+    RecordKind Kind,
+    string Name,
+    string? ClassCode,
+    string? OwnerName,
+    OwningSystemResponse? System,
+    int TemplateVersion,
+    DateTime UpdatedAt,
+    string UpdatedBy)
+{
+    public static TemplateRecordResponse From(TemplateRecordItem r) =>
+        new(r.Id, r.Kind, r.Name, r.ClassCode, r.OwnerName, r.System is { } s ? new OwningSystemResponse(s.Id, s.Name, s.ClassCode) : null, r.TemplateVersion, r.UpdatedAt, r.UpdatedBy);
+}
+
+/// <summary>
+/// A page of the active records made with a template, oldest version first, then by name. <c>allRecords</c> counts every
+/// active record that uses it and <c>onOlderVersions</c> those on a version before <c>currentVersion</c>; <c>total</c>
+/// counts the ones the filter keeps.
+/// </summary>
+public sealed record TemplateRecordsResponse(
+    IReadOnlyList<TemplateRecordResponse> Items,
+    int Total,
+    int Page,
+    int PageSize,
+    int AllRecords,
+    int OnOlderVersions,
+    int CurrentVersion)
+{
+    public static TemplateRecordsResponse From(TemplateRecordsPage p) =>
+        new(p.Items.Select(TemplateRecordResponse.From).ToList(), p.Total, p.Page, p.PageSize, p.AllRecords, p.OnOlderVersions, p.CurrentVersion);
+}
+
+/// <summary>A template's name and description. They aren't versioned: the change takes effect at once.</summary>
+public sealed record ChangeTemplateDetailsRequest
+{
+    public required string Name { get; init; }
+
+    public string? Description { get; init; }
+
+    public TemplateDetailsChange ToChange() => new(Name, Description);
 }
