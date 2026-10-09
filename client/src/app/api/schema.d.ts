@@ -265,6 +265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each admin page holds now (accounts, lookups, templates, settings, the export theme, reminders) and who changed it last, in a few words. */
+        get: operations["GetAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/antiforgery": {
         parameters: {
             query?: never;
@@ -793,6 +810,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookups/{category}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much each value of a category is used (archived records count: they keep a value from being deleted), the category's last change, and for SystemClass the active systems' review facts, with today's UTC date. */
+        get: operations["GetLookupUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -1116,6 +1150,16 @@ export interface components {
             id: string;
             displayName: string;
             email: null | string;
+        };
+        AdminOverviewResponse: {
+            users: components["schemas"]["OverviewUsersResponse"];
+            lookups: components["schemas"]["OverviewLookupsResponse"];
+            templates: components["schemas"]["OverviewTemplatesResponse"];
+            settings: components["schemas"]["OverviewSettingsResponse"];
+            exportTheme: components["schemas"]["OverviewExportThemeResponse"];
+            reminders: components["schemas"]["OverviewRemindersResponse"];
+            /** Format: date-time */
+            at: string;
         };
         AttachmentResponse: {
             /** Format: uuid */
@@ -1598,6 +1642,16 @@ export interface components {
             userName: string;
             password: string;
         };
+        LookupClassReviewResponse: {
+            /** Format: uuid */
+            systemId: string;
+            name: string;
+            classCode: string;
+            /** Format: date */
+            basedOn: string;
+            /** Format: date */
+            nextReviewDue: string;
+        };
         LookupListResponse: {
             category: string;
             values: components["schemas"]["LookupValueResponse"][];
@@ -1606,6 +1660,21 @@ export interface components {
         };
         /** @enum {string} */
         LookupMatch: "name" | "alias" | "host";
+        LookupUsageResponse: {
+            category: string;
+            values: components["schemas"]["LookupUsageValueResponse"][];
+            lastChange: null | components["schemas"]["UserChange"];
+            /** Format: date */
+            today: string;
+            reviews: components["schemas"]["LookupClassReviewResponse"][];
+        };
+        LookupUsageValueResponse: {
+            code: string;
+            /** Format: int32 */
+            uses: number;
+            /** Format: int32 */
+            records: number;
+        };
         LookupValueRequest: {
             code: string;
             label: string;
@@ -1653,6 +1722,62 @@ export interface components {
         };
         OrganizationResponse: {
             name: null | string;
+        };
+        OverviewAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+        };
+        OverviewChangeResponse: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            byId: null | string;
+            byName: string;
+            what: string;
+        };
+        OverviewExportThemeResponse: {
+            accent: string;
+            paper: string;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewLookupsResponse: {
+            /** Format: int32 */
+            lists: number;
+            /** Format: int32 */
+            values: number;
+            /** Format: int32 */
+            notOffered: number;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewRemindersResponse: {
+            enabled: boolean;
+            status: components["schemas"]["ReminderStatusResponse"];
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewSettingsResponse: {
+            organizationName: null | string;
+            /** Format: int32 */
+            defaultReviewCycleDays: number;
+            publicAddress: null | string;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewTemplatesResponse: {
+            /** Format: int32 */
+            templates: number;
+            /** Format: int32 */
+            recordsOnOlderVersion: number;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewUsersResponse: {
+            /** Format: int32 */
+            accounts: number;
+            /** Format: int32 */
+            active: number;
+            administrators: components["schemas"]["AdministratorResponse"][];
+            withoutEmail: components["schemas"]["OverviewAccountResponse"][];
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
         };
         PagedResultOfAuditEventResponse: {
             items: components["schemas"]["AuditEventResponse"][];
@@ -3223,6 +3348,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReminderPreviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverviewResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -6225,6 +6388,55 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLookupUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupUsageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

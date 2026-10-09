@@ -1,3 +1,4 @@
+using Vitals.Api.Admin;
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
 using Vitals.Api.Exports;
@@ -27,6 +28,7 @@ builder.Services.AddVitalsProxies(builder.Configuration);
 builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddScoped<UserActivity>();
+builder.Services.AddScoped<AdminOverview>();
 builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
@@ -102,6 +104,7 @@ api.MapBulkExportEndpoints();
 api.MapSearchEndpoints();
 api.MapDashboardEndpoints();
 api.MapReminderEndpoints();
+api.MapAdminEndpoints();
 
 // The published Angular client, for every other path that has no file extension.
 app.MapVitalsSpa();

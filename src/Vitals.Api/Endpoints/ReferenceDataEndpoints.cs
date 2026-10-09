@@ -21,6 +21,14 @@ public static class ReferenceDataEndpoints
             .WithName("GetLookups")
             .WithSummary("Every value of a lookup category (SystemType, SystemClass, Environment, LinkType), inactive ones included, with the category's version.");
 
+        lookups.MapGet("/{category}/usage", async (string category, LookupService service, TimeProvider clock, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.UsageAsync(category, cancellationToken), result => LookupUsageResponse.From(result, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))))
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<LookupUsageResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("GetLookupUsage")
+            .WithSummary("How much each value of a category is used (archived records count: they keep a value from being deleted), the category's last change, and for SystemClass the active systems' review facts, with today's UTC date.");
+
         lookups.MapPut("/{category}", async (string category, ReplaceLookupsRequest request, LookupService service, CancellationToken cancellationToken) =>
                 request.Problems() is { Count: > 0 } problems
                     ? ApiResults.ValidationProblem(problems)
