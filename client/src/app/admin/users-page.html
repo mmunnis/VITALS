@@ -1,0 +1,186 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Users</h1>
+      <p class="page-sub">Everyone who can sign in to VITALS, and what each person can do.</p>
+    </div>
+  </div>
+
+  @if (withoutEmailCount() > 0) {
+    <div class="notice notice--warn">
+      <div class="notice__k"><span class="notice__slot" aria-hidden="true"><app-admin-icon name="at" /></span><span class="notice__small">No email</span></div>
+      @if (lonely(); as person) {
+        <div class="notice__txt">
+          <h2>{{ person.displayName }}’s account has no email address</h2>
+          <p>
+            Only mine finds a person’s records by their account’s email, so it’s off for {{ first(person) }}.
+            @if (suggested(); as s) {
+              {{ s.lead }}<span class="mono">{{ s.email }}</span>{{ s.tail }}: probably the address {{ first(person) }}’s account should have.
+            }
+          </p>
+        </div>
+        <div class="notice__act"><a class="btn btn--sm" [routerLink]="['/admin/users', person.userName]" [queryParams]="{ edit: 'email' }"><app-admin-icon name="at" size="xs" />Add {{ first(person) }}’s email</a></div>
+      } @else {
+        <div class="notice__txt">
+          <h2>{{ withoutEmailCount() }} accounts have no email address</h2>
+          <p>Only mine finds a person’s records by their account’s email, so it’s off for them. Add each one’s address from their page.</p>
+        </div>
+        <div class="notice__act"><button class="btn btn--sm" type="button" (click)="showWithoutEmail()"><app-icon name="filter" size="xs" />Show them</button></div>
+      }
+    </div>
+  }
+
+  <section class="reg ureg" aria-labelledby="reg-title">
+    <div class="reg__strip" aria-hidden="true"><span>VITALS · Accounts register</span><span>Each role includes the ones before it: R Reader › E Editor › A Administrator</span><span>{{ strip() }}</span></div>
+    <h2 class="sr-only" id="reg-title">Accounts</h2>
+    <form class="reg__filters" [class.is-open]="filtersOpen()" id="filters" role="search" aria-label="Filter accounts" (submit)="$event.preventDefault()">
+      <div class="fcell fcell--name">
+        <label class="label" for="f-q">Name, user name or email</label>
+        <div class="qrow">
+          <div class="qbox">
+            <app-icon name="search" />
+            <input #q class="input" id="f-q" type="search" placeholder="Dana, dwhitfield, @riverton…" autocomplete="off" spellcheck="false" maxlength="100" [value]="query()" (input)="setQuery($event)" />
+            @if (query()) {
+              <button class="qbox__clear" type="button" aria-label="Clear the text filter" (click)="query.set(''); q.focus()"><app-icon name="x" size="xs" /></button>
+            }
+          </div>
+          <button class="btn fmore" type="button" aria-controls="filters" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+            <app-icon name="filter" />Filters
+            @if (otherFilters() > 0) {
+              <span class="count">{{ otherFilters() }}</span>
+            }
+          </button>
+        </div>
+      </div>
+      <div class="fcell fcell--role" role="group" aria-labelledby="f-role-k">
+        <span class="label" id="f-role-k">Role</span>
+        <div class="clsfilter">
+          @for (role of roles; track role) {
+            <button type="button" [attr.aria-pressed]="roleFilter().includes(role)" [attr.aria-label]="roleLabel(role)" (click)="toggleRole(role)">{{ role[0] }}<small aria-hidden="true">{{ roleCount(role) ?? '' }}</small></button>
+          }
+        </div>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-status">Status</label>
+        <span class="select select--block">
+          <select id="f-status" (change)="setStatus($event)">
+            <option value="" [selected]="status() === ''">Any status</option>
+            <option value="active" [selected]="status() === 'active'">Active</option>
+            <option value="lockedOut" [selected]="status() === 'lockedOut'">Locked out</option>
+            <option value="deactivated" [selected]="status() === 'deactivated'">Deactivated</option>
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+      <div class="fcell">
+        <label class="label" for="f-email">Email</label>
+        <span class="select select--block">
+          <select id="f-email" (change)="setEmail($event)">
+            <option value="" [selected]="email() === ''">With or without</option>
+            <option value="with" [selected]="email() === 'with'">Has an email</option>
+            <option value="without" [selected]="email() === 'without'">No email</option>
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+    </form>
+    <div class="reg__status">
+      <p role="status">
+        @if (failure()) {
+          Nothing to show.
+        } @else if (said(); as s) {
+          <strong>{{ s.count }}</strong> {{ s.rest }}
+        } @else {
+          Loading accounts…
+        }
+      </p>
+      @if (filtered()) {
+        <button class="linkbtn clear" type="button" (click)="clearFilters(q)">Clear filters</button>
+      }
+    </div>
+
+    @if (failure(); as failure) {
+      <div class="regmsg">
+        <span class="slot slot--err" aria-hidden="true">!</span>
+        <div class="regmsg__body">
+          <h3>The accounts couldn’t be read</h3>
+          <p>{{ failure }}</p>
+          <div class="actions"><button class="btn" type="button" (click)="list.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    } @else if (shown()?.total === 0) {
+      <div class="regmsg">
+        <span class="slot" aria-hidden="true">?</span>
+        <div class="regmsg__body">
+          <h3>No accounts match</h3>
+          <p>The text box looks at names, user names and email addresses. Vendor contacts on records aren’t accounts, so they aren’t in this list.</p>
+          <div class="actions"><button class="btn" type="button" (click)="clearFilters(q)">Clear filters</button></div>
+        </div>
+      </div>
+    } @else {
+      <table class="rtab" [attr.aria-busy]="list.isLoading()">
+        <caption class="sr-only">Accounts, sorted by name</caption>
+        <colgroup><col class="c-cls" /><col /><col class="c-email" /><col class="c-status" /><col class="c-seen col-seen" /></colgroup>
+        <thead>
+          <tr><th scope="col" class="th-cls">Role</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col" class="col-seen">Last sign-in</th></tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.user.id) {
+            <tr class="rrow" [class.is-off]="!row.user.isActive">
+              <td class="spine" [class.hatch]="!row.user.isActive">
+                <span class="spine__v" aria-hidden="true">{{ row.role?.[0] ?? '–' }}</span>
+                <span class="rl" aria-hidden="true">@for (cell of row.ladder; track cell.letter) {<i [class.on]="cell.on">{{ cell.letter }}</i>}</span>
+                <span class="sr-only">{{ row.roleText }}</span>
+              </td>
+              <th scope="row" class="rrow__name col-name">
+                <span><a [routerLink]="['/admin/users', row.user.userName]">{{ row.user.displayName }}</a>@if (row.you) {<span class="youtag">You</span>}</span>
+                <span class="uname">{{ row.user.userName }}<span> · {{ row.role ?? 'No role' }}</span></span>
+              </th>
+              <td class="col-email" data-label="Email">
+                @if (row.user.email) {
+                  <span class="uemail">{{ row.user.email }}</span>
+                } @else {
+                  <span class="ucol"><span class="stag stag--nomail"><span>No email</span></span><small>Only mine is off for {{ row.first }}</small></span>
+                }
+              </td>
+              <td class="col-status" data-label="Status">
+                @switch (row.status.kind) {
+                  @case ('off') {
+                    <span class="ucol"><span class="stag stag--quiet"><span>Deactivated</span></span><small>{{ row.status.sub }}</small></span>
+                  }
+                  @case ('locked') {
+                    <span class="ucol"><span class="stag stag--outline-warn"><span>Locked out</span></span><small>{{ row.status.sub }}</small></span>
+                  }
+                  @default {
+                    <span class="live">Active</span>
+                  }
+                }
+              </td>
+              <td class="col-seen" data-label="Last sign-in"><span class="seen">{{ row.seen.main }}<small>{{ row.seen.sub }}</small></span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    @if (shown(); as current) {
+      <div class="reg__foot">
+        <span class="pager__pos">{{ position() }}</span>
+        <div class="pfoot__end">
+          <app-pager [page]="page()" [pageSize]="pageSize()" [total]="current.total" [sizeChoice]="false" label="Account pages" (pageChange)="page.set($event)" />
+          <label class="rpp">Show
+            <span class="select select--sm">
+              <select aria-label="Accounts per page" (change)="setPageSize($event)">
+                @for (size of sizes; track size) {
+                  <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+                }
+              </select>
+              <app-icon name="down" size="xs" />
+            </span>
+          </label>
+          <span class="saved" title="Remembered for you">Saved</span>
+        </div>
+      </div>
+    }
+  </section>
+</section>

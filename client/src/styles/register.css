@@ -46,6 +46,9 @@
 .pager__pos { margin-right: var(--s-2); font-variant-numeric: tabular-nums; }
 .pager button[aria-current="page"] { background: var(--c-block); color: var(--c-on-block); border-color: var(--c-block); }
 .pager .btn--sm { min-width: var(--control-h-sm); }
+/* A foot with the position on its own, then the pages and rows per page together (the 6a register) */
+.pfoot__end { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.pfoot__end .pager__pos { display: none; }
 
 /* Empty / error bodies inside a register */
 .regmsg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4) var(--s-5); align-items: start; padding: var(--s-8) var(--s-6); }

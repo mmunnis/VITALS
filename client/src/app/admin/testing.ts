@@ -1,4 +1,4 @@
-import type { AdminOverview, MeResponse } from '../api/types';
+import type { AdminOverview, MeResponse, UserList, UserSummary } from '../api/types';
 
 /** Saturday, October 3, 2026, at 14:32 where the tests run: the 6a samples' today. */
 export const NOW = new Date(2026, 9, 3, 14, 32);
@@ -49,6 +49,45 @@ export function overview(overrides: Partial<AdminOverview> = {}): AdminOverview 
       lastChange: { at: at(9, 3, 7, 55), byId: 'u-marcus', byName: 'Marcus Lee', what: 'Reminders turned on' },
     },
     at: at(10, 3, 14, 32),
+    ...overrides,
+  };
+}
+
+/** An account as the register lists it (an Editor, active, created by Marcus Lee on Jan 14, 2025). */
+export function account(overrides: Partial<UserSummary> = {}): UserSummary {
+  return {
+    id: 'u-dana',
+    userName: 'dwhitfield',
+    displayName: 'Dana Whitfield',
+    email: 'dana.whitfield@riverton.example',
+    roles: ['Reader', 'Editor'],
+    isActive: true,
+    lockedOutUntil: null,
+    lastSignInAt: at(10, 2, 9, 14),
+    created: { at: at(1, 14, 9, 0, 2025), byId: 'u-marcus', byName: 'Marcus Lee' },
+    deactivated: null,
+    ...overrides,
+  };
+}
+
+/** Some of the sample's accounts: Alan (deactivated), Dana, Grace (never signed in), Marcus (you), Rob (no email), Tomás (locked out). */
+export const ACCOUNTS: UserSummary[] = [
+  account({ id: 'u-alan', userName: 'apierce', displayName: 'Alan Pierce', email: 'alan.pierce@riverton.example', isActive: false, lastSignInAt: at(7, 31, 16, 20), deactivated: { at: at(8, 14), byId: 'u-marcus', byName: 'Marcus Lee' } }),
+  account(),
+  account({ id: 'u-grace', userName: 'gliu', displayName: 'Grace Liu', email: 'grace.liu@riverton.example', roles: ['Reader'], lastSignInAt: null, created: { at: at(10, 1, 9, 3), byId: 'u-marcus', byName: 'Marcus Lee' } }),
+  account({ id: 'u-marcus', userName: 'mlee', displayName: 'Marcus Lee', email: 'marcus.lee@riverton.example', roles: ['Reader', 'Editor', 'Administrator'], lastSignInAt: at(10, 3, 8, 12), created: { at: at(1, 14, 9, 0, 2025), byId: null, byName: 'System' } }),
+  account({ id: 'u-rob', userName: 'rtanaka', displayName: 'Rob Tanaka', email: null, lastSignInAt: at(9, 18, 10, 40) }),
+  account({ id: 'u-tomas', userName: 'treyes', displayName: 'Tomás Reyes', email: 'tomas.reyes@riverton.example', roles: ['Reader'], lockedOutUntil: at(10, 3, 14, 47), lastSignInAt: at(9, 30, 11, 0) }),
+];
+
+/** A page of the register, with the sample's counts. */
+export function userList(items: UserSummary[] = ACCOUNTS, overrides: Partial<UserList> = {}): UserList {
+  return {
+    items,
+    total: items.length,
+    page: 1,
+    pageSize: 10,
+    counts: { accounts: 12, active: 11, deactivated: 1, lockedOut: 1, withoutEmail: 1, readers: 4, editors: 6, administrators: 2 },
     ...overrides,
   };
 }
