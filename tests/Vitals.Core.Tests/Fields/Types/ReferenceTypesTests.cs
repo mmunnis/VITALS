@@ -100,6 +100,59 @@ public class RecordLinkFieldTypeTests
     }
 
     [Fact]
+    public void A_field_can_allow_only_some_link_types()
+    {
+        var target = Guid.NewGuid();
+        var context = FakeContext.Default;
+        context.Records.Add(target);
+        var definition = F.Def("recordLink", """{"linkTypes":["depends-on","Integrates-With"]}""");
+
+        var allowed = _type.Normalize(F.J($$"""{"recordId":"{{target}}","linkType":"integrates-with"}"""), definition);
+        var untyped = _type.Normalize(F.J($$"""{"recordId":"{{target}}"}"""), definition);
+        var other = _type.Normalize(F.J($$"""{"recordId":"{{target}}","linkType":"replaced-by"}"""), definition);
+        var anyField = _type.Normalize(F.J($$"""{"recordId":"{{target}}","linkType":"replaced-by"}"""), F.Def("recordLink"));
+
+        Assert.Empty(_type.Validate(allowed, definition, F.P, context));
+        Assert.Empty(_type.Validate(untyped, definition, F.P, context));
+        Assert.Empty(_type.Validate(anyField, F.Def("recordLink"), F.P, context));
+        var error = Assert.Single(_type.Validate(other, definition, F.P, context));
+        Assert.Equal(("values.f.linkType", "This field doesn’t allow this link type. Choose one it allows."), (error.Path, error.Message));
+    }
+
+    [Theory]
+    [InlineData("""{"linkTypes":["depends-on"]}""", null, null)]
+    [InlineData("""{}""", null, null)]
+    [InlineData("""{"linkTypes":[]}""", "s.linkTypes", "Allow at least one link type, or leave the setting out to allow them all.")]
+    [InlineData("""{"linkTypes":["depends-on","DEPENDS-ON"]}""", "s.linkTypes[1]", "This link type is listed twice.")]
+    [InlineData("""{"linkTypes":[" "]}""", "s.linkTypes[0]", "Choose a link type from the Link types list.")]
+    [InlineData("""{"linkTypes":"depends-on"}""", "s.linkTypes", "This setting has the wrong type.")]
+    [InlineData("""{"linkType":["depends-on"]}""", "s.linkType", "Unknown setting 'linkType'.")]
+    public void The_allowed_link_types_are_checked(string settings, string? path, string? message)
+    {
+        var errors = _type.ValidateSettings(F.Obj(settings), FieldPath.Root("s")).ToList();
+
+        if (path is null)
+        {
+            Assert.Empty(errors);
+        }
+        else
+        {
+            var error = Assert.Single(errors);
+            Assert.Equal((path, message), (error.Path, error.Message));
+        }
+    }
+
+    [Fact]
+    public void A_field_allows_at_most_fifty_link_types()
+    {
+        var codes = string.Join(",", Enumerable.Range(1, RecordLinkFieldType.MaxLinkTypes + 1).Select(i => $"\"type-{i}\""));
+        var tooLong = $$"""{"linkTypes":["{{new string('a', RecordLinkFieldType.MaxCodeLength + 1)}}"]}""";
+
+        Assert.Equal("Allow at most 50 link types.", Assert.Single(_type.ValidateSettings(F.Obj($$"""{"linkTypes":[{{codes}}]}"""), FieldPath.Root("s"))).Message);
+        Assert.Equal("s.linkTypes[0]", Assert.Single(_type.ValidateSettings(F.Obj(tooLong), FieldPath.Root("s"))).Path);
+    }
+
+    [Fact]
     public void Link_type_is_an_index_term_so_lookups_can_tell_it_is_in_use()
     {
         var value = _type.Normalize(F.J($$"""{"recordId":"{{Guid.NewGuid()}}","linkType":" Depends-On "}"""), F.Def("recordLink"));
