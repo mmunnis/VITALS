@@ -40,6 +40,49 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'the Administration overview',
+    open: async (page) => {
+      await page.goto('/admin');
+      await expect(page.locator('app-overview-row').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Users list',
+    open: async (page) => {
+      await page.goto('/admin/users');
+      await expect(page.locator('tbody tr').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'your own account’s page',
+    open: async (page) => {
+      await page.goto('/admin/users/admin');
+      await expect(page.locator('app-account-activity .acts, app-account-activity .pempty')).toBeVisible();
+    },
+  },
+  {
+    name: 'the New user dialog',
+    open: async (page) => {
+      await page.goto('/admin/users');
+      await page.getByRole('button', { name: 'New user' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'New user' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the Lookups page, link types',
+    open: async (page) => {
+      await page.goto('/admin/lookups/link-types');
+      await expect(page.locator('app-link-reads').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Settings page',
+    open: async (page) => {
+      await page.goto('/admin/settings');
+      await expect(page.locator('app-org-scenes .scene').first()).toBeVisible();
+    },
+  },
+  {
     name: 'a component’s page with a value revealed',
     open: async (page) => {
       await openPayrollFeed(page);

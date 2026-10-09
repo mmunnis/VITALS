@@ -3,9 +3,9 @@ import { type Page, expect, test } from '@playwright/test';
 import { addDevelopedVersion2, chooseTheme, openCluster, openEdit, openHarbor, openPayrollFeed, quickSearch, signIn } from './support';
 
 /**
- * Pictures of every 2a, 2b, 2c, 3a, 4, 5a and 5b screen, wide and on a phone, light and dark, in e2e-screenshots/, to put
- * beside the approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/, sub-project-2c/, sub-project-3/,
- * sub-project-4/ and sub-project-5/. Nothing is compared automatically.
+ * Pictures of every 2a, 2b, 2c, 3a, 4, 5a, 5b and 6a screen, wide and on a phone, light and dark, in e2e-screenshots/, to
+ * put beside the approved samples in docs/design-samples/sub-project-2a/, sub-project-2b/, sub-project-2c/,
+ * sub-project-3/, sub-project-4/, sub-project-5/ and admin-6a/. Nothing is compared automatically.
  */
 const folder = 'e2e-screenshots';
 
@@ -44,6 +44,41 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     open: async (page) => {
       await page.goto('/admin/reminders/log');
       await expect(page.locator('.reg__status [role="status"]')).toContainText('last 7 days');
+    },
+  },
+  {
+    name: 'admin-overview',
+    open: async (page) => {
+      await page.goto('/admin');
+      await expect(page.locator('app-overview-row').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'users',
+    open: async (page) => {
+      await page.goto('/admin/users');
+      await expect(page.locator('tbody tr').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'account-page',
+    open: async (page) => {
+      await page.goto('/admin/users/admin');
+      await expect(page.locator('app-account-activity .acts, app-account-activity .pempty')).toBeVisible();
+    },
+  },
+  {
+    name: 'lookups',
+    open: async (page) => {
+      await page.goto('/admin/lookups/system-classes');
+      await expect(page.locator('tbody tr').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'settings',
+    open: async (page) => {
+      await page.goto('/admin/settings');
+      await expect(page.locator('app-org-scenes .scene').first()).toBeVisible();
     },
   },
   { name: 'component-page', open: openPayrollFeed },
