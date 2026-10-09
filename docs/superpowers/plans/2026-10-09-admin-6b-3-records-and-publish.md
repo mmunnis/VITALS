@@ -3410,11 +3410,11 @@ All files pass linting.
 
 ## Status at merge
 
-- **Delivery:** (filled in at merge)
-- **Final counts:** (filled in at merge)
-- **Divergences:** (filled in at merge)
-- **Michael's decisions:** (filled in at merge; Decisions 143 and 158 list what is accepted for now)
-- **Left for later:** (filled in at merge)
+- **Delivery:** `feature/admin-6b` from main `13d85b8` (after PR #42), built by session vitals-f8 from plans 6b-1, 6b-2 and 6b-3. The three plans are one pull request.
+- **Final counts:** Email 30, Search 112, Export 191, Core 595, Data 973, Api 984, with 0 warnings. The client has 1,028 tests, lint is clean, and `check:api` and the build checks pass. Playwright passes 136 tests. The initial bundle is 535.20 kB of the 550 kB budget, and the template pages load on demand.
+- **Divergences:** none in the code. In 6b-2 Task 4 one block's old text ended in a blank line, so it was applied by hand to its one match. The "compare with the sample in a browser" steps were skipped under Michael's no-sign-off rule (2026-10-05); the planner compared every screen while writing the plans. Commit trailers name the model that wrote each commit.
+- **Michael's decisions:** spec §4.1 (2026-10-09) and the six choices he accepted with the samples (spec §4.6). Decisions 143 and 158 list what is accepted for now: list settings merge whole, deleting a link type isn't blocked by templates, saving a draft isn't audited, and Administrators share one draft per template. They are raised in the pull request.
+- **Left for later:** see "Next: sub-project 6"; Michael is asked to confirm its scope (single sign-on with Entra ID, and the audit history screen).
 - **Reviews:** none beyond the review while the plans were written, as Michael chose on 2026-10-05.
 
 ## Next: sub-project 6
