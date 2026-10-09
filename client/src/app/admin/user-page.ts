@@ -1,16 +1,20 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { type Administrator, type SuggestedEmail, type UserActivity, type UserDetail, apiBase } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { CLOCK } from '../shared/dates';
 import { Icon } from '../shared/icon';
 import { OrganizationService } from '../shared/organization.service';
 import { isNotFound, loadFailure } from '../shared/problems';
+import { ToastService } from '../shared/toast.service';
+import { ChangePasswordDialog } from '../shell/change-password-dialog';
 import { AccountActivity } from './account-activity';
+import { type AccountDialogKind, AccountDialogs } from './account-dialogs';
 import { AdminIcon } from './admin-icon';
 import { initials, ladder, listed, longDate, timeOf } from './admin-words';
+import { UserDialog } from './user-dialog';
 import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
 
 /**
@@ -18,11 +22,12 @@ import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText,
  * with the role in its class block (letter and ladder, hatched when deactivated), who it is and how it signs in, its
  * email (and what it is used for), status, last sign-in, the records with its email, its password's last change and
  * when it was created; notices for a deactivated account, one without an email (with the address its records suggest)
- * and your own; then its Recent activity.
+ * and your own; then its Recent activity. The plate's foot opens Edit, Reset password (Change your password, on your
+ * own) and Deactivate or Reactivate; `?edit=email` opens Edit at the email.
  */
 @Component({
   selector: 'app-user-page',
-  imports: [AccountActivity, AdminIcon, Icon, RouterLink],
+  imports: [AccountActivity, AccountDialogs, AdminIcon, ChangePasswordDialog, Icon, RouterLink, UserDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-page.html',
   styles: `
@@ -46,6 +51,7 @@ import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText,
     .is-off .plate__class .rl i.on { background: var(--c-steel); color: var(--c-raised); }
     .is-off .plate__title h1 { color: var(--c-steel); }
     .plate__foot .actions { margin-left: auto; }
+    .btn--locked[aria-disabled='true'] { cursor: not-allowed; opacity: 0.6; }
     .selfnote { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--c-steel); }
     .notice__who { font: 700 var(--fs-xl)/1 var(--f-label); }
     @media (max-width: 700px) { .plate__grid { grid-template-columns: minmax(0, 1fr); } }
@@ -63,8 +69,30 @@ export class UserPage {
   private readonly title = inject(Title);
   protected readonly organization = inject(OrganizationService);
 
+  private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   /** The account's user name, from the address. */
   readonly userName = input.required<string>();
+  /** `?edit=email`: open Edit at the email (the users list's "Add …’s email"). */
+  readonly edit = input<string>();
+
+  /** The dialog open over the page, if any. */
+  protected readonly open = signal<{ readonly kind: 'edit'; readonly focus: 'name' | 'email' } | { readonly kind: AccountDialogKind | 'password' } | null>(null);
+  /** `?edit=email` was followed (once: the address is tidied straight after). */
+  private editOpened = false;
+
+  protected readonly editFocus = computed(() => {
+    const open = this.open();
+    return open?.kind === 'edit' && 'focus' in open ? open.focus : 'name';
+  });
+
+  protected readonly dialogKind = computed(() => {
+    const kind = this.open()?.kind;
+    return kind === 'reset' || kind === 'deactivate' || kind === 'reactivate' ? kind : null;
+  });
 
   protected readonly detail = httpResource<UserDetail>(() => `${apiBase}/users/by-name/${encodeURIComponent(this.userName())}`);
   protected readonly account = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
@@ -124,10 +152,48 @@ export class UserPage {
 
   constructor() {
     effect(() => {
+      if (this.edit() === 'email' && this.account() && !this.editOpened) {
+        this.editOpened = true;
+        untracked(() => {
+          this.open.set({ kind: 'edit', focus: 'email' });
+          void this.router.navigate([], { queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        });
+      }
+    });
+    effect(() => {
       const name = this.account()?.user.displayName;
       if (name) {
         this.title.setTitle(`${name} · Users · VITALS`);
       }
     });
+  }
+
+  /** The account changed: read it, and its activity, again. */
+  protected changed(): void {
+    this.detail.reload();
+    this.activity.reload();
+  }
+
+  protected passwordClosed(): void {
+    this.dialogClosed();
+    this.changed();
+  }
+
+  /** A dialog closed. When the button that opened it went with the change (Deactivate, Add …’s email), the heading takes the focus. */
+  protected dialogClosed(): void {
+    this.open.set(null);
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (!active || active === document.body || !active.isConnected) {
+          this.host.nativeElement.querySelector<HTMLElement>('#page-title')?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected selfDeactivate(): void {
+    this.toasts.show('You can’t deactivate your own account. Another Administrator can.');
   }
 }

@@ -21,6 +21,7 @@
         <strong>{{ v.first }} can’t sign in.@if (v.since) { Deactivated on {{ v.since }}{{ v.user.deactivated?.byId === auth.user()?.id ? ' by you' : ' by ' + v.user.deactivated?.byName }}.}</strong>
         <p>Nothing was deleted: records, knowledge entries and history still show {{ v.first }}’s name. Reactivate the account if {{ v.first }} comes back.</p>
       </div>
+      <div class="arch__act"><button class="btn" type="button" (click)="open.set({ kind: 'reactivate' })"><app-icon name="retry" />Reactivate</button></div>
     </div>
   } @else if (!v.user.email) {
     <div class="notice notice--warn">
@@ -34,6 +35,7 @@
           }
         </p>
       </div>
+      <div class="notice__act"><button class="btn btn--sm" type="button" (click)="open.set({ kind: 'edit', focus: 'email' })"><app-admin-icon name="at" size="xs" />Add {{ v.first }}’s email</button></div>
     </div>
   }
   @if (you()) {
@@ -117,11 +119,37 @@
       </div>
     </div>
     <div class="plate__foot">
-      <span class="meta">Changes to this account go in the audit log.</span>
+      @if (you()) {
+        <p class="selfnote" id="self-why"><app-icon name="lock" size="xs" /><span>You can’t deactivate your own account.</span></p>
+      } @else {
+        <span class="meta">Changes to this account go in the audit log.</span>
+      }
+      <div class="actions">
+        <button class="btn" type="button" (click)="open.set({ kind: 'edit', focus: 'name' })"><app-icon name="edit" />Edit</button>
+        @if (you()) {
+          <button class="btn" type="button" (click)="open.set({ kind: 'password' })"><app-icon name="key" />Change your password</button>
+          <button class="btn btn--locked" type="button" aria-disabled="true" aria-describedby="self-why" (click)="selfDeactivate()"><app-admin-icon name="userx" />Deactivate</button>
+        } @else if (!v.user.isActive) {
+          <button class="btn" type="button" (click)="open.set({ kind: 'reactivate' })"><app-icon name="retry" />Reactivate</button>
+        } @else {
+          <button class="btn" type="button" (click)="open.set({ kind: 'reset' })"><app-icon name="key" />Reset password</button>
+          <button class="btn" type="button" (click)="open.set({ kind: 'deactivate' })"><app-admin-icon name="userx" />Deactivate</button>
+        }
+      </div>
     </div>
   </article>
 
   <app-account-activity [items]="activity.hasValue() ? activity.value() : undefined" [failure]="activityFailure()" [name]="v.user.displayName" [you]="you()" />
+
+  @if (open(); as open) {
+    @if (open.kind === 'edit') {
+      <app-user-dialog [user]="v.user" [self]="you()" [focus]="editFocus()" [suggestion]="suggested()" (saved)="changed()" (closed)="dialogClosed()" />
+    } @else if (open.kind === 'password') {
+      <app-change-password-dialog (closed)="passwordClosed()" />
+    } @else if (dialogKind(); as kind) {
+      <app-account-dialogs [kind]="kind" [account]="account()!" (changed)="changed()" (closed)="dialogClosed()" />
+    }
+  }
 } @else {
   <p class="note">Loading the account…</p>
 }

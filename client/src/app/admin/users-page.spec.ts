@@ -8,7 +8,7 @@ import { AuthService } from '../auth/auth.service';
 import { PreferencesService } from '../preferences/preferences.service';
 import { CLOCK } from '../shared/dates';
 import { ToastService } from '../shared/toast.service';
-import { words } from '../testing';
+import { supportDialogs, words } from '../testing';
 import { ACCOUNTS, MARCUS, NOW, account, userList } from './testing';
 import { UsersPage } from './users-page';
 
@@ -21,6 +21,7 @@ describe('UsersPage', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
+    supportDialogs();
     setPageSize.mockClear();
     show.mockClear();
     TestBed.configureTestingModule({
@@ -203,5 +204,36 @@ describe('UsersPage', () => {
     page.querySelector<HTMLButtonElement>('.regmsg button')!.click();
     await answer(fixture);
     expect(rows(page)).toHaveLength(6);
+  });
+
+  it('opens New user, and lists the new account once it’s made', async () => {
+    const { fixture, page } = await render();
+
+    page.querySelector<HTMLButtonElement>('.page-head .btn--primary')!.click();
+    await fixture.whenStable();
+    expect(words(page.querySelector('app-user-dialog h2'))).toBe('New user');
+    expect(document.activeElement).toBe(page.querySelector('#u-name'));
+
+    const name = page.querySelector<HTMLInputElement>('#u-name')!;
+    name.value = 'Grace Liu';
+    name.dispatchEvent(new Event('input'));
+    page.querySelector('app-user-dialog form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/v1/users' }).flush({ ...ACCOUNTS[2]!, password: 'Tidal-ferry-cobalt-47' });
+    await settle();
+    listRequest().flush(userList([...ACCOUNTS]));
+    http.expectOne((r) => r.params.get('email') === 'without').flush(userList([ACCOUNTS[4]!], { total: 1 }));
+    await settle();
+    await fixture.whenStable();
+
+    expect(words(page.querySelector('app-user-dialog h2'))).toBe('Account created');
+    page.querySelector<HTMLButtonElement>('app-user-dialog .modal__foot .btn--primary')!.click();
+    await fixture.whenStable();
+    expect(page.querySelector('app-user-dialog')).toBeNull();
+  });
+
+  it('offers New user when nothing matches', async () => {
+    const { page } = await render(userList([], { total: 0 }));
+
+    expect(words(page.querySelector('.regmsg .actions'))).toBe('Clear filters New user');
   });
 });

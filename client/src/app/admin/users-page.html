@@ -5,6 +5,7 @@
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Users</h1>
       <p class="page-sub">Everyone who can sign in to VITALS, and what each person can do.</p>
     </div>
+    <div class="actions"><button class="btn btn--primary" type="button" (click)="creating.set(true)"><app-admin-icon name="userplus" />New user</button></div>
   </div>
 
   @if (withoutEmailCount() > 0) {
@@ -115,7 +116,7 @@
         <div class="regmsg__body">
           <h3>No accounts match</h3>
           <p>The text box looks at names, user names and email addresses. Vendor contacts on records aren’t accounts, so they aren’t in this list.</p>
-          <div class="actions"><button class="btn" type="button" (click)="clearFilters(q)">Clear filters</button></div>
+          <div class="actions"><button class="btn" type="button" (click)="clearFilters(q)">Clear filters</button><button class="btn btn--quiet" type="button" (click)="creating.set(true)"><app-admin-icon name="userplus" />New user</button></div>
         </div>
       </div>
     } @else {
@@ -184,3 +185,6 @@
     }
   </section>
 </section>
+@if (creating()) {
+  <app-user-dialog (saved)="added()" (closed)="creating.set(false)" />
+}

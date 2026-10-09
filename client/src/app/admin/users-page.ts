@@ -12,6 +12,7 @@ import { loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
 import { AdminIcon } from './admin-icon';
 import { type Role, ROLES, count, ladder } from './admin-words';
+import { UserDialog } from './user-dialog';
 import { firstName, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
 
 /** The page sizes the register offers (the sample's Show). */
@@ -41,7 +42,7 @@ interface Row {
  */
 @Component({
   selector: 'app-users-page',
-  imports: [AdminIcon, Icon, Pager, RouterLink],
+  imports: [AdminIcon, Icon, Pager, RouterLink, UserDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-page.html',
   styles: `
@@ -109,6 +110,8 @@ export class UsersPage {
   protected readonly status = signal<Status>('');
   protected readonly email = signal<EmailFilter>('');
   protected readonly filtersOpen = signal(false);
+  /** The New user dialog is open. */
+  protected readonly creating = signal(false);
   protected readonly pageSize = linkedSignal(() => this.preferences.pageSize('users', 10));
 
   private readonly settledQuery = debounced(this.query, FILTER_DELAY_MS);
@@ -197,6 +200,12 @@ export class UsersPage {
         }
       }
     });
+  }
+
+  /** A new account: the register (and its counts) as they are now. */
+  protected added(): void {
+    this.list.reload();
+    this.withoutEmail.reload();
   }
 
   protected roleCount(role: Role): number | undefined {

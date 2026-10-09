@@ -3,12 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import type { MeResponse, UserDetail } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { CLOCK } from '../shared/dates';
 import { OrganizationService } from '../shared/organization.service';
-import { words } from '../testing';
+import { ToastService } from '../shared/toast.service';
+import { supportDialogs, words } from '../testing';
 import { ACCOUNTS, MARCUS, NOW, account, danaActivity, danaDetail } from './testing';
 import { UserPage } from './user-page';
 
@@ -17,6 +18,7 @@ describe('UserPage', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
+    supportDialogs();
     user.set(MARCUS);
     TestBed.configureTestingModule({
       providers: [
@@ -39,9 +41,10 @@ describe('UserPage', () => {
   }
 
   /** Opens an account's page and answers its requests: the account, then its activity and whatever else it asks. */
-  async function open(userName: string, detail: UserDetail | null, more: Record<string, object> = {}) {
+  async function open(userName: string, detail: UserDetail | null, more: Record<string, object> = {}, edit?: string) {
     const fixture = TestBed.createComponent(UserPage);
     fixture.componentRef.setInput('userName', userName);
+    fixture.componentRef.setInput('edit', edit);
     TestBed.tick();
     const request = http.expectOne(`/api/v1/users/by-name/${userName}`);
     if (detail) {
@@ -124,7 +127,7 @@ describe('UserPage', () => {
     const alan = { ...danaDetail(), user: ACCOUNTS[0]!, records: [] };
     const { page } = await open('apierce', alan, { activity: [] });
 
-    expect(words(page.querySelector('.arch'))).toBe('Deactivated Alan can’t sign in. Deactivated on Aug 14, 2026 by you. Nothing was deleted: records, knowledge entries and history still show Alan’s name. Reactivate the account if Alan comes back.');
+    expect(words(page.querySelector('.arch'))).toBe('Deactivated Alan can’t sign in. Deactivated on Aug 14, 2026 by you. Nothing was deleted: records, knowledge entries and history still show Alan’s name. Reactivate the account if Alan comes back. Reactivate');
     expect(page.querySelector('.plate')!.classList).toContain('is-off');
     expect(cells(page)[1]).toBe('Status Deactivated Since Aug 14, 2026');
   });
@@ -149,5 +152,85 @@ describe('UserPage', () => {
 
     expect(cells(page)[2]).toBe('Last sign-in Never');
     expect(cells(page)[3]).toBe('Records with this email None');
+  });
+
+  const actions = (page: HTMLElement) => [...page.querySelectorAll('.plate__foot .actions .btn')].map((button) => words(button));
+  const click = (page: HTMLElement, text: string) => [...page.querySelectorAll<HTMLButtonElement>('button')].find((button) => words(button) === text)!.click();
+
+  it('offers Edit, Reset password and Deactivate on someone else’s account, each in its dialog', async () => {
+    const { fixture, page } = await open('dwhitfield', danaDetail());
+
+    expect(words(page.querySelector('.plate__foot .meta'))).toBe('Changes to this account go in the audit log.');
+    expect(actions(page)).toEqual(['Edit', 'Reset password', 'Deactivate']);
+    click(page, 'Edit');
+    await fixture.whenStable();
+    expect(words(page.querySelector('app-user-dialog h2'))).toBe('Edit Dana Whitfield');
+
+    page.querySelector<HTMLButtonElement>('app-user-dialog .modal__foot .btn')!.click();
+    await fixture.whenStable();
+    expect(page.querySelector('app-user-dialog')).toBeNull();
+    click(page, 'Reset password');
+    await fixture.whenStable();
+    expect(words(page.querySelector('app-account-dialogs h2'))).toBe('Reset Dana’s password?');
+  });
+
+  it('reads the account and its activity again after a change', async () => {
+    const { fixture, page } = await open('dwhitfield', danaDetail());
+
+    click(page, 'Deactivate');
+    await fixture.whenStable();
+    page.querySelector<HTMLButtonElement>('app-account-dialogs [data-go]')!.click();
+    http.expectOne({ method: 'GET', url: '/api/v1/users/by-name/dwhitfield' }).flush(danaDetail());
+    await settle();
+    http.expectOne({ method: 'PUT', url: '/api/v1/users/u-dana' }).flush({ ...danaDetail().user, isActive: false });
+    await settle();
+
+    http.expectOne('/api/v1/users/by-name/dwhitfield').flush(danaDetail({ user: { ...danaDetail().user, isActive: false, deactivated: { at: NOW.toISOString(), byId: 'u-marcus', byName: 'Marcus Lee' } } }));
+    http.expectOne((r) => r.url === '/api/v1/users/u-dana/activity').flush(danaActivity());
+    await fixture.whenStable();
+    expect(page.querySelector('app-account-dialogs')).toBeNull();
+    expect(actions(page)).toEqual(['Edit', 'Reactivate']);
+    expect(words(page.querySelector('.arch__act'))).toBe('Reactivate');
+    // Deactivate went with the change, so the heading has the focus.
+    await settle();
+    expect(document.activeElement).toBe(page.querySelector('#page-title'));
+  });
+
+  it('offers Change your password and a locked Deactivate on your own account', async () => {
+    const mine = { ...danaDetail(), user: ACCOUNTS[3]!, records: [] };
+    const { fixture, page } = await open('mlee', mine, { '/api/v1/administrators': [], activity: [] });
+    const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+    expect(words(page.querySelector('.selfnote'))).toBe('You can’t deactivate your own account.');
+    expect(actions(page)).toEqual(['Edit', 'Change your password', 'Deactivate']);
+    const locked = page.querySelector('.btn--locked')!;
+    expect(locked.getAttribute('aria-disabled')).toBe('true');
+    expect(locked.getAttribute('aria-describedby')).toBe('self-why');
+    click(page, 'Deactivate');
+    expect(show).toHaveBeenCalledWith('You can’t deactivate your own account. Another Administrator can.');
+    expect(page.querySelector('app-account-dialogs')).toBeNull();
+
+    click(page, 'Change your password');
+    await fixture.whenStable();
+    expect(words(page.querySelector('app-change-password-dialog h2'))).toBe('Change your password');
+  });
+
+  it('adds a missing email from the notice, at the address the records give', async () => {
+    const rob = { ...danaDetail(), user: ACCOUNTS[4]!, records: [] };
+    const { fixture, page } = await open('rtanaka', rob, { '/api/v1/users/u-rob/suggested-email': { email: 'rob.tanaka@riverton.example', records: [{ id: 'r-1', kind: 'system', name: 'Fleetwise Maintenance', systemName: 'Fleetwise Maintenance', role: 'owner' }] }, activity: [] });
+
+    click(page, 'Add Rob’s email');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(page.querySelector('app-user-dialog #u-email'));
+    expect(words(page.querySelector('app-user-dialog .fieldnote'))).toBe('Fleetwise Maintenance lists rob.tanaka@riverton.example for its owner, Rob Tanaka. Use this address');
+  });
+
+  it('opens Edit at the email from ?edit=email, then tidies the address', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const rob = { ...danaDetail(), user: ACCOUNTS[4]!, records: [] };
+    const { page } = await open('rtanaka', rob, { '/api/v1/users/u-rob/suggested-email': { email: null, records: [] }, activity: [] }, 'email');
+
+    expect(document.activeElement).toBe(page.querySelector('app-user-dialog #u-email'));
+    expect(navigate).toHaveBeenCalledWith([], { queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
   });
 });
