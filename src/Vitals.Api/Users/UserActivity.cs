@@ -88,9 +88,11 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
         // Most saves write a few events: twenty for each change asked for fills the page. A save cut short by the limit
         // (the last one read, when the limit was reached) is left out rather than shown in part.
         var limit = take * 20;
+        // Changes only (sub-project 7, choice 13): the account's sign-ins and sign-outs are in the audit log.
         var events = await db.AuditEvents
             .AsNoTracking()
             .Where(e => e.UserId == userId)
+            .Where(AuditActions.IsChange)
             .OrderByDescending(e => e.At)
             .ThenByDescending(e => e.Id)
             .Take(limit)

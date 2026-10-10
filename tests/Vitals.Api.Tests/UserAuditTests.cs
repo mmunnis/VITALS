@@ -66,25 +66,25 @@ public class UserAuditTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
     }
 
     [Fact]
-    public async Task A_lockout_is_recorded_but_failed_sign_ins_and_sign_outs_are_not()
+    public async Task Sign_ins_sign_outs_failed_sign_ins_and_the_lockout_are_sign_in_activity_not_updates()
     {
         var admin = await ApiSession.AdminAsync(factory);
         var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("lock"), "Reader");
         var signedIn = await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
         Assert.Equal(HttpStatusCode.NoContent, (await signedIn.Client.PostAsync("/api/v1/auth/logout", content: null)).StatusCode);
         var stranger = await ApiSession.StartAsync(factory);
-        for (var attempt = 1; attempt < 5; attempt++)
+        for (var attempt = 1; attempt <= 5; attempt++)
         {
             await stranger.LoginAsync(user.UserName!, "Wrong-Password-1");
         }
 
-        Assert.Empty(await EventsAsync(admin, $"entityType=User&entityId={user.Id}&action=update"));
-        await stranger.LoginAsync(user.UserName!, "Wrong-Password-1");
-
-        var locked = Assert.Single(await EventsAsync(admin, $"entityType=User&entityId={user.Id}&action=update"))!;
-        Assert.NotNull(locked["changes"]!["lockoutEnd"]!["new"]);
-        Assert.Equal("System", locked["userName"]!.GetValue<string>());
-        Assert.Null(locked["userId"]);
+        var events = await EventsAsync(admin, $"entityType=User&entityId={user.Id}");
+        Assert.Equal(
+            ["lockout", "wrongPassword", "wrongPassword", "wrongPassword", "wrongPassword", "signOut", "signIn", "create"],
+            events.Select(e => e!["action"]!.GetValue<string>()));
+        Assert.All(events.SkipLast(1), e => Assert.Equal((user.Id, user.DisplayName), (e!["userId"]!.GetValue<Guid>(), e["userName"]!.GetValue<string>())));
+        Assert.Equal(4, events[1]!["changes"]!["failures"]!.GetValue<int>());
+        Assert.NotNull(events[0]!["changes"]!["until"]);
     }
 
     private static async Task<List<JsonNode?>> EventsAsync(ApiSession admin, string query) =>

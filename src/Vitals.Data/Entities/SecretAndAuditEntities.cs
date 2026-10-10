@@ -58,11 +58,26 @@ public enum AuditAction
     /// <summary>An Administrator unlinked an account from its Microsoft identity (the SSO spec, 3.3).</summary>
     Unlink,
 
-    /// <summary>An Administrator signed in with a password while sign-in is SSO only (break-glass, the SSO spec, 3.1).</summary>
+    /// <summary>
+    /// Someone signed in, with Microsoft or a password (the audit history spec, 3.3). Before sub-project 7 only an
+    /// Administrator's password sign-in while sign-in is SSO only (break-glass) was logged; it still says so.
+    /// </summary>
     SignIn,
 
     /// <summary>A Microsoft sign-in was refused: why, and the Microsoft account it named (the SSO spec, 3.1).</summary>
     SignInRefused,
+
+    /// <summary>Someone chose Sign out (the audit history spec, 3.3); sessions that time out aren't logged.</summary>
+    SignOut,
+
+    /// <summary>A password sign-in with a wrong password, or a user name no account has (only its first two characters and its length).</summary>
+    WrongPassword,
+
+    /// <summary>A wrong password locked the account out, or someone tried while it was locked out.</summary>
+    Lockout,
+
+    /// <summary>The daily clean-up removed sign-in activity older than the period Settings keeps it for (the audit history spec, 3.4).</summary>
+    Prune,
 }
 
 /// <summary>

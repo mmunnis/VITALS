@@ -157,8 +157,8 @@ public sealed class AdminOverview(
     {
         var recent = await db.AuditEvents
             .AsNoTracking()
-            .Where(e => (e.EntityType == AuditEntityTypes.User || e.EntityType == AuditEntityTypes.UserRole) && e.UserId != null
-                && e.Action != AuditAction.Link && e.Action != AuditAction.SignIn)
+            .Where(e => (e.EntityType == AuditEntityTypes.User || e.EntityType == AuditEntityTypes.UserRole) && e.UserId != null && e.Action != AuditAction.Link)
+            .Where(AuditActions.IsChange)
             .OrderByDescending(e => e.At)
             .ThenBy(e => e.Id)
             .Take(20)

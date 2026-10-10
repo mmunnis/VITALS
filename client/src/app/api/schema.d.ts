@@ -308,7 +308,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie. While sign-in is SSO only, only an active Administrator with a password can (every such sign-in is audited), and every refusal is the same 403. */
+        /** Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie. While sign-in is SSO only, only an active Administrator with a password can, and every refusal is the same 403. Every attempt is sign-in activity in the audit log (a user name nobody has only by its first two characters and its length). */
         post: operations["Login"];
         delete?: never;
         options?: never;
@@ -1428,7 +1428,7 @@ export interface components {
             available: boolean;
         };
         /** @enum {string} */
-        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused";
+        AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune";
         AuditEventResponse: {
             /** Format: uuid */
             id: string;
@@ -3426,7 +3426,7 @@ export interface operations {
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
-                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused";
+                action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune";
                 from?: string;
                 to?: string;
             };

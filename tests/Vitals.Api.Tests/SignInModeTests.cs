@@ -95,8 +95,10 @@ public sealed class SignInModeTests(VitalsApiFactory factory) : IClassFixture<Vi
         Assert.Equal(HttpStatusCode.OK, breakGlass.StatusCode);
         Assert.Equal(AuthEndpoints.PasswordRefusedTitle, await RefusedAsync(deactivated));
         await using var check = host.Services.CreateAsyncScope();
-        var signIn = await check.ServiceProvider.GetRequiredService<VitalsDbContext>().AuditEvents.AsNoTracking().SingleAsync(e => e.Action == AuditAction.SignIn);
+        var signIn = await check.ServiceProvider.GetRequiredService<VitalsDbContext>().AuditEvents.AsNoTracking().SingleAsync(e => e.Action == AuditAction.SignIn && e.Changes.Contains("sso"));
         Assert.Equal((AuditEntityTypes.User, "Administrator", """{"with":"password","mode":"sso"}"""), (signIn.EntityType, signIn.UserName, signIn.Changes));
+        var refused = await check.ServiceProvider.GetRequiredService<VitalsDbContext>().AuditEvents.AsNoTracking().SingleAsync(e => e.Action == AuditAction.SignInRefused && e.EntityId == other.Id.ToString());
+        Assert.Equal("""{"with":"password","reason":"deactivated"}""", refused.Changes);
     }
 
     [Fact]

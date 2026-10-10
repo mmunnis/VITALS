@@ -75,6 +75,7 @@ public static class AuthSetup
         services.AddSingleton<IConfigureOptions<OpenIdConnectOptions>, EntraOpenIdOptions>();
         services.AddScoped<EntraEvents>();
         services.AddScoped<MicrosoftSignIn>();
+        services.AddSingleton<SignInLog>();
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = AuthCookieName;

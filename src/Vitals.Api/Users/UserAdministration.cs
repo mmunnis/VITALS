@@ -226,13 +226,14 @@ public sealed class UserAdministration(
         return OperationResult<UserSummary>.Ok(await SummaryAsync(user, await users.GetRolesAsync(user), cancellationToken));
     }
 
-    /// <summary>The account's linking, unlinking and refused Microsoft sign-ins that named it, newest first, from the audit log.</summary>
+    /// <summary>The account's linking, unlinking and refused Microsoft sign-ins that named it (not its password sign-ins), newest first, from the audit log.</summary>
     private async Task<IReadOnlyList<MicrosoftLinkEventResponse>> LinkHistoryAsync(Guid id, CancellationToken cancellationToken)
     {
         var key = id.ToString();
         var events = await db.AuditEvents.AsNoTracking()
             .Where(e => e.EntityType == AuditEntityTypes.User && e.EntityId == key
-                && (e.Action == AuditAction.Link || e.Action == AuditAction.Unlink || e.Action == AuditAction.SignInRefused))
+                && (e.Action == AuditAction.Link || e.Action == AuditAction.Unlink || e.Action == AuditAction.SignInRefused)
+                && !e.Changes.Contains("\"with\":\"password\""))
             .OrderByDescending(e => e.At)
             .ThenByDescending(e => e.Id)
             .Take(MaxLinkHistory)
@@ -248,7 +249,10 @@ public sealed class UserAdministration(
                     _ => MicrosoftLinkEventKind.Refused,
                 };
                 MicrosoftRefusal? reason = Enum.TryParse<MicrosoftRefusal>(Read("reason"), ignoreCase: true, out var parsed) ? parsed : null;
-                return new MicrosoftLinkEventResponse(e.At, kind, e.UserId, e.UserName, Read("email"), Read("objectId"), kind == MicrosoftLinkEventKind.Refused ? reason : null, Read("linkedObjectId"));
+                // A refusal is recorded as the account it named (sub-project 7), but nobody refused it: Microsoft sign-in did.
+                return kind == MicrosoftLinkEventKind.Refused
+                    ? new MicrosoftLinkEventResponse(e.At, kind, null, MicrosoftSignIn.RefusalActor, Read("email"), Read("objectId"), reason, Read("linkedObjectId"))
+                    : new MicrosoftLinkEventResponse(e.At, kind, e.UserId, e.UserName, Read("email"), Read("objectId"), null, Read("linkedObjectId"));
             })
             .ToList();
     }
