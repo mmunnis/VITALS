@@ -9,6 +9,7 @@ import { loadFailure } from '../shared/problems';
 import { AdminNogo } from './admin-nogo';
 import { changeLine, count, dayWords, highestRole, listed, nextRunWords, timeOf } from './admin-words';
 import { type Fact, OverviewRow, type Row } from './overview-row';
+import { MODE_NAMES, momentWords } from './sign-in-words';
 
 interface Group {
   readonly key: string;
@@ -34,7 +35,7 @@ interface Group {
           <p class="eyebrow">{{ organization.name() ?? 'VITALS' }} @if (isAdmin()) {<span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span>}</p>
           <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Administration</h1>
           @if (isAdmin()) {
-            <p class="page-sub">Accounts, the lists and templates records are built from, the organization’s own settings, and the daily reminders. Each page saves on its own, and every change goes in the audit log.</p>
+            <p class="page-sub">Accounts and how people sign in, the lists and templates records are built from, the organization’s own settings, and the daily reminders. Each page saves on its own, and every change goes in the audit log.</p>
           }
         </div>
       </div>
@@ -44,7 +45,7 @@ interface Group {
           <div class="reg__strip" aria-hidden="true">
             <span>VITALS · Administration</span>
             <span>{{ administratorsLine() }}</span>
-            <span>7 pages</span>
+            <span>8 pages</span>
           </div>
           <h2 class="sr-only" id="dir-title">Administration pages</h2>
           @if (failure(); as failure) {
@@ -112,14 +113,38 @@ export class AdminOverviewPage {
             : []),
         ]
       : [];
+    const signIn: Fact[] = o
+      ? [
+          { label: 'Mode', value: MODE_NAMES[o.signIn.mode], kind: 'txt', tone: o.signIn.mode === 'local' ? undefined : 'on' },
+          { label: 'Linked to Microsoft', value: String(o.signIn.linked), small: `of ${o.signIn.active}` },
+          ...(o.signIn.lastMicrosoftSignIn ? [{ label: 'Last Microsoft sign-in', value: momentWords(o.signIn.lastMicrosoftSignIn.at, now).replace(',', ''), kind: 'txt' as const }] : []),
+        ]
+      : [];
     const run = o?.reminders.status.lastRun;
     const waiting = o?.reminders.status.waiting ?? 0;
     return [
       {
         key: 'people',
         title: 'People',
-        purpose: 'Who can sign in, and what each person can do',
-        rows: [{ title: 'Users', link: '/admin/users', icon: { admin: 'users' }, purpose: 'Create accounts, set each person’s role, reset passwords, and deactivate people who leave.', changed: line(o?.users.lastChange ?? null), facts: users }],
+        purpose: 'Who can sign in, how they sign in, and what each person can do',
+        rows: [
+          {
+            title: 'Users',
+            link: '/admin/users',
+            icon: { admin: 'users' },
+            purpose: 'Create accounts, set each person’s role, reset passwords, see who is linked to Microsoft, and deactivate people who leave.',
+            changed: line(o?.users.lastChange ?? null),
+            facts: users,
+          },
+          {
+            title: 'Sign-in',
+            link: '/admin/sign-in',
+            icon: { admin: 'door' },
+            purpose: 'Whether people sign in with a VITALS password, their Microsoft account, or both; the Entra app VITALS uses; and which groups may sign in.',
+            changed: line(o?.signIn.lastChange ?? null),
+            facts: signIn,
+          },
+        ],
       },
       {
         key: 'records',

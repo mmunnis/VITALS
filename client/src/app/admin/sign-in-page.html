@@ -1,0 +1,216 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Sign-in</h1>
+      <p class="page-sub">How people sign in to VITALS: with a VITALS password, with their {{ saved()?.tenantName ?? 'work' }} Microsoft account, or both. Microsoft only proves who someone is. What they can do still comes from their VITALS account.</p>
+    </div>
+    <div class="actions"><a class="btn" routerLink="/admin/users"><app-admin-icon name="users" />Users</a></div>
+  </div>
+
+  <div class="notices">
+    @if (loadError(); as error) {
+      <section class="notice notice--sm notice--err" aria-labelledby="sn-read">
+        <div class="notice__k"><app-icon name="alert" /><span class="notice__small">Not read</span></div>
+        <div class="notice__txt">
+          <h2 id="sn-read" tabindex="-1">The sign-in settings couldn’t be read.</h2>
+          <p>{{ error }}</p>
+        </div>
+        <div class="notice__act"><button class="btn btn--sm" type="button" (click)="load()"><app-icon name="retry" size="xs" />Try again</button></div>
+      </section>
+    }
+    @if (saveError(); as error) {
+      <section class="notice notice--sm notice--err" aria-labelledby="sn-unsaved">
+        <div class="notice__k"><app-icon name="alert" /><span class="notice__small">Not saved</span></div>
+        <div class="notice__txt">
+          <h2 id="sn-unsaved" tabindex="-1">The sign-in settings weren’t saved.</h2>
+          <p>{{ error }}</p>
+        </div>
+        @if (stale()) {
+          <div class="notice__act"><button class="btn btn--sm" type="button" (click)="load()"><app-icon name="retry" size="xs" />Load the saved settings</button></div>
+        }
+      </section>
+    }
+    @if (configuredCount() > 0) {
+      <section class="notice notice--new" aria-labelledby="sn-config">
+        <div class="notice__k"><span class="notice__slot" aria-hidden="true"><app-icon name="lock" size="md" /></span><span class="notice__small">Config</span></div>
+        <div class="notice__txt">
+          @if (allConfigured()) {
+            <h2 id="sn-config">Sign-in comes from the server’s configuration</h2>
+            <p>Values under <code>Auth</code> in appsettings.json or environment variables win over this page, so everything here is read-only. Change them where the server is configured, then restart VITALS. You can still test the connection.</p>
+          } @else {
+            <h2 id="sn-config">Some sign-in settings come from the server’s configuration</h2>
+            <p>Values under <code>Auth</code> in appsettings.json or environment variables win over this page, so the {{ configuredCount() === 1 ? 'one' : configuredCount() }} marked below {{ configuredCount() === 1 ? 'is' : 'are' }} read-only here. Change them where the server is configured, then restart VITALS. The rest you can still change and save.</p>
+          }
+          @for (problem of saved()?.configurationProblems ?? []; track problem) {
+            <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ problem }}</span></p>
+          }
+        </div>
+      </section>
+    } @else if (saved()?.configurationProblems?.length) {
+      <section class="notice notice--warn" aria-labelledby="sn-problems">
+        <div class="notice__k"><app-icon name="alert" /><span class="notice__small">Check</span></div>
+        <div class="notice__txt">
+          <h2 id="sn-problems">Something in the sign-in settings needs a look</h2>
+          @for (problem of saved()?.configurationProblems ?? []; track problem) {
+            <p>{{ problem }}</p>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (form(); as f) {
+    <div class="spage">
+      <form class="sform" novalidate (submit)="save($event)">
+        <section class="fset" aria-labelledby="s1">
+          <div class="fset__head"><span class="rsec__no">01</span><h2 class="rsec__title" id="s1">Sign-in mode</h2></div>
+          <div class="fset__body">
+            <fieldset class="field" [class.is-cfg]="locked('mode')" aria-describedby="mode-help">
+              <legend class="flabel">How people sign in@if (locked('mode')) { <span class="cfg"><app-icon name="lock" size="xs" />Config<span class="sr-only">, set in the server’s configuration</span></span> }</legend>
+              <app-sign-in-modes [mode]="f.mode" [saved]="saved()!.mode" [locked]="locked('mode')" [ready]="ready()" (modeChange)="set('mode', $event)" />
+              @if (locked('mode')) {
+                <span class="cfgkey">Auth:Mode</span>
+              }
+              <p class="help" id="mode-help">Each picture is the sign-in page in that mode. A change takes effect when you save: no restart, and nobody is signed out.</p>
+              @if (errors()['mode']; as message) {
+                <p class="ferror"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+            </fieldset>
+            @if (!locked('mode')) {
+              <app-sign-in-effect [mode]="f.mode" [saved]="saved()!.mode" [accounts]="saved()!.status.accounts" (signInWithMicrosoft)="signInWithMicrosoft()" />
+            }
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s2">
+          <div class="fset__head">
+            <span class="rsec__no">02</span><h2 class="rsec__title" id="s2">Microsoft Entra ID</h2>
+            <span class="fset__desc">The app registration VITALS signs in through. Copy these from its Overview page in the Microsoft Entra admin center.</span>
+          </div>
+          <div class="fset__body">
+            <div class="fgrid">
+              <div class="field span-2" [class.is-cfg]="locked('tenantId')">
+                <label class="flabel" for="tenant">Tenant ID <span class="req" aria-hidden="true">*</span>@if (locked('tenantId')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input mono input--guid" id="tenant" spellcheck="false" autocomplete="off" maxlength="36" [value]="f.tenantId" [readOnly]="locked('tenantId')" (input)="set('tenantId', value($event))" (change)="checkId('tenantId')" [attr.aria-invalid]="errors()['tenantId'] ? 'true' : null" aria-describedby="tenant-err tenant-help" />
+                @if (locked('tenantId')) {
+                  <span class="cfgkey">Auth:Entra:TenantId</span>
+                }
+                @if (errors()['tenantId']; as message) {
+                  <p class="ferror" id="tenant-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+                <p class="help" id="tenant-help">“Directory (tenant) ID”. Only accounts from this tenant can sign in.</p>
+              </div>
+              <div class="field span-2" [class.is-cfg]="locked('tenantName')">
+                <label class="flabel" for="tenant-name">Tenant name <small>Optional</small>@if (locked('tenantName')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input input--guid" id="tenant-name" autocomplete="off" maxlength="100" [value]="f.tenantName" [readOnly]="locked('tenantName')" (input)="set('tenantName', value($event))" [attr.aria-invalid]="errors()['tenantName'] ? 'true' : null" aria-describedby="tname-err tname-help" />
+                @if (errors()['tenantName']; as message) {
+                  <p class="ferror" id="tname-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+                <p class="help" id="tname-help">Microsoft doesn’t send its name, so VITALS shows the tenant ID beside the name you give it here, as on the sign-in page.</p>
+              </div>
+              <div class="field span-2" [class.is-cfg]="locked('clientId')">
+                <label class="flabel" for="client">Client ID <span class="req" aria-hidden="true">*</span>@if (locked('clientId')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</label>
+                <input class="input mono input--guid" id="client" spellcheck="false" autocomplete="off" maxlength="36" [value]="f.clientId" [readOnly]="locked('clientId')" (input)="set('clientId', value($event))" (change)="checkId('clientId')" [attr.aria-invalid]="errors()['clientId'] ? 'true' : null" aria-describedby="client-err client-help" />
+                @if (locked('clientId')) {
+                  <span class="cfgkey">Auth:Entra:ClientId</span>
+                }
+                @if (errors()['clientId']; as message) {
+                  <p class="ferror" id="client-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+                <p class="help" id="client-help">“Application (client) ID” of the VITALS app registration.</p>
+              </div>
+              <div class="field span-2" [class.is-cfg]="locked('clientSecret')">
+                <span class="flabel" id="secret-k">Client secret <span class="req" aria-hidden="true">*</span>@if (locked('clientSecret')) { <span class="cfg"><app-icon name="lock" size="xs" />Config</span> }</span>
+                <div class="pwset" role="group" aria-labelledby="secret-k">
+                  @if (locked('clientSecret') || (f.secret.kind === 'keep' && saved()?.clientSecret?.set)) {
+                    <span class="pw__state"><app-icon name="lock" size="xs" />Secret set</span>
+                    <span class="pw__when">{{ secretWhen() }}</span>
+                    @if (!locked('clientSecret')) {
+                      <button class="btn btn--sm" type="button" (click)="replaceSecret()">Replace</button>
+                    }
+                  } @else {
+                    <input class="input" id="secret-new" type="password" autocomplete="new-password" placeholder="Paste the secret’s value" aria-labelledby="secret-k" aria-describedby="secret-hint secret-err secret-help" [value]="f.secret.kind === 'replace' ? f.secret.value : ''" (input)="set('secret', { kind: 'replace', value: value($event) })" [attr.aria-invalid]="errors()['clientSecret'] ? 'true' : null" />
+                    @if (saved()?.clientSecret?.set) {
+                      <button class="btn btn--sm btn--quiet" type="button" (click)="keepSecret()">Keep the current secret</button>
+                    }
+                    <p class="help" id="secret-hint">Entra shows a new secret’s <b>Value</b> once, beside its Secret ID. Paste the Value.</p>
+                  }
+                </div>
+                @if (locked('clientSecret')) {
+                  <span class="cfgkey">Auth:Entra:ClientSecret</span>
+                }
+                @if (errors()['clientSecret']; as message) {
+                  <p class="ferror" id="secret-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+                }
+                <p class="help" id="secret-help">Stored encrypted. VITALS never shows it again, and the audit log records only that it changed. Microsoft secrets expire, at most two years after they’re made: put the date on the VITALS record for Microsoft Entra ID as a secret, so a reminder warns you first.</p>
+              </div>
+              <div class="field span-2">
+                <span class="flabel" id="redirect-k">Redirect URI <span class="viewonly"><app-icon name="lock" size="xs" />Set by VITALS</span></span>
+                @if (saved()?.redirectUri; as uri) {
+                  <span class="copyval"><input class="input mono" id="redirect" [value]="uri" readonly aria-labelledby="redirect-k" aria-describedby="redirect-help" /><button class="btn" type="button" (click)="copyRedirect(uri)"><app-icon name="copy" />Copy</button></span>
+                  <p class="help" id="redirect-help">Add this to the app registration under Authentication, as a <b>Web</b> redirect URI. It’s built from the public address in <a routerLink="/admin/settings">Settings</a>, so every server uses the same one.</p>
+                } @else {
+                  <p class="help" id="redirect-help">Set the public address in <a routerLink="/admin/settings">Settings</a> first: the redirect URI is built from it, so every server uses the same one.</p>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s3">
+          <div class="fset__head">
+            <span class="rsec__no">03</span><h2 class="rsec__title" id="s3">Allowed groups</h2>
+            <span class="fset__desc">Optional. Only members of these Entra groups can sign in with Microsoft. Groups can only narrow who gets in: roles still come from each VITALS account.</span>
+          </div>
+          <div class="fset__body">
+            <fieldset class="field" [class.is-cfg]="locked('allowedGroups')" aria-labelledby="s3" aria-describedby="groups-help">
+              @if (locked('allowedGroups')) {
+                <span class="cfgkey">Auth:Entra:AllowedGroups</span>
+              }
+              <app-allowed-groups [groups]="f.groups" [locked]="locked('allowedGroups')" (groupsChange)="set('groups', $event)" (checked)="checkGroup($event)" (removed)="groupRemoved($event)" />
+              <p class="help" id="groups-help">Use each group’s <b>Object ID</b> from Entra; the name is only for you. For VITALS to see groups, the app registration needs a groups claim (Token configuration › Add groups claim). If someone is in too many groups, Microsoft sends none and VITALS refuses them: choose “Groups assigned to the application” to avoid that.</p>
+            </fieldset>
+          </div>
+        </section>
+
+        <section class="fset" aria-labelledby="s4">
+          <div class="fset__head"><span class="rsec__no">04</span><h2 class="rsec__title" id="s4">Test</h2></div>
+          <div class="fset__body">
+            <app-sign-in-test [tenantId]="f.tenantId" [clientId]="f.clientId" [tenantName]="f.tenantName" />
+          </div>
+        </section>
+
+        @if (!allConfigured()) {
+          <div class="savebar">
+            <div class="savebar__status" role="status">
+              @if (dirty()) {
+                <span class="dirty">Unsaved changes</span><span class="muted">{{ changedNames() }}</span>
+                @if (lockedOut()) {
+                  <a class="errcount" href="#lock-t" (click)="jumpToLock($event)"><app-icon name="alert" size="xs" />SSO only can’t be saved yet</a>
+                }
+              } @else {
+                <span class="clean">No unsaved changes</span>
+              }
+            </div>
+            <div class="actions">
+              <button class="btn" type="button" [disabled]="!dirty() || saving()" (click)="discard()">Discard changes</button>
+              <button class="btn btn--primary" type="submit" [attr.aria-disabled]="saving() ? 'true' : null">
+                @if (saving()) {
+                  <span class="spin" aria-hidden="true"><i></i><i></i><i></i></span>Saving…
+                } @else {
+                  <app-icon name="check" />Save sign-in settings
+                }
+              </button>
+            </div>
+          </div>
+        }
+      </form>
+
+      <aside class="sside" aria-label="Sign-in status">
+        <app-sign-in-status [settings]="saved()!" />
+      </aside>
+    </div>
+  }
+  <app-leave-dialog name="the sign-in settings" [changes]="changes()" />
+</section>

@@ -1,4 +1,4 @@
-import type { AdminOverview, MeResponse, UserActivity, UserDetail, UserList, UserSummary } from '../api/types';
+import type { AdminOverview, MeResponse, SignInAccount, SignInSettings, UserActivity, UserDetail, UserList, UserSummary } from '../api/types';
 
 /** Saturday, October 3, 2026, at 14:32 where the tests run: the 6a samples' today. */
 export const NOW = new Date(2026, 9, 3, 14, 32);
@@ -25,7 +25,13 @@ export function overview(overrides: Partial<AdminOverview> = {}): AdminOverview 
       withoutEmail: [{ id: 'u-rob', userName: 'rtanaka', displayName: 'Rob Tanaka' }],
       lastChange: { at: at(10, 1, 9, 3), byId: 'u-marcus', byName: 'Marcus Lee', what: 'Grace Liu’s account was created' },
     },
-    signIn: { mode: 'local', active: 11, linked: 0, lastMicrosoftSignIn: null, lastChange: null },
+    signIn: {
+      mode: 'hybrid',
+      active: 11,
+      linked: 7,
+      lastMicrosoftSignIn: { at: at(10, 3, 8, 12), userId: 'u-marcus', displayName: 'Marcus Lee' },
+      lastChange: { at: at(9, 14, 9, 0), byId: 'u-marcus', byName: 'Marcus Lee', what: 'Sign-in mode set to Hybrid' },
+    },
     lookups: { lists: 4, values: 14, notOffered: 1, lastChange: { at: at(9, 28, 10, 14), byId: 'u-sam', byName: 'Sam Whitaker', what: 'System classes' } },
     templates: { templates: 7, recordsOnOlderVersion: 2, lastChange: { at: at(6, 12), byId: 'u-sam', byName: 'Sam Whitaker', what: 'Vended System v3' } },
     settings: {
@@ -108,6 +114,55 @@ export function danaDetail(overrides: Partial<UserDetail> = {}): UserDetail {
       { id: 'r-sso', kind: 'component', name: 'SAML sign-in connector', systemId: 'r-harbor', systemName: 'Harbor HR', roles: ['internal'] },
     ],
     microsoft: { mode: 'local', tenantName: null, lastSignInAt: null, history: [] },
+    ...overrides,
+  };
+}
+
+/** The active accounts of the SSO samples: 7 of 11 linked to Microsoft, Rob Tanaka with no email. */
+export const SIGN_IN_ACCOUNTS: SignInAccount[] = (
+  [
+    ['u-ana', 'aokafor', 'Ana Okafor', 'Editor', true],
+    ['u-dana', 'dwhitfield', 'Dana Whitfield', 'Editor', true],
+    ['u-grace', 'gliu', 'Grace Liu', 'Reader', false],
+    ['u-jordan', 'jcastillo', 'Jordan Castillo', 'Reader', false],
+    ['u-lena', 'lbrooks', 'Lena Brooks', 'Editor', true],
+    ['u-marcus', 'mlee', 'Marcus Lee', 'Administrator', true],
+    ['u-nadia', 'nkerr', 'Nadia Kerr', 'Editor', true],
+    ['u-priya', 'praman', 'Priya Raman', 'Reader', true],
+    ['u-rob', 'rtanaka', 'Rob Tanaka', 'Editor', false],
+    ['u-sam', 'swhitaker', 'Sam Whitaker', 'Administrator', true],
+    ['u-tomas', 'treyes', 'Tomás Reyes', 'Reader', false],
+  ] as const
+).map(([id, userName, displayName, role, linked]) => ({ id, userName, displayName, role, linked, hasEmail: id !== 'u-rob' }));
+
+/** The Sign-in page as the SSO sample has it: Hybrid, Riverton County's tenant and app, a secret, two groups. */
+export function signInSettings(overrides: Partial<SignInSettings> = {}): SignInSettings {
+  return {
+    mode: 'hybrid',
+    tenantId: '4d1c7a2e-9b3f-4e8a-a6d2-71f0c5b38e94',
+    tenantName: 'Riverton County',
+    clientId: '5b7e2c91-0d4a-4f6b-8e13-c2a9f7d6041b',
+    clientSecret: { set: true, changedAt: at(9, 30, 10, 0), changedById: 'u-marcus', changedByName: 'Marcus Lee' },
+    allowedGroups: [
+      { id: '3f2a9c1e-7b44-4d0e-9a51-8c6e2f17b3d0', name: 'IT staff (all)' },
+      { id: 'e8b1d4a7-2c90-4f3e-b6a8-15d73e9c0f42', name: 'IT contractors' },
+    ],
+    redirectUri: 'https://vitals.riverton.example/signin-oidc',
+    authority: 'login.microsoftonline.com',
+    microsoftReady: true,
+    configured: [],
+    configurationProblems: [],
+    version: 4,
+    status: {
+      accounts: SIGN_IN_ACCOUNTS,
+      lastMicrosoftSignIn: { at: at(10, 3, 8, 12), userId: 'u-marcus', displayName: 'Marcus Lee' },
+      refusedLast7Days: 2,
+      refusals: [
+        { reason: 'noAccount', count: 1 },
+        { reason: 'notInGroup', count: 1 },
+      ],
+      lastPasswordSignIn: null,
+    },
     ...overrides,
   };
 }
