@@ -95,3 +95,38 @@ public sealed record AuditSavesResponse(
     DateTime? Next,
     IReadOnlyList<AuditRecordRefResponse> Records,
     IReadOnlyList<AuditAccountRefResponse> Accounts);
+
+/// <summary>How many saves of a record's history are about one kind of thing.</summary>
+public sealed record HistoryKindCountResponse(HistoryKind Kind, int Saves);
+
+/// <summary>Someone in a record's history: an account (by its name now, or as recorded), or VITALS when <see cref="UserId"/> is null.</summary>
+public sealed record HistoryPersonResponse(Guid? UserId, string Name, string? UserName);
+
+/// <summary>
+/// A system's or component's history (the audit history spec, 3.1): its own events and those of everything under it
+/// (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set,
+/// cleared and viewed; exports), grouped by save, newest first, a page at a time.
+/// </summary>
+/// <param name="Total">Saves in the whole history, whatever the filters.</param>
+/// <param name="FirstAt">When its oldest event was saved.</param>
+/// <param name="Kinds">Each kind with how many saves of the whole history are about it.</param>
+/// <param name="Components">Its components (and theirs) now, archived ones too.</param>
+/// <param name="ArchivedComponents">Of those, how many are archived.</param>
+/// <param name="People">Everyone who made a save in the whole history, by name.</param>
+/// <param name="Matching">Saves that match the filters.</param>
+/// <param name="Next">Ask with <c>before</c> set to this for the next page; null on the last.</param>
+public sealed record RecordHistoryResponse(
+    Guid RecordId,
+    RecordKind Kind,
+    string Name,
+    int Total,
+    DateTime? FirstAt,
+    IReadOnlyList<HistoryKindCountResponse> Kinds,
+    int Components,
+    int ArchivedComponents,
+    IReadOnlyList<HistoryPersonResponse> People,
+    IReadOnlyList<AuditSaveResponse> Saves,
+    int Matching,
+    DateTime? Next,
+    IReadOnlyList<AuditRecordRefResponse> Records,
+    IReadOnlyList<AuditAccountRefResponse> Accounts);

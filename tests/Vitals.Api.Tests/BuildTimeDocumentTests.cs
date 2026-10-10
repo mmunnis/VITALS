@@ -81,6 +81,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
     [InlineData("/api/v1/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
     [InlineData("/api/v1/audit/saves", "get", "#/components/schemas/AuditSavesResponse")]
+    [InlineData("/api/v1/records/{recordId}/history", "get", "#/components/schemas/RecordHistoryResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -145,6 +146,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/audit", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/audit", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/audit/saves", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/records/{recordId}/history", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "post", new[] { "400", "401", "403", "404", "409", "413", "415", "429" })]
     [InlineData("/api/v1/attachments/{id}", "get", new[] { "401", "403", "404" })]
@@ -270,6 +272,9 @@ public class BuildTimeDocumentTests
         Assert.Equal("array", QueryParameter("action", "/api/v1/audit/saves")["schema"]!["type"]!.GetValue<string>());
         Assert.Contains("wrongPassword", QueryParameter("action", "/api/v1/audit/saves")["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(new[] { "records", "templates", "users", "lookups", "settings", "signIn", "exports" }, QueryParameter("area")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal(
+            new[] { "record", "components", "knowledge", "attachments", "links", "reviews", "secrets", "exports" },
+            QueryParameter("kind", "/api/v1/records/{recordId}/history")["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
     }
 
     private static JsonNode QueryParameter(string name, string path = "/api/v1/audit") =>

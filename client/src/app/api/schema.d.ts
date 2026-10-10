@@ -109,6 +109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/{recordId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A system's or component's history for everyone who can read it: its own events and those of everything under it (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set, cleared and viewed, never the values; exports), grouped by save, newest first, a page at a time (take, at most 100; before: the page's next). Filters: kind (record, components, knowledge, attachments, links, reviews, secrets, exports; one or more), userId, from (inclusive) and to (exclusive), in UTC. With how many saves each kind has, and who made them.
+         * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value).
+         */
+        get: operations["GetRecordHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -1938,6 +1958,17 @@ export interface components {
         };
         /** @enum {string} */
         HistoryKind: "record" | "components" | "knowledge" | "attachments" | "links" | "reviews" | "secrets" | "exports";
+        HistoryKindCountResponse: {
+            kind: components["schemas"]["HistoryKind"];
+            /** Format: int32 */
+            saves: number;
+        };
+        HistoryPersonResponse: {
+            /** Format: uuid */
+            userId: null | string;
+            name: string;
+            userName: null | string;
+        };
         /** @enum {string} */
         HostSourceKind: "server" | "serverAlias" | "field";
         HttpValidationProblemDetails: {
@@ -2308,6 +2339,29 @@ export interface components {
         };
         /** @enum {string} */
         RecordContactRole: "owner" | "internal" | "external";
+        RecordHistoryResponse: {
+            /** Format: uuid */
+            recordId: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: int32 */
+            total: number;
+            /** Format: date-time */
+            firstAt: null | string;
+            kinds: components["schemas"]["HistoryKindCountResponse"][];
+            /** Format: int32 */
+            components: number;
+            /** Format: int32 */
+            archivedComponents: number;
+            people: components["schemas"]["HistoryPersonResponse"][];
+            saves: components["schemas"]["AuditSaveResponse"][];
+            /** Format: int32 */
+            matching: number;
+            /** Format: date-time */
+            next: null | string;
+            records: components["schemas"]["AuditRecordRefResponse"][];
+            accounts: components["schemas"]["AuditAccountRefResponse"][];
+        };
         /** @enum {string} */
         RecordKind: "system" | "component";
         RecordLinkResponse: {
@@ -3476,6 +3530,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PagedResultOfAuditEventResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecordHistory: {
+        parameters: {
+            query?: {
+                kind?: ("record" | "components" | "knowledge" | "attachments" | "links" | "reviews" | "secrets" | "exports")[];
+                userId?: string;
+                from?: string;
+                to?: string;
+                before?: string;
+                take?: number;
+            };
+            header?: never;
+            path: {
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordHistoryResponse"];
                 };
             };
             /** @description Bad Request */

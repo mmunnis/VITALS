@@ -97,7 +97,7 @@ public static class OpenApiSetup
     private static void ListAuditFilters(OpenApiOperation operation, IEnumerable<object> metadata)
     {
         var endpoint = metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName;
-        if (endpoint is not (AuditEndpoints.SearchAuditName or AuditEndpoints.ListAuditSavesName) || operation.Parameters is null)
+        if (endpoint is not (AuditEndpoints.SearchAuditName or AuditEndpoints.ListAuditSavesName or AuditEndpoints.GetRecordHistoryName) || operation.Parameters is null)
         {
             return;
         }
@@ -110,6 +110,7 @@ public static class OpenApiSetup
                 "entityType" => AuditService.EntityTypes,
                 "area" => Enum.GetNames<AuditArea>().Select(JsonNamingPolicy.CamelCase.ConvertName),
                 "who" => Enum.GetNames<Audit.AuditWho>().Select(JsonNamingPolicy.CamelCase.ConvertName),
+                "kind" => Enum.GetNames<HistoryKind>().Select(JsonNamingPolicy.CamelCase.ConvertName),
                 _ => null,
             };
             if (names is null)
@@ -118,7 +119,7 @@ public static class OpenApiSetup
             }
 
             var list = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. names.Select(n => (JsonNode)JsonValue.Create(n)!)] };
-            parameter.Schema = parameter.Name == "action" && endpoint != AuditEndpoints.SearchAuditName
+            parameter.Schema = parameter.Name is "action" or "kind" && endpoint != AuditEndpoints.SearchAuditName
                 ? new OpenApiSchema { Type = JsonSchemaType.Array, Items = list }
                 : list;
         }

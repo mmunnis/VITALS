@@ -18,6 +18,7 @@ public static class AuditEndpoints
     public const string ListRecordAuditName = "ListRecordAudit";
     public const string SearchAuditName = "SearchAudit";
     public const string ListAuditSavesName = "ListAuditSaves";
+    public const string GetRecordHistoryName = "GetRecordHistory";
 
     /// <summary>What the Audit log's own filters are, for the endpoints that take them.</summary>
     public const string FiltersDescription =
@@ -45,6 +46,25 @@ public static class AuditEndpoints
             .WithName(ListRecordAuditName)
             .WithDescription(ChangesDescription)
             .WithSummary("A system's or component's history, newest first: its own changes and those of its knowledge entries, reviews, outgoing links, attachments and secret values (never the values).");
+
+        api.MapGet("/records/{recordId:guid}/history", async (
+                    Guid recordId,
+                    RecordHistory history,
+                    CancellationToken cancellationToken,
+                    [FromQuery] string[]? kind = null,
+                    Guid? userId = null,
+                    DateTime? from = null,
+                    DateTime? to = null,
+                    DateTime? before = null,
+                    int take = AuditSaves.DefaultTake) =>
+                ApiResults.Ok(await history.GetAsync(recordId, kind, userId, from, to, Utc(before), take, cancellationToken)))
+            .WithTags("Audit")
+            .Produces<RecordHistoryResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName(GetRecordHistoryName)
+            .WithDescription(ChangesDescription)
+            .WithSummary("A system's or component's history for everyone who can read it: its own events and those of everything under it (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set, cleared and viewed, never the values; exports), grouped by save, newest first, a page at a time (take, at most 100; before: the page's next). Filters: kind (record, components, knowledge, attachments, links, reviews, secrets, exports; one or more), userId, from (inclusive) and to (exclusive), in UTC. With how many saves each kind has, and who made them.");
 
         api.MapGet("/audit", async (
                     AuditService audit,

@@ -33,6 +33,7 @@ builder.Services.AddScoped<AdminOverview>();
 builder.Services.AddScoped<SignInStatus>();
 builder.Services.AddScoped<AuditNames>();
 builder.Services.AddScoped<AuditLog>();
+builder.Services.AddScoped<RecordHistory>();
 builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
