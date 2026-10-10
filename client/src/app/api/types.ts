@@ -134,5 +134,18 @@ export type MergeNote = Schemas['MergeNoteResponse'];
 export type NewerVersion = Schemas['NewerVersionResponse'];
 export type TemplateAppliesTo = Schemas['TemplateAppliesTo'];
 
+/** The audit history (sub-project 7): saves (the events of one SaveChanges), a record's history, the Audit log. */
+export type AuditAction = Schemas['AuditAction'];
+export type AuditArea = Schemas['AuditArea'];
+export type AuditSave = Schemas['AuditSaveResponse'];
+export type AuditSaveEvent = Schemas['AuditSaveEventResponse'];
+export type AuditField = Schemas['AuditFieldResponse'];
+export type AuditRecordRef = Schemas['AuditRecordRefResponse'];
+export type AuditAccountRef = Schemas['AuditAccountRefResponse'];
+export type AuditSaves = Schemas['AuditSavesResponse'];
+export type HistoryKind = Schemas['HistoryKind'];
+export type HistoryPerson = Schemas['HistoryPersonResponse'];
+export type RecordHistory = Schemas['RecordHistoryResponse'];
+
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';
