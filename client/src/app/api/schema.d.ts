@@ -308,7 +308,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie. */
+        /** Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie. While sign-in is SSO only, only an active Administrator with a password can (every such sign-in is audited), and every refusal is the same 403. */
         post: operations["Login"];
         delete?: never;
         options?: never;
@@ -3951,6 +3951,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
