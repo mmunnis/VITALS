@@ -2,6 +2,8 @@
 
 Vended and In-house Technology Asset Library System: one home for what an IT department knows about every system it runs.
 
+![A system's page in VITALS: Harbor HR, from the sample data, with its plate (class, owner, review dates), its sections and the on-call panel](docs/images/system-record.png)
+
 ## Requirements
 
 - .NET 10 SDK (10.0.100 or later)
@@ -381,3 +383,7 @@ Neither command needs a database or runs the API. `dotnet test` fails if the mod
 | `docs/` | Build guide, design log, specs, plans and design samples. |
 
 Design decisions are recorded in `docs/design-log.md`.
+
+## License
+
+VITALS is under the Zero-Clause BSD licence (0BSD; see `LICENSE`). The packages and fonts it uses keep their own licences.
