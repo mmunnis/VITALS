@@ -117,7 +117,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A system's or component's history for everyone who can read it: its own events and those of everything under it (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set, cleared and viewed, never the values; exports), grouped by save, newest first, a page at a time (take, at most 100; before: the page's next). Filters: kind (record, components, knowledge, attachments, links, reviews, secrets, exports; one or more), userId, from (inclusive) and to (exclusive), in UTC. With how many saves each kind has, and who made them.
+         * A system's or component's history for everyone who can read it: its own events and those of everything under it (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set, cleared and viewed, never the values; exports), grouped by save, newest first, a page at a time (take, at most 100; before: the page's next). Filters: kind (record, components, knowledge, attachments, links, reviews, secrets, exports; one or more), userId or userName (who acted), who (automatic: VITALS on its own), from (inclusive) and to (exclusive), in UTC. With how many saves each kind has, and who made them.
          * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value).
          */
         get: operations["GetRecordHistory"];
@@ -158,7 +158,7 @@ export interface paths {
         };
         /**
          * The Audit log: every audited event grouped by save (one person, one moment), newest first, a page at a time (take, at most 100; before: the page's next), with what each was about by name and the fields it changed by their labels from the template version in force.
-         * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value). Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId (who acted), who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), from (inclusive) and to (exclusive), in UTC.
+         * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value). Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId or userName (who acted), who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), from (inclusive) and to (exclusive), in UTC.
          */
         get: operations["ListAuditSaves"];
         put?: never;
@@ -195,7 +195,7 @@ export interface paths {
         };
         /**
          * Downloads every event the Audit log's filters match as CSV, newest first. It streams, with no row limit, and once its last row is written the download is logged as an Export.
-         * @description The columns are When (UTC), Who, Area, Action, What, Field, Old and New: one row per changed field, or one per event for sign-in activity and other actions. Secrets stay redacted. A cell that starts with =, +, -, @, a tab or a carriage return starts with an apostrophe, so a spreadsheet doesn't run it. Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId (who acted), who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), from (inclusive) and to (exclusive), in UTC.
+         * @description The columns are When (UTC), Who, Area, Action, What, Field, Old and New: one row per changed field, or one per event for sign-in activity and other actions. Secrets stay redacted. A cell that starts with =, +, -, @, a tab or a carriage return starts with an apostrophe, so a spreadsheet doesn't run it. Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId or userName (who acted), who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), from (inclusive) and to (exclusive), in UTC.
          */
         get: operations["ExportAuditCsv"];
         put?: never;
@@ -3646,6 +3646,8 @@ export interface operations {
             query?: {
                 kind?: ("record" | "components" | "knowledge" | "attachments" | "links" | "reviews" | "secrets" | "exports")[];
                 userId?: string;
+                userName?: string;
+                who?: "automatic" | "noAccount";
                 from?: string;
                 to?: string;
                 before?: string;
@@ -3772,6 +3774,7 @@ export interface operations {
                 area?: "records" | "templates" | "users" | "lookups" | "settings" | "signIn" | "exports";
                 action?: ("create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune")[];
                 userId?: string;
+                userName?: string;
                 who?: "automatic" | "noAccount";
                 q?: string;
                 from?: string;
@@ -3878,6 +3881,7 @@ export interface operations {
                 area?: "records" | "templates" | "users" | "lookups" | "settings" | "signIn" | "exports";
                 action?: ("create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune")[];
                 userId?: string;
+                userName?: string;
                 who?: "automatic" | "noAccount";
                 q?: string;
                 from?: string;

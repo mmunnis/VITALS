@@ -36,6 +36,7 @@ public sealed class AuditNames(VitalsDbContext db)
         var recordIds = events.Select(e => e.RecordId).OfType<Guid>()
             .Concat(events.Where(e => e.EntityType == AuditEntityTypes.Link).SelectMany(e => Guids(changes[e.Id], "toRecordId", "fromRecordId")))
             .Concat(events.Where(e => RecordTypes.Contains(e.EntityType)).SelectMany(e => Guids(changes[e.Id], "parentComponentId")))
+            .Concat(events.Where(e => RecordTypes.Contains(e.EntityType)).SelectMany(e => LinkedRecords(changes[e.Id])))
             .ToHashSet();
         var systems = await db.Records.OfType<SystemRecord>().AsNoTracking().Where(r => recordIds.Contains(r.Id))
             .Select(r => new RecordRow(r.Id, RecordKind.System, r.Name, null, r.IsArchived, r.TemplateId, r.TemplateVersion, r.Document)).ToListAsync(cancellationToken);
@@ -155,6 +156,25 @@ public sealed class AuditNames(VitalsDbContext db)
         Value(changes, name) is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static int? Int(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+
+    /// <summary>The records a record's link fields point at, before and after (so a reference is said by its name).</summary>
+    private static IEnumerable<Guid> LinkedRecords(JsonObject changes)
+    {
+        foreach (var (_, pair) in changes["document"]?["values"] as JsonObject ?? [])
+        {
+            foreach (var side in new[] { pair?["old"], pair?["new"] })
+            {
+                var items = side is JsonArray list ? list.OfType<JsonObject>() : side is JsonObject one ? [one] : [];
+                foreach (var item in items)
+                {
+                    if (item["recordId"] is JsonValue value && value.TryGetValue<string>(out var text) && Guid.TryParse(text, out var id))
+                    {
+                        yield return id;
+                    }
+                }
+            }
+        }
+    }
 
     private static IEnumerable<Guid> Guids(JsonObject changes, params string[] names)
     {

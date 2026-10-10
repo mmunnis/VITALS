@@ -28,6 +28,8 @@ public sealed class RecordHistory(VitalsDbContext db, AuditNames names)
         Guid recordId,
         IReadOnlyList<string>? kind,
         Guid? userId,
+        string? userName,
+        string? who,
         DateTime? from,
         DateTime? to,
         DateTime? before,
@@ -54,7 +56,7 @@ public sealed class RecordHistory(VitalsDbContext db, AuditNames names)
             errors.Add(new FieldError("take", $"Use a number from 1 to {AuditSaves.MaxTake}."));
         }
 
-        var filter = AuditLogFilter.Parse(null, null, userId, null, null, from, to);
+        var filter = AuditLogFilter.Parse(null, null, userId, who, null, from, to);
         errors.AddRange(filter.Errors);
         if (errors.Count > 0)
         {
@@ -90,7 +92,7 @@ public sealed class RecordHistory(VitalsDbContext db, AuditNames names)
 
         var history = db.AuditEvents.AsNoTracking()
             .Where(e => (e.RecordId != null && scope.Contains(e.RecordId.Value)) || (e.EntityType == AuditEntityTypes.Link && incoming.Contains(e.EntityId)));
-        var filtered = await filter.Value!.ApplyAsync(kinds.Count > 0 ? history.Where(Of(kinds, recordId)) : history, db, cancellationToken);
+        var filtered = await (filter.Value! with { UserName = userName }).ApplyAsync(kinds.Count > 0 ? history.Where(Of(kinds, recordId)) : history, db, cancellationToken);
 
         var (saves, next) = await AuditSaves.PageAsync(filtered, before, take, cancellationToken);
         var named = await names.ReadAsync([.. saves.SelectMany(s => s)], saves.Select(s => s[0].UserId), cancellationToken);

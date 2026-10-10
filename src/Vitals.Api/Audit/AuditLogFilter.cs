@@ -33,6 +33,9 @@ public sealed record AuditLogFilter
 
     public Guid? UserId { get; init; }
 
+    /// <summary>Who acted, by user name, as the screens' addresses say it (<c>person=dwhitfield</c>): an account nobody has matches nothing.</summary>
+    public string? UserName { get; init; }
+
     public AuditWho? Who { get; init; }
 
     public string? Text { get; init; }
@@ -131,6 +134,13 @@ public sealed record AuditLogFilter
         if (UserId is { } userId)
         {
             events = events.Where(e => e.UserId == userId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(UserName))
+        {
+            var normalized = UserName.Trim().ToUpperInvariant();
+            var account = await db.Users.AsNoTracking().Where(u => u.NormalizedUserName == normalized).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken) ?? Guid.Empty;
+            events = events.Where(e => e.UserId == account);
         }
 
         events = Who switch

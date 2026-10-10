@@ -23,7 +23,7 @@ public static class AuditEndpoints
 
     /// <summary>What the Audit log's own filters are, for the endpoints that take them.</summary>
     public const string FiltersDescription =
-        " Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId (who acted), "
+        " Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId or userName (who acted), "
         + "who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), "
         + "q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), "
         + "from (inclusive) and to (exclusive), in UTC.";
@@ -54,18 +54,20 @@ public static class AuditEndpoints
                     CancellationToken cancellationToken,
                     [FromQuery] string[]? kind = null,
                     Guid? userId = null,
+                    string? userName = null,
+                    string? who = null,
                     DateTime? from = null,
                     DateTime? to = null,
                     DateTime? before = null,
                     int take = AuditSaves.DefaultTake) =>
-                ApiResults.Ok(await history.GetAsync(recordId, kind, userId, from, to, Utc(before), take, cancellationToken)))
+                ApiResults.Ok(await history.GetAsync(recordId, kind, userId, userName, who, from, to, Utc(before), take, cancellationToken)))
             .WithTags("Audit")
             .Produces<RecordHistoryResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName(GetRecordHistoryName)
             .WithDescription(ChangesDescription)
-            .WithSummary("A system's or component's history for everyone who can read it: its own events and those of everything under it (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set, cleared and viewed, never the values; exports), grouped by save, newest first, a page at a time (take, at most 100; before: the page's next). Filters: kind (record, components, knowledge, attachments, links, reviews, secrets, exports; one or more), userId, from (inclusive) and to (exclusive), in UTC. With how many saves each kind has, and who made them.");
+            .WithSummary("A system's or component's history for everyone who can read it: its own events and those of everything under it (components, archived ones too; knowledge entries; attachments; links from it and to it; reviews; secret values set, cleared and viewed, never the values; exports), grouped by save, newest first, a page at a time (take, at most 100; before: the page's next). Filters: kind (record, components, knowledge, attachments, links, reviews, secrets, exports; one or more), userId or userName (who acted), who (automatic: VITALS on its own), from (inclusive) and to (exclusive), in UTC. With how many saves each kind has, and who made them.");
 
         api.MapGet("/audit", async (
                     AuditService audit,
@@ -108,6 +110,7 @@ public static class AuditEndpoints
                     string? area = null,
                     [FromQuery] string[]? action = null,
                     Guid? userId = null,
+                    string? userName = null,
                     string? who = null,
                     string? q = null,
                     DateTime? from = null,
@@ -117,7 +120,7 @@ public static class AuditEndpoints
                 {
                     var filter = AuditLogFilter.Parse(area, action, userId, who, q, from, to);
                     return filter.IsOk
-                        ? ApiResults.Ok(await log.SavesAsync(filter.Value, Utc(before), take, cancellationToken))
+                        ? ApiResults.Ok(await log.SavesAsync(filter.Value with { UserName = userName }, Utc(before), take, cancellationToken))
                         : ApiResults.Problem(filter);
                 })
             .WithTags("Audit")
@@ -143,6 +146,7 @@ public static class AuditEndpoints
                     string? area = null,
                     [FromQuery] string[]? action = null,
                     Guid? userId = null,
+                    string? userName = null,
                     string? who = null,
                     string? q = null,
                     DateTime? from = null,
@@ -154,7 +158,7 @@ public static class AuditEndpoints
                         return ApiResults.Problem(filter);
                     }
 
-                    await csv.WriteAsync(context.Response, filter.Value, context.RequestAborted);
+                    await csv.WriteAsync(context.Response, filter.Value with { UserName = userName }, context.RequestAborted);
                     return Results.Empty;
                 })
             .WithTags("Audit")
