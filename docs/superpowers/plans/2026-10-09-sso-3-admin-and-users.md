@@ -4764,11 +4764,11 @@ All files pass linting.
 
 ## Status at merge
 
-- **Delivery:**
-- **Final counts:**
-- **Divergences:**
-- **Michael's decisions:**
-- **Left for later:**
+- **Delivery:** plans 1 to 3 applied to `feature/sso` as written, by the replay script, with 0 mismatches (the same text passed two clean replays first), then one fix commit.
+- **Final counts:** `dotnet build` 0 warnings; Email 30, Search 112, Export 191, Core 595, Data 989, Api 1026; client 1074, lint clean; first screen 536.40 kB; Playwright 137 of 137.
+- **Divergences:** "Use a different Microsoft account" follows the approved sample, not the spec's earlier wording of choice 2. It now follows no account, deactivated, linked elsewhere and another organization, while the two group refusals keep "Sign in with Microsoft" (`accountRefusals`, with its tests, the spec's 3.5 and the design log's accepted list changed to match).
+- **Michael's decisions:** the samples and their ten choices (2026-10-09); the design log's "Accepted for now (6)" list is for him to confirm at the pull request.
+- **Left for later:** the audit history screen, finer roles, the Windows and SQL Server first run (spec 6).
 - **Reviews:**
 
 ## Next
