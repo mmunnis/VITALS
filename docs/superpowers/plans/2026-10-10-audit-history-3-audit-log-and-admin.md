@@ -2648,6 +2648,13 @@ All files pass linting.
 
 ## Status at merge
 
+- **Delivery:** plans 1 to 3 applied to `feature/audit-history` as written, by the replay script, with 0 mismatches. The same text had passed two clean replays first. There were no fix commits.
+- **Final counts:** `dotnet build` 0 warnings; Email 30, Search 112, Export 191, Core 595, Data 997, Api 1077; client 1120, lint clean; first screen 536.95 kB (the History view loads separately); Playwright 139 of 139.
+- **Divergences:** only those the design log's Decision 186 lists.
+- **Michael's decisions:** the samples and their fourteen choices (2026-10-10). The design log's "Accepted for now" list (Decision 187) is for him to confirm at the pull request.
+- **Left for later:** finer roles, and the Windows and SQL Server first run (spec 7, section 6).
+- **Reviews:** none, as Michael chose on 2026-10-05.
+
 ## Next
 
 As the spec's section 6 leaves them: finer roles, and the Windows and SQL Server first run. Undo or restore from history and logging session timeouts stay out. As before, screens are designed and sampled first, and Michael approves the samples before anything is built.
