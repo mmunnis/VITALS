@@ -42,10 +42,12 @@ builder.Services.AddScoped<BulkExportQueue>();
 builder.Services.AddSingleton<BulkExportFiles>();
 builder.Services.AddSingleton<BulkExportWorker>();
 builder.Services.AddSingleton<ReminderJob>();
+builder.Services.AddSingleton<AuditCleanupJob>();
 if (!BuildTimeDocument.IsGenerating)
 {
     builder.Services.AddHostedService(services => services.GetRequiredService<BulkExportWorker>());
     builder.Services.AddHostedService(services => services.GetRequiredService<ReminderJob>());
+    builder.Services.AddHostedService(services => services.GetRequiredService<AuditCleanupJob>());
     builder.Services.AddHostedService<BulkExportSweeper>();
     builder.Services.AddHostedService<AttachmentMoveService>();
 }

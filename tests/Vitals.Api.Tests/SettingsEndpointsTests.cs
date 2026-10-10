@@ -21,7 +21,7 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
         var settings = await reader.Client.GetStringAsync("/api/v1/settings");
 
-        Assert.Equal("""{"defaultReviewCycleDays":365,"expiryReminderWindows":[90,30,7],"organizationName":null,"publicAddress":null,"publicAddressConfigured":false,"version":0}""", settings);
+        Assert.Equal("""{"defaultReviewCycleDays":365,"expiryReminderWindows":[90,30,7],"organizationName":null,"publicAddress":null,"publicAddressConfigured":false,"signInRetentionDays":365,"version":0}""", settings);
     }
 
     [Fact]
@@ -36,11 +36,28 @@ public class SettingsEndpointsTests(VitalsApiFactory factory) : IClassFixture<Vi
 
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Equal(
-            $$"""{"defaultReviewCycleDays":400,"expiryReminderWindows":[60,14],"organizationName":"Riverton County IT","publicAddress":"https://vitals.riverton.example","publicAddressConfigured":false,"version":{{read["version"]!.GetValue<long>() + 1}}}""",
+            $$"""{"defaultReviewCycleDays":400,"expiryReminderWindows":[60,14],"organizationName":"Riverton County IT","publicAddress":"https://vitals.riverton.example","publicAddressConfigured":false,"signInRetentionDays":365,"version":{{read["version"]!.GetValue<long>() + 1}}}""",
             await saved.Content.ReadAsStringAsync());
         var problem = await stale.ProblemAsync(HttpStatusCode.Conflict);
         Assert.Equal("Someone else changed the settings. Reload them and try again.", problem["title"]!.GetValue<string>());
         Assert.Equal(read["version"]!.GetValue<long>() + 1, problem["currentVersion"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public async Task Keep_sign_in_activity_for_is_saved_audited_and_kept_when_a_save_leaves_it_out()
+    {
+        var host = factory.With();
+        var admin = await ApiSession.AdminAsync(host);
+        var request = new { defaultReviewCycleDays = 365, expiryReminderWindows = new[] { 90, 30, 7 }, organizationName = (string?)null, publicAddress = (string?)null, signInRetentionDays = 90, expectedVersion = 0 };
+
+        var saved = await (await admin.Client.PutAsJsonAsync("/api/v1/settings", request)).JsonAsync();
+        var again = await (await admin.Client.PutAsJsonAsync("/api/v1/settings", new { defaultReviewCycleDays = 180, expiryReminderWindows = new[] { 90, 30, 7 }, organizationName = (string?)null, publicAddress = (string?)null, expectedVersion = 1 })).JsonAsync();
+        var errors = await (await admin.Client.PutAsJsonAsync("/api/v1/settings", request with { signInRetentionDays = 20, expectedVersion = 2 })).ErrorsAsync();
+
+        Assert.Equal((90, 90), (saved["signInRetentionDays"]!.GetValue<int>(), again["signInRetentionDays"]!.GetValue<int>()));
+        Assert.Equal(["Use a whole number of days from 30 to 3,650."], errors["signInRetentionDays"]);
+        var changed = Assert.Single((await admin.Client.GetFromJsonAsync<JsonObject>("/api/v1/audit?entityType=Setting&entityId=SignInRetentionDays"))!["items"]!.AsArray())!;
+        Assert.Equal(("create", "90"), (changed["action"]!.GetValue<string>(), changed["changes"]!["value"]!["new"]!.GetValue<string>()));
     }
 
     [Fact]

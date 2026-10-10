@@ -55,6 +55,7 @@ export function overview(overrides: Partial<AdminOverview> = {}): AdminOverview 
       },
       lastChange: { at: at(9, 3, 7, 55), byId: 'u-marcus', byName: 'Marcus Lee', what: 'Reminders turned on' },
     },
+    audit: { changesLast7Days: 146, signInsToday: 9, failedLast7Days: 4, lockoutsLast7Days: 1, keptDays: 365, newest: null, records: [], accounts: [] },
     at: at(10, 3, 14, 32),
     ...overrides,
   };

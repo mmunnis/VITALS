@@ -128,6 +128,15 @@ public static class AuditEndpoints
             .WithDescription(ChangesDescription + FiltersDescription)
             .WithSummary("The Audit log: every audited event grouped by save (one person, one moment), newest first, a page at a time (take, at most 100; before: the page's next), with what each was about by name and the fields it changed by their labels from the template version in force.");
 
+        api.MapGet("/audit/retention", async (AuditLog log, CancellationToken cancellationToken, int? days = null) =>
+                ApiResults.Ok(await log.RetentionAsync(days, cancellationToken)))
+            .WithTags("Audit")
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<AuditRetentionResponse>()
+            .ProducesValidationProblem()
+            .WithName("GetAuditRetention")
+            .WithSummary("How long sign-in activity is kept (Settings' \"Keep sign-in activity for\"), and how many sign-in events keeping it for days (30 to 3,650; the saved period unless given) would remove now: what the next daily clean-up would remove after a save. Changes are kept for good.");
+
         api.MapGet("/audit/export.csv", async (
                     HttpContext context,
                     AuditCsv csv,

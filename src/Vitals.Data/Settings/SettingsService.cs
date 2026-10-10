@@ -15,10 +15,16 @@ namespace Vitals.Data.Settings;
 /// <summary>
 /// The app-wide settings administrators edit (spec 4.5; the admin screens spec, 3.4): the default review cycle, the
 /// reminder windows, the organization's name (shown on the sign-in page, the dashboard and every record's plate, and the
-/// export theme's default) and the public address (the bare origin every link in an email starts with). A name or an
-/// address left out is null: saving null clears it.
+/// export theme's default), the public address (the bare origin every link in an email starts with) and how many days
+/// sign-in activity is kept in the audit log (the audit history spec, 3.4). A name or an address left out is null:
+/// saving null clears it.
 /// </summary>
-public sealed record AppSettingsValues(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows, string? OrganizationName = null, string? PublicAddress = null);
+public sealed record AppSettingsValues(
+    int DefaultReviewCycleDays,
+    IReadOnlyList<int> ExpiryReminderWindows,
+    string? OrganizationName = null,
+    string? PublicAddress = null,
+    int SignInRetentionDays = SettingsService.DefaultSignInRetentionDays);
 
 /// <summary>
 /// The settings with their version. Send the version back when updating. <see cref="PublicAddressConfigured"/> says the
@@ -37,10 +43,16 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     public const string ExpiryReminderWindowsKey = "ExpiryReminderWindows";
     public const string OrganizationNameKey = "OrganizationName";
     public const string PublicAddressKey = "PublicAddress";
+    public const string SignInRetentionDaysKey = "SignInRetentionDays";
     public const string InternalKeyPrefix = "Seed:";
     public const int MinReminderWindowDays = 1;
     public const int MaxReminderWindowDays = 365;
     public const int MaxAddressLength = 500;
+
+    /// <summary>"Keep sign-in activity for": 30 to 3,650 days, 365 unless changed (the audit history spec, 3.4).</summary>
+    public const int MinSignInRetentionDays = 30;
+    public const int MaxSignInRetentionDays = 3650;
+    public const int DefaultSignInRetentionDays = 365;
 
     /// <summary>The configuration key that sets the public address, which then can't be changed on the Settings page.</summary>
     public const string PublicAddressConfigurationKey = "PublicAddress";
@@ -94,7 +106,7 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     {
         var stored = await db.AppSettings
             .AsNoTracking()
-            .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey || s.Key == OrganizationNameKey || s.Key == PublicAddressKey)
+            .Where(s => s.Key == DefaultReviewCycleDaysKey || s.Key == ExpiryReminderWindowsKey || s.Key == OrganizationNameKey || s.Key == PublicAddressKey || s.Key == SignInRetentionDaysKey)
             .ToDictionaryAsync(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var days = TryRead<int>(stored, DefaultReviewCycleDaysKey, out var storedDays) && CycleErrors(storedDays).Count == 0
@@ -105,11 +117,16 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
             : Defaults.ExpiryReminderWindows;
         var name = TryRead<string>(stored, OrganizationNameKey, out var storedName) && NameErrors(storedName).Count == 0 ? storedName.Trim() : null;
         var address = TryRead<string>(stored, PublicAddressKey, out var storedAddress) && Address(storedAddress, out var addressError) is { } valid && addressError is null ? valid : null;
-        return new AppSettingsValues(days, windows, string.IsNullOrEmpty(name) ? null : name, address);
+        var kept = TryRead<int>(stored, SignInRetentionDaysKey, out var storedKept) && RetentionErrors(storedKept).Count == 0 ? storedKept : DefaultSignInRetentionDays;
+        return new AppSettingsValues(days, windows, string.IsNullOrEmpty(name) ? null : name, address, kept);
     }
 
     public async Task<int> GetDefaultReviewCycleDaysAsync(CancellationToken cancellationToken = default) =>
         (await GetAsync(cancellationToken)).Values.DefaultReviewCycleDays;
+
+    /// <summary>How many days sign-in activity is kept: the daily clean-up removes what is older.</summary>
+    public static async Task<int> SignInRetentionDaysAsync(VitalsDbContext db, CancellationToken cancellationToken = default) =>
+        (await ReadValuesAsync(db, cancellationToken)).SignInRetentionDays;
 
     /// <summary>
     /// Validates and stores every setting. <paramref name="expectedVersion"/> is the <see cref="SettingsSnapshot.Version"/>
@@ -120,7 +137,7 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     public async Task<OperationResult<SettingsSnapshot>> UpdateAsync(AppSettingsValues values, long expectedVersion, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
-        var errors = CycleErrors(values.DefaultReviewCycleDays).Concat(WindowErrors(values.ExpiryReminderWindows)).ToList();
+        var errors = CycleErrors(values.DefaultReviewCycleDays).Concat(WindowErrors(values.ExpiryReminderWindows)).Concat(RetentionErrors(values.SignInRetentionDays)).ToList();
         var name = values.OrganizationName?.Trim();
         errors.AddRange(NameErrors(name));
         var (_, configured) = await PublicAddressAsync(db, configuration, cancellationToken);
@@ -148,6 +165,11 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
         await UpsertAsync(DefaultReviewCycleDaysKey, JsonSerializer.Serialize(values.DefaultReviewCycleDays), cancellationToken);
         await UpsertAsync(ExpiryReminderWindowsKey, JsonSerializer.Serialize(values.ExpiryReminderWindows), cancellationToken);
         await UpsertAsync(OrganizationNameKey, string.IsNullOrEmpty(name) ? null : JsonSerializer.Serialize(name), cancellationToken);
+        if (values.SignInRetentionDays != before.SignInRetentionDays)
+        {
+            // Stored only once it is changed, so a save that keeps 365 doesn't record it as a change.
+            await UpsertAsync(SignInRetentionDaysKey, JsonSerializer.Serialize(values.SignInRetentionDays), cancellationToken);
+        }
         if (!configured)
         {
             await UpsertAsync(PublicAddressKey, address is null ? null : JsonSerializer.Serialize(address), cancellationToken);
@@ -256,6 +278,11 @@ public sealed class SettingsService(VitalsDbContext db, ReviewScheduleService re
     private static List<FieldError> NameErrors(string? name) =>
         name is { Length: > 0 } && (name.Length > ThemeRules.MaxOrganizationLength || !ThemeRules.IsOneLine(name))
             ? [new FieldError("organizationName", $"Use one line of at most {ThemeRules.MaxOrganizationLength} characters.")]
+            : [];
+
+    private static List<FieldError> RetentionErrors(int days) =>
+        days is < MinSignInRetentionDays or > MaxSignInRetentionDays
+            ? [new FieldError("signInRetentionDays", "Use a whole number of days from 30 to 3,650.")]
             : [];
 
     private static List<FieldError> CycleErrors(int days) =>

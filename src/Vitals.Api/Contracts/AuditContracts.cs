@@ -130,3 +130,15 @@ public sealed record RecordHistoryResponse(
     DateTime? Next,
     IReadOnlyList<AuditRecordRefResponse> Records,
     IReadOnlyList<AuditAccountRefResponse> Accounts);
+
+/// <summary>
+/// How long sign-in activity is kept (the audit history spec, 3.4; choice 8), and what keeping it for <see cref="Days"/>
+/// would remove: the Settings page's estimate before a shorter period is saved.
+/// </summary>
+/// <param name="Days">The period asked about.</param>
+/// <param name="KeptDays">The period saved now.</param>
+/// <param name="Before">The cut-off keeping <see cref="Days"/> would use now: sign-in activity saved before it goes.</param>
+/// <param name="Removes">How many sign-in events are older than <see cref="Before"/>.</param>
+/// <param name="FirstAt">When the oldest event in the log was saved.</param>
+/// <param name="RunsAt">When the daily clean-up runs, in the server's time zone.</param>
+public sealed record AuditRetentionResponse(int Days, int KeptDays, DateTime Before, int Removes, DateTime? FirstAt, TimeOnly RunsAt);

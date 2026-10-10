@@ -16,6 +16,7 @@ public static class AuditWords
         [SettingsService.DefaultReviewCycleDaysKey] = "Default review cycle",
         [SettingsService.PublicAddressKey] = "Public address",
         [SettingsService.ExpiryReminderWindowsKey] = "Reminder windows",
+        [SettingsService.SignInRetentionDaysKey] = "Keep sign-in activity for",
         [ExportThemeService.ThemeKey] = "Export theme",
         [ReminderSettingsService.SettingsKey] = "Reminder settings",
         [ReminderSettingsService.PasswordKey] = "Reminder settings",

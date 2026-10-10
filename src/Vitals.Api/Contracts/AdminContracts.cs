@@ -50,6 +50,23 @@ public sealed record OverviewRemindersResponse(bool Enabled, ReminderStatusRespo
 /// <param name="Linked">Active accounts linked to Microsoft.</param>
 public sealed record OverviewSignInResponse(Vitals.Data.Settings.AuthMode Mode, int Active, int Linked, SignInMomentResponse? LastMicrosoftSignIn, OverviewChangeResponse? LastChange);
 
+/// <summary>The Audit log's row (sub-project 7, choice 8): its readouts, and its newest change.</summary>
+/// <param name="ChangesLast7Days">Saves in the last 7 days that were changes (not sign-in activity or the clean-up).</param>
+/// <param name="SignInsToday">Sign-ins since midnight, in the server's time zone.</param>
+/// <param name="FailedLast7Days">Wrong passwords, lockouts and refused sign-ins in the last 7 days.</param>
+/// <param name="LockoutsLast7Days">Of those, the lockouts.</param>
+/// <param name="KeptDays">How many days sign-in activity is kept.</param>
+/// <param name="Newest">The newest change, as the Audit log shows it; null when there is none.</param>
+public sealed record OverviewAuditResponse(
+    int ChangesLast7Days,
+    int SignInsToday,
+    int FailedLast7Days,
+    int LockoutsLast7Days,
+    int KeptDays,
+    AuditSaveResponse? Newest,
+    IReadOnlyList<AuditRecordRefResponse> Records,
+    IReadOnlyList<AuditAccountRefResponse> Accounts);
+
 /// <summary>
 /// The Administration overview (the admin screens spec, 3.1): what each admin page holds, live, and who changed it last,
 /// as of <see cref="At"/>.
@@ -62,4 +79,5 @@ public sealed record AdminOverviewResponse(
     OverviewSettingsResponse Settings,
     OverviewExportThemeResponse ExportTheme,
     OverviewRemindersResponse Reminders,
+    OverviewAuditResponse Audit,
     DateTime At);

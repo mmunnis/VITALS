@@ -90,6 +90,9 @@ public class AdminOverviewTests(VitalsApiFactory factory) : IClassFixture<Vitals
         Assert.Equal(("#111B27", "letter", (OverviewChangeResponse?)null), (overview.ExportTheme.Accent, overview.ExportTheme.Paper, overview.ExportTheme.LastChange));
         Assert.Equal((false, (OverviewChangeResponse?)null, (DateTimeOffset?)null), (overview.Reminders.Enabled, overview.Reminders.LastChange, overview.Reminders.Status.NextRunAt));
         Assert.Equal(("Interface v1", (Guid?)null), (overview.Templates.LastChange!.What, overview.Templates.LastChange.ById));
+        Assert.Equal((1, 5, 1, 365), (overview.Audit.SignInsToday, overview.Audit.FailedLast7Days, overview.Audit.LockoutsLast7Days, overview.Audit.KeptDays));
+        Assert.InRange(overview.Audit.ChangesLast7Days, 4, 100);
+        Assert.Equal(("Harbor HR", me.Id), (overview.Audit.Newest!.Events[0].What, overview.Audit.Newest.UserId));
     }
 
     [Fact]

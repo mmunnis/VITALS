@@ -82,6 +82,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
     [InlineData("/api/v1/audit/saves", "get", "#/components/schemas/AuditSavesResponse")]
     [InlineData("/api/v1/records/{recordId}/history", "get", "#/components/schemas/RecordHistoryResponse")]
+    [InlineData("/api/v1/audit/retention", "get", "#/components/schemas/AuditRetentionResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");

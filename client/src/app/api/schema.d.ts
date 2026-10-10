@@ -169,6 +169,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How long sign-in activity is kept (Settings' "Keep sign-in activity for"), and how many sign-in events keeping it for days (30 to 3,650; the saved period unless given) would remove now: what the next daily clean-up would remove after a save. Changes are kept for good. */
+        get: operations["GetAuditRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit/export.csv": {
         parameters: {
             query?: never;
@@ -1460,6 +1477,7 @@ export interface components {
             settings: components["schemas"]["OverviewSettingsResponse"];
             exportTheme: components["schemas"]["OverviewExportThemeResponse"];
             reminders: components["schemas"]["OverviewRemindersResponse"];
+            audit: components["schemas"]["OverviewAuditResponse"];
             /** Format: date-time */
             at: string;
         };
@@ -1533,6 +1551,20 @@ export interface components {
             systemId: null | string;
             systemName: null | string;
             isArchived: boolean;
+        };
+        AuditRetentionResponse: {
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            keptDays: number;
+            /** Format: date-time */
+            before: string;
+            /** Format: int32 */
+            removes: number;
+            /** Format: date-time */
+            firstAt: null | string;
+            /** Format: time */
+            runsAt: string;
         };
         AuditSaveEventResponse: {
             /** Format: uuid */
@@ -2207,6 +2239,21 @@ export interface components {
             userName: string;
             displayName: string;
         };
+        OverviewAuditResponse: {
+            /** Format: int32 */
+            changesLast7Days: number;
+            /** Format: int32 */
+            signInsToday: number;
+            /** Format: int32 */
+            failedLast7Days: number;
+            /** Format: int32 */
+            lockoutsLast7Days: number;
+            /** Format: int32 */
+            keptDays: number;
+            newest: null | components["schemas"]["AuditSaveResponse"];
+            records: components["schemas"]["AuditRecordRefResponse"][];
+            accounts: components["schemas"]["AuditAccountRefResponse"][];
+        };
         OverviewChangeResponse: {
             /** Format: date-time */
             at: string;
@@ -2880,6 +2927,8 @@ export interface components {
             organizationName: null | string;
             publicAddress: null | string;
             publicAddressConfigured: boolean;
+            /** Format: int32 */
+            signInRetentionDays: number;
             /** Format: int64 */
             version: number;
         };
@@ -3205,6 +3254,8 @@ export interface components {
             expiryReminderWindows: number[];
             organizationName: null | string;
             publicAddress: null | string;
+            /** Format: int32 */
+            signInRetentionDays?: null | number;
             /** Format: int64 */
             expectedVersion: number;
         };
@@ -3741,6 +3792,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditSavesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAuditRetention: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetentionResponse"];
                 };
             };
             /** @description Bad Request */

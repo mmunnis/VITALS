@@ -12,7 +12,7 @@ import { SettingsPage } from './settings-page';
 import { NOW, overview } from './testing';
 
 function settings(overrides: Partial<Settings> = {}): Settings {
-  return { defaultReviewCycleDays: 365, expiryReminderWindows: [30, 14, 7], organizationName: 'Riverton County IT', publicAddress: 'https://vitals.riverton.example', publicAddressConfigured: false, version: 4, ...overrides };
+  return { defaultReviewCycleDays: 365, expiryReminderWindows: [30, 14, 7], organizationName: 'Riverton County IT', publicAddress: 'https://vitals.riverton.example', publicAddressConfigured: false, signInRetentionDays: 365, version: 4, ...overrides };
 }
 
 const CLASSES = [
