@@ -146,6 +146,7 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/audit", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/audit", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/audit/saves", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/audit/export.csv", "get", new[] { "400", "401", "403" })]
     [InlineData("/api/v1/records/{recordId}/history", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "post", new[] { "400", "401", "403", "404", "409", "413", "415", "429" })]
@@ -270,6 +271,8 @@ public class BuildTimeDocumentTests
         Assert.Equal(new[] { "records", "templates", "users", "lookups", "settings", "signIn", "exports" }, QueryParameter("area", "/api/v1/audit/saves")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(new[] { "automatic", "noAccount" }, QueryParameter("who", "/api/v1/audit/saves")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal("array", QueryParameter("action", "/api/v1/audit/saves")["schema"]!["type"]!.GetValue<string>());
+        Assert.Equal("array", QueryParameter("action", "/api/v1/audit/export.csv")["schema"]!["type"]!.GetValue<string>());
+        Assert.NotNull(Response("/api/v1/audit/export.csv", "get", "200")["content"]!["text/csv"]);
         Assert.Contains("wrongPassword", QueryParameter("action", "/api/v1/audit/saves")["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(new[] { "records", "templates", "users", "lookups", "settings", "signIn", "exports" }, QueryParameter("area")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(

@@ -169,6 +169,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Downloads every event the Audit log's filters match as CSV, newest first. It streams, with no row limit, and once its last row is written the download is logged as an Export.
+         * @description The columns are When (UTC), Who, Area, Action, What, Field, Old and New: one row per changed field, or one per event for sign-in activity and other actions. Secrets stay redacted. A cell that starts with =, +, -, @, a tab or a carriage return starts with an apostrophe, so a spreadsheet doesn't run it. Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId (who acted), who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), from (inclusive) and to (exclusive), in UTC.
+         */
+        get: operations["ExportAuditCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/{id}/export": {
         parameters: {
             query?: never;
@@ -3721,6 +3741,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditSavesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportAuditCsv: {
+        parameters: {
+            query?: {
+                area?: "records" | "templates" | "users" | "lookups" | "settings" | "signIn" | "exports";
+                action?: ("create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune")[];
+                userId?: string;
+                who?: "automatic" | "noAccount";
+                q?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["Stream"];
                 };
             };
             /** @description Bad Request */

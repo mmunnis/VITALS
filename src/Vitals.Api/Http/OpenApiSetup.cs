@@ -97,7 +97,8 @@ public static class OpenApiSetup
     private static void ListAuditFilters(OpenApiOperation operation, IEnumerable<object> metadata)
     {
         var endpoint = metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName;
-        if (endpoint is not (AuditEndpoints.SearchAuditName or AuditEndpoints.ListAuditSavesName or AuditEndpoints.GetRecordHistoryName) || operation.Parameters is null)
+        if (endpoint is not (AuditEndpoints.SearchAuditName or AuditEndpoints.ListAuditSavesName or AuditEndpoints.GetRecordHistoryName or AuditEndpoints.ExportAuditCsvName)
+            || operation.Parameters is null)
         {
             return;
         }

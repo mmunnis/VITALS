@@ -19,6 +19,7 @@ public static class AuditEndpoints
     public const string SearchAuditName = "SearchAudit";
     public const string ListAuditSavesName = "ListAuditSaves";
     public const string GetRecordHistoryName = "GetRecordHistory";
+    public const string ExportAuditCsvName = "ExportAuditCsv";
 
     /// <summary>What the Audit log's own filters are, for the endpoints that take them.</summary>
     public const string FiltersDescription =
@@ -126,6 +127,34 @@ public static class AuditEndpoints
             .WithName(ListAuditSavesName)
             .WithDescription(ChangesDescription + FiltersDescription)
             .WithSummary("The Audit log: every audited event grouped by save (one person, one moment), newest first, a page at a time (take, at most 100; before: the page's next), with what each was about by name and the fields it changed by their labels from the template version in force.");
+
+        api.MapGet("/audit/export.csv", async (
+                    HttpContext context,
+                    AuditCsv csv,
+                    string? area = null,
+                    [FromQuery] string[]? action = null,
+                    Guid? userId = null,
+                    string? who = null,
+                    string? q = null,
+                    DateTime? from = null,
+                    DateTime? to = null) =>
+                {
+                    var filter = AuditLogFilter.Parse(area, action, userId, who, q, from, to);
+                    if (!filter.IsOk)
+                    {
+                        return ApiResults.Problem(filter);
+                    }
+
+                    await csv.WriteAsync(context.Response, filter.Value, context.RequestAborted);
+                    return Results.Empty;
+                })
+            .WithTags("Audit")
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<Stream>(StatusCodes.Status200OK, "text/csv")
+            .ProducesValidationProblem()
+            .WithName(ExportAuditCsvName)
+            .WithDescription("The columns are When (UTC), Who, Area, Action, What, Field, Old and New: one row per changed field, or one per event for sign-in activity and other actions. Secrets stay redacted. A cell that starts with =, +, -, @, a tab or a carriage return starts with an apostrophe, so a spreadsheet doesn't run it." + FiltersDescription)
+            .WithSummary("Downloads every event the Audit log's filters match as CSV, newest first. It streams, with no row limit, and once its last row is written the download is logged as an Export.");
 
         return api;
     }
