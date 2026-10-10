@@ -24,6 +24,8 @@ public sealed class AdminOverview(
     ExportThemeService theme,
     ReminderSettingsService reminders,
     ReminderLog log,
+    SignInSettingsService signIn,
+    SignInStatus signInStatus,
     TimeProvider clock)
 {
     private static readonly string[] GeneralSettings =
@@ -49,6 +51,12 @@ public sealed class AdminOverview(
     [
         ("smtpHost", "Mail relay"), ("smtpPort", "Mail relay"), ("smtpSecurity", "Mail relay"), ("smtpUserName", "Mail relay"),
         ("senderName", "Sender"), ("senderAddress", "Sender"), ("runAt", "Run time"), ("overdueRepeatDays", "Overdue reviews"),
+    ];
+
+    /// <summary>The sign-in settings' parts as their page names them (the mode is said on its own).</summary>
+    private static readonly (string Key, string Name)[] SignInParts =
+    [
+        ("tenantId", "Tenant ID"), ("tenantName", "Tenant name"), ("clientId", "Client ID"), ("allowedGroups", "Allowed groups"),
     ];
 
     private static readonly Dictionary<string, string> CategoryNames = new(StringComparer.Ordinal)
@@ -114,7 +122,17 @@ public sealed class AdminOverview(
             ReminderStatusResponse.From(await log.StatusAsync(cancellationToken)),
             reminderChange is null ? null : Change(reminderChange, ReminderWhat(reminderChange)));
 
-        return new AdminOverviewResponse(usersResponse, lookups, templatesResponse, settingsResponse, themeResponse, remindersResponse, clock.GetUtcNow().UtcDateTime);
+        var signInSettings = await signIn.GetAsync(cancellationToken);
+        var status = await signInStatus.GetAsync(cancellationToken);
+        var signInChange = await LastAsync([AuditEntityTypes.Setting], [SignInSettingsService.SettingsKey, SignInSettingsService.SecretKey], cancellationToken);
+        var signInResponse = new OverviewSignInResponse(
+            signInSettings.Values.Mode,
+            status.Accounts.Count,
+            status.Accounts.Count(a => a.Linked),
+            status.LastMicrosoftSignIn,
+            signInChange is null ? null : Change(signInChange, SignInWhat(signInChange)));
+
+        return new AdminOverviewResponse(usersResponse, signInResponse, lookups, templatesResponse, settingsResponse, themeResponse, remindersResponse, clock.GetUtcNow().UtcDateTime);
     }
 
     /// <summary>The events of the newest save among these entity types (and, for settings, these keys): the save's events share its moment.</summary>
@@ -139,7 +157,8 @@ public sealed class AdminOverview(
     {
         var recent = await db.AuditEvents
             .AsNoTracking()
-            .Where(e => (e.EntityType == AuditEntityTypes.User || e.EntityType == AuditEntityTypes.UserRole) && e.UserId != null)
+            .Where(e => (e.EntityType == AuditEntityTypes.User || e.EntityType == AuditEntityTypes.UserRole) && e.UserId != null
+                && e.Action != AuditAction.Link && e.Action != AuditAction.SignIn)
             .OrderByDescending(e => e.At)
             .ThenBy(e => e.Id)
             .Take(20)
@@ -173,6 +192,7 @@ public sealed class AdminOverview(
         {
             (AuditEntityTypes.User, AuditAction.Create, _) => $"{name}’s account was created",
             (AuditEntityTypes.User, AuditAction.PasswordReset, _) => $"{name}’s password was reset",
+            (AuditEntityTypes.User, AuditAction.Unlink, _) => $"{name} was unlinked from Microsoft",
             (AuditEntityTypes.User, _, false) => $"{name} was deactivated",
             (AuditEntityTypes.User, _, true) => $"{name} was reactivated",
             (AuditEntityTypes.User, _, _) when changes.ContainsKey("password") => $"{name} changed their password",
@@ -219,6 +239,29 @@ public sealed class AdminOverview(
         }
 
         return save.Any(e => e.EntityId == ReminderSettingsService.PasswordKey) ? "Mail relay password" : "Reminder settings";
+    }
+
+    /// <summary>"Sign-in mode set to Hybrid", or the parts that changed ("Client ID and Client secret").</summary>
+    private static string SignInWhat(List<AuditEventEntity> save)
+    {
+        var names = new List<string>();
+        if (save.FirstOrDefault(e => e.EntityId == SignInSettingsService.SettingsKey) is { } row)
+        {
+            var (before, after) = Values(row);
+            if (Read(before, "mode") != Read(after, "mode") && after["mode"]?.GetValue<string>() is { } mode)
+            {
+                return $"Sign-in mode set to {(mode == nameof(AuthMode.Sso) ? "SSO only" : mode)}";
+            }
+
+            names.AddRange(Names(SignInParts.Where(p => Read(before, p.Key) != Read(after, p.Key)).Select(p => p.Name)));
+        }
+
+        if (save.Any(e => e.EntityId == SignInSettingsService.SecretKey))
+        {
+            names.Add("Client secret");
+        }
+
+        return names.Count == 0 ? "Sign-in settings" : Said(names);
     }
 
     /// <summary>The parts of a JSON setting whose values differ between its old and new value, by name, once each.</summary>

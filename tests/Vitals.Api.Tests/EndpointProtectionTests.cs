@@ -39,6 +39,7 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "POST api/v1/users", Policies.CanAdminister },
         { "PUT api/v1/users/{id:guid}", Policies.CanAdminister },
         { "POST api/v1/users/{id:guid}/reset-password", Policies.CanAdminister },
+        { "DELETE api/v1/users/{id:guid}/microsoft-link", Policies.CanAdminister },
         { "GET api/v1/systems", Policies.CanRead },
         { "GET api/v1/systems/{id:guid}", Policies.CanRead },
         { "POST api/v1/systems", Policies.CanEdit },

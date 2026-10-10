@@ -8,6 +8,8 @@ using Vitals.Data;
 using Vitals.Data.Audit;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
+using Vitals.Data.Settings;
+using Vitals.Data.Users;
 
 namespace Vitals.Api.Users;
 
@@ -19,7 +21,13 @@ namespace Vitals.Api.Users;
 /// change runs in one transaction, and changes run one at a time. The audit interceptor records every change to an
 /// account and its roles, never a password or its hash.
 /// </summary>
-public sealed class UserAdministration(UserManager<VitalsUser> users, SignInManager<VitalsUser> signIn, VitalsDbContext db, TimeProvider time, ICurrentUser currentUser)
+public sealed class UserAdministration(
+    UserManager<VitalsUser> users,
+    SignInManager<VitalsUser> signIn,
+    VitalsDbContext db,
+    TimeProvider time,
+    ICurrentUser currentUser,
+    SignInSettingsService signInSettings)
 {
     public const int MaxPageSize = 200;
     public const int MaxUserNameLength = 256;
@@ -39,6 +47,9 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
     public const string WrongCurrentPasswordMessage = "That isn’t your current password.";
     public const string SamePasswordMessage = "Choose a password different from your current one.";
     public const string LockedOutMessage = "Too many wrong passwords. Try again in 15 minutes, or ask an Administrator to reset your password.";
+
+    /// <summary>The most entries an account's link history shows.</summary>
+    public const int MaxLinkHistory = 20;
 
     /// <summary>
     /// The accounts register: every account by display name, filtered by <see cref="UserQuery"/>'s text (in the name, the
@@ -89,6 +100,11 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
             errors.Add(new FieldError("email", "Use with or without."));
         }
 
+        if (query.Microsoft is not (null or "" or "linked" or "notLinked"))
+        {
+            errors.Add(new FieldError("microsoft", "Use linked or notLinked."));
+        }
+
         if (errors.Count > 0)
         {
             return OperationResult<UserListResponse>.Invalid(errors);
@@ -98,6 +114,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         var now = time.GetUtcNow();
         var all = await db.Users.AsNoTracking().ToListAsync(cancellationToken);
         var roles = await RolesByUserAsync(cancellationToken);
+        var linked = (await db.UserLogins.AsNoTracking().Where(l => l.LoginProvider == MicrosoftLogins.Provider).Select(l => l.UserId).ToListAsync(cancellationToken)).ToHashSet();
         string? Highest(VitalsUser u) => Roles.Ordered(roles.GetValueOrDefault(u.Id, [])).LastOrDefault();
         bool LockedOut(VitalsUser u) => u.LockoutEnd is { } end && end > now;
         var counts = new UserCounts(
@@ -108,7 +125,8 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
             all.Count(u => string.IsNullOrEmpty(u.Email)),
             all.Count(u => Highest(u) == Roles.Reader),
             all.Count(u => Highest(u) == Roles.Editor),
-            all.Count(u => Highest(u) == Roles.Administrator));
+            all.Count(u => Highest(u) == Roles.Administrator),
+            all.Count(u => u.IsActive && linked.Contains(u.Id)));
         var matching = all
             .Where(u => text.Length == 0
                 || u.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase)
@@ -128,6 +146,12 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
                 "without" => string.IsNullOrEmpty(u.Email),
                 _ => true,
             })
+            .Where(u => query.Microsoft switch
+            {
+                "linked" => linked.Contains(u.Id),
+                "notLinked" => !linked.Contains(u.Id),
+                _ => true,
+            })
             .OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(u => u.UserName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -137,7 +161,8 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
             .ToList();
         var facts = await FactsAsync(shown.Select(u => u.Id).ToList(), cancellationToken);
         var items = shown.Select(u => Summary(u, roles.GetValueOrDefault(u.Id, []), facts.GetValueOrDefault(u.Id))).ToList();
-        return OperationResult<UserListResponse>.Ok(new UserListResponse(items, matching.Count, query.Page, query.PageSize, counts));
+        var mode = (await signInSettings.GetAsync(cancellationToken)).Values.Mode;
+        return OperationResult<UserListResponse>.Ok(new UserListResponse(items, matching.Count, query.Page, query.PageSize, counts, mode));
     }
 
     public async Task<OperationResult<UserSummary>> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -162,7 +187,70 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         var facts = (await FactsAsync([user.Id], cancellationToken)).GetValueOrDefault(user.Id) ?? new Facts();
         var summary = Summary(user, await users.GetRolesAsync(user), facts);
         var password = facts.Password ?? new UserPasswordResponse(PasswordEvent.Created, facts.Created?.At, facts.Created?.ById, facts.Created?.ByName);
-        return OperationResult<UserDetail>.Ok(new UserDetail(summary, password, await RecordsWithEmailAsync(user.Email, cancellationToken)));
+        var settings = (await signInSettings.GetAsync(cancellationToken)).Values;
+        var microsoft = new UserMicrosoftDetail(settings.Mode, settings.TenantName, user.LastMicrosoftSignInAt, await LinkHistoryAsync(user.Id, cancellationToken));
+        return OperationResult<UserDetail>.Ok(new UserDetail(summary, password, await RecordsWithEmailAsync(user.Email, cancellationToken), microsoft));
+    }
+
+    /// <summary>
+    /// Unlinks an account from its Microsoft identity (the SSO spec, 3.3): the account links again at its next Microsoft
+    /// sign-in, matched by email. Its sessions go on (choice 6: deactivating ends them; unlinking doesn't). Audited as
+    /// Unlink, with the Microsoft account it was linked to.
+    /// </summary>
+    public async Task<OperationResult<UserSummary>> UnlinkMicrosoftAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, cancellationToken) is not { } user)
+        {
+            return OperationResult<UserSummary>.NotFound(NotFoundMessage);
+        }
+
+        var logins = await db.UserLogins.Where(l => l.UserId == id && l.LoginProvider == MicrosoftLogins.Provider).ToListAsync(cancellationToken);
+        if (logins.Count == 0)
+        {
+            return OperationResult<UserSummary>.Conflict($"{user.DisplayName}’s account isn’t linked to Microsoft.");
+        }
+
+        // Straight from the table: Identity's RemoveLoginAsync would give the account a new security stamp, which ends its sessions.
+        db.UserLogins.RemoveRange(logins);
+        db.AuditEvents.Add(new AuditEventEntity
+        {
+            At = time.GetUtcNow().UtcDateTime,
+            UserId = currentUser.UserId,
+            UserName = currentUser.DisplayName,
+            EntityType = AuditEntityTypes.User,
+            EntityId = id.ToString(),
+            Action = AuditAction.Unlink,
+            Changes = new JsonObject { ["email"] = logins[0].ProviderDisplayName, ["objectId"] = MicrosoftLogins.ObjectIdOf(logins[0].ProviderKey) }.ToJsonString(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return OperationResult<UserSummary>.Ok(await SummaryAsync(user, await users.GetRolesAsync(user), cancellationToken));
+    }
+
+    /// <summary>The account's linking, unlinking and refused Microsoft sign-ins that named it, newest first, from the audit log.</summary>
+    private async Task<IReadOnlyList<MicrosoftLinkEventResponse>> LinkHistoryAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var key = id.ToString();
+        var events = await db.AuditEvents.AsNoTracking()
+            .Where(e => e.EntityType == AuditEntityTypes.User && e.EntityId == key
+                && (e.Action == AuditAction.Link || e.Action == AuditAction.Unlink || e.Action == AuditAction.SignInRefused))
+            .OrderByDescending(e => e.At)
+            .ThenByDescending(e => e.Id)
+            .Take(MaxLinkHistory)
+            .ToListAsync(cancellationToken);
+        return events.Select(e =>
+            {
+                var changes = JsonNode.Parse(e.Changes) as JsonObject ?? [];
+                string? Read(string name) => changes[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+                var kind = e.Action switch
+                {
+                    AuditAction.Link => MicrosoftLinkEventKind.Linked,
+                    AuditAction.Unlink => MicrosoftLinkEventKind.Unlinked,
+                    _ => MicrosoftLinkEventKind.Refused,
+                };
+                MicrosoftRefusal? reason = Enum.TryParse<MicrosoftRefusal>(Read("reason"), ignoreCase: true, out var parsed) ? parsed : null;
+                return new MicrosoftLinkEventResponse(e.At, kind, e.UserId, e.UserName, Read("email"), Read("objectId"), kind == MicrosoftLinkEventKind.Refused ? reason : null, Read("linkedObjectId"));
+            })
+            .ToList();
     }
 
     /// <summary>Creates an account. Without a password in the request, VITALS makes one: the result's second part, shown once.</summary>
@@ -579,12 +667,16 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         user.LockoutEnd is { } end && end > time.GetUtcNow() ? end.UtcDateTime : null,
         user.LastSignInAt,
         facts?.Created,
-        user.IsActive ? null : facts?.Deactivated);
+        user.IsActive ? null : facts?.Deactivated,
+        facts?.Link,
+        user.LastSignInWith,
+        facts?.Link is null ? facts?.Unlinked : null);
 
     /// <summary>
     /// What the audit log says about these accounts: when each was created and by whom, its last deactivation, and its
     /// password's last change (a reset by an Administrator, or a change by its owner; a change at sign-in, when Identity
-    /// re-hashes a password, is no one's and isn't counted). One query for the page.
+    /// re-hashes a password, is no one's and isn't counted), when it was linked to Microsoft or last unlinked; and its
+    /// Microsoft link. Two queries for the page.
     /// </summary>
     private async Task<Dictionary<Guid, Facts>> FactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
@@ -592,7 +684,7 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         var events = await db.AuditEvents
             .AsNoTracking()
             .Where(e => e.EntityType == AuditEntityTypes.User && keys.Contains(e.EntityId)
-                && (e.Action == AuditAction.Create || e.Action == AuditAction.PasswordReset
+                && (e.Action == AuditAction.Create || e.Action == AuditAction.PasswordReset || e.Action == AuditAction.Link || e.Action == AuditAction.Unlink
                     || (e.Action == AuditAction.Update && (e.Changes.Contains("\"isActive\"") || e.Changes.Contains("\"password\"")))))
             .Select(e => new { e.EntityId, e.At, e.UserId, e.UserName, e.Action, e.Changes })
             .ToListAsync(cancellationToken);
@@ -605,6 +697,13 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
             if (e.Action == AuditAction.Create)
             {
                 fact.Created = change;
+                continue;
+            }
+
+            if (e.Action is AuditAction.Link or AuditAction.Unlink)
+            {
+                fact.LinkedAt = e.Action == AuditAction.Link ? e.At : null;
+                fact.Unlinked = e.Action == AuditAction.Unlink ? change : fact.Unlinked;
                 continue;
             }
 
@@ -624,6 +723,16 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
             {
                 fact.Password = new UserPasswordResponse(PasswordEvent.Changed, e.At, e.UserId, e.UserName);
             }
+        }
+
+        var links = await db.UserLogins.AsNoTracking()
+            .Where(l => l.LoginProvider == MicrosoftLogins.Provider && ids.Contains(l.UserId))
+            .Select(l => new { l.UserId, l.ProviderKey, l.ProviderDisplayName })
+            .ToListAsync(cancellationToken);
+        foreach (var link in links)
+        {
+            var fact = facts.TryGetValue(link.UserId, out var found) ? found : facts[link.UserId] = new Facts();
+            fact.Link = new UserMicrosoftLink(link.ProviderDisplayName, MicrosoftLogins.ObjectIdOf(link.ProviderKey), fact.LinkedAt);
         }
 
         return facts;
@@ -669,6 +778,13 @@ public sealed class UserAdministration(UserManager<VitalsUser> users, SignInMana
         public UserChange? Deactivated { get; set; }
 
         public UserPasswordResponse? Password { get; set; }
+
+        /// <summary>When the account was last linked to Microsoft (null after an unlinking).</summary>
+        public DateTime? LinkedAt { get; set; }
+
+        public UserChange? Unlinked { get; set; }
+
+        public UserMicrosoftLink? Link { get; set; }
     }
 
     /// <summary>Identity's own refusals: a duplicate name or a concurrent change is a conflict; anything else is invalid at <paramref name="path"/>.</summary>

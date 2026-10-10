@@ -46,12 +46,17 @@ public sealed record OverviewExportThemeResponse(string Accent, string Paper, Ov
 
 public sealed record OverviewRemindersResponse(bool Enabled, ReminderStatusResponse Status, OverviewChangeResponse? LastChange);
 
+/// <param name="Active">Active accounts.</param>
+/// <param name="Linked">Active accounts linked to Microsoft.</param>
+public sealed record OverviewSignInResponse(Vitals.Data.Settings.AuthMode Mode, int Active, int Linked, SignInMomentResponse? LastMicrosoftSignIn, OverviewChangeResponse? LastChange);
+
 /// <summary>
 /// The Administration overview (the admin screens spec, 3.1): what each admin page holds, live, and who changed it last,
 /// as of <see cref="At"/>.
 /// </summary>
 public sealed record AdminOverviewResponse(
     OverviewUsersResponse Users,
+    OverviewSignInResponse SignIn,
     OverviewLookupsResponse Lookups,
     OverviewTemplatesResponse Templates,
     OverviewSettingsResponse Settings,

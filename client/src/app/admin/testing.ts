@@ -25,6 +25,7 @@ export function overview(overrides: Partial<AdminOverview> = {}): AdminOverview 
       withoutEmail: [{ id: 'u-rob', userName: 'rtanaka', displayName: 'Rob Tanaka' }],
       lastChange: { at: at(10, 1, 9, 3), byId: 'u-marcus', byName: 'Marcus Lee', what: 'Grace Liu’s account was created' },
     },
+    signIn: { mode: 'local', active: 11, linked: 0, lastMicrosoftSignIn: null, lastChange: null },
     lookups: { lists: 4, values: 14, notOffered: 1, lastChange: { at: at(9, 28, 10, 14), byId: 'u-sam', byName: 'Sam Whitaker', what: 'System classes' } },
     templates: { templates: 7, recordsOnOlderVersion: 2, lastChange: { at: at(6, 12), byId: 'u-sam', byName: 'Sam Whitaker', what: 'Vended System v3' } },
     settings: {
@@ -66,6 +67,9 @@ export function account(overrides: Partial<UserSummary> = {}): UserSummary {
     lastSignInAt: at(10, 2, 9, 14),
     created: { at: at(1, 14, 9, 0, 2025), byId: 'u-marcus', byName: 'Marcus Lee' },
     deactivated: null,
+    microsoft: null,
+    lastSignInWith: 'password',
+    unlinked: null,
     ...overrides,
   };
 }
@@ -87,7 +91,8 @@ export function userList(items: UserSummary[] = ACCOUNTS, overrides: Partial<Use
     total: items.length,
     page: 1,
     pageSize: 10,
-    counts: { accounts: 12, active: 11, deactivated: 1, lockedOut: 1, withoutEmail: 1, readers: 4, editors: 6, administrators: 2 },
+    counts: { accounts: 12, active: 11, deactivated: 1, lockedOut: 1, withoutEmail: 1, readers: 4, editors: 6, administrators: 2, linked: 0 },
+    signInMode: 'local',
     ...overrides,
   };
 }
@@ -102,6 +107,7 @@ export function danaDetail(overrides: Partial<UserDetail> = {}): UserDetail {
       { id: 'r-feed', kind: 'component', name: 'Payroll export feed', systemId: 'r-harbor', systemName: 'Harbor HR', roles: ['internal'] },
       { id: 'r-sso', kind: 'component', name: 'SAML sign-in connector', systemId: 'r-harbor', systemName: 'Harbor HR', roles: ['internal'] },
     ],
+    microsoft: { mode: 'local', tenantName: null, lastSignInAt: null, history: [] },
     ...overrides,
   };
 }

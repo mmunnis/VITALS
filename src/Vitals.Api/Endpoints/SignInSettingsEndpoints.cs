@@ -1,6 +1,7 @@
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
+using Vitals.Api.Users;
 using Vitals.Core.Fields;
 using Vitals.Data;
 using Vitals.Data.Settings;
@@ -17,13 +18,13 @@ public static class SignInSettingsEndpoints
     {
         var settings = api.MapGroup("/settings/sign-in").WithTags("Sign-in").RequireAuthorization(Policies.CanAdminister);
 
-        settings.MapGet("", async (SignInSettingsService service, VitalsDbContext db, IConfiguration configuration, CancellationToken cancellationToken) =>
-                TypedResults.Ok(SignInSettingsResponse.From(await service.StateAsync(cancellationToken), (await SettingsService.PublicAddressAsync(db, configuration, cancellationToken)).Address)))
+        settings.MapGet("", async (SignInSettingsService service, SignInStatus status, VitalsDbContext db, IConfiguration configuration, CancellationToken cancellationToken) =>
+                TypedResults.Ok(SignInSettingsResponse.From(await service.StateAsync(cancellationToken), (await SettingsService.PublicAddressAsync(db, configuration, cancellationToken)).Address, await status.GetAsync(cancellationToken))))
             .Produces<SignInSettingsResponse>()
             .WithName("GetSignInSettings")
-            .WithSummary("The Sign-in settings with their version: the mode, the Entra tenant and app (the client secret only as set, with when it was saved), the allowed groups, the redirect URI to register, and which of them the server's configuration sets.");
+            .WithSummary("The Sign-in settings with their version: the mode, the Entra tenant and app (the client secret only as set, with when it was saved), the allowed groups, the redirect URI to register, which of them the server's configuration sets, and how sign-in stands (the active accounts and their links, the last Microsoft sign-in, the refusals of the last 7 days, the last password sign-in in SSO only).");
 
-        settings.MapPut("", async (SignInSettingsRequest request, SignInSettingsService service, VitalsDbContext db, IConfiguration configuration, CancellationToken cancellationToken) =>
+        settings.MapPut("", async (SignInSettingsRequest request, SignInSettingsService service, SignInStatus status, VitalsDbContext db, IConfiguration configuration, CancellationToken cancellationToken) =>
             {
                 if (request.ExpectedVersion is not { } version)
                 {
@@ -37,7 +38,7 @@ public static class SignInSettingsEndpoints
                 }
 
                 // Every server notices the new version at its next Microsoft sign-in, and uses the new settings from then on.
-                return TypedResults.Ok(SignInSettingsResponse.From(await service.StateAsync(cancellationToken), (await SettingsService.PublicAddressAsync(db, configuration, cancellationToken)).Address));
+                return TypedResults.Ok(SignInSettingsResponse.From(await service.StateAsync(cancellationToken), (await SettingsService.PublicAddressAsync(db, configuration, cancellationToken)).Address, await status.GetAsync(cancellationToken)));
             })
             .Produces<SignInSettingsResponse>()
             .ProducesValidationProblem()

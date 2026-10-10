@@ -426,7 +426,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists users by display name, one page at a time, with how many there are in all. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut) and email (with or without). */
+        /** Lists users by display name, one page at a time, with how many there are in all and how people sign in now. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut), email (with or without) and microsoft (linked or notLinked). */
         get: operations["ListUsers"];
         put?: never;
         /** Creates a local account. Without a password, VITALS makes one and returns it in password, once. No other account may have the same email address, whatever its capitals. */
@@ -444,7 +444,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** An account's page, by user name (ignoring case): the account, its password's last change, and the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50). */
+        /** An account's page, by user name (ignoring case): the account, its password's last change, the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50), and its Microsoft sign-in: the mode, its last Microsoft sign-in and its link history (linking, unlinking and refused Microsoft sign-ins that named it; at most 20, newest first). */
         get: operations["GetUserByName"];
         put?: never;
         post?: never;
@@ -518,6 +518,23 @@ export interface paths {
         /** Sets a new password, signs the user out everywhere and clears a lockout. Without newPassword, VITALS makes one and returns it in password, once. Not for your own account (409): Change your password asks for the current one. */
         post: operations["ResetPassword"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/microsoft-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlinks an account from its Microsoft identity: it links again at its next Microsoft sign-in, matched by email. The person stays signed in. Audited. 409 when the account isn't linked. */
+        delete: operations["UnlinkMicrosoft"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1319,7 +1336,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The Sign-in settings with their version: the mode, the Entra tenant and app (the client secret only as set, with when it was saved), the allowed groups, the redirect URI to register, and which of them the server's configuration sets. */
+        /** The Sign-in settings with their version: the mode, the Entra tenant and app (the client secret only as set, with when it was saved), the allowed groups, the redirect URI to register, which of them the server's configuration sets, and how sign-in stands (the active accounts and their links, the last Microsoft sign-in, the refusals of the last 7 days, the last password sign-in in SSO only). */
         get: operations["GetSignInSettings"];
         /** Saves the Sign-in settings the configuration doesn't set, taking effect on every server without a restart. Hybrid and SSO only need the tenant ID, the client ID and a client secret; SSO only needs an active Administrator who has signed in with Microsoft (400 at mode). clientSecret null keeps it, and a changed tenant or client ID needs it again. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. */
         put: operations["UpdateSignInSettings"];
@@ -1377,6 +1394,7 @@ export interface components {
         };
         AdminOverviewResponse: {
             users: components["schemas"]["OverviewUsersResponse"];
+            signIn: components["schemas"]["OverviewSignInResponse"];
             lookups: components["schemas"]["OverviewLookupsResponse"];
             templates: components["schemas"]["OverviewTemplatesResponse"];
             settings: components["schemas"]["OverviewSettingsResponse"];
@@ -1983,6 +2001,22 @@ export interface components {
             kept: string[];
             keptAll: boolean;
         };
+        /** @enum {string} */
+        MicrosoftLinkEventKind: "linked" | "unlinked" | "refused";
+        MicrosoftLinkEventResponse: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["MicrosoftLinkEventKind"];
+            /** Format: uuid */
+            byId: null | string;
+            byName: string;
+            email: null | string;
+            objectId: null | string;
+            reason: null | components["schemas"]["MicrosoftRefusal"];
+            linkedObjectId: null | string;
+        };
+        /** @enum {string} */
+        MicrosoftRefusal: "noAccount" | "deactivated" | "linkedElsewhere" | "notInGroup" | "tooManyGroups" | "otherTenant";
         MoveComponentRequest: {
             /** Format: uuid */
             parentComponentId: null | string;
@@ -2055,6 +2089,15 @@ export interface components {
             /** Format: int32 */
             defaultReviewCycleDays: number;
             publicAddress: null | string;
+            lastChange: null | components["schemas"]["OverviewChangeResponse"];
+        };
+        OverviewSignInResponse: {
+            mode: components["schemas"]["AuthMode"];
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            linked: number;
+            lastMicrosoftSignIn: null | components["schemas"]["SignInMomentResponse"];
             lastChange: null | components["schemas"]["OverviewChangeResponse"];
         };
         OverviewTemplatesResponse: {
@@ -2667,11 +2710,34 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        SignInAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+            role: null | string;
+            linked: boolean;
+            hasEmail: boolean;
+        };
+        /** @enum {string} */
+        SignInMethod: "password" | "microsoft";
+        SignInMomentResponse: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            userId: null | string;
+            displayName: string;
+        };
         SignInOptionsResponse: {
             mode: components["schemas"]["AuthMode"];
             microsoft: boolean;
             tenantName: null | string;
             microsoftAccount: null | string;
+        };
+        SignInRefusalCountResponse: {
+            reason: components["schemas"]["MicrosoftRefusal"];
+            /** Format: int32 */
+            count: number;
         };
         SignInSettingsRequest: {
             mode: components["schemas"]["AuthMode"];
@@ -2697,6 +2763,15 @@ export interface components {
             configurationProblems: string[];
             /** Format: int64 */
             version: number;
+            status: components["schemas"]["SignInStatusResponse"];
+        };
+        SignInStatusResponse: {
+            accounts: components["schemas"]["SignInAccountResponse"][];
+            lastMicrosoftSignIn: null | components["schemas"]["SignInMomentResponse"];
+            /** Format: int32 */
+            refusedLast7Days: number;
+            refusals: components["schemas"]["SignInRefusalCountResponse"][];
+            lastPasswordSignIn: null | components["schemas"]["SignInMomentResponse"];
         };
         SignInTestRequest: {
             tenantId?: null | string;
@@ -3046,11 +3121,14 @@ export interface components {
             editors: number;
             /** Format: int32 */
             administrators: number;
+            /** Format: int32 */
+            linked: number;
         };
         UserDetail: {
             user: components["schemas"]["UserSummary"];
             password: components["schemas"]["UserPasswordResponse"];
             records: components["schemas"]["UserRecordResponse"][];
+            microsoft: components["schemas"]["UserMicrosoftDetail"];
         };
         UserListResponse: {
             items: components["schemas"]["UserSummary"][];
@@ -3061,6 +3139,20 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
             counts: components["schemas"]["UserCounts"];
+            signInMode: components["schemas"]["AuthMode"];
+        };
+        UserMicrosoftDetail: {
+            mode: components["schemas"]["AuthMode"];
+            tenantName: null | string;
+            /** Format: date-time */
+            lastSignInAt: null | string;
+            history: components["schemas"]["MicrosoftLinkEventResponse"][];
+        };
+        UserMicrosoftLink: {
+            email: null | string;
+            objectId: string;
+            /** Format: date-time */
+            linkedAt: null | string;
         };
         UserPasswordResponse: {
             event: components["schemas"]["PasswordEvent"];
@@ -3094,6 +3186,9 @@ export interface components {
             lastSignInAt: null | string;
             created: null | components["schemas"]["UserChange"];
             deactivated: null | components["schemas"]["UserChange"];
+            microsoft: null | components["schemas"]["UserMicrosoftLink"];
+            lastSignInWith: null | components["schemas"]["SignInMethod"];
+            unlinked: null | components["schemas"]["UserChange"];
         };
         ValueProblemResponse: {
             record: components["schemas"]["ReviewRecordResponse"];
@@ -4294,6 +4389,7 @@ export interface operations {
                 role?: string[];
                 status?: string;
                 email?: string;
+                microsoft?: string;
             };
             header?: never;
             path?: never;
@@ -4726,6 +4822,82 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnlinkMicrosoft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */

@@ -24,6 +24,9 @@ public sealed record MeResponse(Guid Id, string UserName, string DisplayName, st
 /// <param name="LastSignInAt">When the user last signed in (UTC), or null if they never have.</param>
 /// <param name="Created">When the account was created and by whom (by no one when VITALS made it at installation), from the audit log; null if it isn't there.</param>
 /// <param name="Deactivated">For a deactivated account, when and by whom, from the audit log; null otherwise.</param>
+/// <param name="Microsoft">The account's link to Microsoft, or null when it has none.</param>
+/// <param name="LastSignInWith">How the user last signed in (password or microsoft), or null when VITALS doesn't know.</param>
+/// <param name="Unlinked">For an account without a link, its last unlinking, when and by whom; null otherwise.</param>
 public sealed record UserSummary(
     Guid Id,
     string UserName,
@@ -34,7 +37,10 @@ public sealed record UserSummary(
     DateTime? LockedOutUntil,
     DateTime? LastSignInAt,
     UserChange? Created,
-    UserChange? Deactivated);
+    UserChange? Deactivated,
+    UserMicrosoftLink? Microsoft,
+    Vitals.Data.Entities.SignInMethod? LastSignInWith,
+    UserChange? Unlinked);
 
 public sealed record CreateUserRequest
 {

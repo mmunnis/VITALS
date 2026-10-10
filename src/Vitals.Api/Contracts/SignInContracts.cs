@@ -19,6 +19,7 @@ public sealed record ClientSecretResponse(bool Set, DateTime? ChangedAt, Guid? C
 /// <param name="MicrosoftReady">Whether Microsoft sign-in has the tenant, the client ID and a secret it can read.</param>
 /// <param name="Configured">The settings the server's configuration sets (Auth:Mode, Auth:Entra:*): read-only here. Names as the request's: mode, tenantId, tenantName, clientId, clientSecret, allowedGroups.</param>
 /// <param name="ConfigurationProblems">Configured values that break the rules and were ignored, and a saved secret that can't be read.</param>
+/// <param name="Status">How sign-in stands now: the accounts and their links, the last Microsoft sign-in, the refusals.</param>
 public sealed record SignInSettingsResponse(
     AuthMode Mode,
     string? TenantId,
@@ -31,9 +32,10 @@ public sealed record SignInSettingsResponse(
     bool MicrosoftReady,
     IReadOnlyList<string> Configured,
     IReadOnlyList<string> ConfigurationProblems,
-    long Version)
+    long Version,
+    SignInStatusResponse Status)
 {
-    public static SignInSettingsResponse From(SignInState state, string? publicAddress)
+    public static SignInSettingsResponse From(SignInState state, string? publicAddress, SignInStatusResponse status)
     {
         var settings = state.Settings;
         var v = settings.Values;
@@ -49,7 +51,8 @@ public sealed record SignInSettingsResponse(
             state.Ready,
             settings.Configured,
             state.SecretProblem is { } problem ? [.. settings.ConfigurationProblems, problem] : settings.ConfigurationProblems,
-            settings.Version);
+            settings.Version,
+            status);
     }
 }
 
@@ -111,3 +114,24 @@ public sealed record SignInTestResponse(EntraTestOutcome Outcome, string Server,
 /// Microsoft sign-in in this browser named (for a few minutes after it).
 /// </summary>
 public sealed record SignInOptionsResponse(AuthMode Mode, bool Microsoft, string? TenantName, string? MicrosoftAccount);
+
+/// <summary>An active account, as the Sign-in page's status plate draws it: its highest role, whether it is linked to Microsoft, and whether it has an email to link by.</summary>
+public sealed record SignInAccountResponse(Guid Id, string UserName, string DisplayName, string? Role, bool Linked, bool HasEmail);
+
+/// <summary>A sign-in: when, and whose account.</summary>
+public sealed record SignInMomentResponse(DateTime At, Guid? UserId, string DisplayName);
+
+/// <summary>How many Microsoft sign-ins were refused for one reason.</summary>
+public sealed record SignInRefusalCountResponse(MicrosoftRefusal Reason, int Count);
+
+/// <summary>
+/// How sign-in stands (the SSO spec, 3.5 choice 5): every active account (by name) and whether it is linked, the last
+/// Microsoft sign-in, the Microsoft sign-ins refused in the last 7 days (in all and by reason), and the last time an
+/// Administrator signed in with a password while sign-in was SSO only.
+/// </summary>
+public sealed record SignInStatusResponse(
+    IReadOnlyList<SignInAccountResponse> Accounts,
+    SignInMomentResponse? LastMicrosoftSignIn,
+    int RefusedLast7Days,
+    IReadOnlyList<SignInRefusalCountResponse> Refusals,
+    SignInMomentResponse? LastPasswordSignIn);
