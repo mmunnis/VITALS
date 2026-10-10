@@ -19,7 +19,7 @@ namespace Vitals.Data.Audit;
 /// <item>bookkeeping that the event itself already says (who and when) or that changes on every save (stamps), and
 /// storage details (a secret's key id, nonce and tag, an attachment's file name on disk), which are left out;</item>
 /// <item>values that must never be stored twice (a password hash, a secret's ciphertext, the mail relay's encrypted
-/// password), which appear only as <c>{ "redacted": true }</c> under a plain name;</item>
+/// password, the Entra app's encrypted client secret), which appear only as <c>{ "redacted": true }</c> under a plain name;</item>
 /// <item>a record's document, which is reduced to the field keys whose values changed (<see cref="DocumentDiff"/>).</item>
 /// </list>
 /// A logo uploaded for the export theme isn't audited until a save uses it (the save is a setting change).
@@ -66,7 +66,12 @@ internal static class AuditCapture
             e => (string)e.Property(nameof(AppSettingEntity.Key)).CurrentValue!,
             _ => null,
             Skip: e => ExportThemeService.IsUploadKey((string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue),
-            RedactedRow: e => ReminderSettingsService.IsPasswordKey((string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue) ? "password" : null),
+            RedactedRow: e => (string?)e.Property(nameof(AppSettingEntity.Key)).CurrentValue switch
+            {
+                var key when ReminderSettingsService.IsPasswordKey(key) => "password",
+                var key when SignInSettingsService.IsSecretKey(key) => "clientSecret",
+                _ => null,
+            }),
         [typeof(VitalsUser)] = new(
             AuditEntityTypes.User,
             e => Id(e),

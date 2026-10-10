@@ -2,19 +2,12 @@ using Microsoft.AspNetCore.Identity;
 using Vitals.Api.Hosting;
 using Vitals.Data;
 using Vitals.Data.Entities;
+using Vitals.Data.Settings;
 
 namespace Vitals.Api.Auth;
 
-public enum AuthMode
-{
-    Local,
-    Sso,
-    Hybrid,
-}
-
 public static class AuthSetup
 {
-    public const string ModeKey = "Auth:Mode";
     public const string AuthCookieName = "VITALS.Auth";
     public const string AntiforgeryCookieName = "VITALS.Antiforgery";
     public const int MaxFailedSignIns = 5;
@@ -22,33 +15,14 @@ public static class AuthSetup
     public static readonly TimeSpan LockoutLength = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan SessionLength = TimeSpan.FromHours(8);
 
-    /// <summary>Reads Auth:Mode (Local when missing; names ignore case).</summary>
-    public static AuthMode ReadMode(IConfiguration configuration)
-    {
-        var value = configuration[ModeKey];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return AuthMode.Local;
-        }
-
-        var name = Enum.GetNames<AuthMode>().FirstOrDefault(n => n.Equals(value.Trim(), StringComparison.OrdinalIgnoreCase));
-        return name is null
-            ? throw new InvalidOperationException($"{ModeKey} must be Local, Sso or Hybrid, not '{value}'.")
-            : Enum.Parse<AuthMode>(name);
-    }
-
     /// <summary>
     /// Local accounts with ASP.NET Core Identity, the sign-in cookie, the roles' policies, antiforgery and the signed-in
     /// <see cref="ICurrentUser"/> (spec 5 and 6). Call before <see cref="DatabaseSetup.AddVitalsDatabase"/>.
     /// </summary>
     public static WebApplicationBuilder AddVitalsAuth(this WebApplicationBuilder builder)
     {
-        var mode = ReadMode(builder.Configuration);
-        if (mode != AuthMode.Local)
-        {
-            throw new InvalidOperationException(
-                $"{ModeKey} is {mode}, but single sign-on is not available yet (it arrives with sub-project 6). Set {ModeKey} to Local.");
-        }
+        // A configured Auth:Mode that isn't a mode stops startup; a valid one wins over the Sign-in page.
+        _ = SignInSettingsService.ConfiguredMode(builder.Configuration);
 
         var services = builder.Services;
 
