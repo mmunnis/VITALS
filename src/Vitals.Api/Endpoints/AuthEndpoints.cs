@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +11,7 @@ using Vitals.Api.Http;
 using Vitals.Api.Users;
 using Vitals.Data;
 using Vitals.Data.Entities;
+using Vitals.Data.Settings;
 using Vitals.Data.Users;
 
 namespace Vitals.Api.Endpoints;
@@ -39,6 +42,25 @@ public static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("Login")
             .WithSummary("Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie.");
+
+        auth.MapGet("/sign-in-options", async (HttpContext context, SignInSettingsService settings, MicrosoftSignIn microsoft, CancellationToken cancellationToken) =>
+            {
+                var state = await settings.StateAsync(cancellationToken);
+                var mode = state.Settings.Values.Mode;
+                return mode == AuthMode.Local
+                    ? TypedResults.Ok(new SignInOptionsResponse(mode, false, null, null))
+                    : TypedResults.Ok(new SignInOptionsResponse(mode, state.Ready, state.Settings.Values.TenantName, microsoft.RememberedAccount(context.Request)));
+            })
+            .AllowAnonymous()
+            .Produces<SignInOptionsResponse>()
+            .WithName("GetSignInOptions")
+            .WithSummary("How people sign in, for the sign-in page: the mode (local, hybrid or sso), whether Microsoft sign-in can start, the tenant's name, and the Microsoft account the last refused Microsoft sign-in in this browser named.");
+
+        auth.MapGet("/microsoft", StartMicrosoftAsync)
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status302Found)
+            .WithName("SignInWithMicrosoft")
+            .WithSummary("Starts a Microsoft sign-in: a redirect to Microsoft Entra ID, which sends the browser back to /signin-oidc and then to returnUrl (a path inside VITALS), or to the sign-in page saying why not. prompt=select_account asks Microsoft to offer another account. Open it in the browser; it isn't for scripts.");
 
         auth.MapPost("/logout", LogoutAsync)
             .Produces(StatusCodes.Status204NoContent)
@@ -74,6 +96,41 @@ public static class AuthEndpoints
             .WithSummary("Changes the signed-in user's own password, given the current one (a wrong one counts towards the lockout). Every other session of the user ends; this one goes on. The response carries a new XSRF-TOKEN cookie.");
 
         return api;
+    }
+
+    private static async Task<IResult> StartMicrosoftAsync(HttpContext context, EntraSettingsCache cache, ILoggerFactory loggers, string? returnUrl = null, string? prompt = null)
+    {
+        var target = ReturnUrls.Safe(returnUrl);
+        var state = cache.Current;
+        if (state is null || state.Settings.Values.Mode == AuthMode.Local)
+        {
+            return Results.Redirect(ReturnUrls.ToSignIn(target, null));
+        }
+
+        if (!state.Ready)
+        {
+            loggers.CreateLogger(typeof(AuthEndpoints)).LogWarning("A Microsoft sign-in couldn’t start: the sign-in settings aren’t complete. {Problem}", state.SecretProblem);
+            return Results.Redirect(ReturnUrls.ToSignIn(target, EntraEvents.Unavailable));
+        }
+
+        var properties = new OpenIdConnectChallengeProperties { RedirectUri = target };
+        if (string.Equals(prompt, "select_account", StringComparison.Ordinal))
+        {
+            properties.Prompt = prompt;
+        }
+
+        try
+        {
+            await context.ChallengeAsync(EntraSignIn.Scheme, properties);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        {
+            // The tenant's metadata couldn't be fetched: Microsoft isn't answering (or the settings point nowhere).
+            loggers.CreateLogger(typeof(AuthEndpoints)).LogWarning("A Microsoft sign-in couldn’t start: {Problem}", ex.Message);
+            return Results.Redirect(ReturnUrls.ToSignIn(target, EntraEvents.Unavailable));
+        }
+
+        return Results.Empty;
     }
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> LoginAsync(

@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Vitals.Api.Hosting;
 using Vitals.Data;
 using Vitals.Data.Entities;
@@ -63,7 +65,16 @@ public static class AuthSetup
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 
         // Identity's cookie schemes: the application cookie, plus the ones Identity signs out of when a cookie is rejected.
-        services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+        var authentication = services.AddAuthentication(IdentityConstants.ApplicationScheme);
+        authentication.AddIdentityCookies();
+
+        // Microsoft Entra ID over OpenID Connect, its options built from the Sign-in page's settings (and rebuilt when they
+        // change, without a restart).
+        authentication.AddOpenIdConnect(EntraSignIn.Scheme, "Microsoft", _ => { });
+        services.AddSingleton<EntraSettingsCache>();
+        services.AddSingleton<IConfigureOptions<OpenIdConnectOptions>, EntraOpenIdOptions>();
+        services.AddScoped<EntraEvents>();
+        services.AddScoped<MicrosoftSignIn>();
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = AuthCookieName;

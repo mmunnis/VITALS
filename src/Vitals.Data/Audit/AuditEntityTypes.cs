@@ -20,6 +20,9 @@ public static class AuditEntityTypes
     public const string User = "User";
     public const string UserRole = "UserRole";
 
+    /// <summary>A refused Microsoft sign-in that named no account (the SSO spec, 3.1); one that named an account is a User event.</summary>
+    public const string SignIn = "SignIn";
+
     /// <summary>A bulk export of every system (sub-project 3c): started, then downloaded. Its id is the job's.</summary>
     public const string BulkExport = "BulkExport";
 

@@ -68,6 +68,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePages();
 app.UseVitalsSpaFiles();
+app.UseEntraSettings();
 app.UseAuthentication();
 app.UseApiReferenceGate();
 app.UseVitalsRequestLimits();

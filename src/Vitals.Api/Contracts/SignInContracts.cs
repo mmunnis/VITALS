@@ -104,3 +104,10 @@ public sealed record SignInTestRequest
 /// Microsoft) and when, the metadata's address, and what Entra or the network said.
 /// </summary>
 public sealed record SignInTestResponse(EntraTestOutcome Outcome, string Server, DateTime At, string Authority, string TenantId, string? TenantName, string Address, string? Said);
+
+/// <summary>
+/// What the sign-in page offers (anyone may ask): the mode, whether Microsoft sign-in can start, the tenant's name (the
+/// Administrator's own, for "your Riverton County Microsoft account"), and the Microsoft account the last refused
+/// Microsoft sign-in in this browser named (for a few minutes after it).
+/// </summary>
+public sealed record SignInOptionsResponse(AuthMode Mode, bool Microsoft, string? TenantName, string? MicrosoftAccount);

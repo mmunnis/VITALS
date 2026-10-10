@@ -10,7 +10,11 @@ namespace Vitals.Api.Tests;
 
 public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
-    private static readonly string[] AnonymousEndpoints = ["GET api/v1/health", "GET api/v1/health/ready", "GET api/v1/auth/antiforgery", "POST api/v1/auth/login", "GET api/v1/organization"];
+    private static readonly string[] AnonymousEndpoints =
+    [
+        "GET api/v1/health", "GET api/v1/health/ready", "GET api/v1/auth/antiforgery", "POST api/v1/auth/login", "GET api/v1/organization",
+        "GET api/v1/auth/sign-in-options", "GET api/v1/auth/microsoft",
+    ];
 
     private static readonly string[] AcceptedPolicies = [Policies.CanRead, Policies.CanEdit, Policies.CanAdminister];
 

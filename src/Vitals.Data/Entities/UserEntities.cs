@@ -28,6 +28,19 @@ public sealed class VitalsUser : IdentityUser<Guid>
 
     /// <summary>When the user last signed in (UTC), or null if they never have. Not audited: it changes at every sign-in.</summary>
     public DateTime? LastSignInAt { get; set; }
+
+    /// <summary>How the user last signed in, or null when they never have since VITALS kept it. Not audited.</summary>
+    public SignInMethod? LastSignInWith { get; set; }
+
+    /// <summary>When the user last signed in with Microsoft (UTC), or null if they never have. Not audited.</summary>
+    public DateTime? LastMicrosoftSignInAt { get; set; }
+}
+
+/// <summary>How someone signed in: with a VITALS password, or with Microsoft (the SSO spec, 3.5 choice 5).</summary>
+public enum SignInMethod
+{
+    Password,
+    Microsoft,
 }
 
 /// <summary>One user's preferences (spec 4.5): a JSON object the client owns. Unknown keys are kept.</summary>
