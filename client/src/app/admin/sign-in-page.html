@@ -5,7 +5,10 @@
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Sign-in</h1>
       <p class="page-sub">How people sign in to VITALS: with a VITALS password, with their {{ saved()?.tenantName ?? 'work' }} Microsoft account, or both. Microsoft only proves who someone is. What they can do still comes from their VITALS account.</p>
     </div>
-    <div class="actions"><a class="btn" routerLink="/admin/users"><app-admin-icon name="users" />Users</a></div>
+    <div class="actions">
+      <a class="btn" routerLink="/admin/audit" [queryParams]="{ area: 'signIn' }"><app-admin-icon name="ledger" />Sign-in activity</a>
+      <a class="btn" routerLink="/admin/users"><app-admin-icon name="users" />Users</a>
+    </div>
   </div>
 
   <div class="notices">

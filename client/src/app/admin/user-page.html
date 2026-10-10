@@ -129,7 +129,7 @@
     <app-microsoft-panel [detail]="account()!" (unlink)="open.set({ kind: 'unlink' })" (addEmail)="open.set({ kind: 'edit', focus: 'email' })" />
   }
 
-  <app-account-activity [items]="activity.hasValue() ? activity.value() : undefined" [failure]="activityFailure()" [name]="v.user.displayName" [you]="you()" />
+  <app-account-activity [items]="activity.hasValue() ? activity.value() : undefined" [failure]="activityFailure()" [name]="v.user.displayName" [you]="you()" [userName]="v.user.userName" />
 
   @if (open(); as open) {
     @if (open.kind === 'edit') {

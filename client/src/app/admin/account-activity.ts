@@ -2,16 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import type { UserActivity } from '../api/types';
 import { CLOCK } from '../shared/dates';
+import { Icon } from '../shared/icon';
 import { activityDays, zoneWords } from './activity-words';
 
 /**
  * An account's Recent activity (the admin screens spec 3.2 and the users sample): its last 20 changes under the
- * reader's days, each with when, what, the kind and what it was about, linking to it. The full history view comes with
- * sub-project 6.
+ * reader's days, each with when, what, the kind and what it was about, linking to it. Changes only (sub-project 7,
+ * choice 13): "See all in the audit log" opens the Audit log filtered to the person, sign-ins included.
  */
 @Component({
   selector: 'app-account-activity',
-  imports: [RouterLink],
+  imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel" aria-labelledby="act-title">
@@ -55,7 +56,12 @@ import { activityDays, zoneWords } from './activity-words';
           }
         </ol>
       }
-      <div class="panel__foot"><span>Only the 20 most recent changes are shown here. Every change stays in the audit log.</span><span>Times are your own ({{ zone }})</span></div>
+      <div class="panel__foot">
+        <span>The 20 most recent changes, in your own time ({{ zone }}). Sign-ins and everything older are in the audit log.</span>
+        @if (userName(); as userName) {
+          <a class="seeall" routerLink="/admin/audit" [queryParams]="{ person: userName, via: 'account' }">See all in the audit log<app-icon name="arrow" size="xs" /></a>
+        }
+      </div>
     </section>
   `,
   styles: `
@@ -77,6 +83,7 @@ import { activityDays, zoneWords } from './activity-words';
     .ev--archive::before { background: repeating-linear-gradient(-45deg, var(--c-ink) 0 var(--line), transparent var(--line) var(--s-1)); }
     .ev--export::before { background: var(--c-link); border-color: var(--c-link); }
     .acts__wait, .note { padding: var(--s-4); color: var(--c-steel); }
+    .seeall { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 600; }
     .pempty { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-5) var(--s-4); }
     .pempty__slot { display: grid; place-items: center; width: var(--spine-w-sm); height: var(--spine-w-sm); border: var(--line-2) dashed var(--c-hairline-strong); border-radius: var(--r-1); font: 700 var(--fs-lg)/1 var(--f-label); color: var(--c-steel); }
     .pempty p { font-size: var(--fs-sm); color: var(--c-steel); }
@@ -96,6 +103,9 @@ export class AccountActivity {
   readonly name = input.required<string>();
   /** The page is the reader's own account. */
   readonly you = input(false);
+
+  /** The account's user name, for "See all in the audit log". */
+  readonly userName = input<string | null>(null);
 
   protected readonly zone = zoneWords();
   protected readonly first = computed(() => this.name().trim().split(/\s+/)[0] ?? '');

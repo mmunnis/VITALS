@@ -55,7 +55,27 @@ export function overview(overrides: Partial<AdminOverview> = {}): AdminOverview 
       },
       lastChange: { at: at(9, 3, 7, 55), byId: 'u-marcus', byName: 'Marcus Lee', what: 'Reminders turned on' },
     },
-    audit: { changesLast7Days: 146, signInsToday: 9, failedLast7Days: 4, lockoutsLast7Days: 1, keptDays: 365, newest: null, records: [], accounts: [] },
+    audit: {
+      changesLast7Days: 146,
+      signInsToday: 9,
+      failedLast7Days: 4,
+      lockoutsLast7Days: 1,
+      keptDays: 365,
+      newest: {
+        at: at(10, 3, 14, 26),
+        userId: 'u-sam',
+        userName: 'Sam Whitaker',
+        events: [
+          { id: 'e1', entityType: 'User', entityId: 'u-grace', recordId: null, action: 'update', area: 'users', what: 'Grace Liu', changes: {}, fields: [], template: null, kind: null },
+          { id: 'e2', entityType: 'UserRole', entityId: 'u-grace/r-editor', recordId: null, action: 'create', area: 'users', what: 'Grace Liu', changes: { role: { new: 'Editor' } }, fields: [], template: null, kind: null },
+        ],
+      },
+      records: [],
+      accounts: [
+        { id: 'u-sam', displayName: 'Sam Whitaker', userName: 'swhitaker', email: 'sam.whitaker@riverton.example', role: 'Administrator', isActive: true },
+        { id: 'u-grace', displayName: 'Grace Liu', userName: 'gliu', email: 'grace.liu@riverton.example', role: 'Editor', isActive: true },
+      ],
+    },
     at: at(10, 3, 14, 32),
     ...overrides,
   };

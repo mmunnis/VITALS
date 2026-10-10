@@ -3,7 +3,7 @@
     <div>
       <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Settings</h1>
-      <p class="page-sub">What VITALS calls your organization, how often records are reviewed when their class doesn’t say, and the address its emails link to.</p>
+      <p class="page-sub">What VITALS calls your organization, how often records are reviewed when their class doesn’t say, the address its emails link to, and how long sign-in activity is kept.</p>
     </div>
   </div>
 
@@ -109,6 +109,27 @@
           </div>
         </section>
 
+        <section class="fset" aria-labelledby="s4">
+          <div class="fset__head">
+            <span class="rsec__no">04</span><h2 class="rsec__title" id="s4">Audit log</h2>
+            <span class="fset__desc">Changes to records, templates, accounts, lookups and settings are kept forever. Sign-in activity is removed once it’s older than this.</span>
+          </div>
+          <div class="fset__body">
+            <div class="field">
+              <label class="flabel" for="keep">Keep sign-in activity for <span class="req" aria-hidden="true">*</span></label>
+              <span class="affix affix--days"><input class="input input--sm mono" id="keep" inputmode="numeric" maxlength="5" [value]="f.keep" [attr.aria-invalid]="errors().keep ? 'true' : null" aria-describedby="keep-err keep-help" (input)="set('keep', $event)" (blur)="check('keep')" /><span class="affix__end">days</span></span>
+              @if (errors().keep; as message) {
+                <p class="ferror" id="keep-err"><app-icon name="alert" size="xs" /><span>{{ message }}</span></p>
+              }
+              <p class="help" id="keep-help">From 30 to 3,650 days (ten years); 365 unless you change it. It covers sign-ins, sign-outs, wrong passwords, lockouts and refused Microsoft sign-ins. Each night at 02:00 one server removes what’s older and logs how many it removed. Changing this goes in the audit log too.</p>
+            </div>
+            @if (keptDays(); as kept) {
+              <app-keep-activity [days]="keepDays()" [saved]="kept" />
+            }
+            <p class="help">See it all in the <a routerLink="/admin/audit" [queryParams]="{ area: 'signIn' }">Audit log</a>, filtered to Sign-in.</p>
+          </div>
+        </section>
+
         <div class="savebar" role="region" aria-label="Save">
           <div class="savebar__status">
             @if (dirty()) {
@@ -135,8 +156,9 @@
         </div>
       </form>
 
-      <aside class="sside" aria-label="Where the name appears">
+      <aside class="sside" aria-label="Where the name appears, and what the audit log keeps">
         <app-org-scenes [name]="name()" [changed]="nameChanged()" />
+        <app-audit-keeps [days]="keepDays() ?? keptDays() ?? 365" [changed]="keepDays() !== null && keepDays() !== keptDays()" />
       </aside>
     </div>
     <app-leave-dialog name="the settings" [changes]="changes()" />

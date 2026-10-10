@@ -45,15 +45,15 @@ describe('AdminOverviewPage', () => {
     return [...page.querySelectorAll<HTMLElement>('.dir__row')].find((r) => words(r.querySelector('.dir__title')).startsWith(title))!;
   }
 
-  it('is a directory of the eight admin pages in four groups, with what each holds and its last change', async () => {
+  it('is a directory of the nine admin pages in five groups, with what each holds and its last change', async () => {
     const { page } = await render((h) => h.expectOne({ method: 'GET', url: '/api/v1/admin/overview' }).flush(overview()));
 
     expect(words(page.querySelector('.eyebrow'))).toBe('Riverton County IT Administrators only');
     expect(words(page.querySelector('h1'))).toBe('Administration');
-    expect(words(page.querySelector('.reg__strip'))).toBe('VITALS · Administration 2 Administrators: Marcus Lee and Sam Whitaker 8 pages');
-    expect([...page.querySelectorAll('.dir__grp h2')].map((h) => words(h))).toEqual(['People', 'Records', 'Organization', 'Reminders']);
-    expect([...page.querySelectorAll('.dir__title')].map((t) => words(t))).toEqual(['Users', 'Sign-in', 'Lookups', 'Templates', 'Settings', 'Export theme', 'Reminder settings', 'Reminders log']);
-    expect([...page.querySelectorAll('.dir__title a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/users', '/admin/sign-in', '/admin/lookups', '/admin/templates', '/admin/settings', '/admin/export-theme', '/admin/reminders', '/admin/reminders/log']);
+    expect(words(page.querySelector('.reg__strip'))).toBe('VITALS · Administration 2 Administrators: Marcus Lee and Sam Whitaker 9 pages');
+    expect([...page.querySelectorAll('.dir__grp h2')].map((h) => words(h))).toEqual(['People', 'Records', 'Organization', 'Reminders', 'Audit']);
+    expect([...page.querySelectorAll('.dir__title')].map((t) => words(t))).toEqual(['Users', 'Sign-in', 'Lookups', 'Templates', 'Settings', 'Export theme', 'Reminder settings', 'Reminders log', 'Audit log']);
+    expect([...page.querySelectorAll('.dir__title a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/users', '/admin/sign-in', '/admin/lookups', '/admin/templates', '/admin/settings', '/admin/export-theme', '/admin/reminders', '/admin/reminders/log', '/admin/audit']);
 
     const users = row(page, 'Users');
     expect(words(users.querySelector('.dir__changed'))).toBe('Last change Oct 1 by you: Grace Liu’s account was created');
@@ -73,6 +73,9 @@ describe('AdminOverviewPage', () => {
     expect(words(row(page, 'Reminders log').querySelector('.dir__changed'))).toBe('Last run today at 07:00, on vitals-app-02');
     expect([...row(page, 'Reminders log').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Not delivered 1 will retry', 'Last 30 days 38 digests']);
     expect(row(page, 'Reminders log').querySelector('.dtag--ocrit')).not.toBeNull();
+    expect(words(row(page, 'Audit log').querySelector('.dir__changed'))).toBe('Newest today at 14:26: Sam Whitaker changed Grace Liu’s role to Editor');
+    expect([...row(page, 'Audit log').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Changes · 7 days 146', 'Sign-ins today 9', 'Failed · 7 days 4 1 lockout', 'Sign-ins kept 365 days']);
+    expect(row(page, 'Audit log').querySelector('.dtag--owarn')).not.toBeNull();
     expect(words(page.querySelector('.reg__foot'))).toBe('Only Administrators see this area. Everyone else’s rail has no Admin item. Facts as of 14:32');
   });
 

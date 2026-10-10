@@ -13,13 +13,16 @@ import { actionFailure, loadFailure, validationErrors } from '../shared/problems
 import { ToastService } from '../shared/toast.service';
 import { UnsavedChanges, type UnsavedWork } from '../shared/unsaved-changes';
 import { timeOf } from './admin-words';
+import { AuditKeeps } from './audit-keeps';
+import { KeepActivity } from './keep-activity';
 import { OrgScenes } from './org-scenes';
-import { ORGANIZATION_NAME_MAX, addressCheck, cycleCheck, defaultCycleWords } from './settings-words';
+import { ORGANIZATION_NAME_MAX, addressCheck, cycleCheck, defaultCycleWords, keepCheck } from './settings-words';
 
 interface SettingsForm {
   readonly name: string;
   readonly days: string;
   readonly address: string;
+  readonly keep: string;
 }
 
 type Field = keyof SettingsForm;
@@ -29,28 +32,30 @@ const FIELDS: readonly { readonly field: Field; readonly api: string; readonly s
   { field: 'name', api: 'organizationName', section: 'Organization', label: 'Organization name' },
   { field: 'days', api: 'defaultReviewCycleDays', section: 'Reviews', label: 'Default review cycle' },
   { field: 'address', api: 'publicAddress', section: 'Email links', label: 'Public address' },
+  { field: 'keep', api: 'signInRetentionDays', section: 'Audit log', label: 'Keep sign-in activity for' },
 ];
 
 function formOf(settings: Settings): SettingsForm {
-  return { name: settings.organizationName ?? '', days: String(settings.defaultReviewCycleDays), address: settings.publicAddress ?? '' };
+  return { name: settings.organizationName ?? '', days: String(settings.defaultReviewCycleDays), address: settings.publicAddress ?? '', keep: String(settings.signInRetentionDays) };
 }
 
 /**
  * Settings (`/admin/settings`, the admin screens spec 3.4 and the settings sample): the organization's name (with where
  * it appears, as typed), the default review cycle (with the classes' own), and the public address email links start
- * with (moved here from the reminder settings; read-only when the server's configuration sets it). Saved with the
+ * with (moved here from the reminder settings; read-only when the server's configuration sets it), and how long sign-in
+ * activity is kept (sub-project 7: with what a shorter period removes, and what a longer one doesn't bring back). Saved with the
  * version read; someone else's save in between is a conflict to reload. Leaving with unsaved changes asks first.
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Icon, LeaveDialog, OrgScenes, RouterLink],
+  imports: [AuditKeeps, Icon, KeepActivity, LeaveDialog, OrgScenes, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings-page.html',
   styles: `
     :host { --days-w: 112px; }
     .spage { display: grid; grid-template-columns: minmax(0, var(--settings-form-w)) minmax(0, 1fr); gap: var(--s-6); align-items: start; }
     .sform { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
-    .sside { position: sticky; top: calc(var(--topbar-h) + var(--s-4)); min-width: 0; }
+    .sside { position: sticky; top: calc(var(--topbar-h) + var(--s-4)); min-width: 0; display: flex; flex-direction: column; gap: var(--s-4); }
     .affix--days { max-width: calc(var(--days-w) + var(--s-9)); }
     .affix--days .input { text-align: right; font-variant-numeric: tabular-nums; }
     .cyclist { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; font-size: var(--fs-sm); color: var(--c-steel); }
@@ -113,6 +118,13 @@ export class SettingsPage implements UnsavedWork {
   protected readonly address = computed(() => addressCheck(this.form()?.address ?? '', this.remindersOn()));
   protected readonly linkRoot = computed(() => (this.form()?.address.trim() || '…').replace(/\/$/, ''));
   protected readonly classes = computed(() => this.lookups.values('SystemClass'));
+
+  /** "Keep sign-in activity for" as typed, when it is a period it takes; and as saved. */
+  protected readonly keepDays = computed(() => {
+    const keep = this.form()?.keep ?? '';
+    return keepCheck(keep) ? null : Number(keep.trim().replace(/,/g, ''));
+  });
+  protected readonly keptDays = computed(() => (this.settings.hasValue() ? this.settings.value().signInRetentionDays : null));
   protected readonly cycleHelp = computed(() => defaultCycleWords(this.classes()));
 
   constructor() {
@@ -154,7 +166,11 @@ export class SettingsPage implements UnsavedWork {
       return;
     }
 
-    const message = field === 'days' ? cycleCheck(form.days) : field === 'address' && !this.configured() ? addressCheck(form.address, this.remindersOn()).error : null;
+    const message =
+      field === 'days' ? cycleCheck(form.days)
+      : field === 'keep' ? keepCheck(form.keep)
+      : field === 'address' && !this.configured() ? addressCheck(form.address, this.remindersOn()).error
+      : null;
     this.errors.update((errors) => ({ ...errors, [field]: message ?? undefined }));
   }
 
@@ -184,8 +200,9 @@ export class SettingsPage implements UnsavedWork {
 
     this.check('days');
     this.check('address');
-    if (this.errors().days || this.errors().address) {
-      this.focus(this.errors().days ? '#days' : '#base');
+    this.check('keep');
+    if (this.errors().days || this.errors().address || this.errors().keep) {
+      this.focus(this.errors().days ? '#days' : this.errors().address ? '#base' : '#keep');
       return;
     }
 
@@ -200,6 +217,7 @@ export class SettingsPage implements UnsavedWork {
       expiryReminderWindows: read.expiryReminderWindows,
       organizationName: form.name.trim() || null,
       publicAddress: this.configured() ? read.publicAddress : form.address.trim() || null,
+      signInRetentionDays: Number(form.keep.trim().replace(/,/g, '')),
       expectedVersion: read.version,
     };
     this.saving.set(true);
@@ -209,7 +227,7 @@ export class SettingsPage implements UnsavedWork {
       this.settings.set(saved);
       this.organization.saved(saved.organizationName);
       this.savedAt.set(`today at ${timeOf(this.now())}`);
-      this.toasts.show('Settings saved.');
+      this.toasts.show(saved.signInRetentionDays !== read.signInRetentionDays ? `Settings saved. Sign-in activity is now kept for ${saved.signInRetentionDays.toLocaleString('en-US')} days.` : 'Settings saved.');
     } catch (error) {
       this.refused(error);
     } finally {

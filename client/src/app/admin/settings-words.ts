@@ -36,6 +36,20 @@ export function cycleCheck(value: string): string | null {
   return /^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 3650 ? null : 'Use a whole number of days from 1 to 3650.';
 }
 
+/** The fewest and most days sign-in activity can be kept (the audit history spec, 3.4). */
+export const KEEP_MIN = 30;
+export const KEEP_MAX = 3650;
+
+/** What is wrong with "Keep sign-in activity for" as typed, if anything. */
+export function keepCheck(value: string): string | null {
+  const days = value.trim().replace(/,/g, '');
+  if (!days) {
+    return 'Enter how many days to keep sign-in activity, from 30 to 3,650.';
+  }
+
+  return /^\d+$/.test(days) && Number(days) >= KEEP_MIN && Number(days) <= KEEP_MAX ? null : 'Use a whole number of days from 30 to 3,650.';
+}
+
 /** Which records the default cycle applies to: those of the classes without a cycle of their own. */
 export function defaultCycleWords(classes: readonly LookupValue[]): string {
   const without = classes.filter((value) => value.reviewCycleDays === null).map((value) => value.code);

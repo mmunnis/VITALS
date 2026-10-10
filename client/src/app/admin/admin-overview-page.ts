@@ -10,6 +10,7 @@ import { AdminNogo } from './admin-nogo';
 import { changeLine, count, dayWords, highestRole, listed, nextRunWords, timeOf } from './admin-words';
 import { type Fact, OverviewRow, type Row } from './overview-row';
 import { MODE_NAMES, momentWords } from './sign-in-words';
+import { auditRow } from './audit-row';
 
 interface Group {
   readonly key: string;
@@ -20,7 +21,7 @@ interface Group {
 
 /**
  * The Administration overview (`/admin`, the admin screens spec 3.1 and the approved sample admin-overview.html): a
- * directory of the admin pages in four groups, each row with what the page is for, its last change and live readouts
+ * directory of the admin pages in five groups, each row with what the page is for, its last change and live readouts
  * (`GET admin/overview`). Someone who isn't an Administrator gets an explanation instead, naming the Administrators
  * to ask (`GET administrators`), and the rail has no Admin item for them.
  */
@@ -35,7 +36,7 @@ interface Group {
           <p class="eyebrow">{{ organization.name() ?? 'VITALS' }} @if (isAdmin()) {<span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span>}</p>
           <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Administration</h1>
           @if (isAdmin()) {
-            <p class="page-sub">Accounts and how people sign in, the lists and templates records are built from, the organization’s own settings, and the daily reminders. Each page saves on its own, and every change goes in the audit log.</p>
+            <p class="page-sub">Accounts and how people sign in, the lists and templates records are built from, the organization’s own settings, the daily reminders, and the audit log. Each page saves on its own, and every change goes in the audit log.</p>
           }
         </div>
       </div>
@@ -45,7 +46,7 @@ interface Group {
           <div class="reg__strip" aria-hidden="true">
             <span>VITALS · Administration</span>
             <span>{{ administratorsLine() }}</span>
-            <span>8 pages</span>
+            <span>9 pages</span>
           </div>
           <h2 class="sr-only" id="dir-title">Administration pages</h2>
           @if (failure(); as failure) {
@@ -178,7 +179,7 @@ export class AdminOverviewPage {
             title: 'Settings',
             link: '/admin/settings',
             icon: { admin: 'org' },
-            purpose: 'The organization’s name, the review cycle for records whose class has none, and the address every email link starts with.',
+            purpose: 'The organization’s name, the review cycle for records whose class has none, the address every email link starts with, and how long sign-in activity is kept.',
             changed: line(o?.settings.lastChange ?? null),
             facts: o
               ? [{ label: 'Organization', value: o.settings.organizationName ?? 'Not set', kind: 'txt' }, { label: 'Default review', value: String(o.settings.defaultReviewCycleDays), small: 'days' }]
@@ -226,6 +227,12 @@ export class AdminOverviewPage {
               : [],
           },
         ],
+      },
+      {
+        key: 'audit',
+        title: 'Audit',
+        purpose: 'Who changed what and when, and every sign-in',
+        rows: [auditRow(o?.audit ?? null, now)],
       },
     ];
   });
