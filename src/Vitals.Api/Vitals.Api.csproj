@@ -11,6 +11,7 @@
     <ClientDistFolder>$(SpaRoot)dist\vitals\browser\</ClientDistFolder>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.AspNetCore.SpaProxy" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">

@@ -1278,6 +1278,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Sign-in settings with their version: the mode, the Entra tenant and app (the client secret only as set, with when it was saved), the allowed groups, the redirect URI to register, and which of them the server's configuration sets. */
+        get: operations["GetSignInSettings"];
+        /** Saves the Sign-in settings the configuration doesn't set, taking effect on every server without a restart. Hybrid and SSO only need the tenant ID, the client ID and a client secret; SSO only needs an active Administrator who has signed in with Microsoft (400 at mode). clientSecret null keeps it, and a changed tenant or client ID needs it again. expectedVersion must be the version read, or the save is a 409 carrying currentVersion. */
+        put: operations["UpdateSignInSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sign-in/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks Microsoft Entra ID, from this server, for the tenant's sign-in details and whether it knows the client ID (the page's values, saved or not; configured ones win). Signs nobody in and sends no real secret. 400 when the tenant ID or client ID is missing or isn't an ID. */
+        post: operations["TestSignInConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1316,6 +1351,14 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        AllowedGroupRequest: {
+            id?: null | string;
+            name?: null | string;
+        };
+        AllowedGroupResponse: {
+            id: string;
+            name: null | string;
+        };
         AttachmentResponse: {
             /** Format: uuid */
             id: string;
@@ -1349,6 +1392,8 @@ export interface components {
             action: components["schemas"]["AuditAction"];
             changes: components["schemas"]["JsonObject"];
         };
+        /** @enum {string} */
+        AuthMode: "local" | "sso" | "hybrid";
         BringInVersionRequest: {
             /** Format: uuid */
             concurrencyStamp: string;
@@ -1401,6 +1446,14 @@ export interface components {
         ChangeTemplateDetailsRequest: {
             name: string;
             description?: null | string;
+        };
+        ClientSecretResponse: {
+            set: boolean;
+            /** Format: date-time */
+            changedAt: null | string;
+            /** Format: uuid */
+            changedById: null | string;
+            changedByName: null | string;
         };
         ComponentNodeResponse: {
             /** Format: uuid */
@@ -1638,6 +1691,8 @@ export interface components {
         };
         /** @enum {string} */
         EmailProblemKind: "hostNotFound" | "unreachable" | "secure" | "signIn" | "sender" | "recipient" | "other";
+        /** @enum {string} */
+        EntraTestOutcome: "connected" | "unreachable" | "tenantNotFound" | "clientNotFound";
         ExpiringItemResponse: {
             /** Format: uuid */
             recordId: string;
@@ -2577,6 +2632,46 @@ export interface components {
             publicAddressConfigured: boolean;
             /** Format: int64 */
             version: number;
+        };
+        SignInSettingsRequest: {
+            mode: components["schemas"]["AuthMode"];
+            tenantId?: null | string;
+            tenantName?: null | string;
+            clientId?: null | string;
+            clientSecret?: null | string;
+            allowedGroups?: null | components["schemas"]["AllowedGroupRequest"][];
+            /** Format: int64 */
+            expectedVersion?: null | number;
+        };
+        SignInSettingsResponse: {
+            mode: components["schemas"]["AuthMode"];
+            tenantId: null | string;
+            tenantName: null | string;
+            clientId: null | string;
+            clientSecret: components["schemas"]["ClientSecretResponse"];
+            allowedGroups: components["schemas"]["AllowedGroupResponse"][];
+            redirectUri: null | string;
+            authority: string;
+            microsoftReady: boolean;
+            configured: string[];
+            configurationProblems: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        SignInTestRequest: {
+            tenantId?: null | string;
+            clientId?: null | string;
+        };
+        SignInTestResponse: {
+            outcome: components["schemas"]["EntraTestOutcome"];
+            server: string;
+            /** Format: date-time */
+            at: string;
+            authority: string;
+            tenantId: string;
+            tenantName: null | string;
+            address: string;
+            said: null | string;
         };
         /** @enum {string} */
         SmtpSecurity: "none" | "startTls" | "tls";
@@ -8953,6 +9048,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestEmailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettingsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TestSignInConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInTestResponse"];
                 };
             };
             /** @description Bad Request */

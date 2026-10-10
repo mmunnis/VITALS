@@ -104,6 +104,7 @@ api.MapBulkExportEndpoints();
 api.MapSearchEndpoints();
 api.MapDashboardEndpoints();
 api.MapReminderEndpoints();
+api.MapSignInSettingsEndpoints();
 api.MapAdminEndpoints();
 
 // The published Angular client, for every other path that has no file extension.

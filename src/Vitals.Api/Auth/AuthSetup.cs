@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vitals.Api.Hosting;
 using Vitals.Data;
 using Vitals.Data.Entities;
@@ -31,6 +32,10 @@ public static class AuthSetup
 
         services.AddHttpContextAccessor();
         services.AddSingleton<ICurrentUser, HttpCurrentUser>();
+
+        // Microsoft Entra ID, reached from the server (the tests put a fake provider in its place).
+        services.TryAddSingleton(_ => new EntraBackchannel(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }));
+        services.AddScoped<EntraConnectionTest>();
 
         services.AddIdentityCore<VitalsUser>(options =>
             {
