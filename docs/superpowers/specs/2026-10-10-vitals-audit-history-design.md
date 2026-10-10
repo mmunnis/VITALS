@@ -73,7 +73,7 @@ Sign-in logging is partial. Successful sign-ins only update `LastSignInAt`. Only
 - **Events:**
   - **A successful sign-in:** with Microsoft or with a password. A break-glass sign-in stays marked as one.
   - **A sign-out.**
-  - **A wrong password:** an unknown user name is logged with the name typed, under `SignIn`.
+  - **A wrong password:** an unknown user name is logged, partly hidden (§3.6 item 7), under `SignIn`.
   - **A lockout.**
   - **Refused Microsoft sign-ins:** already logged; they stay as they are.
 - **Recorded with each:** the time, the account when it is known, the method, the client's IP address (after forwarded-headers processing, multi-server spec) and the browser's user agent, cut to a sensible length.
@@ -101,6 +101,24 @@ Direction A samples in `docs/design-samples/audit-history/`, approved before the
 - the Audit log with filters, sign-in events, a user and role change, a settings change, and the CSV download;
 - the overview card and the Settings retention field;
 - 390 px widths, and light and dark.
+
+Michael approved the samples in `docs/design-samples/audit-history/` on 2026-10-10, with these choices beyond §3.1–3.5:
+1. **History is a second view under the record's plate** (Record | History) at `/systems/{id}/history` (and the component equivalent). The plate and toolbar stay.
+2. **Counts:** each kind in the filter shows a count, and the History tab shows a total. This needs new counts from the API.
+3. **Words are marked in short text too** (e.g. "annual" → "three-year"), not only in long text.
+4. **A new record's History** shows its one "created" entry with "nothing else yet", rather than an empty state.
+5. **The browser's name** ("Edge 129 on Windows") is worked out in the client from the stored user agent, which is shown underneath it.
+6. **Refused Microsoft sign-ins** also record the IP address and browser from now on.
+7. **Unknown user names are partly hidden**, because people sometimes type a password into that box. Only the first two characters and the length are stored and shown (e.g. `js•••• (6 characters)`).
+8. **New figures from the API:**
+   - the overview row's figures (changes in 7 days, sign-ins today, failures in 7 days, days kept);
+   - Settings' estimate of how many events a shorter period would remove.
+9. **Retention warning:** before a shorter period is saved, Settings warns that the removed activity can't be brought back, and says that a longer period doesn't restore anything.
+10. **CSV:** there is no row limit, because the download streams. A download that breaks off is thrown away rather than saved half-finished, and isn't logged as an Export.
+11. **The Audit log pages with "Show more"**, like History, rather than numbered pages.
+12. **The Person filter** includes "VITALS (automatic)" and "No account (unknown names)".
+13. **An account's recent activity stays changes-only.** Its sign-ins are reached through "See all".
+14. **Both logs show names, never "you"**, so a shared link reads the same for everyone.
 
 ## 4. Errors and safety
 - **Secrets:** they never appear in responses, the CSV or the client, because the log only holds them as redacted.
