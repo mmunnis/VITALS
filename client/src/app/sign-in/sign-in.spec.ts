@@ -575,8 +575,6 @@ describe('SignIn', () => {
       ['no-account', 'There’s no VITALS account for this Microsoft account. Microsoft jamie.ortiz@riverton.example VITALS lets in only people an administrator has added. Ask a VITALS administrator to create an account for jamie.ortiz@riverton.example, then sign in again.'],
       ['deactivated', 'The VITALS account for this Microsoft account is deactivated. Microsoft jamie.ortiz@riverton.example If you still need VITALS, ask a VITALS administrator to reactivate it.'],
       ['elsewhere', 'Your VITALS account is linked to a different Microsoft account. Microsoft jamie.ortiz@riverton.example If your Microsoft account was replaced, ask a VITALS administrator to unlink the old one. Your next sign-in then links this one.'],
-      ['no-group', 'Your Microsoft account isn’t in a group that can use VITALS. Microsoft jamie.ortiz@riverton.example VITALS is open to members of chosen Riverton County groups. Ask a VITALS administrator to have you added, then sign in again.'],
-      ['overage', 'VITALS couldn’t check your groups. Microsoft jamie.ortiz@riverton.example Your Microsoft account is in more groups than Microsoft sends at sign-in. Ask a VITALS administrator: in Microsoft Entra ID, the app can send only the groups assigned to it.'],
     ])('says why Microsoft sign-in was refused (%s), and offers a different Microsoft account', async (microsoft, said) => {
       offers('sso', 'jamie.ortiz@riverton.example');
       const fixture = await open({ microsoft, returnUrl: '/systems' });
@@ -592,6 +590,23 @@ describe('SignIn', () => {
       expect(message(page)).toBe('');
     });
 
+    it.each([
+      ['no-group', 'Your Microsoft account isn’t in a group that can use VITALS. Microsoft jamie.ortiz@riverton.example VITALS is open to members of chosen Riverton County groups. Ask a VITALS administrator to have you added, then sign in again.'],
+      ['overage', 'VITALS couldn’t check your groups. Microsoft jamie.ortiz@riverton.example Your Microsoft account is in more groups than Microsoft sends at sign-in. Ask a VITALS administrator: in Microsoft Entra ID, the app can send only the groups assigned to it.'],
+    ])('says why Microsoft sign-in was refused (%s), and keeps the same account: another one wouldn’t be in the group either', async (microsoft, said) => {
+      offers('sso', 'jamie.ortiz@riverton.example');
+      const fixture = await open({ microsoft, returnUrl: '/systems' });
+      const page = fixture.nativeElement as HTMLElement;
+
+      expect(message(page)).toBe(said);
+      expect(page.querySelector('.msg .note--err')).not.toBeNull();
+      expect(text(microsoftButton(page))).toBe('Sign in with Microsoft');
+
+      microsoftButton(page)!.click();
+      await fixture.whenStable();
+      expect(startMicrosoft).toHaveBeenCalledWith('/systems', false);
+    });
+
     it('never names another organization’s account, and asks for a work one', async () => {
       organization.set('Riverton County IT');
       offers('hybrid', 'someone@contoso.example');
@@ -602,7 +617,7 @@ describe('SignIn', () => {
         'That Microsoft account is from another organization. VITALS accepts only Riverton County IT’s Microsoft accounts. Use your work account, the one you use for email and Teams. If you signed in with a personal account, choose your work one this time.',
       );
       expect(page.querySelector('.msid')).toBeNull();
-      expect(text(microsoftButton(page))).toBe('Sign in with Microsoft');
+      expect(text(microsoftButton(page))).toBe('Use a different Microsoft account');
     });
 
     it('says a cancelled sign-in changed nothing, and what to do when Microsoft isn’t answering', async () => {

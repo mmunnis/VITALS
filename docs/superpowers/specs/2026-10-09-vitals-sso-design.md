@@ -75,7 +75,7 @@ Direction A samples in `docs/design-samples/sso/` must be approved before the pl
 
 Michael approved the samples in `docs/design-samples/sso/` on 2026-10-09, with these choices beyond §3.1–3.4:
 1. **One refusal for passwords in SSO only:** every refused password sign-in gets the same message, so it never reveals whether the account exists or is an Administrator.
-2. **"Use a different Microsoft account"** is offered after a refusal tied to the Microsoft account (no account, deactivated, linked elsewhere, not in an allowed group, too many groups).
+2. **"Use a different Microsoft account"** is offered after a refusal tied to the Microsoft account (no account, deactivated, linked elsewhere, another organization), as the sample shows. The group refusals keep "Sign in with Microsoft": another account wouldn't be in the group either.
 3. **Another organization:** the refusal for another tenant's account doesn't show that account's email.
 4. **Tenant name:** the OpenID metadata has no tenant name, so VITALS shows the tenant ID, beside a name the Administrator may type.
 5. **Small API additions:**

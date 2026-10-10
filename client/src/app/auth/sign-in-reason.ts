@@ -17,4 +17,4 @@ export const microsoftOutcomes = ['cancelled', 'unavailable', 'no-account', 'dea
 export type MicrosoftOutcome = (typeof microsoftOutcomes)[number];
 
 /** The refusals tied to the Microsoft account: the button then offers a different one (the SSO spec, 3.5 choice 2). */
-export const accountRefusals: readonly MicrosoftOutcome[] = ['no-account', 'deactivated', 'elsewhere', 'no-group', 'overage'];
+export const accountRefusals: readonly MicrosoftOutcome[] = ['no-account', 'deactivated', 'elsewhere', 'tenant'];
