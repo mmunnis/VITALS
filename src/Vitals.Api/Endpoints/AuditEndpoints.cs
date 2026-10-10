@@ -1,19 +1,30 @@
+using Microsoft.AspNetCore.Mvc;
+using Vitals.Api.Audit;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
 using Vitals.Api.Http;
+using Vitals.Data;
 using Vitals.Data.Audit;
 using Vitals.Data.Records;
 
 namespace Vitals.Api.Endpoints;
 
 /// <summary>
-/// The audit log (spec 4.8, 5), newest first: a record's history for every reader, and the whole log, filtered, for
-/// administrators. The history view arrives with sub-project 6.
+/// The audit log (spec 4.8, 5; the audit history spec, 3.5), newest first: a record's own events for every reader, and
+/// the whole log for administrators, as events or grouped by save, filtered by area, action, person, dates and text.
 /// </summary>
 public static class AuditEndpoints
 {
     public const string ListRecordAuditName = "ListRecordAudit";
     public const string SearchAuditName = "SearchAudit";
+    public const string ListAuditSavesName = "ListAuditSaves";
+
+    /// <summary>What the Audit log's own filters are, for the endpoints that take them.</summary>
+    public const string FiltersDescription =
+        " Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId (who acted), "
+        + "who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), "
+        + "q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), "
+        + "from (inclusive) and to (exclusive), in UTC.";
 
     /// <summary>What <c>changes</c> holds, for both audit endpoints.</summary>
     public const string ChangesDescription =
@@ -37,6 +48,7 @@ public static class AuditEndpoints
 
         api.MapGet("/audit", async (
                     AuditService audit,
+                    VitalsDbContext db,
                     CancellationToken cancellationToken,
                     int page = 1,
                     int pageSize = 25,
@@ -46,18 +58,63 @@ public static class AuditEndpoints
                     Guid? userId = null,
                     string? action = null,
                     DateTime? from = null,
-                    DateTime? to = null) =>
-                ApiResults.Ok(
-                    await audit.SearchAsync(new AuditQuery(page, pageSize, entityType, entityId, recordId, userId, action, from, to), cancellationToken),
-                    AuditEventResponse.Page))
+                    DateTime? to = null,
+                    string? area = null,
+                    string? who = null,
+                    string? q = null) =>
+                {
+                    var filter = AuditLogFilter.Parse(area, null, null, who, q, null, null);
+                    if (!filter.IsOk)
+                    {
+                        return ApiResults.Problem(filter);
+                    }
+
+                    return ApiResults.Ok(
+                        await audit.SearchAsync(new AuditQuery(page, pageSize, entityType, entityId, recordId, userId, action, from, to), events => filter.Value.ApplyAsync(events, db, cancellationToken), cancellationToken),
+                        AuditEventResponse.Page);
+                })
             .WithTags("Audit")
             .RequireAuthorization(Policies.CanAdminister)
             .Produces<PagedResult<AuditEventResponse>>()
             .ProducesValidationProblem()
             .WithName(SearchAuditName)
             .WithDescription(ChangesDescription)
-            .WithSummary("The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, TemplateDraft, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport, ReminderAcknowledgement, SignIn), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export, publish, link, unlink, signIn, signInRefused), from (inclusive) and to (exclusive), in UTC.");
+            .WithSummary("The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, TemplateDraft, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport, ReminderAcknowledgement, SignIn, AuditLog), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export, publish, link, unlink, signIn, signInRefused, signOut, wrongPassword, lockout, prune), from (inclusive) and to (exclusive), in UTC; and the Audit log's area, who and q.");
+
+        api.MapGet("/audit/saves", async (
+                    AuditLog log,
+                    CancellationToken cancellationToken,
+                    string? area = null,
+                    [FromQuery] string[]? action = null,
+                    Guid? userId = null,
+                    string? who = null,
+                    string? q = null,
+                    DateTime? from = null,
+                    DateTime? to = null,
+                    DateTime? before = null,
+                    int take = AuditSaves.DefaultTake) =>
+                {
+                    var filter = AuditLogFilter.Parse(area, action, userId, who, q, from, to);
+                    return filter.IsOk
+                        ? ApiResults.Ok(await log.SavesAsync(filter.Value, Utc(before), take, cancellationToken))
+                        : ApiResults.Problem(filter);
+                })
+            .WithTags("Audit")
+            .RequireAuthorization(Policies.CanAdminister)
+            .Produces<AuditSavesResponse>()
+            .ProducesValidationProblem()
+            .WithName(ListAuditSavesName)
+            .WithDescription(ChangesDescription + FiltersDescription)
+            .WithSummary("The Audit log: every audited event grouped by save (one person, one moment), newest first, a page at a time (take, at most 100; before: the page's next), with what each was about by name and the fields it changed by their labels from the template version in force.");
 
         return api;
     }
+
+    /// <summary>A time from the query as UTC: one without a zone is read as UTC.</summary>
+    private static DateTime? Utc(DateTime? value) => value switch
+    {
+        null => null,
+        { Kind: DateTimeKind.Local } local => local.ToUniversalTime(),
+        { } other => DateTime.SpecifyKind(other, DateTimeKind.Utc),
+    };
 }

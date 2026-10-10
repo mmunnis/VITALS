@@ -36,8 +36,8 @@ public sealed record AuditEventDetails(
     JsonObject Changes);
 
 /// <summary>
-/// Reads the audit log (spec 4.8): a record's history, and the whole log filtered, newest first and one page at a time.
-/// Events are kept for good: there is no retention period yet.
+/// Reads the audit log (spec 4.8): a record's own events, and the whole log filtered, newest first and one page at a
+/// time. Changes are kept for good; sign-in activity only for the period Settings keeps it (sub-project 7).
 /// </summary>
 public sealed class AuditService(VitalsDbContext db)
 {
@@ -49,7 +49,7 @@ public sealed class AuditService(VitalsDbContext db)
         AuditEntityTypes.System, AuditEntityTypes.Component, AuditEntityTypes.Template, AuditEntityTypes.TemplateVersion, AuditEntityTypes.TemplateDraft,
         AuditEntityTypes.KnowledgeEntry, AuditEntityTypes.Review, AuditEntityTypes.Link, AuditEntityTypes.Attachment,
         AuditEntityTypes.SecretValue, AuditEntityTypes.LookupValue, AuditEntityTypes.Setting, AuditEntityTypes.User,
-        AuditEntityTypes.UserRole, AuditEntityTypes.BulkExport, AuditEntityTypes.ReminderAcknowledgement, AuditEntityTypes.SignIn,
+        AuditEntityTypes.UserRole, AuditEntityTypes.BulkExport, AuditEntityTypes.ReminderAcknowledgement, AuditEntityTypes.SignIn, AuditEntityTypes.AuditLog,
     ];
 
     /// <summary>The events of one system or component (archived or not), newest first.</summary>
@@ -64,7 +64,17 @@ public sealed class AuditService(VitalsDbContext db)
     }
 
     /// <summary>The events that match every filter in <paramref name="query"/>, newest first.</summary>
-    public async Task<OperationResult<PagedResult<AuditEventDetails>>> SearchAsync(AuditQuery query, CancellationToken cancellationToken = default)
+    public Task<OperationResult<PagedResult<AuditEventDetails>>> SearchAsync(AuditQuery query, CancellationToken cancellationToken = default) =>
+        SearchAsync(query, null, cancellationToken);
+
+    /// <summary>
+    /// The events that match every filter in <paramref name="query"/> and <paramref name="refine"/> (the Audit log's own
+    /// filters, sub-project 7), newest first.
+    /// </summary>
+    public async Task<OperationResult<PagedResult<AuditEventDetails>>> SearchAsync(
+        AuditQuery query,
+        Func<IQueryable<AuditEventEntity>, Task<IQueryable<AuditEventEntity>>>? refine,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
         var errors = new List<FieldError>();
@@ -150,6 +160,11 @@ public sealed class AuditService(VitalsDbContext db)
         if (to is { } end)
         {
             events = events.Where(e => e.At < end);
+        }
+
+        if (refine is not null)
+        {
+            events = await refine(events);
         }
 
         var total = await events.CountAsync(cancellationToken);

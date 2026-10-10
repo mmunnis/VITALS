@@ -117,10 +117,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, TemplateDraft, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport, ReminderAcknowledgement, SignIn), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export, publish, link, unlink, signIn, signInRefused), from (inclusive) and to (exclusive), in UTC.
+         * The whole audit log, newest first. Filters: entityType (System, Component, Template, TemplateVersion, TemplateDraft, KnowledgeEntry, Review, Link, Attachment, SecretValue, LookupValue, Setting, User, UserRole, BulkExport, ReminderAcknowledgement, SignIn, AuditLog), entityId, recordId, userId (who acted), action (create, update, delete, reveal, review, upgradeTemplate, archive, restore, passwordReset, export, publish, link, unlink, signIn, signInRefused, signOut, wrongPassword, lockout, prune), from (inclusive) and to (exclusive), in UTC; and the Audit log's area, who and q.
          * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value).
          */
         get: operations["SearchAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/saves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Audit log: every audited event grouped by save (one person, one moment), newest first, a page at a time (take, at most 100; before: the page's next), with what each was about by name and the fields it changed by their labels from the template version in force.
+         * @description Each event's changes object depends on what happened. A create or update lists each changed property with its old and new values: { "name": { "old": "A", "new": "B" } } (a create has only new, a delete only old). A password or a secret value is never recorded: its entry is {redacted:true}. A record's document changes list only the field keys whose values changed, as document: { values: { fieldKey: { old, new } }, extraFields: { old, new }, extraSections: { old, new } } (only the parts that changed). A reveal of a secret value records fieldKey, itemId and name (never the value). Filters: area (records, templates, users, lookups, settings, signIn, exports), action (one or more, repeated or comma-separated), userId (who acted), who (automatic: VITALS on its own; noAccount: a user name nobody has, or a Microsoft sign-in that matched no account), q (the name of what changed: a record, template, account (name, user name or email), lookup value or setting; and the email or user name in sign-in activity), from (inclusive) and to (exclusive), in UTC.
+         */
+        get: operations["ListAuditSaves"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1427,8 +1447,19 @@ export interface components {
             uploadedBy: string;
             available: boolean;
         };
+        AuditAccountRefResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            userName: string;
+            email: null | string;
+            role: null | string;
+            isActive: boolean;
+        };
         /** @enum {string} */
         AuditAction: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune";
+        /** @enum {string} */
+        AuditArea: "records" | "templates" | "users" | "lookups" | "settings" | "signIn" | "exports";
         AuditEventResponse: {
             /** Format: uuid */
             id: string;
@@ -1443,6 +1474,72 @@ export interface components {
             recordId: null | string;
             action: components["schemas"]["AuditAction"];
             changes: components["schemas"]["JsonObject"];
+        };
+        AuditFieldResponse: {
+            key: string;
+            label: string;
+            section: null | string;
+            type: string;
+            settings: null | components["schemas"]["JsonObject"];
+            inBefore: boolean;
+            inAfter: boolean;
+        };
+        AuditRecordRefResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecordKind"];
+            name: string;
+            /** Format: uuid */
+            systemId: null | string;
+            systemName: null | string;
+            isArchived: boolean;
+        };
+        AuditSaveEventResponse: {
+            /** Format: uuid */
+            id: string;
+            entityType: string;
+            entityId: string;
+            /** Format: uuid */
+            recordId: null | string;
+            action: components["schemas"]["AuditAction"];
+            area: components["schemas"]["AuditArea"];
+            what: string;
+            changes: components["schemas"]["JsonObject"];
+            fields: components["schemas"]["AuditFieldResponse"][];
+            template: null | components["schemas"]["AuditTemplateResponse"];
+            kind: null | components["schemas"]["HistoryKind"];
+        };
+        AuditSaveResponse: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            userId: null | string;
+            userName: string;
+            events: components["schemas"]["AuditSaveEventResponse"][];
+        };
+        AuditSavesResponse: {
+            saves: components["schemas"]["AuditSaveResponse"][];
+            /** Format: int32 */
+            matching: number;
+            /** Format: int32 */
+            events: number;
+            /** Format: int32 */
+            total: number;
+            /** Format: date-time */
+            firstAt: null | string;
+            /** Format: date-time */
+            next: null | string;
+            records: components["schemas"]["AuditRecordRefResponse"][];
+            accounts: components["schemas"]["AuditAccountRefResponse"][];
+        };
+        AuditTemplateResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            fromVersion: null | number;
         };
         /** @enum {string} */
         AuthMode: "local" | "sso" | "hybrid";
@@ -1839,6 +1936,8 @@ export interface components {
         HealthResponse: {
             status: string;
         };
+        /** @enum {string} */
+        HistoryKind: "record" | "components" | "knowledge" | "attachments" | "links" | "reviews" | "secrets" | "exports";
         /** @enum {string} */
         HostSourceKind: "server" | "serverAlias" | "field";
         HttpValidationProblemDetails: {
@@ -3422,13 +3521,16 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
-                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "TemplateDraft" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport" | "ReminderAcknowledgement" | "SignIn";
+                entityType?: "System" | "Component" | "Template" | "TemplateVersion" | "TemplateDraft" | "KnowledgeEntry" | "Review" | "Link" | "Attachment" | "SecretValue" | "LookupValue" | "Setting" | "User" | "UserRole" | "BulkExport" | "ReminderAcknowledgement" | "SignIn" | "AuditLog";
                 entityId?: string;
                 recordId?: string;
                 userId?: string;
                 action?: "create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune";
                 from?: string;
                 to?: string;
+                area?: "records" | "templates" | "users" | "lookups" | "settings" | "signIn" | "exports";
+                who?: "automatic" | "noAccount";
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -3443,6 +3545,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PagedResultOfAuditEventResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAuditSaves: {
+        parameters: {
+            query?: {
+                area?: "records" | "templates" | "users" | "lookups" | "settings" | "signIn" | "exports";
+                action?: ("create" | "update" | "delete" | "reveal" | "review" | "upgradeTemplate" | "archive" | "restore" | "passwordReset" | "export" | "publish" | "link" | "unlink" | "signIn" | "signInRefused" | "signOut" | "wrongPassword" | "lockout" | "prune")[];
+                userId?: string;
+                who?: "automatic" | "noAccount";
+                q?: string;
+                from?: string;
+                to?: string;
+                before?: string;
+                take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditSavesResponse"];
                 };
             };
             /** @description Bad Request */

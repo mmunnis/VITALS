@@ -328,11 +328,17 @@ namespace Vitals.Data.SqlServer.Migrations
 
                     b.HasIndex("At");
 
+                    b.HasIndex("Action", "At");
+
                     b.HasIndex("EntityId", "At");
+
+                    b.HasIndex("EntityType", "At");
 
                     b.HasIndex("EntityType", "EntityId");
 
                     b.HasIndex("RecordId", "At");
+
+                    b.HasIndex("UserId", "At");
 
                     b.HasIndex("UserId", "RecordId", "At", "Action");
 

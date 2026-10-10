@@ -1,4 +1,5 @@
 using Vitals.Api.Admin;
+using Vitals.Api.Audit;
 using Vitals.Api.Auth;
 using Vitals.Api.Endpoints;
 using Vitals.Api.Exports;
@@ -30,6 +31,8 @@ builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddScoped<UserActivity>();
 builder.Services.AddScoped<AdminOverview>();
 builder.Services.AddScoped<SignInStatus>();
+builder.Services.AddScoped<AuditNames>();
+builder.Services.AddScoped<AuditLog>();
 builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
