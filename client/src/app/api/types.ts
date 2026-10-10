@@ -146,6 +146,7 @@ export type AuditSaves = Schemas['AuditSavesResponse'];
 export type HistoryKind = Schemas['HistoryKind'];
 export type HistoryPerson = Schemas['HistoryPersonResponse'];
 export type RecordHistory = Schemas['RecordHistoryResponse'];
+export type AuditRetention = Schemas['AuditRetentionResponse'];
 
 /** The API's base path. Requests use it relatively, so the browser stays on one origin (and Angular adds the XSRF header). */
 export const apiBase = '/api/v1';

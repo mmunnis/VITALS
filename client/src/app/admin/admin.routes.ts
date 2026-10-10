@@ -41,6 +41,7 @@ export const adminRoutes: Routes = [
     canDeactivate: [unsavedChangesGuard],
     title: 'Template',
   },
+  { path: 'audit', loadComponent: () => import('./audit-log-page').then((m) => m.AuditLogPage), canActivate: [adminGuard], title: 'Audit log' },
   {
     path: 'settings',
     loadComponent: () => import('./settings-page').then((m) => m.SettingsPage),

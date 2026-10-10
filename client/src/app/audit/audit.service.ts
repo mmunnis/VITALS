@@ -1,7 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { type AuditSaves, apiBase, type RecordHistory } from '../api/types';
+import { type Observable, firstValueFrom } from 'rxjs';
+import { type AuditRetention, type AuditSaves, apiBase, type RecordHistory } from '../api/types';
 
 /** Query parameters, each a value or a list (repeated in the address); empty ones are left out. */
 export type AuditParams = Readonly<Record<string, string | number | readonly string[] | null | undefined>>;
@@ -35,5 +35,15 @@ export class AuditService {
   /** A page of the Audit log. */
   saves(query: AuditParams): Promise<AuditSaves> {
     return firstValueFrom(this.http.get<AuditSaves>(`${apiBase}/audit/saves`, { params: params(query) }));
+  }
+
+  /** The Audit log's events as CSV (`GET audit/export.csv`), whole: unsubscribing stops the download. */
+  csv(query: AuditParams): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${apiBase}/audit/export.csv`, { params: params(query), observe: 'response', responseType: 'blob' });
+  }
+
+  /** How long sign-in activity is kept, and what keeping it for `days` would remove (`GET audit/retention`). */
+  retention(days?: number): Promise<AuditRetention> {
+    return firstValueFrom(this.http.get<AuditRetention>(`${apiBase}/audit/retention`, { params: params({ days }) }));
   }
 }
