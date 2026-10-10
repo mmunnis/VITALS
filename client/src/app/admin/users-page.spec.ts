@@ -9,7 +9,7 @@ import { PreferencesService } from '../preferences/preferences.service';
 import { CLOCK } from '../shared/dates';
 import { ToastService } from '../shared/toast.service';
 import { supportDialogs, words } from '../testing';
-import { ACCOUNTS, MARCUS, NOW, account, userList } from './testing';
+import { ACCOUNTS, MARCUS, NOW, account, at, userList } from './testing';
 import { UsersPage } from './users-page';
 
 const FLEETWISE = { id: 'r-1', kind: 'system' as const, name: 'Fleetwise Maintenance', systemName: 'Fleetwise Maintenance', role: 'owner' as const };
@@ -235,5 +235,69 @@ describe('UsersPage', () => {
     const { page } = await render(userList([], { total: 0 }));
 
     expect(words(page.querySelector('.regmsg .actions'))).toBe('Clear filters New user');
+  });
+
+  describe('with Microsoft sign-in', () => {
+    const LINKED: UserList['items'] = [
+      ACCOUNTS[0]!,
+      account({ microsoft: { email: 'dana.whitfield@riverton.example', objectId: '8c1f0e5a-3d27-4b91-a6e4-0f2c7d9b51e8', linkedAt: at(9, 14, 9, 2) }, lastSignInWith: 'microsoft' }),
+      { ...ACCOUNTS[2]!, unlinked: { at: at(10, 3, 14, 36), byId: 'u-marcus', byName: 'Marcus Lee' } },
+      { ...ACCOUNTS[3]!, lastSignInWith: 'password' },
+      ACCOUNTS[4]!,
+    ];
+
+    function hybrid(items = LINKED): UserList {
+      return userList(items, { signInMode: 'hybrid', counts: { ...userList().counts, linked: 7 } });
+    }
+
+    it('says who is linked to Microsoft, how each last signed in, and how people sign in now', async () => {
+      const { page } = await render(hybrid());
+
+      expect(words(page.querySelector('.page-sub'))).toBe('Everyone who can sign in to VITALS, what each person can do, and whose account is linked to Microsoft.');
+      expect(page.querySelector('.page-head .actions a')!.getAttribute('href')).toBe('/admin/sign-in');
+      expect(words(page.querySelector('.reg__strip'))).toBe('VITALS · Accounts register Sign-in: Hybrid, Microsoft or a password 7 of 11 active accounts linked to Microsoft');
+      expect([...page.querySelectorAll('thead th')].map((th) => words(th))).toEqual(['Role', 'Name', 'Email', 'Microsoft', 'Status', 'Last sign-in']);
+      expect([...page.querySelectorAll('tbody .col-ms')].map((td) => words(td))).toEqual([
+        'Not linked Deactivated',
+        'Linked Since Sep 14',
+        'Not linked Unlinked today by you',
+        'Not linked Links at first sign-in',
+        'Can’t link No email to match',
+      ]);
+      expect(words(page.querySelectorAll('tbody tr')[1]!.querySelector('.col-seen'))).toBe('Yesterday, 09:14 With Microsoft');
+      expect(words(page.querySelectorAll('tbody tr')[3]!.querySelector('.col-seen'))).toBe('Today, 08:12 With a password');
+      expect(words(page.querySelectorAll('tbody tr')[4]!.querySelector('.col-email'))).toBe('No email Only mine and Microsoft sign-in are off for Rob');
+    });
+
+    it('filters by the Microsoft link, and starts filtered when the address asks', async () => {
+      const { fixture, page } = await render(hybrid());
+
+      const select = page.querySelector<HTMLSelectElement>('#f-ms')!;
+      select.value = 'notLinked';
+      select.dispatchEvent(new Event('change'));
+      TestBed.tick();
+      const filtered = listRequest();
+      expect(filtered.request.params.get('microsoft')).toBe('notLinked');
+      filtered.flush(hybrid([ACCOUNTS[2]!]));
+      await settle();
+      await fixture.whenStable();
+
+      expect(words(page.querySelector('.reg__status [role="status"]'))).toBe('1 account matches these filters. Each links at its first Microsoft sign-in, if its email matches.');
+      expect(words(page.querySelector('.fmore .count'))).toBe('1');
+
+      const asked = TestBed.createComponent(UsersPage);
+      asked.componentRef.setInput('microsoft', 'notLinked');
+      TestBed.tick();
+      const fromAddress = listRequest();
+      expect(fromAddress.request.params.get('microsoft')).toBe('notLinked');
+      fromAddress.flush(hybrid([ACCOUNTS[2]!]));
+    });
+
+    it('leaves the Microsoft column out while sign-in is local and nobody is linked', async () => {
+      const { page } = await render();
+
+      expect(page.querySelector('#f-ms')).toBeNull();
+      expect([...page.querySelectorAll('thead th')].map((th) => words(th))).toEqual(['Role', 'Name', 'Email', 'Status', 'Last sign-in']);
+    });
   });
 });

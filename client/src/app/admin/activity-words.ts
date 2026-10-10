@@ -42,6 +42,8 @@ const SETTING_PAGES: Readonly<Record<string, { readonly kind: string; readonly l
   ExportTheme: { kind: 'Export theme', link: '/admin/export-theme' },
   Reminders: { kind: 'Reminder settings', link: '/admin/reminders' },
   'Reminders:SmtpPassword': { kind: 'Reminder settings', link: '/admin/reminders' },
+  SignIn: { kind: 'Sign-in settings', link: '/admin/sign-in' },
+  'SignIn:ClientSecret': { kind: 'Sign-in settings', link: '/admin/sign-in' },
 };
 
 /** Lookup categories as the Lookups page's addresses name them. */
@@ -75,6 +77,12 @@ function event(item: UserActivity): { readonly event: string; readonly tone: Act
       return { event: 'Exported', tone: 'export' };
     case 'publish':
       return { event: 'Published', tone: 'create' };
+    case 'link':
+      return { event: 'Linked to Microsoft', tone: 'create' };
+    case 'unlink':
+      return { event: 'Unlinked from Microsoft', tone: 'update' };
+    case 'signIn':
+      return { event: 'Signed in with a password', tone: 'reveal' };
     default:
       return { event: item.entityType === 'ReminderAcknowledgement' ? 'Acknowledged' : 'Changed', tone: 'update' };
   }

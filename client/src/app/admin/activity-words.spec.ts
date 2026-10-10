@@ -26,6 +26,15 @@ describe('Recent activity’s words', () => {
     expect(activityRow({ ...base, action: 'delete', entityType: 'TemplateDraft', subject: 'Vended System', subjectKey: 't-1' })).toMatchObject({ event: 'Discarded the draft', kind: 'Template', link: ['/admin/templates', 't-1'] });
   });
 
+  it('says linking, unlinking and break-glass sign-ins, and links the Sign-in settings', () => {
+    const base = { at: at(10, 3, 8, 20), record: null };
+
+    expect(activityRow({ ...base, action: 'link', entityType: 'User', subject: 'Dana Whitfield', subjectKey: 'dwhitfield', detail: 'dana.whitfield@riverton.example' })).toMatchObject({ event: 'Linked to Microsoft', tone: 'create', kind: 'Account', link: ['/admin/users', 'dwhitfield'], note: 'dana.whitfield@riverton.example' });
+    expect(activityRow({ ...base, action: 'unlink', entityType: 'User', subject: 'Dana Whitfield', subjectKey: 'dwhitfield', detail: 'dana.whitfield@riverton.example' })).toMatchObject({ event: 'Unlinked from Microsoft', tone: 'update' });
+    expect(activityRow({ ...base, action: 'signIn', entityType: 'User', subject: 'Marcus Lee', subjectKey: 'mlee', detail: null })).toMatchObject({ event: 'Signed in with a password', tone: 'reveal' });
+    expect(activityRow({ ...base, action: 'update', entityType: 'Setting', subject: 'Sign-in settings', subjectKey: 'SignIn', detail: null })).toMatchObject({ kind: 'Sign-in settings', link: ['/admin/sign-in'] });
+  });
+
   it('puts the changes under the reader’s days', () => {
     const days = activityDays([{ ...danaActivity()[0]!, at: at(10, 3, 8, 20) }, ...danaActivity()], NOW);
 

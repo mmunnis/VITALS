@@ -3,9 +3,14 @@
     <div>
       <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
       <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Users</h1>
-      <p class="page-sub">Everyone who can sign in to VITALS, and what each person can do.</p>
+      <p class="page-sub">Everyone who can sign in to VITALS, what each person can do{{ showMicrosoft() ? ', and whose account is linked to Microsoft' : '' }}.</p>
     </div>
-    <div class="actions"><button class="btn btn--primary" type="button" (click)="creating.set(true)"><app-admin-icon name="userplus" />New user</button></div>
+    <div class="actions">
+      @if (showMicrosoft()) {
+        <a class="btn" routerLink="/admin/sign-in"><app-admin-icon name="door" />Sign-in settings</a>
+      }
+      <button class="btn btn--primary" type="button" (click)="creating.set(true)"><app-admin-icon name="userplus" />New user</button>
+    </div>
   </div>
 
   @if (withoutEmailCount() > 0) {
@@ -32,8 +37,8 @@
     </div>
   }
 
-  <section class="reg ureg" aria-labelledby="reg-title">
-    <div class="reg__strip" aria-hidden="true"><span>VITALS · Accounts register</span><span>Each role includes the ones before it: R Reader › E Editor › A Administrator</span><span>{{ strip() }}</span></div>
+  <section class="reg ureg" [class.ureg--ms]="showMicrosoft()" aria-labelledby="reg-title">
+    <div class="reg__strip" aria-hidden="true"><span>VITALS · Accounts register</span><span>{{ showMicrosoft() ? signInLine() : 'Each role includes the ones before it: R Reader › E Editor › A Administrator' }}</span><span>{{ strip() }}</span></div>
     <h2 class="sr-only" id="reg-title">Accounts</h2>
     <form class="reg__filters" [class.is-open]="filtersOpen()" id="filters" role="search" aria-label="Filter accounts" (submit)="$event.preventDefault()">
       <div class="fcell fcell--name">
@@ -85,6 +90,19 @@
           <app-icon name="down" size="xs" />
         </span>
       </div>
+      @if (showMicrosoft()) {
+        <div class="fcell">
+          <label class="label" for="f-ms">Microsoft</label>
+          <span class="select select--block">
+            <select id="f-ms" (change)="setMicrosoft($event)">
+              <option value="" [selected]="linkFilter() === ''">Linked or not</option>
+              <option value="linked" [selected]="linkFilter() === 'linked'">Linked</option>
+              <option value="notLinked" [selected]="linkFilter() === 'notLinked'">Not linked</option>
+            </select>
+            <app-icon name="down" size="xs" />
+          </span>
+        </div>
+      }
     </form>
     <div class="reg__status">
       <p role="status">
@@ -122,9 +140,9 @@
     } @else {
       <table class="rtab" [attr.aria-busy]="list.isLoading()">
         <caption class="sr-only">Accounts, sorted by name</caption>
-        <colgroup><col class="c-cls" /><col /><col class="c-email" /><col class="c-status" /><col class="c-seen col-seen" /></colgroup>
+        <colgroup><col class="c-cls" /><col /><col class="c-email" />@if (showMicrosoft()) {<col class="c-ms" />}<col class="c-status" /><col class="c-seen col-seen" /></colgroup>
         <thead>
-          <tr><th scope="col" class="th-cls">Role</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col" class="col-seen">Last sign-in</th></tr>
+          <tr><th scope="col" class="th-cls">Role</th><th scope="col">Name</th><th scope="col">Email</th>@if (showMicrosoft()) {<th scope="col">Microsoft</th>}<th scope="col">Status</th><th scope="col" class="col-seen">Last sign-in</th></tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.user.id) {
@@ -142,9 +160,12 @@
                 @if (row.user.email) {
                   <span class="uemail">{{ row.user.email }}</span>
                 } @else {
-                  <span class="ucol"><span class="stag stag--nomail"><span>No email</span></span><small>Only mine is off for {{ row.first }}</small></span>
+                  <span class="ucol"><span class="stag stag--nomail"><span>No email</span></span><small>{{ showMicrosoft() ? 'Only mine and Microsoft sign-in are off for ' : 'Only mine is off for ' }}{{ row.first }}</small></span>
                 }
               </td>
+              @if (showMicrosoft()) {
+                <td class="col-ms" data-label="Microsoft"><span class="ucol"><app-ms-tag [kind]="row.microsoft.kind" [label]="row.microsoft.label" /><small>{{ row.microsoft.sub }}</small></span></td>
+              }
               <td class="col-status" data-label="Status">
                 @switch (row.status.kind) {
                   @case ('off') {

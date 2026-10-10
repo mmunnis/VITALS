@@ -74,7 +74,7 @@ export function account(overrides: Partial<UserSummary> = {}): UserSummary {
     created: { at: at(1, 14, 9, 0, 2025), byId: 'u-marcus', byName: 'Marcus Lee' },
     deactivated: null,
     microsoft: null,
-    lastSignInWith: 'password',
+    lastSignInWith: null,
     unlinked: null,
     ...overrides,
   };
