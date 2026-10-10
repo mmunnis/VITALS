@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -162,6 +163,31 @@ describe('AuthService', () => {
 
     expect(auth.user()).toBeNull();
     http.expectNone(() => true);
+  });
+
+  it('asks how people sign in, and offers passwords when the API can’t say', async () => {
+    const options = { mode: 'hybrid', microsoft: true, tenantName: 'Riverton County', microsoftAccount: null };
+
+    const asked = auth.signInOptions();
+    await answer('GET', '/api/v1/auth/sign-in-options', options);
+    const unanswered = auth.signInOptions();
+    await failToConnect('GET', '/api/v1/auth/sign-in-options');
+
+    expect(await asked).toEqual(options);
+    expect(await unanswered).toEqual({ mode: 'local', microsoft: false, tenantName: null, microsoftAccount: null });
+  });
+});
+
+describe('AuthService.startMicrosoft', () => {
+  it('sends the browser to the API’s Microsoft sign-in, saying where to come back', () => {
+    const assign = vi.fn();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), apiHttpProviders, provideHttpClientTesting(), { provide: DOCUMENT, useValue: { location: { assign } } }] });
+    const auth = TestBed.inject(AuthService);
+
+    auth.startMicrosoft('/systems?page=2');
+    auth.startMicrosoft('/', true);
+
+    expect(assign.mock.calls).toEqual([['/api/v1/auth/microsoft?returnUrl=%2Fsystems%3Fpage%3D2'], ['/api/v1/auth/microsoft?returnUrl=%2F&prompt=select_account']]);
   });
 });
 

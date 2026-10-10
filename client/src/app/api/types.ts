@@ -5,6 +5,10 @@ export type Schemas = components['schemas'];
 
 export type MeResponse = Schemas['MeResponse'];
 export type LoginRequest = Schemas['LoginRequest'];
+
+/** How people sign in (sub-project 6): Local, Hybrid or SSO only, and what the sign-in page offers. */
+export type AuthMode = Schemas['AuthMode'];
+export type SignInOptions = Schemas['SignInOptionsResponse'];
 export type ProblemDetails = Schemas['ProblemDetails'];
 
 /** Every 409: reload when it carries currentConcurrencyStamp or currentVersion, otherwise keep the user's edits. */

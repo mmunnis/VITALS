@@ -1,7 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { apiBase, type LoginRequest, type MeResponse, type ProblemDetails } from '../api/types';
+import { apiBase, type LoginRequest, type MeResponse, type ProblemDetails, type SignInOptions } from '../api/types';
+
+/** What the sign-in page offers when the API can't say: passwords, as before single sign-on. */
+const LOCAL_ONLY: SignInOptions = { mode: 'local', microsoft: false, tenantName: null, microsoftAccount: null };
 
 /** Marks the session's own requests, whose 401 means "signed out" rather than "send the user to sign in". */
 export const SESSION_REQUEST = new HttpContextToken<boolean>(() => false);
@@ -15,6 +19,7 @@ export const SESSION_REQUEST = new HttpContextToken<boolean>(() => false);
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly document = inject(DOCUMENT);
   private readonly current = signal<MeResponse | null>(null);
 
   /** The signed-in user, or null. */
@@ -47,6 +52,32 @@ export class AuthService {
     // The sign-in response already carries a token for the new user; fetching one again makes sure of it.
     await this.refreshToken().catch(() => undefined);
     return user;
+  }
+
+  /**
+   * How people sign in, for the sign-in page (sub-project 6): the mode, whether Microsoft sign-in can start, the tenant's
+   * name, and the Microsoft account the last refused Microsoft sign-in in this browser named. Passwords only when the
+   * API can't be reached.
+   */
+  async signInOptions(): Promise<SignInOptions> {
+    try {
+      return await firstValueFrom(this.http.get<SignInOptions>(`${apiBase}/auth/sign-in-options`, this.session()));
+    } catch {
+      return LOCAL_ONLY;
+    }
+  }
+
+  /**
+   * Sends the browser to Microsoft to sign in (the API redirects it there), coming back to `returnUrl`, or to the sign-in
+   * page saying why not. `differentAccount` asks Microsoft to offer another account than the one it remembers.
+   */
+  startMicrosoft(returnUrl: string, differentAccount = false): void {
+    const query = new URLSearchParams({ returnUrl });
+    if (differentAccount) {
+      query.set('prompt', 'select_account');
+    }
+
+    this.document.location.assign(`${apiBase}/auth/microsoft?${query.toString()}`);
   }
 
   /** Signs out of every session of this user. The local session ends even when the API can't be reached. */
