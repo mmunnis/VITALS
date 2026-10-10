@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALS · Audit history (sub-project 7)</title>
+<style>
+  :root {
+    --bg: #F4F5F6; --surface: #FFFFFF; --ink: #16191D; --muted: #5B636D; --rule: #D9DDE2; --link: #1D4E89;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --space: 8px; --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181B; --surface: #1C2024; --ink: #E6E8EB; --muted: #9AA3AD; --rule: #2E343A; --link: #8AB4F0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 980px; margin: 0 auto; padding: calc(var(--space) * 6) calc(var(--space) * 3); }
+  h1 { font-size: 22px; margin: 0 0 var(--space); letter-spacing: -0.01em; }
+  .lede { color: var(--muted); max-width: 66ch; margin: 0 0 calc(var(--space) * 4); }
+  .back { display: inline-block; margin-bottom: calc(var(--space) * 2); font-size: 13px; color: var(--link); }
+  .grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  article { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: calc(var(--space) * 3); display: flex; flex-direction: column; gap: var(--space); }
+  article h2 { font-size: 17px; margin: 0; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tag { font: 12px var(--mono); color: var(--muted); }
+  article p { margin: 0; color: var(--muted); }
+  .screens { display: flex; flex-wrap: wrap; gap: var(--space); margin-top: auto; padding-top: var(--space); }
+  .screens a { font-size: 13px; color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  section.notes { margin-top: calc(var(--space) * 5); border-top: 1px solid var(--rule); padding-top: calc(var(--space) * 3); }
+  section.notes h2 { font-size: 15px; margin: 0 0 var(--space); }
+  section.notes ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  section.notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">All design samples</a>
+  <h1>VITALS 7: audit history</h1>
+  <p class="lede">Who changed what, and when, in Direction A. A record gets a second view, History, beside the page everyone knows; Administrators get an Audit log of everything, sign-ins included. Both lists use one shape for a save: the time, a lamp on a spine (the marks from Recent activity), what happened in a sentence, what it was about, and who. Opened, a save becomes a ledger: each field by its label, before and after, with words added and removed marked in long text, rows added, changed and removed in lists and tables, and secrets shown only as sealed. Direction A’s tokens are unchanged; only new size tokens were added.</p>
+
+  <div class="grid">
+    <article>
+      <span class="tag">Screen 1 · /systems/{id}/history</span>
+      <h2><a href="record-history.html">The History tab</a></h2>
+      <p>Harbor HR’s history: the system, its components, knowledge, attachments, links in both directions, reviews, secrets and exports, by day and by save, with Show more. Filters for what changed (with counts), who and when, kept in the address. Open saves show short values, the Long description with words marked (and in full), the Servers list, a secret replaced and a template upgrade. A Reader sees the same history without the edit buttons.</p>
+      <div class="screens">
+        <a href="record-history.html#system">Harbor HR</a>
+        <a href="record-history.html#full">Old and new in full</a>
+        <a href="record-history.html#upgrade">Template upgrade</a>
+        <a href="record-history.html#filtered">Filtered</a>
+        <a href="record-history.html#none">No results</a>
+        <a href="record-history.html#reader">Reader</a>
+        <a href="record-history.html#component">A component</a>
+        <a href="record-history.html#empty">New, nothing else yet</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 2 · /admin/audit</span>
+      <h2><a href="audit-log.html">The Audit log</a></h2>
+      <p>Every save in VITALS, with filters for area, action, person, dates and a name, user name or email. A record edit, a role change, a password reset, a settings change, a lookup rename, a template publish, sign-ins with Microsoft and with a password, a sign-out, a wrong password for a name nobody has, a lockout, a refused Microsoft sign-in and the nightly clean-up. A sign-in opens to its method, IP address and browser. Download CSV prepares, downloads, or says why it didn’t.</p>
+      <div class="screens">
+        <a href="audit-log.html#log">Everything</a>
+        <a href="audit-log.html#signin">A sign-in, open</a>
+        <a href="audit-log.html#area">Sign-in activity</a>
+        <a href="audit-log.html#person">From “See all”</a>
+        <a href="audit-log.html#none">No results</a>
+        <a href="audit-log.html#csv-prep">CSV preparing</a>
+        <a href="audit-log.html#csv-done">CSV downloaded</a>
+        <a href="audit-log.html#csv-fail">CSV didn’t download</a>
+      </div>
+    </article>
+    <article>
+      <span class="tag">Screen 3 · /admin, /admin/settings, an account</span>
+      <h2><a href="admin-additions.html">Admin additions</a></h2>
+      <p>The overview’s new Audit group with the Audit log row and its readouts. Settings gets a fourth section, Audit log, with “Keep sign-in activity for” (30 to 3,650 days, 365 unless changed), two bars that show what is kept, a warning before shortening it, and the error. An account’s Recent activity gets “See all in the audit log”.</p>
+      <div class="screens">
+        <a href="admin-additions.html#overview">Overview row</a>
+        <a href="admin-additions.html#settings">Settings</a>
+        <a href="admin-additions.html#shorter">Shorter</a>
+        <a href="admin-additions.html#longer">Longer</a>
+        <a href="admin-additions.html#invalid">Not valid</a>
+        <a href="admin-additions.html#saved">Saved</a>
+        <a href="admin-additions.html#account">See all</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2>What to look at</h2>
+    <ul>
+      <li><strong>Reading a save:</strong> open Marcus’s 14:05 save on Harbor HR. Can you tell at a glance what each field was, and what it is now?</li>
+      <li><strong>Words marked:</strong> is the Long description easy to read with the marks, and does “Show old and new in full” give you what you’d copy back?</li>
+      <li><strong>Lists:</strong> are the Servers rows added, changed and removed clear without colour (the bar, the word and the strike-through)?</li>
+      <li><strong>Sign-ins:</strong> in the Audit log, open Dana’s 08:12 sign-in, then Rob’s lockout and the unknown name. Is this what you’d want while looking into a problem?</li>
+      <li><strong>Phone:</strong> use “See it at 390 px” in each sample. Try light and dark.</li>
+    </ul>
+  </section>
+
+  <section class="notes">
+    <h2>Proposed beyond the spec (please confirm)</h2>
+    <ul>
+      <li><strong>History is a second view under the plate</strong> (Record, History) at <code>/systems/{id}/history</code>, not a section among the others. The plate and toolbar stay.</li>
+      <li><strong>Counts by kind</strong> in the filters, and the total in the History tab, need counts from the API.</li>
+      <li><strong>Words are marked in short text too</strong> (License model, a schedule, a lookup label), not only in long text.</li>
+      <li><strong>A record always has its creation</strong>, so “empty” is a new record whose only save is its creation, opened to the values it was created with.</li>
+      <li><strong>The browser’s name</strong> (“Edge 129 on Windows”) is worked out in the client from the stored user agent, which is shown under it.</li>
+      <li><strong>Refused Microsoft sign-ins also get the IP address and browser</strong>; today’s refusal event has neither.</li>
+      <li><strong>An unknown user name is shown in full</strong> to Administrators. People sometimes type a password into the user name box, so you may prefer it partly hidden.</li>
+      <li><strong>The overview row’s readouts</strong> (changes in 7 days, sign-ins today, failures in 7 days, days kept) and Settings’ estimate of how many events a shorter period removes need small API additions.</li>
+      <li><strong>No “too many rows” state for the CSV:</strong> it streams, and Riverton’s whole log is far under Excel’s limit. Instead, a download that breaks off is thrown away, not saved half-finished.</li>
+      <li><strong>Recent activity stays changes-only</strong>; sign-ins are in the audit log behind See all.</li>
+      <li><strong>Names, not “you”,</strong> in both logs, so a shared link reads the same for everyone.</li>
+    </ul>
+    <p class="lede" style="margin-top:16px">Today in every sample is Saturday, October 10, 2026, at 14:32. Marcus Lee is signed in as an Administrator (the Reader state shows him as a Reader). Content uses <code>riverton.example</code>; every IP address and object ID is invented.</p>
+  </section>
+</main>
+</body>
+</html>
