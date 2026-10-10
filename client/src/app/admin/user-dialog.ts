@@ -232,7 +232,7 @@ export class UserDialog {
       } else {
         const made = await this.accounts.create({ userName: this.userName().trim(), displayName: name, email: email || null, roles: rolesFor(this.role()) });
         const { password, ...summary } = made;
-        const account: UserSummary = { ...summary, created: null, deactivated: null };
+        const account: UserSummary = { ...summary, created: null, deactivated: null, microsoft: null, lastSignInWith: null, unlinked: null };
         this.saved.emit(account);
         if (!password) {
           this.problem.set(`${account.displayName}’s account was made, but VITALS didn’t send its password, so it can’t be shown. Reset the password from the account’s page.`);

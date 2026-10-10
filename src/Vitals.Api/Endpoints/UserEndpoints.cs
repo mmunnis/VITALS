@@ -20,19 +20,20 @@ public static class UserEndpoints
                     string? q = null,
                     string[]? role = null,
                     string? status = null,
-                    string? email = null) =>
-                ApiResults.Ok(await admin.ListAsync(new UserQuery(page, pageSize, q, role, status, email), cancellationToken)))
+                    string? email = null,
+                    string? microsoft = null) =>
+                ApiResults.Ok(await admin.ListAsync(new UserQuery(page, pageSize, q, role, status, email, microsoft), cancellationToken)))
             .Produces<UserListResponse>()
             .ProducesValidationProblem()
             .WithName("ListUsers")
-            .WithSummary("Lists users by display name, one page at a time, with how many there are in all. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut) and email (with or without).");
+            .WithSummary("Lists users by display name, one page at a time, with how many there are in all and how people sign in now. Filters: q (in the name, user name or email, ignoring case; at most 100 characters), role (the highest role: Reader, Editor or Administrator; repeat it for several), status (active, deactivated or lockedOut), email (with or without) and microsoft (linked or notLinked).");
 
         users.MapGet("/by-name/{userName}", async (string userName, UserAdministration admin, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await admin.GetDetailAsync(userName, cancellationToken)))
             .Produces<UserDetail>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetUserByName")
-            .WithSummary("An account's page, by user name (ignoring case): the account, its password's last change, and the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50).");
+            .WithSummary("An account's page, by user name (ignoring case): the account, its password's last change, the active records whose owner or internal support contact has its email address (what Only mine matches; at most 50), and its Microsoft sign-in: the mode, its last Microsoft sign-in and its link history (linking, unlinking and refused Microsoft sign-ins that named it; at most 20, newest first).");
 
         users.MapGet("/{id:guid}", async (Guid id, UserAdministration admin, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await admin.GetAsync(id, cancellationToken)))
@@ -90,6 +91,14 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("ResetPassword")
             .WithSummary("Sets a new password, signs the user out everywhere and clears a lockout. Without newPassword, VITALS makes one and returns it in password, once. Not for your own account (409): Change your password asks for the current one.");
+
+        users.MapDelete("/{id:guid}/microsoft-link", async (Guid id, UserAdministration admin, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await admin.UnlinkMicrosoftAsync(id, cancellationToken)))
+            .Produces<UserSummary>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("UnlinkMicrosoft")
+            .WithSummary("Unlinks an account from its Microsoft identity: it links again at its next Microsoft sign-in, matched by email. The person stays signed in. Audited. 409 when the account isn't linked.");
 
         api.MapGet("/administrators", async (UserAdministration admin, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await admin.AdministratorsAsync(cancellationToken)))

@@ -37,6 +37,8 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
         [ExportThemeService.ThemeKey] = "Export theme",
         [Data.Reminders.ReminderSettingsService.SettingsKey] = "Reminder settings",
         [Data.Reminders.ReminderSettingsService.PasswordKey] = "Reminder settings",
+        [SignInSettingsService.SettingsKey] = "Sign-in settings",
+        [SignInSettingsService.SecretKey] = "Sign-in settings",
     };
 
     /// <summary>The settings in the order the Settings page and the admin pages show them.</summary>
@@ -49,6 +51,8 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
         ExportThemeService.ThemeKey,
         Data.Reminders.ReminderSettingsService.SettingsKey,
         Data.Reminders.ReminderSettingsService.PasswordKey,
+        SignInSettingsService.SettingsKey,
+        SignInSettingsService.SecretKey,
     ];
 
     private static readonly Dictionary<string, string> CategoryNames = new(StringComparer.Ordinal)
@@ -177,7 +181,12 @@ public sealed class UserActivity(VitalsDbContext db, UserManager<VitalsUser> use
                     var accountId = Guid.TryParse(account.EntityId.Split('/')[0], out var found) ? found : Guid.Empty;
                     var name = accounts.TryGetValue(accountId, out var known) ? known : (Text(Parse(account.Changes), "displayName") ?? "An account", null);
                     var roles = group.Where(x => x.EntityType == AuditEntityTypes.UserRole).Select(x => Text(Parse(x.Changes), "role")).OfType<string>().ToList();
-                    var detail = account.Action == AuditAction.Create && roles.Count > 0 ? Auth.Roles.Ordered(roles).Last() : null;
+                    var detail = account.Action switch
+                    {
+                        AuditAction.Create when roles.Count > 0 => Auth.Roles.Ordered(roles).Last(),
+                        AuditAction.Link or AuditAction.Unlink => Text(Parse(account.Changes), "email"),
+                        _ => null,
+                    };
                     return new(e.At, account.EntityType == AuditEntityTypes.User ? account.Action : AuditAction.Update, AuditEntityTypes.User, null, name.Item1, name.Item2, detail);
                 }
 

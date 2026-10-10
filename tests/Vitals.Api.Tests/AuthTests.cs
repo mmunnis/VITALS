@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
+using Vitals.Core;
 using Vitals.Api.Endpoints;
 using Vitals.Api.Tests.Support;
 using Vitals.Data.Entities;
@@ -184,14 +185,14 @@ public class AuthTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
     {
         var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("seen"), Roles.Reader);
         var admin = await ApiSession.AdminAsync(factory);
-        var before = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}");
+        var before = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}", VitalsJson.Options);
         var refused = await (await ApiSession.StartAsync(factory)).LoginAsync(user.UserName!, "wrong-password");
-        var afterRefused = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}");
+        var afterRefused = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}", VitalsJson.Options);
         var started = DateTime.UtcNow;
 
         await ApiSession.SignInAsync(factory, user.UserName!, VitalsApiFactory.UserPassword);
 
-        var after = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}");
+        var after = await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}", VitalsJson.Options);
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
         Assert.Null(before!.LastSignInAt);
         Assert.Null(afterRefused!.LastSignInAt);

@@ -64,12 +64,11 @@ public class AuthSetupTests(VitalsApiFactory factory) : IClassFixture<VitalsApiF
     [Theory]
     [InlineData("Sso")]
     [InlineData("hybrid")]
-    public void Single_sign_on_modes_stop_startup_until_they_exist(string mode)
+    public async Task Single_sign_on_modes_start(string mode)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => factory.With(("Auth:Mode", mode)).CreateClient());
+        await using var host = factory.With(("Auth:Mode", mode));
 
-        Assert.StartsWith("Auth:Mode is ", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith("but single sign-on is not available yet (it arrives with sub-project 6). Set Auth:Mode to Local.", error.Message, StringComparison.Ordinal);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await host.CreateClient().GetAsync("/api/v1/health")).StatusCode);
     }
 
     [Fact]

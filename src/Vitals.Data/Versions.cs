@@ -16,6 +16,8 @@ internal static class Versions
 
     public const string Reminders = "Reminders";
 
+    public const string SignIn = "SignIn";
+
     public static string Lookup(string category) => $"Lookup:{category}";
 
     public static async Task<long> ReadAsync(VitalsDbContext db, string name, CancellationToken cancellationToken) =>

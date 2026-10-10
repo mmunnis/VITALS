@@ -239,10 +239,10 @@ public class BuildTimeDocumentTests
     public void The_audit_filters_list_the_values_they_accept()
     {
         Assert.Equal(
-            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish" },
+            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish", "link", "unlink", "signIn", "signInRefused" },
             QueryParameter("action")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(
-            new[] { "System", "Component", "Template", "TemplateVersion", "TemplateDraft", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole", "BulkExport", "ReminderAcknowledgement" },
+            new[] { "System", "Component", "Template", "TemplateVersion", "TemplateDraft", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole", "BulkExport", "ReminderAcknowledgement", "SignIn" },
             QueryParameter("entityType")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal("string", QueryParameter("action")["schema"]!["type"]!.GetValue<string>());
         Assert.Equal("string", QueryParameter("entityType")["schema"]!["type"]!.GetValue<string>());
@@ -455,7 +455,7 @@ public class BuildTimeDocumentTests
     [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
     [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
     [InlineData("LinkDirection", new[] { "outgoing", "incoming" })]
-    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish" })]
+    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish", "link", "unlink", "signIn", "signInRefused" })]
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));

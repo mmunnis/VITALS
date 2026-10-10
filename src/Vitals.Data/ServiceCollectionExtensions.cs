@@ -87,6 +87,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<DashboardService>();
         services.TryAddScoped<DashboardRowsPass>();
         services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<ReminderSettingsService>(provider, configuration));
+        services.TryAddScoped(provider => ActivatorUtilities.CreateInstance<SignInSettingsService>(provider, configuration));
         services.TryAddSingleton<IEmailSender>(_ => new MailKitEmailSender());
         services.TryAddScoped<ReminderRunner>();
         services.TryAddScoped<ReminderService>();

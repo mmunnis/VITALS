@@ -9,8 +9,13 @@ const target =
     .map((url) => url.trim().replace(/\/\/(\+|\*|0\.0\.0\.0|\[::\])(?=[:/]|$)/, '//localhost'))
     .find((url) => url.startsWith('http://')) ?? 'http://localhost:5180';
 
+// Microsoft sends the browser back to /signin-oidc (sub-project 6), which the API answers too.
 export default {
   '/api': {
+    target,
+    secure: false,
+  },
+  '/signin-oidc': {
     target,
     secure: false,
   },

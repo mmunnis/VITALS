@@ -165,9 +165,12 @@ public static class OpenApiSetup
             schema.AdditionalProperties = new OpenApiSchema();
         }
 
-        // The API writes enums as names, so the document says string (the framework leaves the type out).
-        if (schema.Type is null && schema.Enum is { Count: > 0 } && schema.Enum.All(v => v?.GetValueKind() == System.Text.Json.JsonValueKind.String))
+        // The API writes enums as names, so the document says string (the framework leaves the type out). The framework
+        // lists null among a nullable enum's names too; the properties that may be null already say so, so it goes.
+        if (schema.Type is null && schema.Enum is { Count: > 0 } && schema.Enum.Any(v => v is not null)
+            && schema.Enum.All(v => v is null || v.GetValueKind() == System.Text.Json.JsonValueKind.String))
         {
+            schema.Enum = [.. schema.Enum.Where(v => v is not null)];
             schema.Type = JsonSchemaType.String;
         }
     }

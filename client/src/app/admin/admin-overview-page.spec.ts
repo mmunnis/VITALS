@@ -45,20 +45,24 @@ describe('AdminOverviewPage', () => {
     return [...page.querySelectorAll<HTMLElement>('.dir__row')].find((r) => words(r.querySelector('.dir__title')).startsWith(title))!;
   }
 
-  it('is a directory of the seven admin pages in four groups, with what each holds and its last change', async () => {
+  it('is a directory of the eight admin pages in four groups, with what each holds and its last change', async () => {
     const { page } = await render((h) => h.expectOne({ method: 'GET', url: '/api/v1/admin/overview' }).flush(overview()));
 
     expect(words(page.querySelector('.eyebrow'))).toBe('Riverton County IT Administrators only');
     expect(words(page.querySelector('h1'))).toBe('Administration');
-    expect(words(page.querySelector('.reg__strip'))).toBe('VITALS · Administration 2 Administrators: Marcus Lee and Sam Whitaker 7 pages');
+    expect(words(page.querySelector('.reg__strip'))).toBe('VITALS · Administration 2 Administrators: Marcus Lee and Sam Whitaker 8 pages');
     expect([...page.querySelectorAll('.dir__grp h2')].map((h) => words(h))).toEqual(['People', 'Records', 'Organization', 'Reminders']);
-    expect([...page.querySelectorAll('.dir__title')].map((t) => words(t))).toEqual(['Users', 'Lookups', 'Templates', 'Settings', 'Export theme', 'Reminder settings', 'Reminders log']);
-    expect([...page.querySelectorAll('.dir__title a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/users', '/admin/lookups', '/admin/templates', '/admin/settings', '/admin/export-theme', '/admin/reminders', '/admin/reminders/log']);
+    expect([...page.querySelectorAll('.dir__title')].map((t) => words(t))).toEqual(['Users', 'Sign-in', 'Lookups', 'Templates', 'Settings', 'Export theme', 'Reminder settings', 'Reminders log']);
+    expect([...page.querySelectorAll('.dir__title a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/users', '/admin/sign-in', '/admin/lookups', '/admin/templates', '/admin/settings', '/admin/export-theme', '/admin/reminders', '/admin/reminders/log']);
 
     const users = row(page, 'Users');
     expect(words(users.querySelector('.dir__changed'))).toBe('Last change Oct 1 by you: Grace Liu’s account was created');
     expect([...users.querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Accounts 12 11 active', 'Administrators 2', 'No email 1 Rob Tanaka']);
     expect(users.querySelector('.dtag--owarn')).not.toBeNull();
+    const signIn = row(page, 'Sign-in');
+    expect(words(signIn.querySelector('.dir__changed'))).toBe('Last change Sep 14 by you: Sign-in mode set to Hybrid');
+    expect([...signIn.querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Mode Hybrid', 'Linked to Microsoft 7 of 11', 'Last Microsoft sign-in Today 08:12']);
+    expect(signIn.querySelector('.dtag--on')).not.toBeNull();
     expect(words(row(page, 'Lookups').querySelector('.dir__changed'))).toBe('Last change Sep 28 by Sam Whitaker: System classes');
     expect([...row(page, 'Lookups').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Lists 4', 'Values 14 1 not offered']);
     expect([...row(page, 'Templates').querySelectorAll('.dtag')].map((t) => words(t))).toEqual(['Templates 7', 'Records on an older version 2']);

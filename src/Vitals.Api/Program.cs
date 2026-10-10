@@ -29,6 +29,7 @@ builder.Services.AddVitalsSpa();
 builder.Services.AddScoped<UserAdministration>();
 builder.Services.AddScoped<UserActivity>();
 builder.Services.AddScoped<AdminOverview>();
+builder.Services.AddScoped<SignInStatus>();
 builder.Services.AddSingleton<ServerReadiness>();
 builder.Services.AddSingleton<IExportRenderer, ExportRenderer>();
 builder.Services.AddSingleton<IOnCallRenderer, OnCallRenderer>();
@@ -68,6 +69,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePages();
 app.UseVitalsSpaFiles();
+app.UseEntraSettings();
 app.UseAuthentication();
 app.UseApiReferenceGate();
 app.UseVitalsRequestLimits();
@@ -104,6 +106,7 @@ api.MapBulkExportEndpoints();
 api.MapSearchEndpoints();
 api.MapDashboardEndpoints();
 api.MapReminderEndpoints();
+api.MapSignInSettingsEndpoints();
 api.MapAdminEndpoints();
 
 // The published Angular client, for every other path that has no file extension.

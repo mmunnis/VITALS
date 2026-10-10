@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { type SuggestedEmail, type UserList, type UserSummary, apiBase } from '../api/types';
 import { AuthService } from '../auth/auth.service';
@@ -12,14 +12,17 @@ import { loadFailure } from '../shared/problems';
 import { ToastService } from '../shared/toast.service';
 import { AdminIcon } from './admin-icon';
 import { type Role, ROLES, count, ladder } from './admin-words';
+import { MicrosoftTag } from './microsoft-tag';
+import { MODE_NAMES } from './sign-in-words';
 import { UserDialog } from './user-dialog';
-import { firstName, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
+import { firstName, microsoftWords, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
 
 /** The page sizes the register offers (the sample's Show). */
 export const USER_PAGE_SIZES: readonly number[] = [10, 25, 50];
 
 type Status = '' | 'active' | 'lockedOut' | 'deactivated';
 type EmailFilter = '' | 'with' | 'without';
+type MicrosoftFilter = '' | 'linked' | 'notLinked';
 
 /** One account, ready to show. */
 interface Row {
@@ -31,6 +34,7 @@ interface Row {
   readonly first: string;
   readonly status: ReturnType<typeof statusWords>;
   readonly seen: ReturnType<typeof seenWords>;
+  readonly microsoft: ReturnType<typeof microsoftWords>;
 }
 
 /**
@@ -42,12 +46,14 @@ interface Row {
  */
 @Component({
   selector: 'app-users-page',
-  imports: [AdminIcon, Icon, Pager, RouterLink, UserDialog],
+  imports: [AdminIcon, Icon, MicrosoftTag, Pager, RouterLink, UserDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-page.html',
   styles: `
-    :host { --col-uemail: 280px; --col-ustatus: 168px; --col-useen: 156px; display: block; }
+    :host { --col-uemail: 280px; --col-ustatus: 168px; --col-useen: 156px; --col-ums: 184px; display: block; }
     .ureg .reg__filters { grid-template-columns: minmax(0, 2.2fr) auto minmax(0, 1fr) minmax(0, 1fr); }
+    .ureg.ureg--ms .reg__filters { grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+    .rtab col.c-ms { width: var(--col-ums); }
     .reg__status .clear { margin-left: auto; }
     .rtab col.c-email { width: var(--col-uemail); }
     .rtab col.c-status { width: var(--col-ustatus); }
@@ -73,9 +79,10 @@ interface Row {
     .saved { display: inline-flex; align-items: center; gap: var(--s-1); font: 600 var(--fs-3xs)/1 var(--f-label); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--c-steel); }
     .saved::before, .live::before { content: ''; width: var(--lamp); height: var(--lamp); border-radius: var(--r-1); background: var(--c-go); }
     .notice .mono { overflow-wrap: anywhere; }
-    @media (max-width: 1280px) { :host { --col-uemail: 240px; } }
+    @media (max-width: 1280px) { :host { --col-uemail: 240px; --col-ums: 168px; } }
     @media (max-width: 1180px) {
       .ureg .reg__filters { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+      .ureg.ureg--ms .reg__filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .ureg .fcell--name { grid-column: 1 / -1; }
       .rtab .col-seen { display: none; }
     }
@@ -93,6 +100,8 @@ interface Row {
       .rrow .col-status { grid-column: 2; padding-bottom: var(--s-3) !important; }
       .rtab .col-seen { display: block; grid-column: 3; padding-bottom: var(--s-3) !important; }
       .rrow .col-email::before { display: none !important; }
+      .rrow .col-ms { grid-column: 2 / 4; }
+      .rrow .col-ms::before { display: none !important; }
     }
     @media (forced-colors: active) { .live::before, .stag--nomail > span::before { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; } }
   `,
@@ -103,12 +112,16 @@ export class UsersPage {
   private readonly toasts = inject(ToastService);
   private readonly now = inject(CLOCK);
 
+  /** `?microsoft=linked` or `notLinked`: the list starts filtered so (the Sign-in page's "See who isn’t linked"). */
+  readonly microsoft = input<string | undefined>();
+
   protected readonly roles = ROLES;
   protected readonly sizes = USER_PAGE_SIZES;
   protected readonly query = signal('');
   protected readonly roleFilter = signal<readonly Role[]>([]);
   protected readonly status = signal<Status>('');
   protected readonly email = signal<EmailFilter>('');
+  protected readonly linkFilter = linkedSignal<MicrosoftFilter>(() => (this.microsoft() === 'linked' || this.microsoft() === 'notLinked' ? (this.microsoft() as MicrosoftFilter) : ''));
   protected readonly filtersOpen = signal(false);
   /** The New user dialog is open. */
   protected readonly creating = signal(false);
@@ -118,7 +131,7 @@ export class UsersPage {
 
   /** The page asked for: any change to the filters or the page size starts again at page 1. */
   protected readonly page = linkedSignal({
-    source: () => [this.settledQuery(), this.roleFilter(), this.status(), this.email(), this.pageSize()],
+    source: () => [this.settledQuery(), this.roleFilter(), this.status(), this.email(), this.linkFilter(), this.pageSize()],
     computation: () => 1,
   });
 
@@ -131,6 +144,7 @@ export class UsersPage {
       ...(this.roleFilter().length > 0 ? { role: [...this.roleFilter()] } : {}),
       ...(this.status() ? { status: this.status() } : {}),
       ...(this.email() ? { email: this.email() } : {}),
+      ...(this.linkFilter() ? { microsoft: this.linkFilter() } : {}),
     },
   }));
 
@@ -154,7 +168,19 @@ export class UsersPage {
   protected readonly suggested = computed(() => (this.lonely() && this.suggestion.hasValue() ? suggestionWords(this.suggestion.value(), this.lonely()!.displayName) : null));
 
   protected readonly failure = computed(() => (this.list.error() ? loadFailure(this.list.error()) : null));
-  protected readonly otherFilters = computed(() => this.roleFilter().length + (this.status() ? 1 : 0) + (this.email() ? 1 : 0));
+  protected readonly otherFilters = computed(() => this.roleFilter().length + (this.status() ? 1 : 0) + (this.email() ? 1 : 0) + (this.linkFilter() ? 1 : 0));
+
+  /** The Microsoft column and filter: while Microsoft sign-in is on, or once any account is linked. */
+  protected readonly showMicrosoft = computed(() => {
+    const list = this.shown();
+    return !!list && (list.signInMode !== 'local' || list.counts.linked > 0 || this.linkFilter() !== '');
+  });
+
+  /** "Sign-in: Hybrid, Microsoft or a password". */
+  protected readonly signInLine = computed(() => {
+    const mode = this.shown()?.signInMode ?? 'local';
+    return `Sign-in: ${MODE_NAMES[mode]}, ${mode === 'hybrid' ? 'Microsoft or a password' : mode === 'sso' ? 'Microsoft' : 'passwords'}`;
+  });
   protected readonly filtered = computed(() => this.query().trim().length > 0 || this.otherFilters() > 0);
 
   protected readonly rows = computed<Row[]>(() => {
@@ -162,7 +188,17 @@ export class UsersPage {
     const now = this.now();
     return (this.shown()?.items ?? []).map((user) => {
       const role = roleOf(user);
-      return { user, role, ladder: ladder(role), roleText: roleText(role), you: user.id === me, first: firstName(user.displayName), status: statusWords(user, me, now), seen: seenWords(user, now) };
+      return {
+        user,
+        role,
+        ladder: ladder(role),
+        roleText: roleText(role),
+        you: user.id === me,
+        first: firstName(user.displayName),
+        status: statusWords(user, me, now),
+        seen: seenWords(user, now),
+        microsoft: microsoftWords(user, me, now),
+      };
     });
   });
 
@@ -173,10 +209,14 @@ export class UsersPage {
     return total === 0 ? '' : `${from}–${Math.min(total, this.page() * this.pageSize())} of ${total}`;
   });
 
-  /** "11 active · 1 deactivated". */
+  /** "11 active · 1 deactivated", or with Microsoft sign-in "7 of 11 active accounts linked to Microsoft". */
   protected readonly strip = computed(() => {
     const counts = this.shown()?.counts;
-    return counts ? `${counts.active} active · ${counts.deactivated} deactivated` : '';
+    if (!counts) {
+      return '';
+    }
+
+    return this.showMicrosoft() ? `${counts.linked} of ${counts.active} active accounts linked to Microsoft` : `${counts.active} active · ${counts.deactivated} deactivated`;
   });
 
   /** "12 accounts, sorted by name." or "2 accounts match these filters." */
@@ -186,7 +226,8 @@ export class UsersPage {
       return null;
     }
 
-    return { count: total, rest: `${total === 1 ? 'account' : 'accounts'}${this.filtered() ? ` match${total === 1 ? 'es' : ''} these filters` : ', sorted by name'}.` };
+    const linking = this.linkFilter() === 'notLinked' ? ' Each links at its first Microsoft sign-in, if its email matches.' : '';
+    return { count: total, rest: `${total === 1 ? 'account' : 'accounts'}${this.filtered() ? ` match${total === 1 ? 'es' : ''} these filters` : ', sorted by name'}.${linking}` };
   });
 
   constructor() {
@@ -234,11 +275,16 @@ export class UsersPage {
     this.email.set((event.target as HTMLSelectElement).value as EmailFilter);
   }
 
+  protected setMicrosoft(event: Event): void {
+    this.linkFilter.set((event.target as HTMLSelectElement).value as MicrosoftFilter);
+  }
+
   protected clearFilters(focus: HTMLInputElement): void {
     this.query.set('');
     this.roleFilter.set([]);
     this.status.set('');
     this.email.set('');
+    this.linkFilter.set('');
     focus.focus();
   }
 

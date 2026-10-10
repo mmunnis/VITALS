@@ -5,6 +5,10 @@ export type Schemas = components['schemas'];
 
 export type MeResponse = Schemas['MeResponse'];
 export type LoginRequest = Schemas['LoginRequest'];
+
+/** How people sign in (sub-project 6): Local, Hybrid or SSO only, and what the sign-in page offers. */
+export type AuthMode = Schemas['AuthMode'];
+export type SignInOptions = Schemas['SignInOptionsResponse'];
 export type ProblemDetails = Schemas['ProblemDetails'];
 
 /** Every 409: reload when it carries currentConcurrencyStamp or currentVersion, otherwise keep the user's edits. */
@@ -100,6 +104,18 @@ export type ReplaceLookupsRequest = Schemas['ReplaceLookupsRequest'];
 export type LookupValueRequest = Schemas['LookupValueRequest'];
 export type AdminOverview = Schemas['AdminOverviewResponse'];
 export type OverviewChange = Schemas['OverviewChangeResponse'];
+
+/** Sign-in (sub-project 6): the Sign-in page's settings, the connection test, how sign-in stands, and the Microsoft link. */
+export type SignInSettings = Schemas['SignInSettingsResponse'];
+export type SignInSettingsRequest = Schemas['SignInSettingsRequest'];
+export type SignInTestRequest = Schemas['SignInTestRequest'];
+export type SignInTest = Schemas['SignInTestResponse'];
+export type SignInStatus = Schemas['SignInStatusResponse'];
+export type SignInAccount = Schemas['SignInAccountResponse'];
+export type AllowedGroup = Schemas['AllowedGroupResponse'];
+export type MicrosoftRefusal = Schemas['MicrosoftRefusal'];
+export type MicrosoftLink = Schemas['UserMicrosoftLink'];
+export type MicrosoftLinkEvent = Schemas['MicrosoftLinkEventResponse'];
 
 /** Templates (6b): the register, the records made with a template, drafts, the publish review. */
 export type TemplateRegister = Schemas['TemplateRegisterResponse'];

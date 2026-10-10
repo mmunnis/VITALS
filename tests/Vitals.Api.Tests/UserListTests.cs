@@ -21,7 +21,7 @@ public class UserListTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFa
         var created = await CreateAsync(admin, "apierce", "Alan Pierce", "alan.pierce@riverton.example", "Editor");
         Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync($"/api/v1/users/{created.Id}", new { displayName = "Alan Pierce", email = "alan.pierce@riverton.example", roles = new[] { "Reader", "Editor" }, isActive = false })).StatusCode);
 
-        var list = await admin.Client.GetFromJsonAsync<UserListResponse>("/api/v1/users");
+        var list = await admin.Client.GetFromJsonAsync<UserListResponse>("/api/v1/users", VitalsJson.Options);
 
         var alan = Assert.Single(list!.Items, u => u.UserName == "apierce");
         Assert.Equal((me!.Id, "Administrator"), (alan.Created!.ById, alan.Created.ByName));
@@ -51,7 +51,7 @@ public class UserListTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFa
         }
 
         async Task<string[]> NamesAsync(string query) =>
-            [.. (await admin.Client.GetFromJsonAsync<UserListResponse>($"/api/v1/users?{query}"))!.Items.Select(u => u.UserName)];
+            [.. (await admin.Client.GetFromJsonAsync<UserListResponse>($"/api/v1/users?{query}", VitalsJson.Options))!.Items.Select(u => u.UserName)];
 
         Assert.Equal(["admin", "apierce", "dwhitfield", "gliu", "rtanaka"], await NamesAsync(""));
         Assert.Equal(["dwhitfield"], await NamesAsync("q=WHITFIELD"));
@@ -66,15 +66,16 @@ public class UserListTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFa
         Assert.Equal(["apierce", "dwhitfield", "gliu"], await NamesAsync("email=with"));
         Assert.Equal(["rtanaka"], await NamesAsync("role=Editor&email=without&status=active"));
 
-        var filtered = await admin.Client.GetFromJsonAsync<UserListResponse>("/api/v1/users?q=nobody");
+        var filtered = await admin.Client.GetFromJsonAsync<UserListResponse>("/api/v1/users?q=nobody", VitalsJson.Options);
         Assert.Equal(0, filtered!.Total);
-        Assert.Equal(new UserCounts(5, 4, 1, 1, 2, 1, 3, 1), filtered.Counts);
+        Assert.Equal(new UserCounts(5, 4, 1, 1, 2, 1, 3, 1, 0), filtered.Counts);
     }
 
     [Theory]
     [InlineData("role=Owner", "role")]
     [InlineData("status=gone", "status")]
     [InlineData("email=maybe", "email")]
+    [InlineData("microsoft=sometimes", "microsoft")]
     public async Task A_filter_outside_its_values_is_invalid(string query, string path)
     {
         var admin = await ApiSession.AdminAsync(factory);

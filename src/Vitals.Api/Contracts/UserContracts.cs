@@ -1,5 +1,7 @@
+using Vitals.Api.Auth;
 using Vitals.Data.Entities;
 using Vitals.Data.Records;
+using Vitals.Data.Settings;
 
 namespace Vitals.Api.Contracts;
 
@@ -8,12 +10,36 @@ public sealed record UserChange(DateTime At, Guid? ById, string ByName);
 
 /// <summary>
 /// One page of the accounts register, filtered, with <see cref="Counts"/> over every account whatever the filters (the
-/// register's strip and its role filter).
+/// register's strip and its role filter), and how people sign in now (<see cref="SignInMode"/>).
 /// </summary>
-public sealed record UserListResponse(IReadOnlyList<UserSummary> Items, int Total, int Page, int PageSize, UserCounts Counts);
+public sealed record UserListResponse(IReadOnlyList<UserSummary> Items, int Total, int Page, int PageSize, UserCounts Counts, AuthMode SignInMode);
 
-/// <summary>How many accounts there are in all: active and deactivated, locked out, without an email, and by their highest role.</summary>
-public sealed record UserCounts(int Accounts, int Active, int Deactivated, int LockedOut, int WithoutEmail, int Readers, int Editors, int Administrators);
+/// <summary>
+/// How many accounts there are in all: active and deactivated, locked out, without an email, by their highest role, and
+/// the active ones linked to Microsoft.
+/// </summary>
+public sealed record UserCounts(int Accounts, int Active, int Deactivated, int LockedOut, int WithoutEmail, int Readers, int Editors, int Administrators, int Linked);
+
+/// <summary>An account's link to Microsoft: the email Microsoft gave when it was linked, the Entra object ID, and when (from the audit log).</summary>
+public sealed record UserMicrosoftLink(string? Email, string ObjectId, DateTime? LinkedAt);
+
+/// <summary>What happened to an account's Microsoft link: linked at a first Microsoft sign-in, unlinked by an Administrator, or a Microsoft sign-in that named it was refused.</summary>
+public enum MicrosoftLinkEventKind
+{
+    Linked,
+    Unlinked,
+    Refused,
+}
+
+/// <summary>
+/// One entry of an account's link history, from the audit log: when, what, who (the person, for a link; the
+/// Administrator, for an unlinking; nobody, for a refusal), the Microsoft account it was about, and why a refusal was.
+/// </summary>
+/// <param name="LinkedObjectId">For a refusal because the account is linked to another Microsoft identity: that identity's object ID.</param>
+public sealed record MicrosoftLinkEventResponse(DateTime At, MicrosoftLinkEventKind Kind, Guid? ById, string ByName, string? Email, string? ObjectId, MicrosoftRefusal? Reason, string? LinkedObjectId);
+
+/// <summary>An account's Microsoft sign-in: the mode now, the tenant's name, its last Microsoft sign-in, and its link history (newest first, at most 20).</summary>
+public sealed record UserMicrosoftDetail(AuthMode Mode, string? TenantName, DateTime? LastSignInAt, IReadOnlyList<MicrosoftLinkEventResponse> History);
 
 /// <summary>How the account's password came to be: set when it was created, reset by an Administrator, or changed by its owner.</summary>
 public enum PasswordEvent
@@ -32,8 +58,8 @@ public sealed record UserPasswordResponse(PasswordEvent Event, DateTime? At, Gui
 /// </summary>
 public sealed record UserRecordResponse(Guid Id, RecordKind Kind, string Name, Guid SystemId, string SystemName, IReadOnlyList<RecordContactRole> Roles);
 
-/// <summary>An account's page: the account, its password's last change, and the active records with its email (at most 50).</summary>
-public sealed record UserDetail(UserSummary User, UserPasswordResponse Password, IReadOnlyList<UserRecordResponse> Records);
+/// <summary>An account's page: the account, its password's last change, the active records with its email (at most 50), and its Microsoft sign-in.</summary>
+public sealed record UserDetail(UserSummary User, UserPasswordResponse Password, IReadOnlyList<UserRecordResponse> Records, UserMicrosoftDetail Microsoft);
 
 /// <summary>
 /// A new account (<see cref="UserSummary"/>'s members), with the password VITALS made for it. <see cref="Password"/> is
@@ -70,10 +96,10 @@ public sealed record AdministratorResponse(Guid Id, string DisplayName, string? 
 
 /// <summary>
 /// The accounts register's filters: text in the name, user name or email (at most 100 characters); highest roles
-/// (Reader, Editor, Administrator; any of them); status (<c>active</c>, <c>deactivated</c> or <c>lockedOut</c>); and
-/// <c>with</c> or <c>without</c> an email address.
+/// (Reader, Editor, Administrator; any of them); status (<c>active</c>, <c>deactivated</c> or <c>lockedOut</c>);
+/// <c>with</c> or <c>without</c> an email address; and <c>linked</c> or <c>notLinked</c> to Microsoft.
 /// </summary>
-public sealed record UserQuery(int Page, int PageSize, string? Q, IReadOnlyList<string>? Role, string? Status, string? Email);
+public sealed record UserQuery(int Page, int PageSize, string? Q, IReadOnlyList<string>? Role, string? Status, string? Email, string? Microsoft = null);
 
 /// <summary>The record a change was about. A component carries its system's id and name; an archived record says so.</summary>
 public sealed record UserActivityRecordResponse(Guid Id, RecordKind Kind, string Name, Guid SystemId, string SystemName, bool IsArchived);

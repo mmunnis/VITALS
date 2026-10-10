@@ -9,6 +9,7 @@ using Vitals.Api.Tests.Support;
 using Vitals.Api.Users;
 using Vitals.Data;
 using Vitals.Data.Entities;
+using Vitals.Data.Settings;
 
 namespace Vitals.Api.Tests;
 
@@ -47,7 +48,7 @@ public partial class UserRulesTests(VitalsApiFactory factory) : IClassFixture<Vi
         var only = await users.FindByNameAsync("admin");
 
         // Someone who is no longer an Administrator, as when another Administrator's account changed meanwhile.
-        var someoneElse = new UserAdministration(users, services.GetRequiredService<SignInManager<VitalsUser>>(), services.GetRequiredService<VitalsDbContext>(), TimeProvider.System, new ActingUser(Guid.CreateVersion7()));
+        var someoneElse = new UserAdministration(users, services.GetRequiredService<SignInManager<VitalsUser>>(), services.GetRequiredService<VitalsDbContext>(), TimeProvider.System, new ActingUser(Guid.CreateVersion7()), services.GetRequiredService<SignInSettingsService>());
         var demote = await someoneElse.UpdateAsync(only!.Id, new UpdateUserRequest { DisplayName = "Administrator", Email = null, Roles = ["Editor"], IsActive = true });
         var deactivate = await someoneElse.UpdateAsync(only.Id, new UpdateUserRequest { DisplayName = "Administrator", Email = null, Roles = ["Administrator"], IsActive = false });
 

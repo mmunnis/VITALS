@@ -10,7 +10,11 @@ namespace Vitals.Api.Tests;
 
 public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactory>
 {
-    private static readonly string[] AnonymousEndpoints = ["GET api/v1/health", "GET api/v1/health/ready", "GET api/v1/auth/antiforgery", "POST api/v1/auth/login", "GET api/v1/organization"];
+    private static readonly string[] AnonymousEndpoints =
+    [
+        "GET api/v1/health", "GET api/v1/health/ready", "GET api/v1/auth/antiforgery", "POST api/v1/auth/login", "GET api/v1/organization",
+        "GET api/v1/auth/sign-in-options", "GET api/v1/auth/microsoft",
+    ];
 
     private static readonly string[] AcceptedPolicies = [Policies.CanRead, Policies.CanEdit, Policies.CanAdminister];
 
@@ -35,6 +39,7 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "POST api/v1/users", Policies.CanAdminister },
         { "PUT api/v1/users/{id:guid}", Policies.CanAdminister },
         { "POST api/v1/users/{id:guid}/reset-password", Policies.CanAdminister },
+        { "DELETE api/v1/users/{id:guid}/microsoft-link", Policies.CanAdminister },
         { "GET api/v1/systems", Policies.CanRead },
         { "GET api/v1/systems/{id:guid}", Policies.CanRead },
         { "POST api/v1/systems", Policies.CanEdit },
@@ -111,6 +116,9 @@ public class EndpointProtectionTests(VitalsApiFactory factory) : IClassFixture<V
         { "GET api/v1/settings/reminders", Policies.CanAdminister },
         { "PUT api/v1/settings/reminders", Policies.CanAdminister },
         { "POST api/v1/settings/reminders/test", Policies.CanAdminister },
+        { "GET api/v1/settings/sign-in", Policies.CanAdminister },
+        { "PUT api/v1/settings/sign-in", Policies.CanAdminister },
+        { "POST api/v1/settings/sign-in/test", Policies.CanAdminister },
         { "GET api/v1/records/{id:guid}/reminders", Policies.CanRead },
         { "POST api/v1/reminders/acknowledge", Policies.CanEdit },
         { "GET api/v1/reminders", Policies.CanAdminister },

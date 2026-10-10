@@ -31,6 +31,11 @@ export class AccountsService {
     return firstValueFrom(this.http.put<UserSummary>(`${apiBase}/users/${user.id}`, AccountsService.change(now.user, change)));
   }
 
+  /** Unlinks the account from its Microsoft identity (sub-project 6): it links again at its next Microsoft sign-in. */
+  unlink(id: string): Promise<UserSummary> {
+    return firstValueFrom(this.http.delete<UserSummary>(`${apiBase}/users/${id}/microsoft-link`));
+  }
+
   /** A new password VITALS makes, to show once; an answer without one is a failure (`NO_PASSWORD`). */
   async reset(id: string): Promise<string> {
     const reset = await firstValueFrom(this.http.post<PasswordReset>(`${apiBase}/users/${id}/reset-password`, {}));

@@ -51,6 +51,18 @@ public enum AuditAction
 
     /// <summary>A template's draft was published as its next version (admin 6b): the template's and the draft's events.</summary>
     Publish,
+
+    /// <summary>An account was linked to a Microsoft identity at its first Microsoft sign-in (the SSO spec, 3.1).</summary>
+    Link,
+
+    /// <summary>An Administrator unlinked an account from its Microsoft identity (the SSO spec, 3.3).</summary>
+    Unlink,
+
+    /// <summary>An Administrator signed in with a password while sign-in is SSO only (break-glass, the SSO spec, 3.1).</summary>
+    SignIn,
+
+    /// <summary>A Microsoft sign-in was refused: why, and the Microsoft account it named (the SSO spec, 3.1).</summary>
+    SignInRefused,
 }
 
 /// <summary>

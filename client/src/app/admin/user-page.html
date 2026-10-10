@@ -68,16 +68,16 @@
       <div class="plate__main">
         <div class="plate__title">
           <h1 id="page-title" tabindex="-1" data-focus>{{ v.user.displayName }}</h1>
-          <div class="aliases"><span>Signs in as</span><span class="alias">{{ v.user.userName }}</span>@if (you()) {<span class="youtag">You</span>}<span class="sr-only">. Role: {{ v.roleText }}.</span></div>
+          <div class="aliases"><span>Signs in as</span><span class="alias">{{ v.user.userName }}</span>@if (v.user.microsoft) {<span>or with</span><app-ms-tag label="Microsoft" />}@if (you()) {<span class="youtag">You</span>}<span class="sr-only">. Role: {{ v.roleText }}.</span></div>
         </div>
         <dl class="plate__grid">
           <div class="cell">
             <dt class="label">Email</dt>
             <dd>
               @if (v.user.email) {
-                <span class="uemail">{{ v.user.email }}</span><span class="cell-sub">Used by Only mine{{ v.role === 'Administrator' ? ' and test emails' : '' }}</span>
+                <span class="uemail">{{ v.user.email }}</span><span class="cell-sub">Used by Only mine{{ v.role === 'Administrator' ? ' and test emails' : '' }}{{ showMicrosoft() ? ', and to link Microsoft' : '' }}</span>
               } @else {
-                <span class="stag stag--nomail"><span>No email</span></span><span class="cell-sub">Only mine is off</span>
+                <span class="stag stag--nomail"><span>No email</span></span><span class="cell-sub">{{ showMicrosoft() ? 'Only mine and Microsoft sign-in are off' : 'Only mine is off' }}</span>
               }
             </dd>
           </div>
@@ -101,20 +101,6 @@
             <dt class="label">Last sign-in</dt>
             <dd>{{ v.seen.main }}@if (v.user.lastSignInAt) {<span class="cell-sub">{{ v.seen.sub }}</span>}</dd>
           </div>
-          <div class="cell">
-            <dt class="label">Records with this email</dt>
-            <dd>
-              @if (!v.user.email) {
-                <span class="muted">None: there’s no email to match</span>
-              } @else if (v.records) {
-                {{ v.records }}
-              } @else {
-                <span class="muted">None</span>
-              }
-            </dd>
-          </div>
-          <div class="cell"><dt class="label">Password</dt><dd>{{ v.password }}</dd></div>
-          <div class="cell"><dt class="label">Created</dt><dd>{{ v.created }}</dd></div>
         </dl>
       </div>
     </div>
@@ -139,6 +125,10 @@
     </div>
   </article>
 
+  @if (showMicrosoft()) {
+    <app-microsoft-panel [detail]="account()!" (unlink)="open.set({ kind: 'unlink' })" (addEmail)="open.set({ kind: 'edit', focus: 'email' })" />
+  }
+
   <app-account-activity [items]="activity.hasValue() ? activity.value() : undefined" [failure]="activityFailure()" [name]="v.user.displayName" [you]="you()" />
 
   @if (open(); as open) {
@@ -146,6 +136,8 @@
       <app-user-dialog [user]="v.user" [self]="you()" [focus]="editFocus()" [suggestion]="suggested()" (saved)="changed()" (closed)="dialogClosed()" />
     } @else if (open.kind === 'password') {
       <app-change-password-dialog (closed)="passwordClosed()" />
+    } @else if (open.kind === 'unlink') {
+      <app-unlink-dialog [account]="account()!" (unlinked)="unlinked()" (closed)="dialogClosed()" />
     } @else if (dialogKind(); as kind) {
       <app-account-dialogs [kind]="kind" [account]="account()!" (changed)="changed()" (closed)="dialogClosed()" />
     }

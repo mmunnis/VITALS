@@ -14,8 +14,11 @@ import { AccountActivity } from './account-activity';
 import { type AccountDialogKind, AccountDialogs } from './account-dialogs';
 import { AdminIcon } from './admin-icon';
 import { initials, ladder, listed, longDate, timeOf } from './admin-words';
+import { MicrosoftPanel } from './microsoft-panel';
+import { MicrosoftTag } from './microsoft-tag';
+import { UnlinkDialog } from './unlink-dialog';
 import { UserDialog } from './user-dialog';
-import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
+import { createdWords, firstName, roleOf, roleText, seenWords, statusWords, suggestionWords } from './users-words';
 
 /**
  * An account's page (`/admin/users/{userName}`, the admin screens spec 3.2 and 3.7, and the users sample): a record plate
@@ -27,7 +30,7 @@ import { createdWords, firstName, passwordWords, recordsWords, roleOf, roleText,
  */
 @Component({
   selector: 'app-user-page',
-  imports: [AccountActivity, AccountDialogs, AdminIcon, ChangePasswordDialog, Icon, RouterLink, UserDialog],
+  imports: [AccountActivity, AccountDialogs, AdminIcon, ChangePasswordDialog, Icon, MicrosoftPanel, MicrosoftTag, RouterLink, UnlinkDialog, UserDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-page.html',
   styles: `
@@ -80,7 +83,7 @@ export class UserPage {
   readonly edit = input<string>();
 
   /** The dialog open over the page, if any. */
-  protected readonly open = signal<{ readonly kind: 'edit'; readonly focus: 'name' | 'email' } | { readonly kind: AccountDialogKind | 'password' } | null>(null);
+  protected readonly open = signal<{ readonly kind: 'edit'; readonly focus: 'name' | 'email' } | { readonly kind: AccountDialogKind | 'password' | 'unlink' } | null>(null);
   /** `?edit=email` was followed (once: the address is tidied straight after). */
   private editOpened = false;
 
@@ -128,8 +131,6 @@ export class UserPage {
       first: firstName(user.displayName),
       status: statusWords(user, me, now),
       seen: seenWords(user, now),
-      records: recordsWords(account.records),
-      password: passwordWords(account, me),
       created: createdWords(user.created, me),
       since: user.deactivated ? longDate(new Date(user.deactivated.at)) : null,
       lockedUntil: user.lockedOutUntil ? timeOf(new Date(user.lockedOutUntil)) : null,
@@ -148,6 +149,12 @@ export class UserPage {
   });
 
   protected readonly initials = computed(() => initials(this.account()?.user.displayName ?? ''));
+
+  /** The Microsoft sign-in panel: while Microsoft sign-in is on, or when the account has a link or a history with Microsoft. */
+  protected readonly showMicrosoft = computed(() => {
+    const account = this.account();
+    return !!account && (account.microsoft.mode !== 'local' || !!account.user.microsoft || account.microsoft.history.length > 0);
+  });
   protected readonly listed = listed;
 
   constructor() {
@@ -172,6 +179,12 @@ export class UserPage {
   protected changed(): void {
     this.detail.reload();
     this.activity.reload();
+  }
+
+  /** Unlinked: the account reads again, and the focus goes to the panel's heading once the dialog is gone. */
+  protected unlinked(): void {
+    this.changed();
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#ms-t')?.focus(), { injector: this.injector });
   }
 
   protected passwordClosed(): void {

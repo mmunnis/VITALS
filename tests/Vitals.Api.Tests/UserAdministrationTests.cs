@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Vitals.Api.Auth;
 using Vitals.Api.Contracts;
+using Vitals.Core;
 using Vitals.Api.Tests.Support;
 using Vitals.Api.Users;
 using Vitals.Data.Entities;
@@ -30,11 +31,11 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var created = await response.Content.ReadFromJsonAsync<UserSummary>();
+        var created = await response.Content.ReadFromJsonAsync<UserSummary>(VitalsJson.Options);
         Assert.Equal($"/api/v1/users/{created!.Id}", response.Headers.Location?.OriginalString);
         Assert.Equal([Roles.Editor], created.Roles);
         Assert.True(created.IsActive);
-        Assert.Equal("Dana Editor", (await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{created.Id}"))!.DisplayName);
+        Assert.Equal("Dana Editor", (await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{created.Id}", VitalsJson.Options))!.DisplayName);
         var me = await (await ApiSession.SignInAsync(factory, userName, VitalsApiFactory.UserPassword)).Client.GetFromJsonAsync<MeResponse>("/api/v1/me");
         Assert.Equal([Roles.Reader, Roles.Editor], me!.Roles);
     }
@@ -83,8 +84,8 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         await fresh.CreateUserAsync("bob", Roles.Editor);
         var admin = await ApiSession.AdminAsync(fresh);
 
-        var first = await admin.Client.GetFromJsonAsync<PagedResult<UserSummary>>("/api/v1/users?page=1&pageSize=2");
-        var second = await admin.Client.GetFromJsonAsync<PagedResult<UserSummary>>("/api/v1/users?page=2&pageSize=2");
+        var first = await admin.Client.GetFromJsonAsync<PagedResult<UserSummary>>("/api/v1/users?page=1&pageSize=2", VitalsJson.Options);
+        var second = await admin.Client.GetFromJsonAsync<PagedResult<UserSummary>>("/api/v1/users?page=2&pageSize=2", VitalsJson.Options);
 
         Assert.Equal(3, first!.Total);
         Assert.Equal(["Administrator", "bob (test)"], first.Items.Select(u => u.DisplayName));
@@ -116,7 +117,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var response = await admin.Client.PutAsJsonAsync($"/api/v1/users/{user.Id}", new { displayName = "Renamed Reader", email = (string?)null, roles = new[] { "Editor" }, isActive = true });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal([Roles.Editor], (await response.Content.ReadFromJsonAsync<UserSummary>())!.Roles);
+        Assert.Equal([Roles.Editor], (await response.Content.ReadFromJsonAsync<UserSummary>(VitalsJson.Options))!.Roles);
         var me = await session.Client.GetFromJsonAsync<MeResponse>("/api/v1/me");
         Assert.Equal("Renamed Reader", me!.DisplayName);
         Assert.Equal([Roles.Reader, Roles.Editor], me.Roles);
@@ -129,15 +130,15 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var userName = FactoryExtensions.NewUserName("mail");
 
         var created = await (await admin.Client.PostAsJsonAsync("/api/v1/users", new { userName, displayName = "Marcus Lee", email = " Marcus.Lee@Riverton.example ", password = VitalsApiFactory.UserPassword, roles = new[] { "Editor" } }))
-            .Content.ReadFromJsonAsync<UserSummary>();
+            .Content.ReadFromJsonAsync<UserSummary>(VitalsJson.Options);
         var session = await ApiSession.SignInAsync(factory, userName, VitalsApiFactory.UserPassword);
         var changed = await (await admin.Client.PutAsJsonAsync($"/api/v1/users/{created!.Id}", new { displayName = "Marcus Lee", email = "marcus@riverton.example", roles = new[] { "Editor" }, isActive = true }))
-            .Content.ReadFromJsonAsync<UserSummary>();
+            .Content.ReadFromJsonAsync<UserSummary>(VitalsJson.Options);
         var cleared = await (await admin.Client.PutAsJsonAsync($"/api/v1/users/{created.Id}", new { displayName = "Marcus Lee", email = " ", roles = new[] { "Editor" }, isActive = true }))
-            .Content.ReadFromJsonAsync<UserSummary>();
+            .Content.ReadFromJsonAsync<UserSummary>(VitalsJson.Options);
 
         Assert.Equal(("Marcus.Lee@Riverton.example", "marcus@riverton.example", null), (created.Email, changed!.Email, cleared!.Email));
-        Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{created.Id}"))!.Email);
+        Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{created.Id}", VitalsJson.Options))!.Email);
 
         // Changing the email address doesn't sign the person out.
         Assert.Equal(HttpStatusCode.OK, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
@@ -195,7 +196,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
         var demoted = await admin.Client.PutAsJsonAsync($"/api/v1/users/{second.Id}", new { displayName = "Second", email = (string?)null, roles = new[] { "Reader", "Editor" }, isActive = true });
 
         Assert.Equal(HttpStatusCode.OK, demoted.StatusCode);
-        Assert.Equal([Roles.Reader, Roles.Editor], (await demoted.Content.ReadFromJsonAsync<UserSummary>())!.Roles);
+        Assert.Equal([Roles.Reader, Roles.Editor], (await demoted.Content.ReadFromJsonAsync<UserSummary>(VitalsJson.Options))!.Roles);
     }
 
     [Fact]
@@ -240,7 +241,7 @@ public class UserAdministrationTests(VitalsApiFactory factory) : IClassFixture<V
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync("/api/v1/me")).StatusCode);
-        Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}"))!.LockedOutUntil);
+        Assert.Null((await admin.Client.GetFromJsonAsync<UserSummary>($"/api/v1/users/{user.Id}", VitalsJson.Options))!.LockedOutUntil);
         Assert.Equal(HttpStatusCode.OK, (await other.LoginAsync(user.UserName!, "Brand-New-Pass2")).StatusCode);
     }
 
