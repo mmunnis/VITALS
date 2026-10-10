@@ -155,6 +155,15 @@
 
     <app-record-plate [record]="r" [system]="parentSystem()" [facts]="facts()" [pinnedNotes]="pinnedNotes()" [reminderTag]="reminderTag()" />
 
+    @if (view() === 'history') {
+      <!-- The history and the word marking load when History is first opened. -->
+      @defer (on immediate) {
+        <app-record-history [record]="r" />
+      } @placeholder {
+        <app-record-views [kind]="r.kind" [recordId]="r.id" [name]="r.name" view="history" />
+      }
+    } @else {
+    <app-record-views [kind]="r.kind" [recordId]="r.id" [name]="r.name" view="record" />
     <div class="record">
       <div class="record__main">
         <nav class="secnav" [attr.aria-label]="'Sections in this ' + r.kind">
@@ -277,6 +286,7 @@
 
       <app-on-call [record]="r" [system]="parentSystem()" [entries]="entryList()" [connect]="connect()" [needs]="needs()" [restore]="restore()" />
     </div>
+    }
   </section>
 } @else {
   <section class="screen" aria-labelledby="loading-title">
