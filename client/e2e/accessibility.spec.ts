@@ -239,15 +239,17 @@ test('the keyboard reaches a record page’s outline, then its sections’ contr
   await openHarbor(page);
   await page.locator('#rec-title').focus();
   const names: string[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     names.push((await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '')).replace(/\s+/g, ' ').trim());
   }
 
-  // Harbor HR's certificate has a reminder open, and the plate's tag leads to it first.
+  // Harbor HR's certificate has a reminder open, and the plate's tag leads to it first; then the record's two views.
   expect(names[0]).toMatch(/^Reminder open, cert · \d+ d$/);
-  expect(names[1]).toBe('Overview');
-  expect(names[2]).toBe('Environments 5');
+  expect(names[1]).toBe('Record');
+  expect(names[2]).toMatch(/^History( [\d,]+)?$/);
+  expect(names[3]).toBe('Overview');
+  expect(names[4]).toBe('Environments 5');
 });
 
 test('focus stays visible in forced-colors mode', async ({ page }) => {
