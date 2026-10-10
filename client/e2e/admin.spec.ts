@@ -57,7 +57,7 @@ test('admin: an Administrator creates an account with an email, which signs in w
   expect(first).toMatch(/^[A-Z][a-z]+-[a-z]+-[a-z]+-\d{2}$/);
   await created.getByRole('link', { name: 'Open Jordan’s account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: JORDAN.name })).toBeVisible();
-  await expect(page.locator('.plate__grid .cell').filter({ hasText: 'Records with this email' })).toContainText('Owner of Permit Portal');
+  await expect(page.locator('.uplate .plate__grid .cell').filter({ hasText: 'Email' })).toContainText(JORDAN.email);
 
   // 3. Jordan signs in with it, and Only mine is on offer: the account has an email.
   const jordan = await signInAs(browser, JORDAN.userName, first);

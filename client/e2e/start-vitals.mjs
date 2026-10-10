@@ -13,6 +13,7 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startFakeEntra } from './fake-entra.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -71,10 +72,13 @@ mkdirSync(join(run, 'bulk-exports'));
 // dotnet may live under the real home folder (~/.dotnet); the app host needs to find it once HOME moves.
 const dotnet = realpathSync(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['dotnet'], { encoding: 'utf8' }).split(/\r?\n/)[0]);
 
-// The developer's own reminder settings (a real relay, reminders on) and public address never reach the run:
-// configuration wins over the settings pages, so they would send the sample data's digests through that relay, with
-// links to another server. The tests set reminders and the address up themselves.
-const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ASPNETCORE_|DOTNET_)?(Reminders(__|:)|PublicAddress$)/i.test(name)));
+// The developer's own reminder settings (a real relay, reminders on), sign-in settings (a real Entra tenant) and public
+// address never reach the run: configuration wins over the settings pages, so they would send the sample data's digests
+// through that relay, or sign in at Microsoft, with links to another server. The tests set these up themselves.
+const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ASPNETCORE_|DOTNET_)?(Reminders(__|:)|Auth(__|:)|PublicAddress$)/i.test(name)));
+
+// Microsoft Entra ID, played by a fake on this computer (e2e/fake-entra.mjs): the run never contacts Microsoft.
+const entra = await startFakeEntra();
 
 const env = {
   ...inherited,
@@ -107,6 +111,7 @@ const env = {
   Search__IndexPath: join(run, 'search'),
   Secrets__ActiveKeyId: 'e2e',
   Secrets__Keys__e2e: randomBytes(32).toString('base64'),
+  Auth__Entra__Instance: `${entra.origin}/`,
 };
 
 // Without a launch profile, so SpaProxy doesn't start a dev server of its own on 4200: this script starts it, on the
@@ -141,6 +146,7 @@ async function stop(code) {
   }
 
   rmSync(run, { recursive: true, force: true });
+  await entra.close();
   process.exit(code);
 }
 
