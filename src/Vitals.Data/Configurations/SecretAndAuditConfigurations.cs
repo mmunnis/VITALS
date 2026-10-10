@@ -49,5 +49,11 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
         // A person's latest changes, record by record (the dashboard's "Recently updated by you", which leaves exports
         // and reveals out): the whole query is answered from this index.
         builder.HasIndex(a => new { a.UserId, a.RecordId, a.At, a.Action });
+
+        // The Audit log (sub-project 7), newest first: by action (sign-in activity, its daily clean-up, the overview's
+        // counts), by person, and by kind of thing (the Area filter).
+        builder.HasIndex(a => new { a.Action, a.At });
+        builder.HasIndex(a => new { a.UserId, a.At });
+        builder.HasIndex(a => new { a.EntityType, a.At });
     }
 }

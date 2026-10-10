@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Settings } from '../api/types';
+import type { AuditRetention, Settings } from '../api/types';
 import { CLOCK } from '../shared/dates';
 import { LookupsService } from '../shared/lookups.service';
 import { OrganizationService } from '../shared/organization.service';
@@ -12,7 +12,7 @@ import { SettingsPage } from './settings-page';
 import { NOW, overview } from './testing';
 
 function settings(overrides: Partial<Settings> = {}): Settings {
-  return { defaultReviewCycleDays: 365, expiryReminderWindows: [30, 14, 7], organizationName: 'Riverton County IT', publicAddress: 'https://vitals.riverton.example', publicAddressConfigured: false, version: 4, ...overrides };
+  return { defaultReviewCycleDays: 365, expiryReminderWindows: [30, 14, 7], organizationName: 'Riverton County IT', publicAddress: 'https://vitals.riverton.example', publicAddressConfigured: false, signInRetentionDays: 365, version: 4, ...overrides };
 }
 
 const CLASSES = [
@@ -45,12 +45,24 @@ describe('SettingsPage', () => {
 
   afterEach(() => http.verify());
 
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+  }
+
+  /** What `GET audit/retention` says: kept 365 days, the log back to Jan 14, 2025. */
+  function retention(overrides: Partial<AuditRetention> = {}): AuditRetention {
+    return { days: 365, keptDays: 365, before: '2025-10-03T14:32:00Z', removes: 0, firstAt: new Date(2025, 0, 14, 9, 0).toISOString(), runsAt: '02:00:00', ...overrides };
+  }
+
   async function open(read: Settings = settings(), remindersOn = true) {
     const fixture = TestBed.createComponent(SettingsPage);
     TestBed.tick();
     http.expectOne('/api/v1/settings').flush(read);
     const o = overview();
     http.expectOne('/api/v1/admin/overview').flush({ ...o, reminders: { ...o.reminders, enabled: remindersOn } });
+    await settle();
+    http.expectOne('/api/v1/audit/retention').flush(retention());
     await fixture.whenStable();
     return { fixture, page: fixture.nativeElement as HTMLElement };
   }
@@ -131,7 +143,7 @@ describe('SettingsPage', () => {
     type(page, 'days', '180');
     submit(page);
     const request = http.expectOne({ method: 'PUT', url: '/api/v1/settings' });
-    expect(request.request.body).toEqual({ defaultReviewCycleDays: 180, expiryReminderWindows: [30, 14, 7], organizationName: 'Riverton County IT Services', publicAddress: 'https://vitals.riverton.example', expectedVersion: 4 });
+    expect(request.request.body).toEqual({ defaultReviewCycleDays: 180, expiryReminderWindows: [30, 14, 7], organizationName: 'Riverton County IT Services', publicAddress: 'https://vitals.riverton.example', signInRetentionDays: 365, expectedVersion: 4 });
     request.flush(settings({ organizationName: 'Riverton County IT Services', defaultReviewCycleDays: 180, version: 5 }));
     await fixture.whenStable();
 
@@ -195,6 +207,46 @@ describe('SettingsPage', () => {
     http.expectOne('/api/v1/settings').flush({ title: 'One or more validation errors occurred.', status: 400, errors: { organizationName: ['Use at most 80 characters.'] } }, { status: 400, statusText: 'Bad Request' });
     await fixture.whenStable();
     expect(words(page.querySelector('.snotice p'))).toBe('Use at most 80 characters.');
+  });
+
+  it('warns before a shorter period for sign-in activity, with what tonight’s clean-up removes, and saves it', async () => {
+    const { page } = await open();
+
+    type(page, 'keep', '90');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    TestBed.tick();
+    http.expectOne((r) => r.url === '/api/v1/audit/retention' && r.params.get('days') === '90').flush(retention({ days: 90, removes: 1234 }));
+    await settle();
+
+    expect(words(page.querySelector('app-keep-activity .fieldnote'))).toBe(
+      'When you save, tonight’s clean-up removes the sign-in activity from before Jul 5, 2026 : about 1,234 events. It can’t be brought back. Changes aren’t affected.',
+    );
+    expect([...page.querySelectorAll('.keep__v')].map((v) => words(v))).toEqual(['Kept forever Back to Jan 14, 2025', '90 days Back to Jul 5, 2026, once saved']);
+    expect(words(page.querySelectorAll('app-audit-keeps .scene b')[1])).toBe('Sign-in activity: 90 days');
+    submit(page);
+    await settle();
+    const request = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/settings');
+    expect(request.request.body.signInRetentionDays).toBe(90);
+    request.flush(settings({ signInRetentionDays: 90, version: 5 }));
+    await settle();
+    expect(show).toHaveBeenCalledWith('Settings saved. Sign-in activity is now kept for 90 days.');
+  });
+
+  it('says a longer period brings nothing back, and checks the period when it is left', async () => {
+    const { page } = await open();
+
+    type(page, 'keep', '730');
+    await settle();
+    expect(words(page.querySelector('app-keep-activity .fieldnote'))).toBe('Nothing already removed comes back: activity from before Oct 3, 2025 is gone. From now on, the clean-up keeps 730 days.');
+    type(page, 'keep', '20');
+    blur(page, 'keep');
+    await settle();
+    expect(words(page.querySelector('#keep-err'))).toBe('Use a whole number of days from 30 to 3,650.');
+    type(page, 'keep', '');
+    blur(page, 'keep');
+    await settle();
+    expect(words(page.querySelector('#keep-err'))).toBe('Enter how many days to keep sign-in activity, from 30 to 3,650.');
+    expect(page.querySelector('app-keep-activity .fieldnote')).toBeNull();
   });
 
   it('lets the address be empty while reminders are off', async () => {

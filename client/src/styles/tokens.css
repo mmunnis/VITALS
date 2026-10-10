@@ -356,3 +356,29 @@
   --col-ev: 168px;
   --col-state: 220px;
 }
+
+/* Sub-project 7 sizes, from the audit history samples: the History tab's filters, a save on the spine (its time, the
+   spine, who), the ledger's field and arrow columns, the lamps, the small avatar, Settings' keep bars and the facts. */
+:root {
+  --hist-side: 272px;
+  --tl-when: 48px;
+  --tl-spine: 16px;
+  --tl-who: 176px;
+  --led-field: 220px;
+  --led-arrow: 28px;
+  --mk: 10px;
+  --avatar-sm: 24px;
+  --keep-k: 128px;
+  --keep-v: 188px;
+  --keep-h: 12px;
+  --fact-k: 120px;
+  --q-min: 260px;
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --hist-side: 248px;
+    --tl-who: 156px;
+    --led-field: 196px;
+  }
+}

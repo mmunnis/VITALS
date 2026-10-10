@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Editor } from '@tiptap/core';
 import type { Attachment, KnowledgeEntry, MeResponse, RecordLink, RecordReminders, RecordResponse } from '../api/types';
+import { history as historyOf } from '../audit/testing';
 import { AuthService } from '../auth/auth.service';
 import { TLS_REMINDER, acknowledgedEvent, harborReminders, harborTls } from '../reminders/testing';
 import { Handover } from '../shared/handover';
@@ -66,6 +67,33 @@ describe('RecordPage: a system', () => {
     expect(words(page.querySelectorAll('.plate__grid .cell')[5]!)).toBe('Next review due Nov 21, 2026 In 49 days · class A, every 90 days');
     expect(words(page.querySelector('.plate__foot'))).toBe('Last changed 3 days ago by Marcus Lee Reminder open cert · 12 d In cycle 49 days to review');
     expect(page.querySelector('.plate__foot a.stag')?.getAttribute('href')).toContain('#sec-panel-reminders');
+  });
+
+  it('has two views under the plate: the record, and its history', async () => {
+    const page = await open(`/systems/${HARBOR_ID}`);
+
+    const views = [...page.querySelectorAll<HTMLAnchorElement>('.rview a')];
+    expect(views.map((a) => [words(a), a.getAttribute('aria-current'), a.getAttribute('href')])).toEqual([
+      ['Record', 'page', `/systems/${HARBOR_ID}`],
+      ['History', null, `/systems/${HARBOR_ID}/history`],
+    ]);
+  });
+
+  it('shows the History view under the plate at /systems/{id}/history', async () => {
+    void harness.navigateByUrl(`/systems/${HARBOR_ID}/history`);
+    await vi.waitFor(() => http.expectOne(`/api/v1/systems/${HARBOR_ID}`).flush(harbor()), { interval: 1 });
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/knowledge-entries?includeComponents=true`).flush(HARBOR_ENTRIES);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/links?includeComponents=true`).flush(HARBOR_LINKS);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/attachments`).flush([diagram]);
+    http.expectOne(`/api/v1/records/${HARBOR_ID}/reminders`).flush(harborReminders());
+    await vi.waitFor(() => http.expectOne((r) => r.url === `/api/v1/records/${HARBOR_ID}/history`).flush(historyOf()), { interval: 1 });
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement!;
+
+    expect(TestBed.inject(Title).getTitle()).toBe('History · Harbor HR · VITALS');
+    expect(page.querySelector('.rview a[aria-current="page"]')?.textContent?.trim()).toMatch(/^History/);
+    expect(page.querySelector('.record')).toBeNull();
+    expect(words(page.querySelector('.tlog__pos'))).toBe('Showing 3 of 214 saves');
   });
 
   it('shows every section with something in it, numbered, with empty fields offered and record-only fields marked', async () => {

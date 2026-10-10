@@ -20,8 +20,14 @@ public static class AuditEntityTypes
     public const string User = "User";
     public const string UserRole = "UserRole";
 
-    /// <summary>A refused Microsoft sign-in that named no account (the SSO spec, 3.1); one that named an account is a User event.</summary>
+    /// <summary>
+    /// Sign-in activity that named no account (the audit history spec, 3.3): a user name nobody has, or a refused
+    /// Microsoft sign-in that matched no account. Activity that named an account is a User event.
+    /// </summary>
     public const string SignIn = "SignIn";
+
+    /// <summary>The audit log itself (sub-project 7): a CSV download of it, and each night's clean-up of old sign-in activity.</summary>
+    public const string AuditLog = "AuditLog";
 
     /// <summary>A bulk export of every system (sub-project 3c): started, then downloaded. Its id is the job's.</summary>
     public const string BulkExport = "BulkExport";

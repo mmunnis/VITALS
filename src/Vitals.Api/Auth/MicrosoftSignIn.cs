@@ -53,13 +53,14 @@ public sealed class MicrosoftSignIn(
     UserManager<VitalsUser> users,
     SignInManager<VitalsUser> signIn,
     IDataProtectionProvider protection,
+    SignInLog log,
     TimeProvider time,
     ILogger<MicrosoftSignIn> logger)
 {
     /// <summary>The short-lived cookie that carries the Microsoft account a refusal named to the sign-in page.</summary>
     public const string AccountCookie = "VITALS.Microsoft";
 
-    /// <summary>Who refusals are audited as: nobody signed in.</summary>
+    /// <summary>Who a refusal that named no account is audited as: nobody signed in.</summary>
     public const string RefusalActor = "Microsoft sign-in";
 
     private const string Purpose = "Vitals.MicrosoftSignIn.Account";
@@ -119,7 +120,7 @@ public sealed class MicrosoftSignIn(
         if (linked is not null)
         {
             return linked.IsActive
-                ? await SignInAsync(linked, cancellationToken)
+                ? await SignInAsync(linked, email, cancellationToken)
                 : await RefuseAsync(MicrosoftRefusal.Deactivated, linked, email, objectId, null, cancellationToken);
         }
 
@@ -163,11 +164,11 @@ public sealed class MicrosoftSignIn(
                 throw;
             }
 
-            return raced.IsActive ? await SignInAsync(raced, cancellationToken) : await RefuseAsync(MicrosoftRefusal.Deactivated, raced, email, objectId, null, cancellationToken);
+            return raced.IsActive ? await SignInAsync(raced, email, cancellationToken) : await RefuseAsync(MicrosoftRefusal.Deactivated, raced, email, objectId, null, cancellationToken);
         }
 
         logger.LogInformation("{User}’s account was linked to the Microsoft account {Email} at its first Microsoft sign-in.", user.UserName, email);
-        return await SignInAsync(user, cancellationToken);
+        return await SignInAsync(user, email, cancellationToken);
     }
 
     /// <summary>Puts the Microsoft account a refusal named where the sign-in page can show it, for a few minutes.</summary>
@@ -207,15 +208,16 @@ public sealed class MicrosoftSignIn(
     /// <summary>A refusal the handler found itself: a token from another tenant.</summary>
     public Task OtherTenantAsync(CancellationToken cancellationToken) => RefuseAsync(MicrosoftRefusal.OtherTenant, null, null, null, null, cancellationToken);
 
-    private async Task<MicrosoftOutcome> SignInAsync(VitalsUser user, CancellationToken cancellationToken)
+    private async Task<MicrosoftOutcome> SignInAsync(VitalsUser user, string? email, CancellationToken cancellationToken)
     {
         await signIn.SignInAsync(user, isPersistent: false, authenticationMethod: EntraSignIn.Scheme);
 
-        // Written straight to the row, as a password sign-in does: no new concurrency stamp, no audit event.
+        // Written straight to the row, as a password sign-in does: no new concurrency stamp; the sign-in log says it.
         var now = time.GetUtcNow().UtcDateTime;
         await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(
             setters => setters.SetProperty(u => u.LastSignInAt, now).SetProperty(u => u.LastSignInWith, SignInMethod.Microsoft).SetProperty(u => u.LastMicrosoftSignInAt, now),
             cancellationToken);
+        await log.SignedInAsync(user, SignInLog.Microsoft, new JsonObject { ["email"] = email });
         return new MicrosoftOutcome(user, null, null);
     }
 
@@ -233,15 +235,9 @@ public sealed class MicrosoftSignIn(
             changes["linkedObjectId"] = linkedObjectId;
         }
 
+        // Since sub-project 7 a refusal that named an account is that account's, with the browser's address (choice 6).
         db.ChangeTracker.Clear();
-        Audit(
-            named?.Id.ToString() ?? objectId ?? "-",
-            named is null ? AuditEntityTypes.SignIn : AuditEntityTypes.User,
-            AuditAction.SignInRefused,
-            null,
-            RefusalActor,
-            changes);
-        await db.SaveChangesAsync(cancellationToken);
+        await log.RefusedAsync(named, SignInLog.Microsoft, changes, RefusalActor, objectId ?? "-");
         logger.LogWarning("A Microsoft sign-in{Who} was refused: {Reason}.", refusal == MicrosoftRefusal.OtherTenant ? string.Empty : $" as {email ?? "an account without an email"}", refusal);
         return MicrosoftOutcome.Refused(refusal, refusal == MicrosoftRefusal.OtherTenant ? null : email);
     }

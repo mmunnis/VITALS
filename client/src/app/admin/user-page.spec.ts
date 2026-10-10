@@ -87,6 +87,8 @@ describe('UserPage', () => {
     expect([...panel.querySelectorAll('.acts__day')].map((d) => words(d))).toEqual(['Yesterday', 'Thursday, October 1', 'Monday, September 14']);
     expect(words(panel.querySelector('.act'))).toBe('16:05 Changed System Harbor HR Identity and Long description');
     expect(panel.querySelector('.act a')!.getAttribute('href')).toBe('/systems/r-harbor');
+    expect(words(panel.querySelector('.panel__foot'))).toMatch(/^The 20 most recent changes, in your own time \(.+\)\. Sign-ins and everything older are in the audit log\. See all in the audit log$/);
+    expect(panel.querySelector('.seeall')!.getAttribute('href')).toBe('/admin/audit?person=dwhitfield&via=account');
   });
 
   it('says what a missing email costs, with the address the records suggest', async () => {

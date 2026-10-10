@@ -181,7 +181,7 @@ public class AuthTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
     }
 
     [Fact]
-    public async Task A_sign_in_is_recorded_on_the_account_without_an_audit_event()
+    public async Task A_sign_in_is_recorded_on_the_account_and_as_sign_in_activity()
     {
         var user = await factory.CreateUserAsync(FactoryExtensions.NewUserName("seen"), Roles.Reader);
         var admin = await ApiSession.AdminAsync(factory);
@@ -198,7 +198,7 @@ public class AuthTests(VitalsApiFactory factory) : IClassFixture<VitalsApiFactor
         Assert.Null(afterRefused!.LastSignInAt);
         Assert.InRange(after!.LastSignInAt!.Value, started.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
         var audit = await admin.Client.GetFromJsonAsync<JsonObject>($"/api/v1/audit?entityType=User&entityId={user.Id}");
-        Assert.Equal(["create"], audit!["items"]!.AsArray().Select(e => (string?)e!["action"]));
+        Assert.Equal(["signIn", "wrongPassword", "create"], audit!["items"]!.AsArray().Select(e => (string?)e!["action"]));
     }
 
     [Fact]

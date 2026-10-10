@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Vitals.Api.Audit;
 using Vitals.Api.Contracts;
 using Vitals.Api.Users;
 using Vitals.Data;
@@ -26,10 +27,14 @@ public sealed class AdminOverview(
     ReminderLog log,
     SignInSettingsService signIn,
     SignInStatus signInStatus,
+    AuditNames names,
     TimeProvider clock)
 {
     private static readonly string[] GeneralSettings =
-        [SettingsService.OrganizationNameKey, SettingsService.DefaultReviewCycleDaysKey, SettingsService.PublicAddressKey, SettingsService.ExpiryReminderWindowsKey];
+    [
+        SettingsService.OrganizationNameKey, SettingsService.DefaultReviewCycleDaysKey, SettingsService.PublicAddressKey, SettingsService.ExpiryReminderWindowsKey,
+        SettingsService.SignInRetentionDaysKey,
+    ];
 
     private static readonly Dictionary<string, string> SettingNames = new(StringComparer.Ordinal)
     {
@@ -37,6 +42,7 @@ public sealed class AdminOverview(
         [SettingsService.DefaultReviewCycleDaysKey] = "Default review cycle",
         [SettingsService.PublicAddressKey] = "Public address",
         [SettingsService.ExpiryReminderWindowsKey] = "Reminder windows",
+        [SettingsService.SignInRetentionDaysKey] = "Keep sign-in activity for",
     };
 
     /// <summary>The export theme's parts as its page names them.</summary>
@@ -132,7 +138,28 @@ public sealed class AdminOverview(
             status.LastMicrosoftSignIn,
             signInChange is null ? null : Change(signInChange, SignInWhat(signInChange)));
 
-        return new AdminOverviewResponse(usersResponse, signInResponse, lookups, templatesResponse, settingsResponse, themeResponse, remindersResponse, clock.GetUtcNow().UtcDateTime);
+        return new AdminOverviewResponse(usersResponse, signInResponse, lookups, templatesResponse, settingsResponse, themeResponse, remindersResponse, await AuditAsync(general.Values.SignInRetentionDays, cancellationToken), clock.GetUtcNow().UtcDateTime);
+    }
+
+    /// <summary>The Audit log's readouts (choice 8) and its newest change.</summary>
+    private async Task<OverviewAuditResponse> AuditAsync(int keptDays, CancellationToken cancellationToken)
+    {
+        var week = clock.GetUtcNow().UtcDateTime.AddDays(-7);
+        var local = clock.GetLocalNow();
+        var today = new DateTimeOffset(local.Date, local.Offset).UtcDateTime;
+        var events = db.AuditEvents.AsNoTracking();
+        var changes = events.Where(AuditActions.IsChange).Where(e => e.Action != AuditAction.Prune);
+        var (newest, _) = await AuditSaves.PageAsync(changes, null, 1, cancellationToken);
+        var named = newest.Count > 0 ? await names.ReadAsync(newest[0], [newest[0][0].UserId], cancellationToken) : null;
+        return new OverviewAuditResponse(
+            await AuditSaves.CountAsync(changes.Where(e => e.At >= week), cancellationToken),
+            await events.CountAsync(e => e.Action == AuditAction.SignIn && e.At >= today, cancellationToken),
+            await events.CountAsync(e => (e.Action == AuditAction.WrongPassword || e.Action == AuditAction.SignInRefused || (e.Action == AuditAction.Lockout && !e.Changes.Contains("\"already\""))) && e.At >= week, cancellationToken),
+            await events.CountAsync(e => e.Action == AuditAction.Lockout && !e.Changes.Contains("\"already\"") && e.At >= week, cancellationToken),
+            keptDays,
+            named is null ? null : new AuditSaveResponse(newest[0][0].At, newest[0][0].UserId, newest[0][0].UserName, [.. newest[0].Select(e => named.Event(e))]),
+            named?.Records ?? [],
+            named?.Accounts ?? []);
     }
 
     /// <summary>The events of the newest save among these entity types (and, for settings, these keys): the save's events share its moment.</summary>
@@ -157,8 +184,8 @@ public sealed class AdminOverview(
     {
         var recent = await db.AuditEvents
             .AsNoTracking()
-            .Where(e => (e.EntityType == AuditEntityTypes.User || e.EntityType == AuditEntityTypes.UserRole) && e.UserId != null
-                && e.Action != AuditAction.Link && e.Action != AuditAction.SignIn)
+            .Where(e => (e.EntityType == AuditEntityTypes.User || e.EntityType == AuditEntityTypes.UserRole) && e.UserId != null && e.Action != AuditAction.Link)
+            .Where(AuditActions.IsChange)
             .OrderByDescending(e => e.At)
             .ThenBy(e => e.Id)
             .Take(20)

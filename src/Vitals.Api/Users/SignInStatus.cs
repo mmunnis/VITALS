@@ -32,7 +32,7 @@ public sealed class SignInStatus(VitalsDbContext db, TimeProvider clock)
             .Select(u => new SignInMomentResponse(u.LastMicrosoftSignInAt!.Value, u.Id, u.DisplayName))
             .FirstOrDefaultAsync(cancellationToken);
         var since = clock.GetUtcNow().UtcDateTime.AddDays(-7);
-        var refused = await db.AuditEvents.AsNoTracking().Where(e => e.Action == AuditAction.SignInRefused && e.At >= since).Select(e => e.Changes).ToListAsync(cancellationToken);
+        var refused = await db.AuditEvents.AsNoTracking().Where(e => e.Action == AuditAction.SignInRefused && e.At >= since && !e.Changes.Contains("\"with\":\"password\"")).Select(e => e.Changes).ToListAsync(cancellationToken);
         var reasons = refused
             .Select(changes => (JsonNode.Parse(changes) as JsonObject)?["reason"]?.GetValue<string>())
             .Select(reason => Enum.TryParse<MicrosoftRefusal>(reason, ignoreCase: true, out var parsed) ? parsed : (MicrosoftRefusal?)null)
@@ -43,7 +43,7 @@ public sealed class SignInStatus(VitalsDbContext db, TimeProvider clock)
             .Select(g => new SignInRefusalCountResponse(g.Key, g.Count()))
             .ToList();
         var password = await db.AuditEvents.AsNoTracking()
-            .Where(e => e.Action == AuditAction.SignIn)
+            .Where(e => e.Action == AuditAction.SignIn && e.Changes.Contains("\"mode\":\"sso\""))
             .OrderByDescending(e => e.At)
             .Select(e => new SignInMomentResponse(e.At, e.UserId, e.UserName))
             .FirstOrDefaultAsync(cancellationToken);

@@ -316,6 +316,7 @@ export const recordPageProviders = [
   provideRouter(
     [
       { path: 'systems/:id', component: RecordPage, data: { kind: 'system' } },
+      { path: 'systems/:id/history', component: RecordPage, data: { kind: 'system', view: 'history' } },
       { path: 'components/:id', component: RecordPage, data: { kind: 'component' } },
     ],
     withComponentInputBinding(),

@@ -80,6 +80,9 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", "#/components/schemas/RevealedSecretResponse")]
     [InlineData("/api/v1/records/{recordId}/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
     [InlineData("/api/v1/audit", "get", "#/components/schemas/PagedResultOfAuditEventResponse")]
+    [InlineData("/api/v1/audit/saves", "get", "#/components/schemas/AuditSavesResponse")]
+    [InlineData("/api/v1/records/{recordId}/history", "get", "#/components/schemas/RecordHistoryResponse")]
+    [InlineData("/api/v1/audit/retention", "get", "#/components/schemas/AuditRetentionResponse")]
     public void Success_responses_name_their_schema(string path, string method, string schema)
     {
         var ok = Response(path, method, "200");
@@ -143,6 +146,9 @@ public class BuildTimeDocumentTests
     [InlineData("/api/v1/records/{recordId}/secrets/{fieldKey}/{valueId}/reveal", "post", new[] { "400", "401", "403", "404", "409", "429" })]
     [InlineData("/api/v1/records/{recordId}/audit", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/audit", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/audit/saves", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/audit/export.csv", "get", new[] { "400", "401", "403" })]
+    [InlineData("/api/v1/records/{recordId}/history", "get", new[] { "400", "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "get", new[] { "401", "403", "404" })]
     [InlineData("/api/v1/records/{recordId}/attachments", "post", new[] { "400", "401", "403", "404", "409", "413", "415", "429" })]
     [InlineData("/api/v1/attachments/{id}", "get", new[] { "401", "403", "404" })]
@@ -225,6 +231,7 @@ public class BuildTimeDocumentTests
 
     [Theory]
     [InlineData("/api/v1/audit")]
+    [InlineData("/api/v1/audit/saves")]
     [InlineData("/api/v1/records/{recordId}/audit")]
     public void The_audit_endpoints_describe_the_shape_of_changes(string path)
     {
@@ -239,10 +246,10 @@ public class BuildTimeDocumentTests
     public void The_audit_filters_list_the_values_they_accept()
     {
         Assert.Equal(
-            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish", "link", "unlink", "signIn", "signInRefused" },
+            new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish", "link", "unlink", "signIn", "signInRefused", "signOut", "wrongPassword", "lockout", "prune" },
             QueryParameter("action")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal(
-            new[] { "System", "Component", "Template", "TemplateVersion", "TemplateDraft", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole", "BulkExport", "ReminderAcknowledgement", "SignIn" },
+            new[] { "System", "Component", "Template", "TemplateVersion", "TemplateDraft", "KnowledgeEntry", "Review", "Link", "Attachment", "SecretValue", "LookupValue", "Setting", "User", "UserRole", "BulkExport", "ReminderAcknowledgement", "SignIn", "AuditLog" },
             QueryParameter("entityType")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.Equal("string", QueryParameter("action")["schema"]!["type"]!.GetValue<string>());
         Assert.Equal("string", QueryParameter("entityType")["schema"]!["type"]!.GetValue<string>());
@@ -259,8 +266,23 @@ public class BuildTimeDocumentTests
             kind["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
     }
 
-    private static JsonNode QueryParameter(string name) =>
-        Document()["paths"]!["/api/v1/audit"]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == name)!;
+    [Fact]
+    public void The_audit_logs_filters_list_the_areas_people_and_actions_they_accept()
+    {
+        Assert.Equal(new[] { "records", "templates", "users", "lookups", "settings", "signIn", "exports" }, QueryParameter("area", "/api/v1/audit/saves")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal(new[] { "automatic", "noAccount" }, QueryParameter("who", "/api/v1/audit/saves")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal("array", QueryParameter("action", "/api/v1/audit/saves")["schema"]!["type"]!.GetValue<string>());
+        Assert.Equal("array", QueryParameter("action", "/api/v1/audit/export.csv")["schema"]!["type"]!.GetValue<string>());
+        Assert.NotNull(Response("/api/v1/audit/export.csv", "get", "200")["content"]!["text/csv"]);
+        Assert.Contains("wrongPassword", QueryParameter("action", "/api/v1/audit/saves")["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal(new[] { "records", "templates", "users", "lookups", "settings", "signIn", "exports" }, QueryParameter("area")["schema"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+        Assert.Equal(
+            new[] { "record", "components", "knowledge", "attachments", "links", "reviews", "secrets", "exports" },
+            QueryParameter("kind", "/api/v1/records/{recordId}/history")["schema"]!["items"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()));
+    }
+
+    private static JsonNode QueryParameter(string name, string path = "/api/v1/audit") =>
+        Document()["paths"]![path]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == name)!;
 
     [Fact]
     public void Free_form_json_objects_allow_properties_of_any_type()
@@ -455,7 +477,7 @@ public class BuildTimeDocumentTests
     [InlineData("WatchKind", new[] { "certificate", "secret", "date" })]
     [InlineData("TemplateAppliesTo", new[] { "system", "component" })]
     [InlineData("LinkDirection", new[] { "outgoing", "incoming" })]
-    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish", "link", "unlink", "signIn", "signInRefused" })]
+    [InlineData("AuditAction", new[] { "create", "update", "delete", "reveal", "review", "upgradeTemplate", "archive", "restore", "passwordReset", "export", "publish", "link", "unlink", "signIn", "signInRefused", "signOut", "wrongPassword", "lockout", "prune" })]
     public void Enums_are_camel_case_strings(string schema, string[] values)
     {
         Assert.Equal(values, Schema(schema)["enum"]!.AsArray().Select(v => v!.GetValue<string>()));

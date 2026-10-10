@@ -90,12 +90,15 @@ public static class OpenApiSetup
         });
 
     /// <summary>
-    /// The audit log's <c>action</c> and <c>entityType</c> filters list the names they accept. They stay strings in the
-    /// handler, so a wrong name still gets a 400 that says what to use.
+    /// The audit log's filters list the names they accept: <c>action</c> and <c>entityType</c> on <c>GET audit</c>, and the
+    /// Audit log's <c>area</c>, <c>who</c> and <c>action</c> (one or more) on the endpoints that take them. They stay
+    /// strings in the handlers, so a wrong name still gets a 400 that says what to use.
     /// </summary>
     private static void ListAuditFilters(OpenApiOperation operation, IEnumerable<object> metadata)
     {
-        if (metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName != AuditEndpoints.SearchAuditName || operation.Parameters is null)
+        var endpoint = metadata.OfType<IEndpointNameMetadata>().FirstOrDefault()?.EndpointName;
+        if (endpoint is not (AuditEndpoints.SearchAuditName or AuditEndpoints.ListAuditSavesName or AuditEndpoints.GetRecordHistoryName or AuditEndpoints.ExportAuditCsvName)
+            || operation.Parameters is null)
         {
             return;
         }
@@ -106,12 +109,20 @@ public static class OpenApiSetup
             {
                 "action" => Enum.GetNames<AuditAction>().Select(JsonNamingPolicy.CamelCase.ConvertName),
                 "entityType" => AuditService.EntityTypes,
+                "area" => Enum.GetNames<AuditArea>().Select(JsonNamingPolicy.CamelCase.ConvertName),
+                "who" => Enum.GetNames<Audit.AuditWho>().Select(JsonNamingPolicy.CamelCase.ConvertName),
+                "kind" => Enum.GetNames<HistoryKind>().Select(JsonNamingPolicy.CamelCase.ConvertName),
                 _ => null,
             };
-            if (names is not null)
+            if (names is null)
             {
-                parameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. names.Select(n => (JsonNode)JsonValue.Create(n)!)] };
+                continue;
             }
+
+            var list = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. names.Select(n => (JsonNode)JsonValue.Create(n)!)] };
+            parameter.Schema = parameter.Name is "action" or "kind" && endpoint != AuditEndpoints.SearchAuditName
+                ? new OpenApiSchema { Type = JsonSchemaType.Array, Items = list }
+                : list;
         }
     }
 

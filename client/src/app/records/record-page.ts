@@ -37,6 +37,8 @@ import { ComponentsTable, LinksList } from './record-panels';
 import { type PlateFact, RecordPlate } from './record-plate';
 import { readingLayout } from './record-layout';
 import { RecordSection } from './record-section';
+import { RecordHistory } from '../history/record-history';
+import { RecordViews } from '../history/record-views';
 import { RecordsService } from './records.service';
 import { RemoveLinkDialog } from './remove-link-dialog';
 import { ReviewDialog } from './review-dialog';
@@ -91,8 +93,10 @@ interface OutlineItem {
     KnowledgeEntries,
     LinksList,
     OnCall,
+    RecordHistory,
     RecordPlate,
     RecordRemindersSection,
+    RecordViews,
     RecordSection,
     RemoveLinkDialog,
     ReviewDialog,
@@ -123,6 +127,9 @@ export class RecordPage implements RecordContext {
   /** From the route: the record's id, and whether it is a system or a component. */
   readonly id = input.required<string>();
   readonly kind = input.required<RecordKind>();
+
+  /** Which view under the plate: the record, or its history (sub-project 7, choice 1). */
+  readonly view = input<'record' | 'history'>('record');
 
   protected readonly record = httpResource<RecordResponse>(() => `${apiBase}/${this.kind() === 'system' ? 'systems' : 'components'}/${encodeURIComponent(this.id())}`);
 
@@ -403,7 +410,7 @@ export class RecordPage implements RecordContext {
     effect(() => {
       const record = this.loaded();
       if (record) {
-        this.title.setTitle(`${record.name}${record.kind === 'component' ? ` · ${record.systemName}` : ''} · VITALS`);
+        this.title.setTitle(`${this.view() === 'history' ? 'History · ' : ''}${record.name}${record.kind === 'component' ? ` · ${record.systemName}` : ''} · VITALS`);
       }
     });
 

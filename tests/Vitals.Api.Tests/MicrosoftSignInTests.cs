@@ -86,6 +86,28 @@ public sealed class MicrosoftSignInTests(VitalsApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task A_microsoft_sign_in_and_a_refusal_that_named_an_account_are_that_accounts_sign_in_activity()
+    {
+        var (host, _) = await HybridAsync();
+        var dana = await host.CreateUserWithEmailAsync("dana.whitfield@riverton.example", Roles.Editor);
+        var alan = await host.CreateUserWithEmailAsync("alan.pierce@riverton.example", Roles.Editor, active: false);
+        var browser = await ApiSession.StartAsync(host);
+        browser.Client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0");
+
+        await browser.MicrosoftSignInAsync(_entra, FakeIdentity.New("dana.whitfield@riverton.example"));
+        await (await ApiSession.StartAsync(host)).MicrosoftSignInAsync(_entra, FakeIdentity.New("alan.pierce@riverton.example"));
+
+        var signIn = await InScopeAsync(host, db => db.AuditEvents.AsNoTracking().SingleAsync(e => e.Action == AuditAction.SignIn && e.UserId == dana.Id));
+        Assert.Equal((AuditEntityTypes.User, dana.Id.ToString(), dana.DisplayName), (signIn.EntityType, signIn.EntityId, signIn.UserName));
+        Assert.Equal(
+            new JsonObject { ["with"] = "microsoft", ["email"] = "dana.whitfield@riverton.example", ["userAgent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0" }.ToJsonString(),
+            signIn.Changes);
+        var refusal = Assert.Single(await RefusalsAsync(host));
+        Assert.Equal((AuditEntityTypes.User, alan.Id.ToString(), (Guid?)alan.Id, alan.DisplayName, "deactivated"), (refusal.EntityType, refusal.EntityId, refusal.UserId, refusal.UserName, Reason(refusal)));
+        Assert.Equal("microsoft", JsonNode.Parse(refusal.Changes)!["with"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Without_a_matching_account_the_sign_in_is_refused_and_nothing_is_created()
     {
         var (host, _) = await HybridAsync();

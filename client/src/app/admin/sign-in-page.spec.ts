@@ -66,6 +66,10 @@ describe('the Sign-in page', () => {
     const { page } = await open();
 
     expect(words(page.querySelector('h1'))).toBe('Sign-in');
+    expect([...page.querySelectorAll('.page-head .actions a')].map((a) => [words(a), a.getAttribute('href')])).toEqual([
+      ['Sign-in activity', '/admin/audit?area=signIn'],
+      ['Users', '/admin/users'],
+    ]);
     expect(mode(page, 'hybrid').checked).toBe(true);
     expect([...page.querySelectorAll('.mplate b')].map(words)).toEqual(['Local', 'Hybrid In use', 'SSO only']);
     expect(page.querySelector('.mplate__need')).toBeNull();

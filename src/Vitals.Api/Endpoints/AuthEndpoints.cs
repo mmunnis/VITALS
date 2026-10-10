@@ -49,7 +49,7 @@ public static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("Login")
-            .WithSummary("Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie. While sign-in is SSO only, only an active Administrator with a password can (every such sign-in is audited), and every refusal is the same 403.");
+            .WithSummary("Signs in with a user name and password. The response carries a new XSRF-TOKEN cookie. While sign-in is SSO only, only an active Administrator with a password can, and every refusal is the same 403. Every attempt is sign-in activity in the audit log (a user name nobody has only by its first two characters and its length).");
 
         auth.MapGet("/sign-in-options", async (HttpContext context, SignInSettingsService settings, MicrosoftSignIn microsoft, CancellationToken cancellationToken) =>
             {
@@ -148,6 +148,7 @@ public static class AuthEndpoints
         SignInManager<VitalsUser> signIn,
         DummyPasswordCheck dummy,
         SignInSettingsService settings,
+        SignInLog log,
         VitalsDbContext db,
         TimeProvider time,
         ILoggerFactory loggers)
@@ -163,16 +164,41 @@ public static class AuthEndpoints
                 dummy.Verify(users.PasswordHasher, request.Password);
             }
 
+            // Every attempt that named someone is sign-in activity: a name nobody has only by its first characters.
+            if (user is not null)
+            {
+                await log.WrongPasswordAsync(user, null);
+            }
+            else if (!string.IsNullOrWhiteSpace(request.UserName))
+            {
+                await log.UnknownNameAsync(request.UserName);
+            }
+
             return ssoOnly ? RefusedPassword() : Refused(IncorrectTitle);
         }
 
+        var lockedBefore = await users.IsLockedOutAsync(user);
         var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        if (result.IsLockedOut)
+        {
+            await log.LockedOutAsync(user, await users.GetLockoutEndDateAsync(user), lockedBefore);
+        }
+        else if (!result.Succeeded)
+        {
+            await log.WrongPasswordAsync(user, await users.GetAccessFailedCountAsync(user));
+        }
+
         if (ssoOnly)
         {
             // The role is read whatever the password, so the time taken doesn't tell a right password from a wrong one.
             var administrator = await users.IsInRoleAsync(user, Roles.Administrator);
             if (!result.Succeeded || !user.IsActive || !administrator)
             {
+                if (result.Succeeded)
+                {
+                    await log.RefusedAsync(user, SignInLog.Password, new JsonObject { ["reason"] = user.IsActive ? "passwordsOff" : "deactivated" });
+                }
+
                 return RefusedPassword();
             }
         }
@@ -190,30 +216,21 @@ public static class AuthEndpoints
         // Only someone who knows the password learns that the account is deactivated.
         if (!user.IsActive)
         {
+            await log.RefusedAsync(user, SignInLog.Password, new JsonObject { ["reason"] = "deactivated" });
             return Refused(InactiveTitle);
         }
 
         await signIn.SignInAsync(user, isPersistent: false);
 
         // Written straight to the row: it neither changes the account's concurrency stamp (an Administrator's edit at
-        // the same moment still succeeds) nor writes an audit event.
+        // the same moment still succeeds) nor writes an audit event; the sign-in log says it.
         var now = time.GetUtcNow().UtcDateTime;
         await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(setters => setters.SetProperty(u => u.LastSignInAt, now).SetProperty(u => u.LastSignInWith, SignInMethod.Password));
 
-        // Break-glass: every password sign-in while sign-in is SSO only is audited.
+        // Break-glass: a password sign-in while sign-in is SSO only says so, and is logged as a warning too.
+        await log.SignedInAsync(user, SignInLog.Password, ssoOnly ? new JsonObject { ["mode"] = "sso" } : null);
         if (ssoOnly)
         {
-            db.AuditEvents.Add(new AuditEventEntity
-            {
-                At = now,
-                UserId = user.Id,
-                UserName = user.DisplayName,
-                EntityType = AuditEntityTypes.User,
-                EntityId = user.Id.ToString(),
-                Action = AuditAction.SignIn,
-                Changes = new JsonObject { ["with"] = "password", ["mode"] = "sso" }.ToJsonString(),
-            });
-            await db.SaveChangesAsync();
             loggers.CreateLogger(typeof(AuthEndpoints)).LogWarning("{User} signed in with a VITALS password while sign-in is SSO only.", user.UserName);
         }
 
@@ -249,13 +266,14 @@ public static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<NoContent> LogoutAsync(HttpContext context, UserManager<VitalsUser> users, SignInManager<VitalsUser> signIn)
+    private static async Task<NoContent> LogoutAsync(HttpContext context, UserManager<VitalsUser> users, SignInManager<VitalsUser> signIn, SignInLog log)
     {
         // A new security stamp ends every session of this user. The cookie is renewed on every response, so without it
         // a request still in flight could hand the browser a valid cookie again after it signed out.
         if (await users.GetUserAsync(context.User) is { } user)
         {
             await users.UpdateSecurityStampAsync(user);
+            await log.SignedOutAsync(user);
         }
 
         await signIn.SignOutAsync();

@@ -135,7 +135,7 @@ internal static class AuditCapture
 
             var label = db.Audit.For(entry.Entity);
             var changes = Changes(db, entry, rule);
-            if (changes.Count == 0 && label is null)
+            if ((changes.Count == 0 && label is null) || LockoutOnly(entry, changes, user, label))
             {
                 continue;
             }
@@ -234,6 +234,15 @@ internal static class AuditCapture
 
         return changes;
     }
+
+    /// <summary>
+    /// A wrong password locking an account out, which Identity saves as nobody (the request isn't signed in): the sign-in
+    /// log's Lockout event says it, with the browser's address, so the bare change of <c>lockoutEnd</c> isn't recorded
+    /// twice (sub-project 7). An Administrator's change of it (a password reset ends a lockout) is still recorded.
+    /// </summary>
+    private static bool LockoutOnly(EntityEntry entry, JsonObject changes, ICurrentUser user, AuditAction? label) =>
+        entry.Entity is VitalsUser && entry.State == EntityState.Modified && user.UserId is null && label is null
+        && changes.Count == 1 && changes.ContainsKey("lockoutEnd");
 
     /// <summary>The role's name, when the role is tracked (Identity loads it to add or remove a user's role).</summary>
     private static string? RoleName(VitalsDbContext db, Guid roleId) =>

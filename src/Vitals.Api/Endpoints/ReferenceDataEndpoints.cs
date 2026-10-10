@@ -52,7 +52,7 @@ public static class ReferenceDataEndpoints
             .WithSummary("The app-wide settings with their version. Internal keys are never returned.");
 
         settings.MapPut("", async (UpdateSettingsRequest request, SettingsService service, CancellationToken cancellationToken) =>
-                ApiResults.Ok(await service.UpdateAsync(request.ToValues(), request.ExpectedVersion, cancellationToken), SettingsResponse.From))
+                ApiResults.Ok(await service.UpdateAsync(request.ToValues((await service.GetAsync(cancellationToken)).Values.SignInRetentionDays), request.ExpectedVersion, cancellationToken), SettingsResponse.From))
             .RequireAuthorization(Policies.CanAdminister)
             .Produces<SettingsResponse>()
             .ProducesValidationProblem()

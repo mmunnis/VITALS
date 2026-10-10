@@ -1,0 +1,168 @@
+<section class="screen" aria-labelledby="page-title">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow"><a routerLink="/admin">Administration</a> <span class="adminbadge"><app-icon name="lock" size="xs" />Administrators only</span></p>
+      <h1 class="page-title" id="page-title" tabindex="-1" data-focus>Audit log</h1>
+      <p class="page-sub">
+        Every change anyone made in VITALS, and every sign-in. Changes are kept for good; sign-in activity for {{ keptDays() === null ? 'as long as' : keptDays()!.toLocaleString('en-US') + ' days, as' }} <a routerLink="/admin/settings">Settings</a> says.
+      </p>
+      @if (fromAccount()) {
+        <p class="backline">
+          <a [routerLink]="['/admin/users', filters().person]"><app-icon name="arrow" size="xs" />{{ personName(filters().person) }}’s account</a>
+          <span class="muted">Opened from “See all” on {{ personName(filters().person) }}’s recent activity</span>
+        </p>
+      }
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" id="csv" aria-describedby="csv-help" [attr.aria-disabled]="csvState()?.kind === 'preparing' ? 'true' : null" (click)="csv()">
+        @if (csvState()?.kind === 'preparing') {
+          <span class="spin" aria-hidden="true"><i></i><i></i><i></i></span><span>Preparing…</span>
+        } @else {
+          <app-admin-icon name="csv" /><span>Download CSV</span>
+        }
+      </button>
+    </div>
+  </div>
+  <p class="sr-only" id="csv-help">Downloads every event the filters below show, one row per changed field.</p>
+
+  <div class="dlslot" role="status" aria-live="polite">
+    @if (csvState(); as state) {
+      <app-csv-status [state]="state" [what]="csvWhat()" [saves]="first()?.matching ?? 0" [rows]="first()?.events ?? 0" (stopped)="cancelCsv()" (retry)="csv()" (dismiss)="dismissCsv()" />
+    }
+  </div>
+
+  <section class="reg alreg tlog" aria-labelledby="al-title">
+    <div class="reg__strip" aria-hidden="true">
+      <span>VITALS · Audit log</span>
+      <span>Changes kept forever{{ keptDays() === null ? '' : ' · sign-in activity ' + keptDays()!.toLocaleString('en-US') + ' days' }}</span>
+      <span>{{ strip() }}</span>
+    </div>
+    <h2 class="sr-only" id="al-title">Audit log events</h2>
+    <form class="reg__filters" [class.is-open]="filtersOpen()" id="alf" role="search" aria-label="Filter the audit log" (submit)="$event.preventDefault()">
+      <div class="fcell fcell--q">
+        <label class="label" for="al-q">Name, user name or email</label>
+        <div class="qrow">
+          <div class="qbox">
+            <app-icon name="search" />
+            <input #q class="input" type="search" id="al-q" placeholder="Harbor HR, gliu, an email…" autocomplete="off" spellcheck="false" maxlength="200" [value]="text()" (input)="text.set($any($event.target).value)" />
+            @if (text()) {
+              <button class="qbox__clear" type="button" aria-label="Clear the search" (click)="unchip('q'); q.focus()"><app-icon name="x" size="xs" /></button>
+            }
+          </div>
+          <button class="btn fmore fmore--al" type="button" aria-controls="alf" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+            <app-icon name="filter" size="xs" />Filters
+            @if (filterCount() > 0) {
+              <span class="count">{{ filterCount() }}</span>
+            }
+          </button>
+        </div>
+      </div>
+      <div class="fcell">
+        <label class="label" for="al-area">Area</label>
+        <span class="select select--block">
+          <select id="al-area" (change)="set('area', $event)">
+            <option value="" [selected]="!filters().area">Every area</option>
+            @for (a of areas; track a.area) {
+              <option [value]="a.area" [selected]="filters().area === a.area">{{ a.name }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+      <div class="fcell">
+        <label class="label" for="al-act">Action</label>
+        <span class="select select--block">
+          <select id="al-act" (change)="set('action', $event)">
+            <option value="" [selected]="!filters().action">Any action</option>
+            @for (a of actions; track a.key) {
+              <option [value]="a.key" [selected]="filters().action === a.key">{{ a.name }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+      <div class="fcell">
+        <label class="label" for="al-person">Person</label>
+        <span class="select select--block">
+          <select id="al-person" (change)="set('person', $event)">
+            <option value="" [selected]="!filters().person">Anyone</option>
+            <option [value]="automatic" [selected]="filters().person === automatic">VITALS (automatic)</option>
+            <option [value]="noAccount" [selected]="filters().person === noAccount">No account (unknown names)</option>
+            @for (p of people(); track p.userName) {
+              <option [value]="p.userName" [selected]="filters().person === p.userName">{{ p.name }}</option>
+            }
+          </select>
+          <app-icon name="down" size="xs" />
+        </span>
+      </div>
+      <div class="fcell">
+        <label class="label" for="al-from">From</label>
+        <input class="input" type="date" id="al-from" [max]="today()" [value]="filters().from" (change)="set('from', $event)" />
+      </div>
+      <div class="fcell">
+        <label class="label" for="al-to">To</label>
+        <input class="input" type="date" id="al-to" [max]="today()" [value]="filters().to" (change)="set('to', $event)" />
+      </div>
+    </form>
+
+    <div class="reg__status">
+      <span class="tlog__pos" role="status" tabindex="-1">
+        @if (first(); as p) {
+          @if (filtered()) {
+            @if (p.matching > saves().length) {
+              Showing <strong>{{ saves().length }}</strong> of {{ p.matching.toLocaleString('en-US') }} matching saves
+            } @else {
+              <strong>{{ p.matching }}</strong> {{ p.matching === 1 ? 'save matches' : 'saves match' }}
+            }
+            · about {{ p.events.toLocaleString('en-US') }} CSV {{ p.events === 1 ? 'row' : 'rows' }}
+          } @else {
+            Showing <strong>{{ saves().length }}</strong> of {{ p.total.toLocaleString('en-US') }} {{ p.total === 1 ? 'save' : 'saves' }}
+          }
+        } @else if (!failure()) {
+          Loading the audit log…
+        }
+      </span>
+      @if (filtered()) {
+        <span class="tlog__chips">
+          @for (chip of chips(); track chip.key) {
+            <button class="fchip" type="button" [attr.aria-label]="'Remove the filter ' + chip.label + ': ' + chip.value" (click)="unchip(chip.key)">
+              <span>{{ chip.label + ': ' }}<b>{{ chip.value }}</b></span><app-icon name="x" size="xs" />
+            </button>
+          }
+          <button class="linkbtn" type="button" (click)="clear()">Clear all</button>
+        </span>
+      }
+      <span class="rpp">Times are your own ({{ zone }})</span>
+    </div>
+
+    @if (failure(); as failure) {
+      <div class="regmsg" role="alert">
+        <span class="slot slot--err" aria-hidden="true"><app-icon name="alert" size="md" /></span>
+        <div class="regmsg__body">
+          <h3>The audit log didn’t load</h3>
+          <p>{{ failure }}</p>
+          <div class="actions"><button class="btn" type="button" (click)="page.reload()"><app-icon name="retry" />Try again</button></div>
+        </div>
+      </div>
+    } @else if (first(); as p) {
+      @if (saves().length === 0) {
+        <div class="regmsg">
+          <span class="slot" aria-hidden="true"><app-icon name="search" /></span>
+          <div class="regmsg__body">
+            <h3>Nothing matches these filters</h3>
+            <p>No saves match {{ words() }}. The text search looks at names of records, templates, accounts, lookups and settings, and at user names and emails in sign-in events.</p>
+            <div class="actions"><button class="btn btn--primary" type="button" (click)="clear()">Clear all filters</button></div>
+          </div>
+        </div>
+      } @else {
+        <app-save-days [views]="views()" [ctx]="ctx()" [open]="open()" prefix="a" (toggled)="toggle($event)" />
+      }
+      <div class="reg__foot">
+        <span>{{ filtered() ? 'The CSV downloads exactly these saves.' : p.firstAt ? 'The log goes back to ' + formatDay(p.firstAt) + '.' : 'The log is empty.' }}</span>
+        @if (next()) {
+          <button class="btn" type="button" [disabled]="loadingMore()" (click)="more()"><app-icon name="down" />Show more</button>
+        }
+      </div>
+    }
+  </section>
+</section>

@@ -55,6 +55,35 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Empty(await db.AppSettings.ToListAsync());
     }
 
+    [Fact]
+    public async Task Sign_in_activity_is_kept_365_days_until_a_save_changes_it()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            var service = new SettingsService(db, TestServices.ReviewSchedule(db));
+            Assert.Equal(365, (await service.GetAsync()).Values.SignInRetentionDays);
+            Assert.True((await service.UpdateAsync(new AppSettingsValues(365, [90, 30, 7]), 0)).IsOk);
+            Assert.False(await db.AppSettings.AnyAsync(s => s.Key == SettingsService.SignInRetentionDaysKey));
+            Assert.True((await service.UpdateAsync(new AppSettingsValues(365, [90, 30, 7], SignInRetentionDays: 90), 1)).IsOk);
+        }
+
+        await using var read = _database.CreateContext();
+        Assert.Equal("90", (await read.AppSettings.SingleAsync(s => s.Key == SettingsService.SignInRetentionDaysKey)).Value);
+        Assert.Equal(90, await SettingsService.SignInRetentionDaysAsync(read));
+    }
+
+    [Theory]
+    [InlineData(29)]
+    [InlineData(3651)]
+    public async Task Sign_in_activity_is_kept_30_to_3650_days(int days)
+    {
+        await using var db = _database.CreateContext();
+
+        var result = await new SettingsService(db, TestServices.ReviewSchedule(db)).UpdateAsync(new AppSettingsValues(365, [90, 30, 7], SignInRetentionDays: days), 0);
+
+        Assert.Equal(new FieldError("signInRetentionDays", "Use a whole number of days from 30 to 3,650."), Assert.Single(result.Errors));
+    }
+
     public static TheoryData<int[], string, string> BadWindows() => new()
     {
         { [], "expiryReminderWindows", "Add at least one reminder window." },

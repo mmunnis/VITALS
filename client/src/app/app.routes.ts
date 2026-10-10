@@ -3,7 +3,10 @@ import { authGuard, signedOutGuard } from './auth/auth.guard';
 import { unsavedChangesGuard } from './shared/unsaved-changes';
 import { Shell } from './shell/shell';
 
-/** A system's page and a component's page are one screen, told which kind they show; so are their edit pages. */
+/**
+ * A system's page and a component's page are one screen, told which kind they show, and which of its two views (the
+ * record, or its history); so are their edit pages.
+ */
 const recordPage = () => import('./records/record-page').then((m) => m.RecordPage);
 const editPage = () => import('./records/edit/edit-page').then((m) => m.EditPage);
 const templateUpdate = () => import('./records/template-update-page').then((m) => m.TemplateUpdatePage);
@@ -25,9 +28,11 @@ export const routes: Routes = [
       { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard-page').then((m) => m.DashboardPage), title: 'Dashboard' },
       { path: 'systems', loadComponent: () => import('./systems/systems-list').then((m) => m.SystemsList), title: 'Systems' },
       { path: 'systems/:id', loadComponent: recordPage, data: { kind: 'system' }, title: 'System', canDeactivate: [unsavedChangesGuard] },
+      { path: 'systems/:id/history', loadComponent: recordPage, data: { kind: 'system', view: 'history' }, title: 'History' },
       { path: 'systems/:id/edit', loadComponent: editPage, data: { kind: 'system' }, title: 'Edit system', canDeactivate: [unsavedChangesGuard] },
       { path: 'systems/:id/template-update', loadComponent: templateUpdate, data: { kind: 'system' }, title: 'Template update' },
       { path: 'components/:id', loadComponent: recordPage, data: { kind: 'component' }, title: 'Component', canDeactivate: [unsavedChangesGuard] },
+      { path: 'components/:id/history', loadComponent: recordPage, data: { kind: 'component', view: 'history' }, title: 'History' },
       { path: 'components/:id/edit', loadComponent: editPage, data: { kind: 'component' }, title: 'Edit component', canDeactivate: [unsavedChangesGuard] },
       { path: 'components/:id/template-update', loadComponent: templateUpdate, data: { kind: 'component' }, title: 'Template update' },
       { path: 'knowledge', loadComponent: () => import('./knowledge/knowledge-list').then((m) => m.KnowledgeList), title: 'Knowledge' },

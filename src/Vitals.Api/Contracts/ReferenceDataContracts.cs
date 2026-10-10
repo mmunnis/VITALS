@@ -64,8 +64,9 @@ public sealed record ReplaceLookupsRequest
 /// <param name="OrganizationName">The organization's name, shown on the sign-in page, the dashboard and every record's plate; null when there is none.</param>
 /// <param name="PublicAddress">The address people use to reach VITALS (https://host, nothing after it): every link in an email starts with it.</param>
 /// <param name="PublicAddressConfigured">The server's configuration sets the public address, so a save leaves it as it is.</param>
+/// <param name="SignInRetentionDays">How many days sign-in activity is kept in the audit log (30 to 3,650).</param>
 /// <param name="Version">Send it back when updating.</param>
-public sealed record SettingsResponse(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows, string? OrganizationName, string? PublicAddress, bool PublicAddressConfigured, long Version)
+public sealed record SettingsResponse(int DefaultReviewCycleDays, IReadOnlyList<int> ExpiryReminderWindows, string? OrganizationName, string? PublicAddress, bool PublicAddressConfigured, int SignInRetentionDays, long Version)
 {
     public static SettingsResponse From(SettingsSnapshot snapshot) =>
         new(
@@ -74,6 +75,7 @@ public sealed record SettingsResponse(int DefaultReviewCycleDays, IReadOnlyList<
             snapshot.Values.OrganizationName,
             snapshot.Values.PublicAddress,
             snapshot.PublicAddressConfigured,
+            snapshot.Values.SignInRetentionDays,
             snapshot.Version);
 }
 
@@ -93,9 +95,13 @@ public sealed record UpdateSettingsRequest
     /// </summary>
     public required string? PublicAddress { get; init; }
 
+    /// <summary>"Keep sign-in activity for", in days: 30 to 3,650. Left out, it stays as it is.</summary>
+    public int? SignInRetentionDays { get; init; }
+
     public required long ExpectedVersion { get; init; }
 
-    public AppSettingsValues ToValues() => new(DefaultReviewCycleDays, ExpiryReminderWindows, OrganizationName, PublicAddress);
+    /// <param name="keptDays">The days sign-in activity is kept for now, kept when the request leaves them out.</param>
+    public AppSettingsValues ToValues(int keptDays) => new(DefaultReviewCycleDays, ExpiryReminderWindows, OrganizationName, PublicAddress, SignInRetentionDays ?? keptDays);
 }
 
 /// <param name="Name">The organization's name, or null when Settings has none.</param>
