@@ -96,12 +96,12 @@
         <thead><tr><th scope="col">Number</th><th scope="col">Problem</th><th scope="col">Where</th><th scope="col">Added</th></tr></thead>
         <tbody>
           @for (row of rows(); track row.entry.id) {
-            <tr class="krow">
+            <tr class="krow" appRowLink>
               <td class="krow__no">
                 <span class="kbtag kbtag--lg" aria-hidden="true"><span>KB</span><span>@if (row.numberMatched) {<mark>{{ row.number }}</mark>} @else {{{ row.number }}}</span></span>
               </td>
               <th scope="row" class="krow__title">
-                <a [routerLink]="row.link" [fragment]="row.fragment"><span class="sr-only">{{ row.entry.displayNumber }} </span>@for (s of row.title; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
+                <a [routerLink]="row.link" [fragment]="row.fragment" data-row-link><span class="sr-only">{{ row.entry.displayNumber }} </span>@for (s of row.title; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
                 @if (row.entry.tags.length > 0) {
                   <span class="krow__tags">
                     @for (tag of row.entry.tags; track tag) {

@@ -10,6 +10,7 @@ import { type Segment, highlight } from '../shared/highlight';
 import { Icon } from '../shared/icon';
 import { Pager } from '../shared/pager';
 import { loadFailure } from '../shared/problems';
+import { RowLink } from '../shared/row-link';
 import { ToastService } from '../shared/toast.service';
 import { knowledgeNumber, padNumber } from './knowledge-number';
 
@@ -31,7 +32,7 @@ interface Row {
  */
 @Component({
   selector: 'app-knowledge-list',
-  imports: [Icon, Pager, RouterLink],
+  imports: [Icon, Pager, RouterLink, RowLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './knowledge-list.html',
 })

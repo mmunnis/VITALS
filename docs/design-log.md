@@ -952,3 +952,7 @@ Decisions of 2a-1 (the field-type registry, rich text, links, preferences, the a
 - "Sign-ins today" is the server's day; the CSV's row estimate is the number of events.
 - The text filter matches names as they are now: a record renamed since is found by its new name.
 - Break-glass sign-ins leave an account's Recent activity (they are in the Audit log, under Sign-in).
+
+## 2026-10-11: Fix: whole-row links in Safari
+
+**Rows open their record through a directive, not a layer.** On the Systems and Knowledge lists, each row's link had an `::after` stretched over the row, with `position: relative` on the `<tr>`. Safari 26.6 doesn't position table rows (the row's `position` computes to `static`), so every layer covered the whole page, and the last row's (SQLCLUS01 in the sample data) caught every click, the rail's and the filters' included. Chrome and Playwright's newer WebKit do position rows, so no test saw it; Michael found it in Safari, and Safari driven by safaridriver confirmed it. `RowLink` (`shared/row-link.ts`, `appRowLink` on the row, `data-row-link` on its link) follows the row's link on a click anywhere in the row that isn't on a control or ending a text selection; Command-, Control- and Shift-click open it in a new tab. The link is still the keyboard's and screen readers' way in, with the usual focus ring. *Why:* a row can't hold a positioned layer in every browser; a click handler on the row works in all of them.

@@ -344,13 +344,5 @@
   .pager button[aria-current="page"] { outline: var(--line-2) solid; outline-offset: calc(-1 * var(--line-2) - var(--s-0)); }
 }
 
-/* Added for the built list: the whole row opens the system (its name's link covers the row), and the Filters
-   button's count sits tight */
-.rrow { position: relative; }
-.rrow__name a::after { content: ""; position: absolute; inset: 0; }
-.rrow__name a:focus-visible { outline: none; }
-.rrow__name a:focus-visible::after { outline: var(--line-2) solid var(--c-focus); outline-offset: calc(-1 * var(--line-2)); }
-.krow { position: relative; }
-.krow__title a::after { content: ""; position: absolute; inset: 0; }
-.krow__title a:focus-visible { outline: none; }
-.krow__title a:focus-visible::after { outline: var(--line-2) solid var(--c-focus); outline-offset: calc(-1 * var(--line-2)); }
+/* Added for the built list: the Filters button's count sits tight. The whole row opens the system through the
+   RowLink directive (shared/row-link.ts), not a layer over the row: Safari doesn't position table rows. */

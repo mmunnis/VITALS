@@ -15,6 +15,7 @@ import { Icon } from '../shared/icon';
 import { LookupsService } from '../shared/lookups.service';
 import { Pager } from '../shared/pager';
 import { loadFailure } from '../shared/problems';
+import { RowLink } from '../shared/row-link';
 import { ToastService } from '../shared/toast.service';
 import { BulkExportDialog, type ChosenSystem } from './bulk-export-dialog';
 import { BulkExports, MAX_CHOSEN, isActive, ordinal } from './bulk-export.service';
@@ -57,7 +58,7 @@ interface Row {
  */
 @Component({
   selector: 'app-systems-list',
-  imports: [BulkExportDialog, CreateDialog, Icon, NgTemplateOutlet, Pager, RouterLink],
+  imports: [BulkExportDialog, CreateDialog, Icon, NgTemplateOutlet, Pager, RouterLink, RowLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './systems-list.html',
 })
