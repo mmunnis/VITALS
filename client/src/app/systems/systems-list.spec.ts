@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, type TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, type UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import type { LookupValue, MeResponse, SystemListItem } from '../api/types';
 import { AuthService } from '../auth/auth.service';
 import { PreferencesService } from '../preferences/preferences.service';
@@ -337,6 +337,19 @@ describe('SystemsList', () => {
     expect(rows[2]!.querySelector('.col-type')?.textContent?.trim()).toBe('Developed');
     expect(words(rows[2]!.querySelector('.col-exp'))).toBe('— None');
     expect([...page.querySelectorAll('.clsfilter button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Class A, 3 systems', 'Class B, no systems', 'Class C, 2 systems', 'Class D, no systems']);
+  });
+
+  it('opens a system from anywhere in its row, through its own link', async () => {
+    const fixture = render();
+    const page = await answer(fixture, [harbor, keystone, permits]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const rows = page.querySelectorAll<HTMLElement>('tr.rrow');
+
+    rows[1]!.querySelector<HTMLElement>('.col-owner')!.click();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(Router).serializeUrl(navigate.mock.calls[0]![0] as UrlTree)).toBe('/systems/id-Keystone%20Access');
+    expect(rows[1]!.querySelector('a[data-row-link]')?.getAttribute('href')).toBe('/systems/id-Keystone%20Access');
   });
 
   it('filters by part of a name or an alias, and says which alias matched', async () => {

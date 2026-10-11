@@ -212,7 +212,7 @@
             }
           }
           @for (row of rows(); track row.system.id) {
-            <tr class="rrow" [class.is-picked]="picked().has(row.system.id)">
+            <tr class="rrow" appRowLink [class.is-picked]="picked().has(row.system.id)">
               <td class="spine" [class.hatch]="row.system.isArchived">
                 <span class="spine__v" aria-hidden="true">{{ row.system.classCode }}</span>
                 <span class="spine__k" aria-hidden="true">{{ row.cycle }}</span>
@@ -222,7 +222,7 @@
                 <label class="pick__hit"><input class="tick" type="checkbox" [checked]="picked().has(row.system.id)" [attr.aria-label]="'Select ' + row.system.name" (change)="toggle(row.system, $event)" /></label>
               </td>
               <th scope="row" class="rrow__name">
-                <a [routerLink]="['/systems', row.system.id]">@for (s of row.name; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
+                <a [routerLink]="['/systems', row.system.id]" data-row-link>@for (s of row.name; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</a>
                 <span class="rrow__desc">
                   @if (row.alias; as alias) {
                     <span class="aka">Also known as @for (s of alias; track $index) {@if (s.mark) {<mark>{{ s.text }}</mark>} @else {{{ s.text }}}}</span> ·
