@@ -32,16 +32,18 @@ describe('composite field displays', () => {
       const page = await renderValue('list', [
         { id: 'c1', name: 'Dana Whitfield', role: 'System owner', phone: 'x4412', email: 'dana.whitfield@riverton.example', isInternal: true },
         { id: 'c2', name: 'Northwind Support Desk', role: 'Vendor support', phone: '1-800-555-0142', directoryUrl: 'https://support.northwind.example', isInternal: false },
+        { id: 'c4', name: 'Unmarked Vendor', role: 'Vendor support' },
         { id: 'c3', role: 'Nameless' },
       ], { itemType: 'contact' });
       const rows = page.querySelectorAll('tbody tr');
 
-      expect(rows).toHaveLength(2);
+      expect(rows).toHaveLength(3);
       expect(cells(rows[0]!)).toEqual(['Dana Whitfield', 'System owner', 'x4412', 'dana.whitfield@riverton.example', 'Internal']);
       expect(rows[0]!.querySelector('a.mono')?.getAttribute('href')).toBe('tel:x4412');
       expect(rows[0]!.querySelector('a[href^="mailto:"]')?.getAttribute('href')).toBe('mailto:dana.whitfield@riverton.example');
       expect(cells(rows[1]!)).toEqual(['Northwind Support Desk', 'Vendor support', '1-800-555-0142', 'support.northwind.example (opens in a new tab)', 'External']);
       expect(rows[1]!.querySelector('a[target="_blank"]')?.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(cells(rows[2]!).at(-1)).toBe('External');
     });
 
     it('links only phone numbers and addresses that are what they seem', () => {

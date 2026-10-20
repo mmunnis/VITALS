@@ -18,10 +18,10 @@ interface ContactRow {
   readonly email: string | null;
   readonly mailto: string | null;
   readonly directory: { href: string; host: string } | null;
-  readonly isInternal: boolean | null;
+  readonly isInternal: boolean;
 }
 
-/** Contacts, one row each: name, role, phone, email (or directory page), internal or external. */
+/** Contacts, one row each: name, role, phone, email (or directory page), internal or external (not marked internal). */
 @Component({
   selector: 'app-contact-display',
   imports: [Icon],
@@ -52,9 +52,9 @@ interface ContactRow {
                 }
               </td>
               <td data-label="Type">
-                @if (contact.isInternal === true) {
+                @if (contact.isInternal) {
                   <span class="stag stag--quiet"><span>Internal</span></span>
-                } @else if (contact.isInternal === false) {
+                } @else {
                   <span class="stag"><span>External</span></span>
                 }
               </td>
@@ -77,7 +77,6 @@ export class ContactDisplay {
         const phone = member(item, 'phone');
         const email = member(item, 'email');
         const directory = safeLink(member(item, 'directoryUrl'));
-        const isInternal = asRecord(item)?.['isInternal'];
         return {
           name: member(item, 'name')!,
           role: member(item, 'role'),
@@ -86,7 +85,7 @@ export class ContactDisplay {
           email,
           mailto: mailtoHref(email),
           directory: directory?.external ? { href: directory.href, host: new URL(directory.href).host } : null,
-          isInternal: typeof isInternal === 'boolean' ? isInternal : null,
+          isInternal: asRecord(item)?.['isInternal'] === true,
         };
       }),
   );

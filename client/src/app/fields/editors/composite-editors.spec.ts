@@ -81,6 +81,27 @@ describe('the composite editors', () => {
       expect((editor.value() as unknown[]).length).toBe(2);
     });
 
+    it('marks a contact internal or external, and reads one not marked as external', async () => {
+      const editor = await renderEditor('contact', [{ id: 'c-3', name: 'Northwind Support Desk' }], { list: true });
+      const card = editor.element.querySelector('li.contact')!;
+      expect(words(card.querySelector('.contact__meta'))).toBe('External');
+
+      editor.element.querySelector<HTMLButtonElement>('[aria-label="Edit Northwind Support Desk"]')!.click();
+      await editor.settle();
+      const fieldset = [...editor.element.querySelectorAll('li.cardfield fieldset')].find((f) => words(f.querySelector('legend')) === 'Internal or external')!;
+      const [internal, external] = [...fieldset.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+      expect([words(internal!.parentElement), words(external!.parentElement)]).toEqual(['Internal', 'External']);
+      expect([internal!.checked, external!.checked]).toEqual([false, true]);
+
+      internal!.click();
+      await editor.settle();
+      expect((editor.value() as { isInternal: boolean }[])[0]!.isInternal).toBe(true);
+
+      external!.click();
+      await editor.settle();
+      expect((editor.value() as { isInternal: boolean }[])[0]!.isInternal).toBe(false);
+    });
+
     it('opens a contact the API found a problem in, with the message on its input', async () => {
       const editor = await renderEditor('contact', [DANA], { list: true });
       const email = part(part(editor.control, '0'), 'email');
