@@ -18,10 +18,9 @@ export function initials(name: string | null): string {
     .join('');
 }
 
-/** "System owner · x4412 · dana.whitfield@riverton.example · Internal". */
+/** "System owner · x4412 · dana.whitfield@riverton.example · Internal". A contact not marked internal is external, as the server reads it. */
 export function contactMeta(value: unknown): string {
-  const internal = asRecord(value)?.['isInternal'];
-  return [member(value, 'role'), member(value, 'phone'), member(value, 'email'), internal === true ? 'Internal' : internal === false ? 'External' : null]
+  return [member(value, 'role'), member(value, 'phone'), member(value, 'email'), asRecord(value)?.['isInternal'] === true ? 'Internal' : 'External']
     .filter((part) => part !== null)
     .join(' · ');
 }
@@ -111,13 +110,13 @@ export function contactMeta(value: unknown): string {
           <app-field-errors [for]="inputId(i, key) + '-err'" [errors]="partErrors(node, key)" />
         </div>
       }
-      <div class="field">
-        <span class="flabel">{{ labelOf('isInternal') }}</span>
-        <label class="check radios">
-          <input type="checkbox" [checked]="internal(node)" (change)="setInternal(node, $event)" />
-          <span>Works for the county</span>
-        </label>
-      </div>
+      <fieldset class="field">
+        <legend class="flabel">{{ labelOf('isInternal') }}</legend>
+        <div class="radios">
+          <label class="check"><input type="radio" [name]="inputId(i, 'isInternal')" [checked]="internal(node)" (change)="setInternal(node, true)" />Internal</label>
+          <label class="check"><input type="radio" [name]="inputId(i, 'isInternal')" [checked]="!internal(node)" (change)="setInternal(node, false)" />External</label>
+        </div>
+      </fieldset>
     </ng-template>
   `,
 })
@@ -143,8 +142,8 @@ export class ContactEditor extends ItemsEditorBase {
     return asRecord(node().value())?.['isInternal'] === true;
   }
 
-  protected setInternal(node: FieldTree<unknown>, event: Event): void {
-    part(node, 'isInternal')!().value.set((event.target as HTMLInputElement).checked);
+  protected setInternal(node: FieldTree<unknown>, internal: boolean): void {
+    part(node, 'isInternal')!().value.set(internal);
   }
 
   /** Whether the API found a problem anywhere in this contact. */

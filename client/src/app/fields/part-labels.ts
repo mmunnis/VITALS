@@ -7,7 +7,7 @@ export const PART_LABELS: Readonly<Record<string, Readonly<Record<string, string
   externalReference: { externalId: 'ID', name: 'Name', url: 'Address', source: 'Source' },
   recordLink: { recordId: 'System', linkType: 'Link type' },
   attachment: { attachmentIds: 'Files' },
-  contact: { name: 'Name', role: 'Role', phone: 'Phone', email: 'Email', directoryUrl: 'Directory link', isInternal: 'Internal' },
+  contact: { name: 'Name', role: 'Role', phone: 'Phone', email: 'Email', directoryUrl: 'Directory link', isInternal: 'Internal or external' },
   server: { environment: 'Environment', host: 'Host name', aliases: 'DNS aliases', platform: 'Platform', ips: 'IP address', role: 'Role', url: 'URL', notes: 'Notes' },
   certificate: { subject: 'Subject', issuer: 'Issuer', thumbprint: 'Thumbprint', expiresOn: 'Expires', installedOn: 'Installed on', renewalNotes: 'Renewal notes' },
   secret: { name: 'Name', usedBy: 'Used by', location: 'Vault location', owner: 'Owner', expiresOn: 'Expires' },
